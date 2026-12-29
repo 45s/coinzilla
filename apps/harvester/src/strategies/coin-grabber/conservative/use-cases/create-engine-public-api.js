@@ -3,6 +3,9 @@ import { getConservativeStrategyActiveOrders } from "./create-cancellation-event
 export function createConservativeEnginePublicApi({ context } = {}) {
   return Object.freeze({
     processMarketPrice: context.processMarketPrice,
+    submitStrategyDecision: context.submit,
+    getCurrentMarketMetadata: context.getCurrentMarketMetadata,
+    cancelOwnedOrder: context.cancelOwnedOrder,
     waitForFreshMarketPrice: context.waitForFreshMarketPrice,
     processBookTicker: context.processBookTicker,
     beginShutdown: context.beginShutdown,

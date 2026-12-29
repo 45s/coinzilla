@@ -385,23 +385,32 @@ export function throwIfStartupCleanupFailed({ error,
   }
 }
 
-export function publishInitialUserDataReadiness({ lastReportedUserDataReady,
+export function publishInitialUserDataReadiness({
+  lastReportedUserDataReady,
+  setLastReportedUserDataReady,
   eventPublisher,
   brokerName,
-  userDataState } = {}) {
-  if (!lastReportedUserDataReady) {
-    return
+  userDataState,
+} = {}) {
+  const ready = userDataState.ready === true
+  if (lastReportedUserDataReady === ready) {
+    return false
+  }
+  setLastReportedUserDataReady(ready)
+  if (!ready) {
+    return false
   }
   publishLifecycleEvent({
     eventPublisher,
     eventName: HARVESTER_EVENT_NAMES.USER_DATA_READINESS_CHANGED,
     dataResult: mapUserDataReadinessChangedData({
       broker: brokerName,
-      ready: true,
+      ready,
       status: userDataState.status,
       trigger: "startup-preflight-completed",
     }),
   })
+  return true
 }
 
 export function startPendingUserDataRecovery({ userDataState,

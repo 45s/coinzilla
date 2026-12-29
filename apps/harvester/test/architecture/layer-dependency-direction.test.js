@@ -11,11 +11,11 @@ const repositoryRoot = fileURLToPath(new URL("../../../../", import.meta.url))
 const harvesterRoot = path.join(repositoryRoot, "apps/harvester")
 const sourceRoot = path.join(harvesterRoot, "src")
 const layerRoots = {
-  domain: ["src/domain", "src/ledger/domain", "src/operational-state/domain", "src/shared/domain", "src/youtube-manager/domain", "src/strategies/coin-grabber/aggressive/domain", "src/strategies/coin-grabber/conservative/domain", "src/strategies/legacy-position-reducer/domain"],
+  domain: ["src/domain", "src/ledger/domain", "src/operational-state/domain", "src/shared/domain", "src/youtube-manager/domain", "src/strategies/coin-grabber/aggressive/domain", "src/strategies/coin-grabber/conservative/domain", "src/strategies/legacy-position-reducer/domain", "src/strategies/grid/domain"],
   application: ["src/journal/application", "src/operational-state/application", "src/application", "src/persistence/application", "src/ledger/application", "src/shared/application", "src/youtube-manager/application", "src/strategies/coin-grabber/aggressive/application", "src/strategies/coin-grabber/conservative/application", "src/strategies/legacy-position-reducer/application"],
-  useCases: ["src/operational-state/use-cases", "src/use-cases", "src/ledger/use-cases", "src/shared/use-cases", "src/trading-console/use-cases", "src/strategies/coin-grabber/aggressive/use-cases", "src/strategies/coin-grabber/conservative/use-cases", "src/strategies/legacy-position-reducer/use-cases"],
-  infrastructure: ["src/journal/infrastructure", "src/operational-state/infrastructure", "src/infrastructure", "src/persistence/infrastructure", "src/ledger/infrastructure", "src/shared/infrastructure", "src/trading-console/infrastructure", "src/youtube-manager/infrastructure", "src/strategies/coin-grabber/aggressive/infrastructure", "src/strategies/coin-grabber/conservative/infrastructure", "src/strategies/legacy-position-reducer/infrastructure"],
-  bootstrap: ["src/bootstrap", "src/shared/bootstrap", "src/trading-console/bootstrap", "src/youtube-manager/bootstrap", "src/strategies/coin-grabber/aggressive/bootstrap", "src/strategies/coin-grabber/conservative/bootstrap", "src/strategies/legacy-position-reducer/bootstrap"],
+  useCases: ["src/operational-state/use-cases", "src/use-cases", "src/ledger/use-cases", "src/shared/use-cases", "src/trading-console/use-cases", "src/strategies/coin-grabber/aggressive/use-cases", "src/strategies/coin-grabber/conservative/use-cases", "src/strategies/legacy-position-reducer/use-cases", "src/strategies/grid/use-cases"],
+  infrastructure: ["src/journal/infrastructure", "src/operational-state/infrastructure", "src/infrastructure", "src/persistence/infrastructure", "src/ledger/infrastructure", "src/shared/infrastructure", "src/trading-console/infrastructure", "src/youtube-manager/infrastructure", "src/strategies/coin-grabber/aggressive/infrastructure", "src/strategies/coin-grabber/conservative/infrastructure", "src/strategies/legacy-position-reducer/infrastructure", "src/strategies/grid/infrastructure"],
+  bootstrap: ["src/bootstrap", "src/shared/bootstrap", "src/trading-console/bootstrap", "src/youtube-manager/bootstrap", "src/strategies/coin-grabber/aggressive/bootstrap", "src/strategies/coin-grabber/conservative/bootstrap", "src/strategies/legacy-position-reducer/bootstrap", "src/strategies/grid/bootstrap"],
 }
 const forbiddenExternalPackages = [
   "@coinzilla/brokers",
@@ -158,7 +158,7 @@ test("shared modules never depend on bootstrap composition", async () => {
 function findRootBootstrapStrategyImportViolations({ module }) {
   const violations = []
   for (const { specifier, kind } of extractModuleImports(module)) {
-    if (/strategies\/(?:coin-grabber|legacy-position-reducer)\//.test(specifier) && !specifier.endsWith("/index.js")) {
+    if (/strategies\/(?:coin-grabber|legacy-position-reducer|grid)\//.test(specifier) && !specifier.endsWith("/index.js")) {
       violations.push({ file: module.file,
 specifier,
 kind })
@@ -186,7 +186,7 @@ test("root bootstrap composes strategies only through public entrypoints", async
 
 test("Journal and Operational State contain no concrete strategy policy", async () => {
   const modules = await collectProductionModules({ directory: sourceRoot })
-  const concreteStrategyPolicy = /\bStrategyId\b|LegacyPositionReducer|Conservative|Aggressive|LEGACY_POSITION_REDUCER|RECOVERY_SELLER|COIN_GRABBER|TRAILING_BUY_REPRICE|BUY_FILLED_RECALCULATE_RECOVERY_SELL|recoveryLedgers|trailingBuySequenceBySymbol|replacementIntents|completedCycleSequenceBySymbol/
+  const concreteStrategyPolicy = /\bStrategyId\b|LegacyPositionReducer|Conservative|Aggressive|LEGACY_POSITION_REDUCER|RECOVERY_SELLER|COIN_GRABBER|GRID|ClassicSpotGrid|grid|TRAILING_BUY_REPRICE|BUY_FILLED_RECALCULATE_RECOVERY_SELL|recoveryLedgers|trailingBuySequenceBySymbol|replacementIntents|completedCycleSequenceBySymbol/
   const violations = []
   for (const module of modules) {
     const isJournal = module.file.startsWith("apps/harvester/src/journal/")
@@ -257,7 +257,7 @@ test("generic Harvester domain modules do not import or enumerate concrete strat
 
 test("generic Harvester use cases do not own concrete strategy policy or lifecycle facts", async () => {
   const modules = await collectProductionModules({ directory: sourceRoot })
-  const concreteStrategyPolicy = /\bStrategyId\b|LEGACY_POSITION_REDUCER_STOP_(?:PRODUCER|REASON)|HISTORICAL_RECOVERY_SELLER_STOP_|RECOVERY_SELLER_UNEXPECTED_CONDITION/
+  const concreteStrategyPolicy = /\bStrategyId\b|LEGACY_POSITION_REDUCER_STOP_(?:PRODUCER|REASON)|HISTORICAL_RECOVERY_SELLER_STOP_|RECOVERY_SELLER_UNEXPECTED_CONDITION|GRID|ClassicSpotGrid|grid/
   const violations = modules
     .filter(({ file }) => file.startsWith("apps/harvester/src/use-cases/"))
     .filter(({ source }) => concreteStrategyPolicy.test(source))
@@ -279,7 +279,7 @@ test("generic Harvester application workflows do not branch on concrete strategy
   const modules = await collectProductionModules({ directory: sourceRoot })
   const violations = modules
     .filter(({ file }) => file.startsWith("apps/harvester/src/application/"))
-    .filter(({ source }) => /\bStrategyId\b|isLegacyPositionReducerStrategyId|LEGACY_POSITION_REDUCER|RECOVERY_SELLER|COIN_GRABBER/.test(source))
+    .filter(({ source }) => /\bStrategyId\b|isLegacyPositionReducerStrategyId|LEGACY_POSITION_REDUCER|RECOVERY_SELLER|COIN_GRABBER|GRID|ClassicSpotGrid|grid/.test(source))
     .map(({ file }) => file)
     .sort()
 
@@ -297,7 +297,7 @@ test("shared Harvester application modules do not import concrete strategy polic
   const modules = await collectProductionModules({ directory: sourceRoot })
   const violations = modules
     .filter(({ file }) => file.startsWith("apps/harvester/src/shared/application/"))
-    .filter(({ source }) => /\bStrategyId\b|isLegacyPositionReducerStrategyId|LEGACY_POSITION_REDUCER|RECOVERY_SELLER|COIN_GRABBER/.test(source))
+    .filter(({ source }) => /\bStrategyId\b|isLegacyPositionReducerStrategyId|LEGACY_POSITION_REDUCER|RECOVERY_SELLER|COIN_GRABBER|GRID|ClassicSpotGrid|grid/.test(source))
     .map(({ file }) => file)
     .sort()
 
@@ -423,7 +423,7 @@ test("Journal application owns generic replay contracts, not strategy-specific r
   const journalApplication = modules.filter(({ file }) =>
     file.startsWith("apps/harvester/src/journal/application/")
   )
-  const strategyPolicy = /assertLegacyPositionReducerJournalReplayDeferred|createLegacyPositionReducerOrderOwnership|TRAILING_BUY_REPRICE|BUY_FILLED_RECALCULATE_RECOVERY_SELL|LEGACY_POSITION_REDUCER|legacyPositionReducerBuyExecutionByCycle|recoveryLedgers|trailingBuySequenceBySymbol|completedCycleSequenceBySymbol|replacementIntents|trailingBuyRepriceIntents|recoveryManagedPausedMarkets|recoveryManagedCancellationClientOrderIds|realizedNetProfit|activeQuantity|keepQuantity|minProfit|sellOrderClientId|sellOrderBrokerOrderId|CONTINUE_SELL_THROUGH|recoveryCycleEvaluations|recoveryCycles|FullyFilledSellOutcomesResolved/
+  const strategyPolicy = /assertLegacyPositionReducerJournalReplayDeferred|createLegacyPositionReducerOrderOwnership|GRID|ClassicSpotGrid|grid|TRAILING_BUY_REPRICE|BUY_FILLED_RECALCULATE_RECOVERY_SELL|LEGACY_POSITION_REDUCER|legacyPositionReducerBuyExecutionByCycle|recoveryLedgers|trailingBuySequenceBySymbol|completedCycleSequenceBySymbol|replacementIntents|trailingBuyRepriceIntents|recoveryManagedPausedMarkets|recoveryManagedCancellationClientOrderIds|realizedNetProfit|activeQuantity|keepQuantity|minProfit|sellOrderClientId|sellOrderBrokerOrderId|CONTINUE_SELL_THROUGH|recoveryCycleEvaluations|recoveryCycles|FullyFilledSellOutcomesResolved/
   const violations = journalApplication
     .filter(({ source }) => strategyPolicy.test(source))
     .map(({ file }) => file)
@@ -457,7 +457,7 @@ test("shared Journal replay bootstrap composes strategy adapters without owning 
   assert.ok(adapter, "Journal replay composition must remain discoverable")
   assert.doesNotMatch(
     adapter.source,
-    /GRID_BUY|GRID_SELL|CONSERVATIVE_BUY|CONSERVATIVE_SELL|RECOVERY_BUY|RECOVERY_SELL|strategyIdByLegacyMode|resolveLegacyJournalStrategyIdFromPurpose/,
+    /GRID_BUY|GRID_SELL|GRID|ClassicSpotGrid|CONSERVATIVE_BUY|CONSERVATIVE_SELL|RECOVERY_BUY|RECOVERY_SELL|strategyIdByLegacyMode|resolveLegacyJournalStrategyIdFromPurpose/,
     "Legacy purpose and mode interpretation must be implemented by strategy-owned replay capabilities, not strategy-neutral shared code.",
   )
   const strategyImports = [...adapter.source.matchAll(/from ["']([^"']*\/strategies\/[^"']+)["']/g)]

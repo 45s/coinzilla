@@ -1,0 +1,222 @@
+import { StrategyId } from "../../../shared/domain/strategy-ids.js"
+import { resolveGridOrderLevel } from "../domain/calculations.js"
+
+function getOrderIdentity(order) {
+  return order?.brokerOrderId ?? order?.orderId ?? order?.id
+}
+
+function validateOrderRequest({ context,
+side,
+price,
+level }) {
+  if (context.stopped || context.stopping || context.submissionUnresolved || price === -1 || !Number.isFinite(price) || price <= 0) {
+    return false
+  }
+  if (side !== "BUY" && side !== "SELL") {
+    throw new TypeError("Grid order side must be BUY or SELL")
+  }
+  if (!context.isTradingReady({
+    symbol: context.settings.symbol,
+    strategyId: StrategyId.GRID,
+  })) {
+    return false
+  }
+  if (!level) {
+    throw new RangeError(`Price ${price} is not a configured grid level`)
+  }
+  return true
+}
+
+async function submitOrder({ context,
+order }) {
+  const submission = Promise.resolve().then(() => context.submitLimitOrder({
+    strategyId: StrategyId.GRID,
+    symbol: context.settings.symbol,
+    ...order,
+  }))
+  context.inFlightSubmissions.add(submission)
+  try {
+    return await submission
+  } finally {
+    context.inFlightSubmissions.delete(submission)
+  }
+}
+
+function recordSubmittedOrder({ context,
+level,
+side,
+price,
+quantity,
+submitted }) {
+  const orderId = getOrderIdentity(submitted)
+  if (orderId === undefined || orderId === null) {
+    const error = new TypeError("Submission port must return a broker order identity")
+    error.outcomeUnknown = true
+    error.clientOrderId = submitted.clientOrderId
+    throw error
+  }
+  level.orders.push({
+    settingsId: context.settings.settingsId,
+    type: submitted.type ?? "LIMIT",
+    side,
+    symbol: context.settings.symbol,
+    quantity: Number(submitted.quantity?.amount ?? submitted.quantity ?? quantity),
+    price: Number(submitted.price?.amount ?? submitted.price ?? price),
+    id: orderId,
+    clientOrderId: submitted.clientOrderId,
+  })
+  context.logger.info({
+    message: "Grid order submitted",
+    symbol: context.settings.symbol,
+    side,
+    price,
+    orderId,
+  })
+  return submitted
+}
+
+function isExistingOrderFillPending({ context, order }) {
+  const orderKey = String(order.id)
+  return context.pendingFilledOrders.has(orderKey) ||
+    context.pendingFillReconciliation.has(orderKey)
+}
+
+function resolveDuplicateOrder({ context, key, level, side }) {
+  const hasPendingSubmission = context.processing.has(key)
+  if (hasPendingSubmission && (side === "BUY" || context.restoring)) {
+    return {
+      deferred: true,
+      reason: "same-side-order-submission-in-flight",
+    }
+  }
+  const existingOrder = level.orders.find((order) => order.side === side)
+  if ((side === "BUY" || context.restoring) && existingOrder) {
+    if (isExistingOrderFillPending({
+      context,
+      order: existingOrder,
+    })) {
+      return {
+        deferred: true,
+        reason: "existing-order-fill-reconciliation-pending",
+      }
+    }
+    return {
+      alreadyPresent: true,
+      order: existingOrder,
+    }
+  }
+  return undefined
+}
+
+function createUnresolvedSubmissionOrder({ error, side, price }) {
+  const clientOrderId = error.clientOrderId ?? error.order?.clientOrderId
+  const brokerOrderId = error.brokerOrderId ?? error.order?.brokerOrderId
+  return {
+    side,
+    price,
+    ...(clientOrderId === undefined ? {} : { clientOrderId }),
+    ...(brokerOrderId === undefined ? {} : { brokerOrderId }),
+  }
+}
+
+function handleGridOrderSubmissionFailure({ context, error, side, price }) {
+  if (error?.outcomeUnknown === true || /UNKNOWN|UNCONFIRMED/.test(error?.code ?? "")) {
+    context.submissionUnresolved = true
+    context.unresolvedSubmissionOrder = createUnresolvedSubmissionOrder({
+      error,
+      side,
+      price,
+    })
+  }
+  context.logger.error({
+    message: "Grid order submission failed",
+    symbol: context.settings.symbol,
+    side,
+    price,
+    error,
+  })
+}
+
+async function submitAndRecordGridOrder({ context, level, side, price, quantity }) {
+  try {
+    const submitted = await submitOrder({
+      context,
+      order: {
+        side,
+        type: "LIMIT",
+        price,
+        quantity,
+        timeInForce: "GTC",
+      },
+    })
+    if (submitted?.deferred === true || submitted?.rejected === true) {
+      return undefined
+    }
+    return recordSubmittedOrder({
+      context,
+      level,
+      side,
+      price,
+      quantity,
+      submitted,
+    })
+  } catch (error) {
+    handleGridOrderSubmissionFailure({
+      context,
+      error,
+      side,
+      price,
+    })
+    return undefined
+  }
+}
+
+async function placeGridOrder({ context, side, price, quantity }) {
+  const level = resolveGridOrderLevel({
+    levelsInfo: context.levelsInfo,
+    side,
+    price,
+  })
+  if (!validateOrderRequest({
+    context,
+    side,
+    price,
+    level,
+  })) {
+    return undefined
+  }
+  const key = `${price}_${side}`
+  const duplicate = resolveDuplicateOrder({
+    context,
+    key,
+    level,
+    side,
+  })
+  if (duplicate) {
+    return duplicate
+  }
+  context.processing.add(key)
+  try {
+    return await submitAndRecordGridOrder({
+      context,
+      level,
+      side,
+      price,
+      quantity,
+    })
+  } finally {
+    context.processing.delete(key)
+  }
+}
+
+export function createGridOrderManager({ context } = {}) {
+  async function placeOrder({ side, price, quantity = context.settings.positionSize } = {}) {
+    return placeGridOrder({
+      context,
+      side,
+      price,
+      quantity,
+    })
+  }
+  return Object.freeze({ placeOrder })
+}

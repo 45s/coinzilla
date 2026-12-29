@@ -97,6 +97,7 @@ function getEnabledStrategyPairs(appConfig) {
   const strategies = [
     ["CG_coinGrabber", appConfig?.strategies?.CG_coinGrabber, (strategy) => strategy.enabled !== false],
     [StrategyId.LEGACY_POSITION_REDUCER, appConfig?.strategies?.[StrategyId.LEGACY_POSITION_REDUCER], (strategy) => strategy.enabled === true],
+    [StrategyId.GRID, appConfig?.strategies?.[StrategyId.GRID], (strategy) => strategy.enabled === true],
   ]
   const pairsByStrategy = []
   for (const [strategyId, strategy, isEnabled] of strategies) {

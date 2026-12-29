@@ -136,6 +136,49 @@ nodeTest("preserves the shared-market policy fallback and explicit LPR policy ov
   )
 })
 
+nodeTest("applies the Grid strategy external-order policy from its own configured market map", () => {
+  const context = createConservativeEngineBaseContext({
+    dependencies: {
+      appConfig: {
+        strategies: {
+          [StrategyId.COIN_GRABBER]: {
+            settings: {},
+            pairs: {},
+          },
+          [StrategyId.GRID]: {
+            pairs: {
+              ADAUSDT: {
+                enabled: true,
+                externalOrdersPolicy: EXTERNAL_ORDERS_POLICIES.BLOCK,
+              },
+            },
+          },
+        },
+      },
+      getMarketMetadata: async () => undefined,
+      hasUnownedOpenOrdersForSymbol: () => true,
+      initialState: {},
+    },
+  })
+
+  assert.equal(
+    context.hasBlockingOpenOrdersForSymbol({
+      symbol: "ADAUSDT",
+      strategyId: StrategyId.GRID,
+    }),
+    true,
+    "The Grid strategy's explicit BLOCK policy must apply to its configured shared market.",
+  )
+  assert.equal(
+    context.hasBlockingOpenOrdersForSymbol({
+      symbol: "ADAUSDT",
+      strategyId: StrategyId.COIN_GRABBER,
+    }),
+    false,
+    "A Grid-specific policy must not leak into Conservative admission.",
+  )
+})
+
 nodeTest("serializes concurrent transition tasks and continues after a rejected task", async () => {
   const runTransition = createSerializedTransitionQueue()
   const calls = []
@@ -949,4 +992,166 @@ nodeTest("uses the Conservative market configuration when LPR-specific pairs are
   assert.equal(refreshCalls.length, 1)
   assert.equal(refreshCalls[0].pairConfig, fixture.context.pairs.ADAUSDT,
     "Filter refresh must fall back to the Conservative market configuration.")
+})
+
+function createOwnedOrderCancellationValidationContext({ registeredOrder, transitionCalls }) {
+  const context = {
+    dependencies: {
+      broker: {
+        getOrder: async () => ({ ok: true }),
+        getFills: async () => ({
+          ok: true,
+          data: [],
+        }),
+        cancelOrder: async () => ({ ok: true }),
+      },
+      eventPublisher: { publish: () => ({ ok: true }) },
+      logger: {},
+    },
+    state: {
+      registry: {
+        getOrder: () => registeredOrder,
+        getOwnership: () => ({ strategyId: StrategyId.COIN_GRABBER }),
+      },
+    },
+    pause: async () => ({ ok: true }),
+    runTransition: async ({ task }) => task(),
+    cancelOrderWithOperationalState: async (input) => {
+      transitionCalls.push(input)
+      return { ok: true }
+    },
+  }
+  createConservativeEngineCancellationContext({ context })
+  context.cancelOrderWithOperationalState = async (input) => {
+    transitionCalls.push(input)
+    return { ok: true }
+  }
+  return context
+}
+
+nodeTest("validates owned-order identity and strategy ownership before cancellation", async () => {
+  const registeredOrder = {
+    clientOrderId: "owned-client",
+    brokerOrderId: "owned-broker",
+    market: { id: "market-1" },
+  }
+  const transitionCalls = []
+  const context = createOwnedOrderCancellationValidationContext({
+    registeredOrder,
+    transitionCalls,
+  })
+
+  const missingIdentity = await context.cancelOwnedOrder({
+    order: { market: { id: "market-1" } },
+    strategyId: StrategyId.COIN_GRABBER,
+  })
+  assert.equal(missingIdentity.ok, false)
+
+  const foreignOwner = await context.cancelOwnedOrder({
+    order: {
+      clientOrderId: "owned-client",
+      brokerOrderId: "owned-broker",
+      market: { id: "market-1" },
+    },
+    strategyId: StrategyId.LEGACY_POSITION_REDUCER,
+  })
+  assert.equal(foreignOwner.ok, false)
+
+  const canceled = await context.cancelOwnedOrder({
+    order: registeredOrder,
+    strategyId: StrategyId.COIN_GRABBER,
+    reason: "TEST_CANCELLATION",
+  })
+  assert.equal(canceled.ok, true)
+  assert.deepEqual(transitionCalls, [{
+    order: registeredOrder,
+    reason: "TEST_CANCELLATION",
+  }])
+})
+
+nodeTest("rejects owned-order cancellation when registry identity or market provenance differs", async () => {
+  const registeredOrder = {
+    clientOrderId: "registered-client",
+    brokerOrderId: "registered-broker",
+    market: { id: "market-1" },
+  }
+  const context = {
+    dependencies: {
+      broker: {
+        getOrder: async () => ({ ok: true }),
+        getFills: async () => ({
+          ok: true,
+          data: [],
+        }),
+        cancelOrder: async () => ({ ok: true }),
+      },
+      eventPublisher: { publish: () => ({ ok: true }) },
+      logger: {},
+    },
+    state: {
+      registry: {
+        getOrder: () => registeredOrder,
+        getOwnership: () => ({ strategyId: StrategyId.COIN_GRABBER }),
+      },
+    },
+    pause: async () => ({ ok: true }),
+    runTransition: async ({ task }) => task(),
+    cancelOrderWithOperationalState: async () => ({ ok: true }),
+  }
+  createConservativeEngineCancellationContext({ context })
+
+  const mismatchedBrokerIdentity = await context.cancelOwnedOrder({
+    order: {
+      ...registeredOrder,
+      brokerOrderId: "different-broker",
+    },
+    strategyId: StrategyId.COIN_GRABBER,
+  })
+  assert.equal(mismatchedBrokerIdentity.ok, false)
+
+  const mismatchedMarket = await context.cancelOwnedOrder({
+    order: {
+      ...registeredOrder,
+      market: { id: "market-2" },
+    },
+    strategyId: StrategyId.COIN_GRABBER,
+  })
+  assert.equal(mismatchedMarket.ok, false)
+})
+
+nodeTest("defaults optional LPR STOP admission callbacks to unblocked", () => {
+  const absent = createLegacyPositionReducerStopAdmissionCallbacks({
+    dependencies: {},
+  })
+  const missingMethods = createLegacyPositionReducerStopAdmissionCallbacks({
+    dependencies: {
+      legacyPositionReducerStopWorkflow: {},
+    },
+  })
+  const historicalAbsent = createRecoverySellerStopAdmissionCallbacks({
+    dependencies: {},
+  })
+
+  for (const callbacks of [absent, missingMethods, historicalAbsent]) {
+    assert.equal(callbacks.isLegacyPositionReducerBuyAdmissionBlocked(), false)
+    assert.equal(callbacks.isLegacyPositionReducerSellAdmissionBlocked(), false)
+  }
+})
+
+nodeTest("uses injected volatility markets and disables protection without a data provider", () => {
+  const configuredVolatilityPairs = {
+    ADAUSDT: { enabled: true },
+  }
+  const runtime = createMarketVolatilityRuntime({
+    dependencies: {
+      volatilityPairs: configuredVolatilityPairs,
+    },
+    pairs: {
+      DOGEUSDT: { enabled: true },
+    },
+  })
+
+  assert.equal(runtime.volatilityPairs, configuredVolatilityPairs)
+  assert.equal(runtime.volatilityProtectionEnabled, false)
+  assert.equal(runtime.isVolatilityProtectionEnabledForSymbol("ADAUSDT"), false)
 })

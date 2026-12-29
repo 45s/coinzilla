@@ -1,0 +1,83 @@
+# Grid
+
+This strategy ports Farmzilla's Grid behavior into Harvester. It is a separate
+strategy identity and does not reuse or modify Coin Grabber Aggressive logic.
+
+## Ported behavior
+
+- Builds linear price levels using Farmzilla's significant-digit price semantics.
+  Initial and replacement quantities use the exchange's exact decimal quantity
+  precision resolved from Harvester's token specification registry.
+- Places initial BUY orders strictly below the first observed price, highest
+  first, after the ten-second runtime warm-up.
+- Submits initial BUY orders sequentially and preserves Farmzilla's ten-second wait before submitting the 100th initial BUY. If any initial order is not acknowledged, startup remains deferred and retries the missing levels on the next accepted market-price event instead of marking the grid running.
+- On an exact grid-level price transition, submits the previous empty BUY level
+  only when the current level has no SELL order.
+- A matching owned FILLED order creates the paired order at the adjacent level. If the target BUY level already has an active BUY, that order satisfies the paired replacement and no duplicate is submitted. The top level's SELL at `maxRangePrice` stays attached to its owning level across fills and restarts; the bottom level never creates a BUY below `minRangePrice`.
+  Partial fills and canonical base-asset commissions are aggregated by fill ID;
+  incomplete fill evidence defers replacement until reconciliation. Concurrent
+  duplicate deliveries of the same canonical fill are serialized while paired-order
+  acknowledgement is pending, preventing duplicate replacement submissions. A
+  deferred or rejected paired-order submission keeps the filled order pending and
+  retries on the next accepted market-price event; it is not silently discarded.
+- Base commission is deducted from replacement quantity. BUY fills raise the
+  paired SELL to commission-adjusted break-even when required.
+
+## Harvester integration
+
+Grid is composed by Harvester from configuration. It uses the neutral broker
+through the shared strategy decision workflow; it does not call broker
+placeOrder/cancelOrder directly.
+
+The composition supplies:
+
+- durable strategy-owned order submission and cancellation;
+- the shared safety, readiness, operator-pause, market-filter, and external-order
+  policies;
+- canonical execution-fill events and terminal-order fill reconciliation;
+- strategy-scoped logging and market-data subscriptions;
+- fail-closed shutdown cancellation and reconciliation. Shutdown remains blocked until every owned order is terminal, any unknown submission is matched by exact client-order or broker-order identity to a terminal broker order, and canonical fill reconciliation is complete. A similar side/price match is not sufficient evidence. A failed shutdown leaves the runtime in a stopping state and prevents further submissions.
+
+Grid settings IDs are deterministic for a market, configuration, the effective
+trading mode, and exchange price/quantity precision. A pair configured for
+`both` therefore receives distinct TESTNET and LIVE identities. Startup restores
+Grid-owned orders into their price levels and reconciles broker state before
+trading services are allowed to activate. If the Grid settings change while
+orders from the previous settings remain, startup fails closed; reconcile the
+previous Grid before changing its range or sizing.
+
+## Configuration
+
+Grid is disabled by default. The operator config includes two disabled TESTNET
+presets in `apps/harvester/grid.js`:
+
+| Market | Initial price range | Levels | Farmzilla amount input |
+| --- | ---: | ---: | ---: |
+| BTCUSDT | 70,000–130,000 | 20 | 500 USDT |
+| ETHUSDT | 1,500–5,000 | 20 | 700 USDT |
+
+The amounts are Farmzilla's grid-sizing input, not a guaranteed quote-spend cap; review them
+against the current market and intended risk before enabling either pair. Each
+`enabled` flag and the strategy-level `enabled` flag are deliberately false.
+To run Grid, explicitly enable the strategy and the selected pair(s), keep the
+pair environment on TESTNET for initial verification, and ensure provider
+routing assigns each enabled pair to a configured Binance TESTNET account. Each enabled pair requires:
+
+- `broker`: `BROKER_IDS.BINANCE` (the only admitted production adapter today);
+- `tradingEnvironment`: `testnet`, `live`, or `both`;
+- `minRangePrice` and `maxRangePrice`;
+- `levels` and quote `amount`;
+- `makerFee` and `takerFee`;
+- significant-digit `precision`; exchange `pricePrecision` and `quantityPrecision` are resolved automatically from `token-specification.json` by exact market symbol. Do not add precision fields to this config.
+
+Optional market policy fields are `externalOrdersPolicy` (defaults to
+`ignore`) and `enableVolatilityProtection` (defaults to `false`). Enabling
+Grid does not enable trading by itself; the normal Harvester trading mode,
+account readiness, market freshness, operator gate, and safety checks still
+apply.
+
+## Verification status
+
+The deterministic domain/runtime tests and production-flow integration checks
+must pass on the exact PR head before this strategy is considered merge-ready.
+No LIVE or TESTNET order activity is performed by the code changes or tests.

@@ -93,5 +93,25 @@
         "quantityPrecision": 1
       }
     }
+  },
+  "BTC": {
+    "baseAsset": "BTC",
+    "markets": {
+      "BTCUSDT": {
+        "quoteAsset": "USDT",
+        "pricePrecision": 2,
+        "quantityPrecision": 5
+      }
+    }
+  },
+  "ETH": {
+    "baseAsset": "ETH",
+    "markets": {
+      "ETHUSDT": {
+        "quoteAsset": "USDT",
+        "pricePrecision": 2,
+        "quantityPrecision": 3
+      }
+    }
   }
 }

@@ -1,0 +1,174 @@
+import assert from "node:assert/strict"
+import test from "node:test"
+import { validateGridConfiguration } from "./validate-config.js"
+
+function createPair(overrides = {}) {
+  return {
+    enabled: true,
+    broker: "binance",
+    tradingEnvironment: "testnet",
+    minRangePrice: 10,
+    maxRangePrice: 14,
+    levels: 4,
+    amount: 80,
+    makerFee: 0.001,
+    takerFee: 0.001,
+    precision: 5,
+    pricePrecision: 2,
+    quantityPrecision: 5,
+    ...overrides,
+  }
+}
+
+function createConfig({ enabled = true, pair = createPair(), pairs } = {}) {
+  return {
+    strategies: {
+      grid: {
+        enabled,
+        pairs: pairs ?? { BTCUSDT: pair },
+      },
+    },
+  }
+}
+
+test("accepts an enabled Grid market with token-derived exchange precision", () => {
+  const config = createConfig()
+  assert.equal(validateGridConfiguration(config), undefined)
+})
+
+test("accepts disabled Grid presets without requiring executable market sizing", () => {
+  const config = createConfig({
+    enabled: false,
+    pair: {
+      enabled: false,
+      tradingEnvironment: "testnet",
+    },
+  })
+  assert.equal(validateGridConfiguration(config), undefined)
+})
+
+test("does nothing when Grid is absent", () => {
+  assert.equal(validateGridConfiguration({ strategies: {} }), undefined)
+})
+
+test("rejects malformed strategy records, unsupported keys and invalid enable flags", () => {
+  assert.throws(() => validateGridConfiguration({ strategies: { grid: null } }))
+  assert.throws(() => validateGridConfiguration(createConfig({
+    pair: {
+       enabled: false,
+       tradingEnvironment: "testnet",
+       sizePrecision: 5,
+     },
+  })), /supported Grid market setting/)
+  assert.throws(() => validateGridConfiguration({
+    strategies: {
+       grid: {
+         enabled: true,
+         pairs: {},
+         unexpected: true,
+       },
+     },
+  }), /only enabled and pairs are supported/)
+  assert.throws(() => validateGridConfiguration({
+    strategies: {
+       grid: {
+         enabled: "yes",
+         pairs: {},
+       },
+     },
+  }))
+  assert.throws(() => validateGridConfiguration({
+    strategies: {
+       grid: {
+         enabled: true,
+         pairs: null,
+       },
+     },
+  }))
+})
+
+test("rejects unsupported pair shape and trading environments", () => {
+  assert.throws(() => validateGridConfiguration(createConfig({
+    pair: null,
+  })))
+  assert.throws(() => validateGridConfiguration(createConfig({
+    pair: {
+       enabled: true,
+       tradingEnvironment: "paper",
+     },
+  })), /testnet, live, or both/)
+})
+
+test("rejects invalid broker and every missing or non-finite numeric market field", () => {
+  assert.throws(() => validateGridConfiguration(createConfig({
+    pair: createPair({ broker: "other" }),
+  })), /configured Binance broker/)
+  for (const field of [
+    "minRangePrice",
+    "maxRangePrice",
+    "levels",
+    "amount",
+    "makerFee",
+    "takerFee",
+    "precision",
+    "pricePrecision",
+    "quantityPrecision",
+  ]) {
+    assert.throws(() => validateGridConfiguration(createConfig({
+      pair: createPair({ [field]: Number.NaN }),
+    })), new RegExp(field))
+  }
+})
+
+test("rejects invalid range, level count and amount", () => {
+  assert.throws(() => validateGridConfiguration(createConfig({
+    pair: createPair({ minRangePrice: 0 }),
+  })), /positive range/)
+  assert.throws(() => validateGridConfiguration(createConfig({
+    pair: createPair({ maxRangePrice: 10 }),
+  })), /positive range/)
+  assert.throws(() => validateGridConfiguration(createConfig({
+    pair: createPair({ levels: 0 }),
+  })), /positive level count/)
+  assert.throws(() => validateGridConfiguration(createConfig({
+    pair: createPair({ amount: 0 }),
+  })), /positive level count/)
+})
+
+test("rejects invalid strategy and exchange precision values", () => {
+  assert.throws(() => validateGridConfiguration(createConfig({
+    pair: createPair({ precision: 0 }),
+  })), /positive integer price precision/)
+  assert.throws(() => validateGridConfiguration(createConfig({
+    pair: createPair({ pricePrecision: -1 }),
+  })), /non-negative integer exchange price precision/)
+  assert.throws(() => validateGridConfiguration(createConfig({
+    pair: createPair({ quantityPrecision: -1 }),
+  })), /non-negative integer exchange quantity precision/)
+})
+
+test("validates optional volatility and external-order policies", () => {
+  assert.throws(() => validateGridConfiguration(createConfig({
+    pair: createPair({ enableVolatilityProtection: "true" }),
+  })))
+  assert.throws(() => validateGridConfiguration(createConfig({
+    pair: createPair({ externalOrdersPolicy: "adopt" }),
+  })), /ignore or block/)
+  assert.equal(validateGridConfiguration(createConfig({
+    pair: createPair({
+      enableVolatilityProtection: true,
+      externalOrdersPolicy: "ignore",
+    }),
+  })), undefined)
+})
+
+test("requires strategy and pair enablement to agree", () => {
+  assert.throws(() => validateGridConfiguration(createConfig({
+    enabled: true,
+    pairs: {},
+  })), /at least one explicitly enabled Grid market/)
+  assert.throws(() => validateGridConfiguration(createConfig({
+    enabled: false,
+    pair: createPair(),
+  })), /true when one or more Grid markets are enabled/)
+})

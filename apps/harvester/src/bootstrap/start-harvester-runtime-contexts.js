@@ -1,6 +1,7 @@
 import { isMarketDataFresh } from "../domain/market/is-market-data-fresh.js"
 import { StrategyId } from "../shared/domain/strategy-ids.js"
-import { createStopWorkflow as createAggressiveStopWorkflow, resolveAggressiveSellFillAllocations } from "../strategies/coin-grabber/aggressive/index.js"
+import { createStopWorkflow as createAggressiveStopWorkflow,
+resolveAggressiveSellFillAllocations } from "../strategies/coin-grabber/aggressive/index.js"
 import { createLatestTransitionEvaluator } from "./create-latest-transition-evaluator.js"
 import { createHarvesterTradingEngine as createHarvesterTradingEngineFactory } from "./create-harvester-trading-engine.js"
 import {
@@ -8,6 +9,7 @@ import {
   GC_AGGRESSIVE_RUNTIME_ACCEPTANCE_COMPLETE,
 } from "../../config/strategies/gc-aggressive.js"
 import { createStrategyLogger } from "../application/logging/create-strategy-logger.js"
+import { createGridRuntimeComposition, createGridSubmissionPolicy } from "../strategies/grid/index.js"
 import { HARVESTER_EVENT_NAMES } from "../application/events/event-names.js"
 import { mapUserDataReadinessChangedData } from "../application/events/user-data-readiness-event-dto.js"
 import { publishLifecycleEvent } from "../application/events/publish-lifecycle-event.js"
@@ -119,7 +121,9 @@ function createHarvesterUserDataEventRuntime({ startup,
     isStopped: () => userDataState.stopped || userDataState.shutdownRequested,
     logger: startup.logger,
     onUserDataEvent: createExchangeAccountMonitorObserver({
-      onUserDataEvent: startup.onUserDataEvent,
+      onUserDataEvent: async (input = {}) => {
+        await startup.onUserDataEvent(input)
+      },
       listeners: resources.exchangeAccountUpdateListeners,
       logger: startup.logger,
     }),
@@ -237,7 +241,10 @@ function createAggressiveRuntimeOptions({ portfolio } = {}) {
   }
 }
 
-function createHarvesterTradingEngineOptions({ startup, portfolio, resources, freshness } = {}) {
+function createHarvesterTradingEngineOptions({ startup,
+portfolio,
+resources,
+freshness } = {}) {
   return {
       createHarvesterTradingEngine: createHarvesterTradingEngineFactory,
       broker: resources.broker,
@@ -245,6 +252,7 @@ function createHarvesterTradingEngineOptions({ startup, portfolio, resources, fr
       conservativeStrategyPolicy,
       eventPublisher: startup.eventPublisher,
       appConfig: startup.appConfig,
+      gridPairs: startup.gridPairs,
       getPortfolio: portfolio.getPortfolio,
       getRecoveryLedger: portfolio.getRecoveryLedger,
       getMarketMetadata: portfolio.getMarketMetadata,
@@ -266,8 +274,10 @@ function createHarvesterTradingEngineOptions({ startup, portfolio, resources, fr
       createAggressiveStopWorkflow,
       resolveAggressiveSellFillAllocations,
       createLatestTransitionEvaluator,
+      gridRuntimes: startup.gridRuntimes,
       strategySubmissionPolicies: {
         [StrategyId.LEGACY_POSITION_REDUCER]: createLegacyPositionReducerSubmissionPolicy(),
+        [StrategyId.GRID]: createGridSubmissionPolicy(),
       },
       createLegacyPositionReducerActionAuthorizer,
       createLegacyPositionReducerOrderSubmitter,
@@ -293,7 +303,7 @@ function createHarvesterTradingEngineActivator({ startup,
   portfolio,
   resources,
   freshness } = {}) {
-  return () => {
+  return async () => {
     startup.evaluateLegacyPositionReducerTransition?.setMarketPriceFreshness?.(freshness.isMarketPriceFresh)
     resources.tradingEngine = createHarvesterTradingEngine(
       createHarvesterTradingEngineOptions({
@@ -303,12 +313,21 @@ function createHarvesterTradingEngineActivator({ startup,
         freshness,
       }),
     )
+    const gridRuntimeComposition = createGridRuntimeComposition({
+      startup,
+      resources,
+      engine: resources.tradingEngine,
+    })
+    gridRuntimeComposition.restoreOwnedOrders()
+    await gridRuntimeComposition.reconcileRestoredOrders()
     portfolio.processMarketPrice = resources.tradingEngine.processMarketPrice
     portfolio.processMarketBook = resources.tradingEngine.processBookTicker
   }
 }
 
-async function initializeHarvesterMarketMetadata({ startup, portfolio, resources } = {}) {
+async function initializeHarvesterMarketMetadata({ startup,
+portfolio,
+resources } = {}) {
   await loadMarketMetadata({
     broker: resources.broker,
     pairs: startup.pairs,
@@ -317,12 +336,14 @@ async function initializeHarvesterMarketMetadata({ startup, portfolio, resources
     logger: startup.logger,
   })
   const records = []
-  for (const [symbol, pairConfig] of Object.entries(startup.legacyPositionReducerPairs ?? {})) {
+  for (const [symbol,
+  pairConfig] of Object.entries(startup.legacyPositionReducerPairs ?? {})) {
     const metadata = portfolio.marketMetadata.get(symbol)
     if (!metadata) {
       throw new Error(`Legacy Position Reducer market metadata is unavailable for ${symbol}`)
     }
-    portfolio.legacyPositionReducerMarketMetadata.set(symbol, validateMarketTradingReadiness({
+    portfolio.legacyPositionReducerMarketMetadata.set(symbol,
+    validateMarketTradingReadiness({
       symbol,
       pairConfig,
       marketMetadata: metadata,
@@ -345,7 +366,8 @@ async function initializeHarvesterMarketMetadata({ startup, portfolio, resources
   }
 }
 
-function createHarvesterPortfolioWorkflow({ startup, portfolio } = {}) {
+function createHarvesterPortfolioWorkflow({ startup,
+portfolio } = {}) {
   const portfolioWorkflow = createPortfolioWorkflow({
     sharedState: portfolio.accountRuntime.state,
     evaluateStrategy: startup.evaluateStrategy,

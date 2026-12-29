@@ -40,7 +40,11 @@ function createExecutionRoutingError({ message, code, context = {} }) {
   })
 }
 
-const EXECUTABLE_STRATEGY_IDS = new Set([StrategyId.COIN_GRABBER, StrategyId.LEGACY_POSITION_REDUCER])
+const EXECUTABLE_STRATEGY_IDS = new Set([
+  StrategyId.COIN_GRABBER,
+  StrategyId.LEGACY_POSITION_REDUCER,
+  StrategyId.GRID,
+])
 const VALID_PROVIDER_ENVIRONMENTS = new Set([TRADING_ENVIRONMENTS.TESTNET, TRADING_ENVIRONMENTS.LIVE])
 
 function isRecord(value) {
@@ -107,7 +111,7 @@ function isStrategyEnabled({
   if (!isRecord(strategy)) {
     return false
   }
-  if (strategyId === StrategyId.LEGACY_POSITION_REDUCER) {
+  if ([StrategyId.LEGACY_POSITION_REDUCER, StrategyId.GRID].includes(strategyId)) {
     return strategy.enabled === true
   }
   return strategy.enabled !== false
