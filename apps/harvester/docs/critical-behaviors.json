@@ -5607,6 +5607,7 @@
         "src/strategies/coin-grabber/conservative/domain/submission-ownership.js",
         "src/strategies/legacy-position-reducer/domain/submission-ownership.js",
         "src/strategies/legacy-position-reducer/index.js",
+        "src/strategies/legacy-position-reducer/use-cases/buy-fill-accounting.js",
         "src/strategies/legacy-position-reducer/use-cases/create-accounting-workflow.js",
         "src/strategies/legacy-position-reducer/use-cases/create-action-authorizer.js",
         "src/strategies/legacy-position-reducer/use-cases/create-order-submitter.js",
