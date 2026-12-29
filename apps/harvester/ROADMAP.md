@@ -1,10 +1,12 @@
 # Harvester roadmap
 
-## Issue #2298 — port classic Farmzilla Grid
+## Issue #2298 — Grid strategy port from Farmzilla
 
-**Status: IN PROGRESS — classic algorithm, strategy identity/configuration, runtime event hooks, and fail-closed shutdown contract are implemented on PR #2299.** The independent `src/strategies/grid/` context ports Farmzilla level construction, significant-digit precision, initial BUY placement and rate-limit pacing, price-level transitions, paired BUY/SELL fill replacements, cumulative partial-fill handling, base-commission break-even adjustment, and statistics. Harvester bootstrap forwards matching market-price and canonical execution-report events to an explicitly supplied runtime. The runtime requires authoritative readiness, ownership-aware submission, and reconciled cancellation ports. Coin Grabber Aggressive remains unchanged.
+**Status: IMPLEMENTED — verification pending on PR #2299.** The independent `src/strategies/grid/` context ports Farmzilla's level construction, significant-digit precision, initial BUY placement and 100th-order pacing, price-level transitions, paired BUY/SELL replacements, canonical partial-fill aggregation, base-commission break-even adjustment, and statistics. Harvester composes Grid through its neutral strategy decision engine, ownership registry, canonical order/fill events, strategy-scoped logging, provider and market-data routing, and fail-closed shutdown participant. Startup restores Grid-owned orders into their configured levels and reconciles them before trading services activate. The `GRID_ORDER_LIFECYCLE` critical-behavior inventory and module coverage floors include the Grid runtime; HSR now selects its lifecycle scenario. Coin Grabber Aggressive and all other existing strategy logic remain unchanged.
 
-**Remaining before acceptance:** complete the production execution-route and configuration-owned market selection, durable grid-level/order restoration, canonical DSR production-flow coverage, critical-behavior inventory synchronization, and exact-head test/CI verification. The feature remains disabled by default; no LIVE/TESTNET order activity is authorized. See [issue #2298](https://github.com/45s/coinzilla/issues/2298) and [PR #2299](https://github.com/45s/coinzilla/pull/2299).
+The operator config includes disabled TESTNET presets for BTCUSDT and ETHUSDT (20 levels and 100 USDT quote budget each). Grid and both pairs remain disabled by default; an operator must explicitly enable the strategy and selected markets. Review the sample price ranges before enabling. No LIVE or TESTNET exchange mutations were performed.
+
+**Remaining before acceptance:** all required workflows must pass on the exact final PR head, and any production-composition or coverage gaps reported by those checks must be resolved. See [issue #2298](https://github.com/45s/coinzilla/issues/2298) and [PR #2299](https://github.com/45s/coinzilla/pull/2299).
 
 
 ## Issue #2294 — distinct, actionable shutdown stage diagnostics
