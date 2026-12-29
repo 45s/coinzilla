@@ -243,7 +243,7 @@
       "src/persistence/infrastructure/trading-history-query-repository.test.js",
       "src/use-cases/trading-history/queries.test.js",
       "src/infrastructure/http/trading-history-api.test.js",
-      "src/trading-console/use-cases/create-bitunix-futures-trading-console.test.js",
+      "src/trading-console/use-cases/create-futures-trading-console.test.js",
       "src/trading-console/bootstrap/create-bitunix-futures-trading-console-adapter.test.js",
       "src/trading-console/infrastructure/trading-console-api.test.js",
       "src/infrastructure/http/trading-history-bots-websocket.test.js",

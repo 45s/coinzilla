@@ -113,7 +113,7 @@ describe("Bitunix Futures Trading capability", () => {
       marketType: "futures",
     })
     const workspace = createWorkspace()
-    workspace.data.symbolFilters = { ok: true, data: {} }
+    workspace.data["symbolFilters"] = { ok: true, data: {} }
     expect(capability?.getSizingInput?.({
       workspace,
       symbol: "BTCUSDT",
