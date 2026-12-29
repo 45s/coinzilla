@@ -11,7 +11,6 @@ function createCallLedger() {
     reauthorization: [],
     replacements: [],
     profiles: [],
-    profiles: [],
   }
 }
 
@@ -78,7 +77,6 @@ ownerId }],
     replaceRefreshToken: (input) => calls.replacements.push(input),
     markReauthorizationRequired: (input) => calls.reauthorization.push(input),
     updateChannelProfile: (input) => calls.profiles.push(input),
-    updateChannelProfile: (input) => calls.profiles.push(input),
     disconnect: (input) => input.status === "revoked",
     ...overrides,
   }
@@ -137,7 +135,6 @@ codeVerifier: "pkce-verifier" }])
   assert.deepEqual(calls.identities, [{ accessToken: "access-token" }])
   assert.equal(calls.upserts[0].ownerId, "local-owner")
   assert.equal(calls.upserts[0].refreshToken, "refresh-token")
-  assert.deepEqual(calls.upserts[0].channelProfile, { youtubeChannelId: "channel-1", channelTitle: "Channel One", avatarUrl: "https://yt3.example/avatar.jpg" }, "OAuth must persist the authenticated YouTube channel profile with the linked Google account.")
   assert.deepEqual(calls.upserts[0].channelProfile, { youtubeChannelId: "channel-1", channelTitle: "Channel One", avatarUrl: "https://yt3.example/avatar.jpg" }, "OAuth must persist the authenticated YouTube channel profile with the linked Google account.")
   await assert.rejects(
     useCases.completeAuthorization({ state,
