@@ -27,6 +27,38 @@ function normalizeShutdownStageDetail({ value, maxLength = 48 } = {}) {
     : normalized
 }
 
+function isValidShutdownStageIdentity({ stage, status, symbol } = {}) {
+  return SHUTDOWN_PHASE_PATTERN.test(stage)
+    && stage.length <= 64
+    && SHUTDOWN_STAGE_STATUSES.has(status)
+    && /^[A-Z0-9_*.-]{1,40}$/.test(symbol)
+}
+
+function createShutdownStageDetails(data) {
+  const details = []
+  if (Number.isFinite(data.durationMs)) {
+    details.push(`durationMs=${Math.max(0, data.durationMs)}`)
+  }
+  const failureCode = normalizeShutdownStageDetail({ value: data.failureCode })
+  const failureReason = normalizeShutdownStageDetail({
+    value: data.failureReason,
+    maxLength: 64,
+  })
+  if (failureCode) {
+    details.push(`code=${failureCode}`)
+  }
+  if (failureReason) {
+    details.push(`reason=${failureReason}`)
+  }
+  if (Number.isFinite(data.timeoutMs)) {
+    details.push(`timeoutMs=${Math.max(0, data.timeoutMs)}`)
+  }
+  if (typeof data.retryable === "boolean") {
+    details.push(`retryable=${data.retryable}`)
+  }
+  return details
+}
+
 function createShutdownStageConsolePresentation({ timestamp, data } = {}) {
   if (data.diagnosticEvent !== "CONSERVATIVE_SHUTDOWN_STAGE_TRANSITION") {
     return null
@@ -40,12 +72,7 @@ function createShutdownStageConsolePresentation({ timestamp, data } = {}) {
   const symbol = typeof data.symbol === "string"
     ? data.symbol.trim().toUpperCase()
     : ""
-  if (
-    !SHUTDOWN_PHASE_PATTERN.test(stage)
-    || stage.length > 64
-    || !SHUTDOWN_STAGE_STATUSES.has(status)
-    || !/^[A-Z0-9_*.-]{1,40}$/.test(symbol)
-  ) {
+  if (!isValidShutdownStageIdentity({ stage, status, symbol })) {
     return null
   }
   const date = new Date(timestamp)
@@ -58,24 +85,7 @@ function createShutdownStageConsolePresentation({ timestamp, data } = {}) {
     second: "2-digit",
     hour12: false,
   })
-  const details = []
-  if (Number.isFinite(data.durationMs)) {
-    details.push(`durationMs=${Math.max(0, data.durationMs)}`)
-  }
-  const failureCode = normalizeShutdownStageDetail({ value: data.failureCode })
-  const failureReason = normalizeShutdownStageDetail({ value: data.failureReason, maxLength: 64 })
-  if (failureCode) {
-    details.push(`code=${failureCode}`)
-  }
-  if (failureReason) {
-    details.push(`reason=${failureReason}`)
-  }
-  if (Number.isFinite(data.timeoutMs)) {
-    details.push(`timeoutMs=${Math.max(0, data.timeoutMs)}`)
-  }
-  if (typeof data.retryable === "boolean") {
-    details.push(`retryable=${data.retryable}`)
-  }
+  const details = createShutdownStageDetails(data)
   const identity = `shutdown stage ${stage} ${status} ${symbol}`
   const suffix = details.length > 0 ? ` | ${details.join(" ")}` : ""
   const message = `${identity}${suffix}`
