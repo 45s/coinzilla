@@ -292,7 +292,13 @@ export async function handlePublishedCommentUpdate({
   submissionId,
   allowedOrigins,
 }) {
-  const session = await requireMutationSession({ request, response, server, resolveSession, allowedOrigins })
+  const session = await requireMutationSession({
+    request,
+    response,
+    server,
+    resolveSession,
+    allowedOrigins,
+  })
   if (!session) {return}
   if (typeof updatePublishedComment !== "function") {
     sendError({
@@ -301,11 +307,18 @@ export async function handlePublishedCommentUpdate({
       statusCode: 503,
       code: "COMMENT_EDITING_UNAVAILABLE",
       message: "Published comment editing is not configured.",
-      headers: corsHeaders({ origin: request.headers.origin, allowedOrigins }),
+      headers: corsHeaders({
+        origin: request.headers.origin,
+        allowedOrigins,
+      }),
     })
     return
   }
-  const body = await readApiJsonBody({ request, response, allowedOrigins })
+  const body = await readApiJsonBody({
+    request,
+    response,
+    allowedOrigins,
+  })
   if (!body) {return}
   if (Object.keys(body).join(",") !== "body" || typeof body.body !== "string") {
     sendError({
@@ -332,7 +345,12 @@ export async function handlePublishedCommentUpdate({
       body: { comment },
     })
   } catch (error) {
-    sendUseCaseError({ request, response, error, allowedOrigins })
+    sendUseCaseError({
+      request,
+      response,
+      error,
+      allowedOrigins,
+    })
   }
 }
 
