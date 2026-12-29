@@ -52,11 +52,17 @@ settings }) {
   if (!levelInfo) {
     throw new RangeError(`Executed price ${price} is not a configured grid level`)
   }
-  return { side,
-  commission: commission ?? 0,
-  price,
-  quantity,
-  levelInfo }
+  const boundaryBuyPrice = side === "SELL" && !settings.levelsInfo.has(price)
+    ? [...settings.levelsInfo.keys()].at(-1)
+    : undefined
+  return {
+    side,
+    commission: commission ?? 0,
+    price,
+    quantity,
+    levelInfo,
+    boundaryBuyPrice,
+  }
 }
 
 function calculateNetQuantity({ quantity,
@@ -77,20 +83,21 @@ function calculateReplacementPrice({
   adjustedQuantity,
   precision,
   levelInfo,
+  boundaryBuyPrice,
   executedOrder,
   logger,
 }) {
   const { buyPrice,
   sellPrice } = levelInfo
   if (commission === 0) {
-    return side === "BUY" ? sellPrice : buyPrice
+    return side === "BUY" ? sellPrice : boundaryBuyPrice ?? buyPrice
   }
   logger.warn({
     why: `${executedOrder.orderId} order executed with commission: ${commission}`,
     executedOrder,
   })
   if (side !== "BUY") {
-    return buyPrice
+    return boundaryBuyPrice ?? buyPrice
   }
   const breakEvenPrice = roundToPrecision({
     value: (price * quantity) / adjustedQuantity,
