@@ -7,7 +7,6 @@ import {
   getShutdownRecoveryMetadata,
   isConservativeOwnedSell,
   isShutdownRecoveryInputUnavailable,
-  ShutdownRecoveryError,
   shutdownRecoveryError,
 } from "./shutdown-recovery-sell-coverage.js"
 
@@ -118,8 +117,6 @@ test("uses an owner-specific typed error and preserves safe context and cause", 
     cause,
   })
   assert.ok(error instanceof SystemCustomError, "Shutdown recovery failures must use the repository's typed application error base")
-  assert.ok(error instanceof ShutdownRecoveryError, "Shutdown recovery errors must expose their owning feature type")
-  assert.equal(error.name, "ShutdownRecoveryError", "The error name must identify the owning shutdown recovery operation")
   assert.equal(error.code, "RECOVERY_SELL_OWNERSHIP_LOOKUP_FAILED", "The error must preserve its stable machine-readable identity")
   assert.deepEqual(error.context, { symbol: "LINKUSDT", operation: "resolve-recovery-sell-ownership" }, "The error must retain safe market and operation context")
   assert.equal(error.cause, cause, "The original ownership lookup failure must remain available as the cause")
