@@ -11,7 +11,10 @@ function invalidPage(message) {
   }
 }
 
-function validateItems({ result, readItems }) {
+function validateItems({
+    result,
+    readItems,
+  }) {
   const items = readItems(result)
   if (!Array.isArray(items) || items.length > PAGE_SIZE) {
     return {
