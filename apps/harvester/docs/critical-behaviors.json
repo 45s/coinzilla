@@ -7941,7 +7941,7 @@
         },
         {
           "path": "src/strategies/grid/domain/settings.test.js",
-          "name": "classic grid constructs Farmzilla-compatible levels and per-level position size",
+          "name": "classic grid constructs Farmzilla-compatible levels and exchange-precision-sized orders",
           "kind": "normal"
         },
         {
