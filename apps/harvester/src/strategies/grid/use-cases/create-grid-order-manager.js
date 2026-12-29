@@ -97,6 +97,9 @@ export function createGridOrderManager({ context } = {}) {
           timeInForce: "GTC",
         },
       })
+      if (submitted?.deferred === true || submitted?.rejected === true) {
+        return undefined
+      }
       return recordSubmittedOrder({
         context,
         level,
@@ -106,7 +109,9 @@ export function createGridOrderManager({ context } = {}) {
         submitted,
       })
     } catch (error) {
-      context.submissionUnresolved = true
+      if (error?.outcomeUnknown === true || /UNKNOWN|UNCONFIRMED/.test(error?.code ?? "")) {
+        context.submissionUnresolved = true
+      }
       context.logger.error({
         message: "Grid order submission failed",
         symbol: context.settings.symbol,
