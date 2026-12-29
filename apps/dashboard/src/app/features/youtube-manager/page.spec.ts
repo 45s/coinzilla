@@ -134,6 +134,16 @@ describe('YouTubeManagerComponent', () => {
     expect(fixture.componentInstance.canSubmitDraft(draft)).toBe(false);
   });
 
+  it('shows a direct publish composer without draft workflow or confirmation dialogs', () => {
+    const root = fixture.nativeElement as HTMLElement;
+    const visibleText = root.textContent?.toLowerCase() ?? '';
+
+    expect(visibleText).toContain('publish comment');
+    expect(visibleText).not.toContain('draft');
+    expect(root.querySelector('button.confirm-button')).toBeNull();
+    expect(platform.confirm).not.toHaveBeenCalled();
+  });
+
   it('renders the unpaired state when the local server has no valid session', async () => {
     fixture.destroy();
     api.getSession.mockRejectedValue(new HttpErrorResponse({ status: 401 }));
