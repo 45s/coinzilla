@@ -4,100 +4,203 @@ import { createGridSettings } from "../domain/grid-settings.js"
 import { createGridRuntime } from "./grid-runtime.js"
 
 function fixture() {
-  const settings = createGridSettings({ minRangePrice: 10, maxRangePrice: 14, levels: 4, amount: 80, symbol: "TESTUSDT", makerFee: 0, takerFee: 0.1, precision: 4, sizePrecision: 2, settingsId: "grid-test" })
+  const settings = createGridSettings({ minRangePrice: 10,
+  maxRangePrice: 14,
+  levels: 4,
+  amount: 80,
+  symbol: "TESTUSDT",
+  makerFee: 0,
+  takerFee: 0.1,
+  precision: 4,
+  sizePrecision: 2,
+  settingsId: "grid-test" })
   const submitted = []
   let nextId = 1
   const runtime = createGridRuntime({
-    settings, now: () => 20_000, isTradingReady: () => true,
-    submitLimitOrder: async (order) => { const placed = { ...order, id: nextId++ }; submitted.push(placed); return placed },
-    cancelOwnedOrders: async () => ({ ok: true, reconciled: true, remainingOrders: [], unresolvedOrders: [] }),
-    logger: { info() {}, warn() {}, error() {} },
+    settings,
+    now: () => 20_000,
+    isTradingReady: () => true,
+    submitLimitOrder: async (order) => { const placed = { ...order,
+    id: nextId++ }; submitted.push(placed); return placed },
+    cancelOwnedOrders: async () => ({ ok: true,
+    reconciled: true,
+    remainingOrders: [],
+    unresolvedOrders: [] }),
+    logger: { info() {},
+    warn() {},
+    error() {} },
   })
-  return { runtime, submitted }
+  return { runtime,
+  submitted }
 }
 
 test("submits initial BUY levels below current price in descending order", async () => {
-  const { runtime, submitted } = fixture()
+  const { runtime,
+  submitted } = fixture()
   await runtime.observePrice({ currentPrice: 12 })
   await runtime.start()
-  assert.deepEqual(submitted.map(({ side, price }) => [side, price]), [["BUY", 11], ["BUY", 10]])
+  assert.deepEqual(submitted.map(({ side,
+  price }) => [side,
+  price]),
+  [["BUY",
+  11],
+  ["BUY",
+  10]])
 })
 
 test("matches owned fills and submits the paired opposite order", async () => {
-  const { runtime, submitted } = fixture()
+  const { runtime,
+  submitted } = fixture()
   await runtime.observePrice({ currentPrice: 12 })
   await runtime.start()
   const buy = submitted[0]
-  const result = await runtime.observeOrder({ executedOrder: { symbol: "TESTUSDT", status: "FILLED", side: "BUY", orderId: buy.id, price: 11, quantity: 1, commission: 0 } })
-  assert.equal(result.matched, true)
-  assert.deepEqual([submitted.at(-1).side, submitted.at(-1).price, submitted.at(-1).quantity], ["SELL", 12, 1])
+  const result = await runtime.observeOrder({ executedOrder: { symbol: "TESTUSDT",
+  status: "FILLED",
+  side: "BUY",
+  orderId: buy.id,
+  price: 11,
+  quantity: 1,
+  commission: 0 } })
+  assert.equal(result.matched,
+  true)
+  assert.deepEqual([submitted.at(-1).side,
+  submitted.at(-1).price,
+  submitted.at(-1).quantity],
+  ["SELL",
+  12,
+  1])
 })
 
 test("ignores fills not owned by this grid or belonging to another market", async () => {
   const { runtime } = fixture()
-  assert.equal(await runtime.observeOrder({ executedOrder: { symbol: "OTHER", status: "FILLED", side: "BUY", orderId: 1, price: 11, quantity: 1 } }), undefined)
-  assert.equal(await runtime.observeOrder({ executedOrder: { symbol: "TESTUSDT", status: "FILLED", side: "BUY", orderId: 999, price: 11, quantity: 1 } }), undefined)
+  assert.equal(await runtime.observeOrder({ executedOrder: { symbol: "OTHER",
+  status: "FILLED",
+  side: "BUY",
+  orderId: 1,
+  price: 11,
+  quantity: 1 } }),
+  undefined)
+  assert.equal(await runtime.observeOrder({ executedOrder: { symbol: "TESTUSDT",
+  status: "FILLED",
+  side: "BUY",
+  orderId: 999,
+  price: 11,
+  quantity: 1 } }),
+  undefined)
 })
 
 test("stopped runtime rejects market activity", async () => {
-  const { runtime, submitted } = fixture()
+  const { runtime,
+  submitted } = fixture()
   await runtime.stop()
   await runtime.observePrice({ currentPrice: 12 })
-  assert.equal(submitted.length, 0)
-  assert.equal(runtime.getSnapshot().stopped, true)
+  assert.equal(submitted.length,
+  0)
+  assert.equal(runtime.getSnapshot().stopped,
+  true)
 })
 
 test("requires an ownership-aware submission port", () => {
-  const settings = createGridSettings({ minRangePrice: 10, maxRangePrice: 14, levels: 4, amount: 80, symbol: "TESTUSDT", makerFee: 0, takerFee: 0.1, precision: 4, sizePrecision: 2 })
-  assert.throws(() => createGridRuntime({ settings }), /ownership-aware submitLimitOrder/)
+  const settings = createGridSettings({ minRangePrice: 10,
+  maxRangePrice: 14,
+  levels: 4,
+  amount: 80,
+  symbol: "TESTUSDT",
+  makerFee: 0,
+  takerFee: 0.1,
+  precision: 4,
+  sizePrecision: 2 })
+  assert.throws(() => createGridRuntime({ settings }),
+  /ownership-aware submitLimitOrder/)
 })
 
 
 test("waits for user-data readiness warm-up before initial placement", async () => {
   let currentTime = 0
-  const settings = createGridSettings({ minRangePrice: 10, maxRangePrice: 14, levels: 4, amount: 80, symbol: "TESTUSDT", makerFee: 0, takerFee: 0.1, precision: 4, sizePrecision: 2 })
+  const settings = createGridSettings({ minRangePrice: 10,
+  maxRangePrice: 14,
+  levels: 4,
+  amount: 80,
+  symbol: "TESTUSDT",
+  makerFee: 0,
+  takerFee: 0.1,
+  precision: 4,
+  sizePrecision: 2 })
   const submitted = []
   const runtime = createGridRuntime({
     settings,
     now: () => currentTime,
     isTradingReady: () => true,
-    submitLimitOrder: async (order) => { const result = { ...order, id: submitted.length + 1 }; submitted.push(result); return result },
-    cancelOwnedOrders: async () => ({ ok: true, reconciled: true, remainingOrders: [], unresolvedOrders: [] }),
-    logger: { info() {}, warn() {}, error() {} },
+    submitLimitOrder: async (order) => { const result = { ...order,
+    id: submitted.length + 1 }; submitted.push(result); return result },
+    cancelOwnedOrders: async () => ({ ok: true,
+    reconciled: true,
+    remainingOrders: [],
+    unresolvedOrders: [] }),
+    logger: { info() {},
+    warn() {},
+    error() {} },
   })
   await runtime.observePrice({ currentPrice: 12 })
-  assert.equal(submitted.length, 0)
+  assert.equal(submitted.length,
+  0)
   currentTime = 10_001
   await runtime.observePrice({ currentPrice: 13 })
-  assert.deepEqual(submitted.map(({ side, price }) => [side, price]), [["BUY", 12], ["BUY", 11], ["BUY", 10]])
+  assert.deepEqual(submitted.map(({ side,
+  price }) => [side,
+  price]),
+  [["BUY",
+  12],
+  ["BUY",
+  11],
+  ["BUY",
+  10]])
 })
 
 test("price-level transition submits the previous level BUY only when it is empty", async () => {
-  const { runtime, submitted } = fixture()
+  const { runtime,
+  submitted } = fixture()
   await runtime.observePrice({ currentPrice: 12 })
   await runtime.start()
   await runtime.observePrice({ currentPrice: 13 })
-  assert.deepEqual([submitted.at(-1).side, submitted.at(-1).price], ["BUY", 12])
+  assert.deepEqual([submitted.at(-1).side,
+  submitted.at(-1).price],
+  ["BUY",
+  12])
   await runtime.observePrice({ currentPrice: 13.5 })
-  assert.equal(submitted.length, 3, "a non-grid tick does not submit another order")
+  assert.equal(submitted.length,
+  3,
+  "a non-grid tick does not submit another order")
 })
 
 
 test("stop cancels all tracked grid orders and clears only after confirmation", async () => {
-  const { runtime, submitted } = fixture()
+  const { runtime,
+  submitted } = fixture()
   await runtime.observePrice({ currentPrice: 12 })
   await runtime.start()
-  assert.equal(submitted.length, 2)
+  assert.equal(submitted.length,
+  2)
   const result = await runtime.stop()
-  assert.equal(result.canceledOrders, 2)
+  assert.equal(result.canceledOrders,
+  2)
   for (const level of runtime.getSnapshot().levels.values()) {
-    assert.deepEqual(level.orders, [])
+    assert.deepEqual(level.orders,
+    [])
   }
 })
 
 
 test("unresolved submission outcome blocks shutdown until owned-order reconciliation proves terminality", async () => {
-  const settings = createGridSettings({ minRangePrice: 10, maxRangePrice: 14, levels: 4, amount: 80, symbol: "TESTUSDT", makerFee: 0, takerFee: 0.1, precision: 4, sizePrecision: 2 })
+  const settings = createGridSettings({ minRangePrice: 10,
+  maxRangePrice: 14,
+  levels: 4,
+  amount: 80,
+  symbol: "TESTUSDT",
+  makerFee: 0,
+  takerFee: 0.1,
+  precision: 4,
+  sizePrecision: 2 })
   let reconciliationInput
   const runtime = createGridRuntime({
     settings,
@@ -106,77 +209,138 @@ test("unresolved submission outcome blocks shutdown until owned-order reconcilia
     submitLimitOrder: async () => { throw new Error("broker response lost") },
     cancelOwnedOrders: async (input) => {
       reconciliationInput = input
-      return { ok: true, reconciled: true, remainingOrders: [], unresolvedOrders: [] }
+      return { ok: true,
+      reconciled: true,
+      remainingOrders: [],
+      unresolvedOrders: [] }
     },
-    logger: { info() {}, warn() {}, error() {} },
+    logger: { info() {},
+    warn() {},
+    error() {} },
   })
   await runtime.observePrice({ currentPrice: 12 })
   await runtime.start()
-  assert.equal(runtime.getSnapshot().submissionUnresolved, true)
+  assert.equal(runtime.getSnapshot().submissionUnresolved,
+  true)
   await runtime.stop()
-  assert.equal(reconciliationInput.unresolvedSubmission, true)
-  assert.equal(runtime.getSnapshot().submissionUnresolved, false)
+  assert.equal(reconciliationInput.unresolvedSubmission,
+  true)
+  assert.equal(runtime.getSnapshot().submissionUnresolved,
+  false)
 })
 
 
 test("aggregates unique partial fills and base commissions before paired replacement", async () => {
-  const { runtime, submitted } = fixture()
+  const { runtime,
+  submitted } = fixture()
   await runtime.observePrice({ currentPrice: 12 })
   await runtime.start()
   const buy = submitted[0]
-  const fill = (id, quantity, commission) => ({
+  const fill = (id,
+  quantity,
+  commission) => ({
     id,
     market: { baseAsset: { id: "BASE" } },
     quantity: { amount: String(quantity) },
     price: { amount: "11" },
-    commissions: [{ amount: { asset: { id: "BASE" }, amount: String(commission) } }],
+    commissions: [{ amount: { asset: { id: "BASE" },
+    amount: String(commission) } }],
     commissionStatus: "COMPLETE",
   })
   const partial = {
-    symbol: "TESTUSDT", status: "PARTIALLY_FILLED", side: "BUY", orderId: buy.id, price: 11,
+    symbol: "TESTUSDT",
+    status: "PARTIALLY_FILLED",
+    side: "BUY",
+    orderId: buy.id,
+    price: 11,
   }
-  await runtime.observeOrder({ executedOrder: partial, fill: fill("trade-1", 0.4, 0.004) })
-  await runtime.observeOrder({ executedOrder: partial, fill: fill("trade-1", 0.4, 0.004) })
+  await runtime.observeOrder({ executedOrder: partial,
+  fill: fill("trade-1",
+  0.4,
+  0.004) })
+  await runtime.observeOrder({ executedOrder: partial,
+  fill: fill("trade-1",
+  0.4,
+  0.004) })
   const result = await runtime.observeOrder({
-    executedOrder: { ...partial, status: "FILLED" },
-    fill: fill("trade-2", 0.6, 0.006),
+    executedOrder: { ...partial,
+    status: "FILLED" },
+    fill: fill("trade-2",
+    0.6,
+    0.006),
   })
-  assert.equal(result.matched, true)
-  assert.deepEqual([submitted.at(-1).side, submitted.at(-1).price, submitted.at(-1).quantity], ["SELL", 12, 0.99])
-  assert.equal(runtime.getSnapshot().stats.executedOrders.buy, 1)
+  assert.equal(result.matched,
+  true)
+  assert.deepEqual([submitted.at(-1).side,
+  submitted.at(-1).price,
+  submitted.at(-1).quantity],
+  ["SELL",
+  12,
+  0.99])
+  assert.equal(runtime.getSnapshot().stats.executedOrders.buy,
+  1)
 })
 
 
 test("runtime does not latch running before readiness and a market price are available", async () => {
   let currentTime = 20_000
   let ready = false
-  const settings = createGridSettings({ minRangePrice: 10, maxRangePrice: 14, levels: 4, amount: 80, symbol: "TESTUSDT", makerFee: 0, takerFee: 0.1, precision: 4, sizePrecision: 2 })
+  const settings = createGridSettings({ minRangePrice: 10,
+  maxRangePrice: 14,
+  levels: 4,
+  amount: 80,
+  symbol: "TESTUSDT",
+  makerFee: 0,
+  takerFee: 0.1,
+  precision: 4,
+  sizePrecision: 2 })
   const submitted = []
   const runtime = createGridRuntime({
     settings,
     now: () => currentTime,
     isTradingReady: () => ready,
-    submitLimitOrder: async (order) => { const result = { ...order, id: submitted.length + 1 }; submitted.push(result); return result },
-    cancelOwnedOrders: async () => ({ ok: true, reconciled: true, remainingOrders: [], unresolvedOrders: [] }),
-    logger: { info() {}, warn() {}, error() {} },
+    submitLimitOrder: async (order) => { const result = { ...order,
+    id: submitted.length + 1 }; submitted.push(result); return result },
+    cancelOwnedOrders: async () => ({ ok: true,
+    reconciled: true,
+    remainingOrders: [],
+    unresolvedOrders: [] }),
+    logger: { info() {},
+    warn() {},
+    error() {} },
   })
   const deferred = await runtime.start()
-  assert.equal(deferred.deferred, true)
-  assert.equal(runtime.getSnapshot().running, false)
+  assert.equal(deferred.deferred,
+  true)
+  assert.equal(runtime.getSnapshot().running,
+  false)
   ready = true
   await runtime.observePrice({ currentPrice: 12 })
   currentTime = 31_000
   await runtime.observePrice({ currentPrice: 13 })
-  assert.deepEqual(submitted.map(({ side, price }) => [side, price]), [["BUY", 12], ["BUY", 11], ["BUY", 10]])
+  assert.deepEqual(submitted.map(({ side,
+  price }) => [side,
+  price]),
+  [["BUY",
+  12],
+  ["BUY",
+  11],
+  ["BUY",
+  10]])
 })
 
 test("incomplete base commission defers a filled order until reconciliation", async () => {
-  const { runtime, submitted } = fixture()
+  const { runtime,
+  submitted } = fixture()
   await runtime.observePrice({ currentPrice: 12 })
   await runtime.start()
   const buy = submitted[0]
   const result = await runtime.observeOrder({
-    executedOrder: { symbol: "TESTUSDT", status: "FILLED", side: "BUY", orderId: buy.id, quantity: 1 },
+    executedOrder: { symbol: "TESTUSDT",
+    status: "FILLED",
+    side: "BUY",
+    orderId: buy.id,
+    quantity: 1 },
     fill: {
       id: "trade-pending",
       market: { baseAsset: { id: "BASE" } },
@@ -185,17 +349,28 @@ test("incomplete base commission defers a filled order until reconciliation", as
       commissionStatus: "PENDING",
     },
   })
-  assert.equal(result.deferred, true)
-  assert.equal(runtime.getSnapshot().fillReconciliationPendingCount, 1)
-  assert.equal(submitted.length, 2)
+  assert.equal(result.deferred,
+  true)
+  assert.equal(runtime.getSnapshot().fillReconciliationPendingCount,
+  1)
+  assert.equal(submitted.length,
+  2)
   await runtime.stop()
-  assert.equal(runtime.getSnapshot().fillReconciliationPendingCount, 0)
+  assert.equal(runtime.getSnapshot().fillReconciliationPendingCount,
+  0)
 })
 
 test("initial placement preserves Farmzilla's single wait before the 100th BUY", async () => {
   const settings = createGridSettings({
-    minRangePrice: 1, maxRangePrice: 103, levels: 102, amount: 102,
-    symbol: "TESTUSDT", makerFee: 0, takerFee: 0.1, precision: 4, sizePrecision: 2,
+    minRangePrice: 1,
+    maxRangePrice: 103,
+    levels: 102,
+    amount: 102,
+    symbol: "TESTUSDT",
+    makerFee: 0,
+    takerFee: 0.1,
+    precision: 4,
+    sizePrecision: 2,
   })
   const submitted = []
   const waits = []
@@ -204,43 +379,79 @@ test("initial placement preserves Farmzilla's single wait before the 100th BUY",
     now: () => 20_000,
     isTradingReady: () => true,
     wait: async (milliseconds) => { waits.push(milliseconds) },
-    submitLimitOrder: async (order) => { const result = { ...order, id: submitted.length + 1 }; submitted.push(result); return result },
-    cancelOwnedOrders: async () => ({ ok: true, reconciled: true, remainingOrders: [], unresolvedOrders: [] }),
-    logger: { info() {}, warn() {}, error() {} },
+    submitLimitOrder: async (order) => { const result = { ...order,
+    id: submitted.length + 1 }; submitted.push(result); return result },
+    cancelOwnedOrders: async () => ({ ok: true,
+    reconciled: true,
+    remainingOrders: [],
+    unresolvedOrders: [] }),
+    logger: { info() {},
+    warn() {},
+    error() {} },
   })
   await runtime.observePrice({ currentPrice: 103 })
   await runtime.start()
-  assert.equal(submitted.length, 102)
-  assert.deepEqual(waits, [10_000])
+  assert.equal(submitted.length,
+  102)
+  assert.deepEqual(waits,
+  [10_000])
 })
 
 test("runtime requires an authoritative readiness port", () => {
-  const settings = createGridSettings({ minRangePrice: 10, maxRangePrice: 14, levels: 4, amount: 80, symbol: "TESTUSDT", makerFee: 0, takerFee: 0.1, precision: 4, sizePrecision: 2 })
+  const settings = createGridSettings({ minRangePrice: 10,
+  maxRangePrice: 14,
+  levels: 4,
+  amount: 80,
+  symbol: "TESTUSDT",
+  makerFee: 0,
+  takerFee: 0.1,
+  precision: 4,
+  sizePrecision: 2 })
   assert.throws(() => createGridRuntime({
     settings,
     submitLimitOrder: async () => ({ id: "order-1" }),
-    cancelOwnedOrders: async () => ({ ok: true, reconciled: true, remainingOrders: [], unresolvedOrders: [] }),
-  }), /authoritative isTradingReady port/)
+    cancelOwnedOrders: async () => ({ ok: true,
+    reconciled: true,
+    remainingOrders: [],
+    unresolvedOrders: [] }),
+  }),
+  /authoritative isTradingReady port/)
 })
 
 test("runtime fails shutdown closed when cancellation cannot prove reconciliation", async () => {
-  const settings = createGridSettings({ minRangePrice: 10, maxRangePrice: 14, levels: 4, amount: 80, symbol: "TESTUSDT", makerFee: 0, takerFee: 0.1, precision: 4, sizePrecision: 2 })
+  const settings = createGridSettings({ minRangePrice: 10,
+  maxRangePrice: 14,
+  levels: 4,
+  amount: 80,
+  symbol: "TESTUSDT",
+  makerFee: 0,
+  takerFee: 0.1,
+  precision: 4,
+  sizePrecision: 2 })
   const runtime = createGridRuntime({
     settings,
     now: () => 20_000,
     isTradingReady: () => true,
-    submitLimitOrder: async (order) => ({ ...order, id: "order-1" }),
-    cancelOwnedOrders: async () => ({ ok: true, remainingOrders: [], unresolvedOrders: [] }),
-    logger: { info() {}, warn() {}, error() {} },
+    submitLimitOrder: async (order) => ({ ...order,
+    id: "order-1" }),
+    cancelOwnedOrders: async () => ({ ok: true,
+    remainingOrders: [],
+    unresolvedOrders: [] }),
+    logger: { info() {},
+    warn() {},
+    error() {} },
   })
   await runtime.observePrice({ currentPrice: 12 })
   await runtime.start()
-  await assert.rejects(() => runtime.stop(), /terminal state/)
-  assert.equal(runtime.getSnapshot().levels.get(11).orders.length, 1)
+  await assert.rejects(() => runtime.stop(),
+  /terminal state/)
+  assert.equal(runtime.getSnapshot().levels.get(11).orders.length,
+  1)
 })
 
 test("commission-pending partial fills require replay of the missing fill before replacement", async () => {
-  const { runtime, submitted } = fixture()
+  const { runtime,
+  submitted } = fixture()
   await runtime.observePrice({ currentPrice: 12 })
   await runtime.start()
   const buy = submitted[0]
@@ -252,43 +463,81 @@ test("commission-pending partial fills require replay of the missing fill before
     commissionStatus: "PENDING",
   }
   await runtime.observeOrder({
-    executedOrder: { symbol: "TESTUSDT", status: "PARTIALLY_FILLED", side: "BUY", orderId: buy.id, executedQuantity: { amount: "0.4" } },
+    executedOrder: { symbol: "TESTUSDT",
+    status: "PARTIALLY_FILLED",
+    side: "BUY",
+    orderId: buy.id,
+    executedQuantity: { amount: "0.4" } },
     fill: partial,
   })
   const finalFill = {
     id: "trade-final",
     market: { baseAsset: { id: "BASE" } },
     quantity: { amount: "0.6" },
-    commissions: [{ amount: { asset: { id: "BASE" }, amount: "0.006" } }],
+    commissions: [{ amount: { asset: { id: "BASE" },
+    amount: "0.006" } }],
     commissionStatus: "COMPLETE",
   }
   const deferred = await runtime.observeOrder({
-    executedOrder: { symbol: "TESTUSDT", status: "FILLED", side: "BUY", orderId: buy.id, executedQuantity: { amount: "1" }, commission: 0 },
+    executedOrder: { symbol: "TESTUSDT",
+    status: "FILLED",
+    side: "BUY",
+    orderId: buy.id,
+    executedQuantity: { amount: "1" },
+    commission: 0 },
     fill: finalFill,
   })
-  assert.equal(deferred.deferred, true)
-  assert.equal(runtime.getSnapshot().fillReconciliationPendingCount, 1)
-  assert.equal(submitted.length, 2)
+  assert.equal(deferred.deferred,
+  true)
+  assert.equal(runtime.getSnapshot().fillReconciliationPendingCount,
+  1)
+  assert.equal(submitted.length,
+  2)
   const reconciled = await runtime.observeOrder({
-    executedOrder: { symbol: "TESTUSDT", status: "FILLED", side: "BUY", orderId: buy.id, executedQuantity: { amount: "1" }, commission: 0 },
-    fill: { ...partial, commissionStatus: "COMPLETE", commissions: [{ amount: { asset: { id: "BASE" }, amount: "0.004" } }] },
+    executedOrder: { symbol: "TESTUSDT",
+    status: "FILLED",
+    side: "BUY",
+    orderId: buy.id,
+    executedQuantity: { amount: "1" },
+    commission: 0 },
+    fill: { ...partial,
+    commissionStatus: "COMPLETE",
+    commissions: [{ amount: { asset: { id: "BASE" },
+    amount: "0.004" } }] },
   })
-  assert.equal(reconciled.matched, true)
-  assert.deepEqual([submitted.at(-1).side, submitted.at(-1).price, submitted.at(-1).quantity], ["SELL", 12, 0.99])
-  assert.equal(runtime.getSnapshot().fillReconciliationPendingCount, 0)
+  assert.equal(reconciled.matched,
+  true)
+  assert.deepEqual([submitted.at(-1).side,
+  submitted.at(-1).price,
+  submitted.at(-1).quantity],
+  ["SELL",
+  12,
+  0.99])
+  assert.equal(runtime.getSnapshot().fillReconciliationPendingCount,
+  0)
 })
 
 
 test("does not submit a new BUY below a level that already has an active SELL", async () => {
-  const { runtime, submitted } = fixture()
+  const { runtime,
+  submitted } = fixture()
   await runtime.observePrice({ currentPrice: 12 })
   await runtime.start()
   const buy = submitted[0]
   await runtime.observeOrder({
-    executedOrder: { symbol: "TESTUSDT", status: "FILLED", side: "BUY", orderId: buy.id, price: 11, quantity: 1, commission: 0 },
+    executedOrder: { symbol: "TESTUSDT",
+    status: "FILLED",
+    side: "BUY",
+    orderId: buy.id,
+    price: 11,
+    quantity: 1,
+    commission: 0 },
   })
-  assert.equal(submitted.at(-1).side, "SELL")
-  assert.equal(submitted.at(-1).price, 12)
+  assert.equal(submitted.at(-1).side,
+  "SELL")
+  assert.equal(submitted.at(-1).price,
+  12)
   await runtime.observePrice({ currentPrice: 13 })
-  assert.equal(submitted.length, 3)
+  assert.equal(submitted.length,
+  3)
 })

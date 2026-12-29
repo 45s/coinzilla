@@ -1,6 +1,7 @@
 import { isMarketDataFresh } from "../domain/market/is-market-data-fresh.js"
 import { StrategyId } from "../shared/domain/strategy-ids.js"
-import { createStopWorkflow as createAggressiveStopWorkflow, resolveAggressiveSellFillAllocations } from "../strategies/coin-grabber/aggressive/index.js"
+import { createStopWorkflow as createAggressiveStopWorkflow,
+resolveAggressiveSellFillAllocations } from "../strategies/coin-grabber/aggressive/index.js"
 import { createLatestTransitionEvaluator } from "./create-latest-transition-evaluator.js"
 import { createHarvesterTradingEngine as createHarvesterTradingEngineFactory } from "./create-harvester-trading-engine.js"
 import {
@@ -134,7 +135,9 @@ function createHarvesterUserDataEventRuntime({ startup,
               fill,
             })
           } catch (error) {
-            startup.logger.error?.({ message: "Grid execution observer failed", strategyId: StrategyId.GRID, error })
+            startup.logger.error?.({ message: "Grid execution observer failed",
+            strategyId: StrategyId.GRID,
+            error })
           }
         }
         await startup.onUserDataEvent(input)
@@ -256,7 +259,10 @@ function createAggressiveRuntimeOptions({ portfolio } = {}) {
   }
 }
 
-function createHarvesterTradingEngineOptions({ startup, portfolio, resources, freshness } = {}) {
+function createHarvesterTradingEngineOptions({ startup,
+portfolio,
+resources,
+freshness } = {}) {
   return {
       createHarvesterTradingEngine: createHarvesterTradingEngineFactory,
       broker: resources.broker,
@@ -327,7 +333,9 @@ function createHarvesterTradingEngineActivator({ startup,
   }
 }
 
-async function initializeHarvesterMarketMetadata({ startup, portfolio, resources } = {}) {
+async function initializeHarvesterMarketMetadata({ startup,
+portfolio,
+resources } = {}) {
   await loadMarketMetadata({
     broker: resources.broker,
     pairs: startup.pairs,
@@ -336,12 +344,14 @@ async function initializeHarvesterMarketMetadata({ startup, portfolio, resources
     logger: startup.logger,
   })
   const records = []
-  for (const [symbol, pairConfig] of Object.entries(startup.legacyPositionReducerPairs ?? {})) {
+  for (const [symbol,
+  pairConfig] of Object.entries(startup.legacyPositionReducerPairs ?? {})) {
     const metadata = portfolio.marketMetadata.get(symbol)
     if (!metadata) {
       throw new Error(`Legacy Position Reducer market metadata is unavailable for ${symbol}`)
     }
-    portfolio.legacyPositionReducerMarketMetadata.set(symbol, validateMarketTradingReadiness({
+    portfolio.legacyPositionReducerMarketMetadata.set(symbol,
+    validateMarketTradingReadiness({
       symbol,
       pairConfig,
       marketMetadata: metadata,
@@ -364,7 +374,8 @@ async function initializeHarvesterMarketMetadata({ startup, portfolio, resources
   }
 }
 
-function createHarvesterPortfolioWorkflow({ startup, portfolio } = {}) {
+function createHarvesterPortfolioWorkflow({ startup,
+portfolio } = {}) {
   const portfolioWorkflow = createPortfolioWorkflow({
     sharedState: portfolio.accountRuntime.state,
     evaluateStrategy: startup.evaluateStrategy,

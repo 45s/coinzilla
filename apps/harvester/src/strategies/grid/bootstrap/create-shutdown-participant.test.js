@@ -6,21 +6,33 @@ test("classic grid shutdown participant waits for terminal order cancellation", 
   let stopped = false
   const runtime = {
     stop: async () => { stopped = true; return { stopped: true } },
-    getSnapshot: () => ({ symbol: "TESTUSDT", stopped, levels: new Map([[10, { orders: [] }]]) }),
+    getSnapshot: () => ({ symbol: "TESTUSDT",
+    stopped,
+    levels: new Map([[10,
+    { orders: [] }]]) }),
   }
   const participant = createGridShutdownParticipant({ runtime })
-  assert.equal(participant.strategyId, "grid")
-  assert.equal(participant.isSafeToShutdown(), false)
+  assert.equal(participant.strategyId,
+  "grid")
+  assert.equal(participant.isSafeToShutdown(),
+  false)
   const result = await participant.waitUntilSafe()
-  assert.equal(result.ok, true)
-  assert.equal(participant.isSafeToShutdown(), true)
+  assert.equal(result.ok,
+  true)
+  assert.equal(participant.isSafeToShutdown(),
+  true)
 })
 
 test("classic grid shutdown participant rejects unresolved tracked orders", async () => {
   const runtime = {
     stop: async () => ({ stopped: true }),
-    getSnapshot: () => ({ symbol: "TESTUSDT", stopped: true, levels: new Map([[10, { orders: [{ id: 1, side: "BUY" }] }]]) }),
+    getSnapshot: () => ({ symbol: "TESTUSDT",
+    stopped: true,
+    levels: new Map([[10,
+    { orders: [{ id: 1,
+    side: "BUY" }] }]]) }),
   }
   const participant = createGridShutdownParticipant({ runtime })
-  await assert.rejects(() => participant.waitUntilSafe(), /terminal state/)
+  await assert.rejects(() => participant.waitUntilSafe(),
+  /terminal state/)
 })

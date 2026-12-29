@@ -1,4 +1,5 @@
-import { calculateGridReplacementOrder, findGridBuyPriceLevels } from "../domain/grid-calculations.js"
+import { calculateGridReplacementOrder,
+findGridBuyPriceLevels } from "../domain/grid-calculations.js"
 import { StrategyId } from "../../../shared/domain/strategy-ids.js"
 import { GridStats } from "../domain/grid-stats.js"
 
@@ -13,8 +14,11 @@ export function createGridRuntime({
   cancelOwnedOrders,
   isTradingReady,
   now = Date.now,
-  wait = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds)),
-  logger = { info() {}, warn() {}, error() {} },
+  wait = (milliseconds) => new Promise((resolve) => setTimeout(resolve,
+  milliseconds)),
+  logger = { info() {},
+  warn() {},
+  error() {} },
 } = {}) {
   if (!(settings?.levelsInfo instanceof Map)) { throw new TypeError("Grid settings are required") }
   if (typeof submitLimitOrder !== "function") { throw new TypeError("An ownership-aware submitLimitOrder port is required") }
@@ -36,10 +40,13 @@ export function createGridRuntime({
   let submissionUnresolved = false
   let startPromise
 
-  async function placeOrder({ side, price, quantity = settings.positionSize } = {}) {
+  async function placeOrder({ side,
+  price,
+  quantity = settings.positionSize } = {}) {
     if (stopped || price === -1 || !Number.isFinite(price) || price <= 0) { return undefined }
     if (side !== "BUY" && side !== "SELL") { throw new TypeError("Grid order side must be BUY or SELL") }
-    if (!isTradingReady({ symbol: settings.symbol, strategyId: StrategyId.GRID })) { return undefined }
+    if (!isTradingReady({ symbol: settings.symbol,
+    strategyId: StrategyId.GRID })) { return undefined }
     const key = `${price}_${side}`
     const level = levelsInfo.get(price)
     if (!level) { throw new RangeError(`Price ${price} is not a configured grid level`) }
@@ -75,11 +82,19 @@ export function createGridRuntime({
         id: identity(submitted),
         clientOrderId: submitted.clientOrderId,
       })
-      logger.info({ message: "Grid order submitted", symbol: settings.symbol, side, price, orderId: identity(submitted) })
+      logger.info({ message: "Grid order submitted",
+      symbol: settings.symbol,
+      side,
+      price,
+      orderId: identity(submitted) })
       return submitted
     } catch (error) {
       submissionUnresolved = true
-      logger.error({ message: "Grid order submission failed", symbol: settings.symbol, side, price, error })
+      logger.error({ message: "Grid order submission failed",
+      symbol: settings.symbol,
+      side,
+      price,
+      error })
       return undefined
     } finally {
       processing.delete(key)
@@ -88,27 +103,36 @@ export function createGridRuntime({
 
   async function start() {
     if (stopped) { throw new Error("Grid runtime is stopped") }
-    if (!isTradingReady({ symbol: settings.symbol, strategyId: StrategyId.GRID })) {
-      return { started: false, deferred: true, reason: "trading-not-ready" }
+    if (!isTradingReady({ symbol: settings.symbol,
+    strategyId: StrategyId.GRID })) {
+      return { started: false,
+      deferred: true,
+      reason: "trading-not-ready" }
     }
     if (!Number.isFinite(currentPrice) || currentPrice <= 0) {
-      return { started: false, deferred: true, reason: "market-price-unavailable" }
+      return { started: false,
+      deferred: true,
+      reason: "market-price-unavailable" }
     }
-    if (running) { return { started: true, alreadyRunning: true } }
+    if (running) { return { started: true,
+    alreadyRunning: true } }
     if (startPromise) { return startPromise }
     startPromise = (async () => {
       running = true
-      const candidates = findGridBuyPriceLevels({ currentPrice, levelsInfo })
+      const candidates = findGridBuyPriceLevels({ currentPrice,
+      levelsInfo })
       const submissions = []
       for (let index = 0; index < candidates.length; index += 1) {
         if (index === RATE_LIMIT_ORDER_INDEX) {
           await wait(BATCH_DELAY_MS)
           if (stopped) { break }
         }
-        submissions.push(placeOrder({ side: "BUY", price: candidates[index] }))
+        submissions.push(placeOrder({ side: "BUY",
+        price: candidates[index] }))
       }
       await Promise.all(submissions)
-      return { started: true, initialBuyLevels: candidates.length }
+      return { started: true,
+      initialBuyLevels: candidates.length }
     })()
     try {
       return await startPromise
@@ -122,15 +146,19 @@ export function createGridRuntime({
 
   async function observePrice({ currentPrice: nextPrice } = {}) {
     if (stopped || !Number.isFinite(nextPrice) || nextPrice <= 0 || nextPrice === currentPrice) { return }
-    if (!isTradingReady({ symbol: settings.symbol, strategyId: StrategyId.GRID })) { return }
+    if (!isTradingReady({ symbol: settings.symbol,
+    strategyId: StrategyId.GRID })) { return }
     if (nextPrice < settings.minRangePrice || nextPrice > settings.maxRangePrice) {
-      logger.warn({ message: "Grid price outside configured range", symbol: settings.symbol, price: nextPrice })
+      logger.warn({ message: "Grid price outside configured range",
+      symbol: settings.symbol,
+      price: nextPrice })
       return
     }
     currentPrice = nextPrice
     if (!running) {
       if (stats.runningTimeInSeconds * 1000 > START_DELAY_MS &&
-          isTradingReady({ symbol: settings.symbol, strategyId: StrategyId.GRID })) {
+          isTradingReady({ symbol: settings.symbol,
+          strategyId: StrategyId.GRID })) {
         await start()
       }
       return
@@ -140,10 +168,12 @@ export function createGridRuntime({
     if (!level) { return }
     const previousLevel = levelsInfo.get(level.buyPrice)
     if (!previousLevel || previousLevel.orders.length !== 0 || level.orders.some((order) => order.side === "SELL")) { return }
-    await placeOrder({ side: "BUY", price: previousLevel.buyPrice })
+    await placeOrder({ side: "BUY",
+    price: previousLevel.buyPrice })
   }
 
-  function accumulateFill({ orderId, fill } = {}) {
+  function accumulateFill({ orderId,
+  fill } = {}) {
     if (!fill || typeof fill !== "object" || !fill.id) {
       return
     }
@@ -151,7 +181,8 @@ export function createGridRuntime({
     if (fill.commissionStatus !== undefined && fill.commissionStatus !== "COMPLETE") {
       const pendingIds = pendingFillIdsByOrder.get(key) ?? new Set()
       pendingIds.add(fill.id)
-      pendingFillIdsByOrder.set(key, pendingIds)
+      pendingFillIdsByOrder.set(key,
+      pendingIds)
       pendingFillReconciliation.add(key)
       return
     }
@@ -167,7 +198,8 @@ export function createGridRuntime({
       return
     }
     const baseAssetId = fill.market?.baseAsset?.id
-    const baseCommission = (fill.commissions ?? []).reduce((total, commission) => {
+    const baseCommission = (fill.commissions ?? []).reduce((total,
+    commission) => {
       if (commission?.amount?.asset?.id !== baseAssetId) {
         return total
       }
@@ -176,25 +208,34 @@ export function createGridRuntime({
         throw new TypeError("Grid requires valid base-asset commission amounts")
       }
       return total + amount
-    }, 0)
+    },
+    0)
     const fillQuantity = Number(fill.quantity?.amount ?? fill.quantity ?? 0)
     if (!Number.isFinite(fillQuantity) || fillQuantity <= 0) {
       throw new TypeError("Grid requires positive canonical fill quantity")
     }
-    const current = accumulatedFills.get(key) ?? { quantity: 0, commission: 0 }
+    const current = accumulatedFills.get(key) ?? { quantity: 0,
+    commission: 0 }
     current.quantity += fillQuantity
     current.commission += baseCommission
     seenForOrder.add(fill.id)
-    seenFillIds.set(key, seenForOrder)
-    accumulatedFills.set(key, current)
+    seenFillIds.set(key,
+    seenForOrder)
+    accumulatedFills.set(key,
+    current)
   }
 
-  async function processFilledOrder({ orderKey, executedOrder } = {}) {
+  async function processFilledOrder({ orderKey,
+  executedOrder } = {}) {
     if (pendingFillReconciliation.has(orderKey)) {
-      return { matched: true, deferred: true, reason: "fill-commission-reconciliation" }
+      return { matched: true,
+      deferred: true,
+      reason: "fill-commission-reconciliation" }
     }
-    if (!isTradingReady({ symbol: settings.symbol, strategyId: StrategyId.GRID })) {
-      return { matched: true, deferred: true }
+    if (!isTradingReady({ symbol: settings.symbol,
+    strategyId: StrategyId.GRID })) {
+      return { matched: true,
+      deferred: true }
     }
     const ownedLevel = [...levelsInfo.values()].find((level) =>
       level.orders.some((order) => String(order.id) === orderKey))
@@ -221,7 +262,11 @@ export function createGridRuntime({
       executedOrder.executedQuantity ?? accumulated?.quantity ?? executedOrder.quantity?.amount ?? executedOrder.quantity)
     const commission = Number(accumulated?.commission ?? executedOrder.commission ?? 0)
     const replacement = calculateGridReplacementOrder({
-      executedOrder: { side: executedOrder.side, price, quantity, commission, orderId: executedOrder.orderId ?? executedOrder.id },
+      executedOrder: { side: executedOrder.side,
+      price,
+      quantity,
+      commission,
+      orderId: executedOrder.orderId ?? executedOrder.id },
       settings,
       logger,
     })
@@ -236,19 +281,24 @@ export function createGridRuntime({
       quantity,
       interval: settings.interval,
     })
-    return { matched: true, replacement }
+    return { matched: true,
+    replacement }
   }
 
   async function processPendingFilledOrders() {
-    if (!isTradingReady({ symbol: settings.symbol, strategyId: StrategyId.GRID })) {
+    if (!isTradingReady({ symbol: settings.symbol,
+    strategyId: StrategyId.GRID })) {
       return
     }
-    for (const [orderKey, executedOrder] of pendingFilledOrders) {
-      await processFilledOrder({ orderKey, executedOrder })
+    for (const [orderKey,
+    executedOrder] of pendingFilledOrders) {
+      await processFilledOrder({ orderKey,
+      executedOrder })
     }
   }
 
-  async function observeOrder({ executedOrder, fill } = {}) {
+  async function observeOrder({ executedOrder,
+  fill } = {}) {
     if (stopped || !executedOrder || executedOrder.symbol !== settings.symbol) { return }
     const orderId = executedOrder.orderId ?? executedOrder.id
     if (orderId === undefined || orderId === null) { return }
@@ -256,7 +306,8 @@ export function createGridRuntime({
     const ownedLevel = [...levelsInfo.values()].find((level) =>
       level.orders.some((order) => String(order.id) === orderKey))
     if (!ownedLevel) { return }
-    accumulateFill({ orderId, fill })
+    accumulateFill({ orderId,
+    fill })
     const accumulated = accumulatedFills.get(orderKey)
     const reportedQuantity = Number(executedOrder.executedQuantity?.amount ?? executedOrder.executedQuantity)
     const observedQuantity = accumulated?.quantity ?? 0
@@ -268,8 +319,10 @@ export function createGridRuntime({
       pendingFillReconciliation.delete(orderKey)
     }
     if (executedOrder.status !== "FILLED") { return }
-    pendingFilledOrders.set(orderKey, executedOrder)
-    return processFilledOrder({ orderKey, executedOrder })
+    pendingFilledOrders.set(orderKey,
+    executedOrder)
+    return processFilledOrder({ orderKey,
+    executedOrder })
   }
 
   async function stop() {
@@ -298,7 +351,8 @@ export function createGridRuntime({
       seenFillIds.clear()
       for (const level of levelsInfo.values()) level.orders = []
     }
-    return { stopped: true, canceledOrders: ownedOrders.length }
+    return { stopped: true,
+    canceledOrders: ownedOrders.length }
   }
 
   return Object.freeze({
@@ -313,7 +367,9 @@ export function createGridRuntime({
       stopped,
       submissionUnresolved,
       fillReconciliationPendingCount: pendingFillReconciliation.size,
-      levels: new Map([...levelsInfo].map(([price, level]) => [price, {
+      levels: new Map([...levelsInfo].map(([price,
+      level]) => [price,
+      {
         buyPrice: level.buyPrice,
         sellPrice: level.sellPrice,
         orders: level.orders.map((order) => ({ ...order })),
