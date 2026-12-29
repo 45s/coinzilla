@@ -173,8 +173,16 @@ test("updates channel profile metadata only for the owning local account", async
       channelTitle: "Second Channel",
       avatarUrl: "https://yt3.example/second.jpg",
     }
-    assert.equal(repository.updateChannelProfile({ ownerId: "owner-b", accountId, profile }), false, "A different local owner must never update this account profile.")
-    assert.equal(repository.updateChannelProfile({ ownerId: "owner-a", accountId, profile }), true, "The owning local session may persist the authenticated channel profile.")
+    assert.equal(repository.updateChannelProfile({
+      ownerId: "owner-b",
+      accountId,
+      profile,
+    }), false, "A different local owner must never update this account profile.")
+    assert.equal(repository.updateChannelProfile({
+      ownerId: "owner-a",
+      accountId,
+      profile,
+    }), true, "The owning local session may persist the authenticated channel profile.")
     assert.equal(repository.list({ ownerId: "owner-a" })[0].avatarUrl, profile.avatarUrl, "The profile update must be visible in the owner-scoped account list.")
   })
 })
