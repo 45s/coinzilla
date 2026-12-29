@@ -36,7 +36,7 @@ export function createBitunixFuturesPort({ broker }) {
     disconnect: () => broker.disconnect(),
     get isPrivateSessionReady() { return broker.isUserDataReady === true },
     listTradableMarkets: () => readProviderOperation(() => broker.getExchangeMarkets()),
-    readBalances: ({ assetCode }) => readProviderOperation(() => broker.getBalances({ marginCoin: assetCode })),
+    readBalances: () => readProviderOperation(() => broker.getBalances({ marginCoin: "USDT" })),
     readPositions: () => readProviderOperation(() => broker.getFuturesPositions()),
     readPendingOrders: () => readProviderOperation(() => readBitunixPendingOrders({ broker })),
     readPendingConditionalOrders: () => readProviderOperation(() => readBitunixPendingConditionalOrders({ broker })),
