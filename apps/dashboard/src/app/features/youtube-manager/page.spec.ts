@@ -430,8 +430,6 @@ describe('YouTubeManagerComponent', () => {
     expect(root.querySelector('.account-comment-card .publish-comment-button'), 'An existing comment must not also show Publish.').toBeNull();
   });
 
-});
-
 
   it('loads the selected video title and ignores a stale metadata response', async () => {
     const resolveFirst = vi.fn();
@@ -467,3 +465,5 @@ describe('YouTubeManagerComponent', () => {
     expect(platform.saveAccountOrder, 'The new account order must persist in browser-local storage.')
       .toHaveBeenCalledWith(['account-2', 'account-1']);
   });
+
+});
