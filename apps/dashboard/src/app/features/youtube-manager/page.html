@@ -100,7 +100,12 @@
                 </div>
                 <div class="account-actions">
                   <span class="status-tag connected">CONNECTED</span>
-                  <button type="button" class="quiet-button danger-button" [disabled]="saving()" (click)="disconnectAccount(account)">Disconnect</button>
+                  <button
+                    type="button"
+                    class="quiet-button danger-button"
+                    [disabled]="saving()"
+                    (click)="disconnectAccount(account)"
+                  >Disconnect</button>
                 </div>
               </header>
               <div class="field-heading">
@@ -119,7 +124,8 @@
               ></textarea>
               @if (existingPublishedComment(account.id); as previous) {
                 <p class="existing-comment-note">
-                  Previously published · {{ previous.submission.createdAt | date:'medium' }} · Editing updates this YouTube comment.
+                  Previously published · {{ previous.submission.createdAt | date:'medium' }}
+                  · Editing updates this YouTube comment.
                 </p>
                 <button
                   type="button"
