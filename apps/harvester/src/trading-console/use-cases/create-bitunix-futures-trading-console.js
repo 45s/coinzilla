@@ -1,6 +1,6 @@
 import { createOrderSubmitter } from "./create-futures-order-submitter.js"
 import { readAllPendingOrders, readAllPendingTpSlOrders } from "./read-pending-futures-orders.js"
-import { resultError, safeMessage, sanitizeResult } from "./trading-console-result-utils.js"
+import { resultError, safeMessage, sanitizeResult } from "./trading-console-result-boundary.js"
 
 const SYMBOL_PATTERN = /^[A-Z0-9]{2,30}$/
 const TERMINAL_ORDER_STATUSES = new Set(["FILLED", "CANCELED", "EXPIRED"])
