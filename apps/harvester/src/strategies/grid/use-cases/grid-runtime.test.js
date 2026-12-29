@@ -236,9 +236,7 @@ test("aggregates unique partial fills and base commissions before paired replace
   await runtime.observePrice({ currentPrice: 12 })
   await runtime.start()
   const buy = submitted[0]
-  const fill = (id,
-  quantity,
-  commission) => ({
+  const fill = ({ id, quantity, commission }) => ({
     id,
     market: { baseAsset: { id: "BASE" } },
     quantity: { amount: String(quantity) },
@@ -255,9 +253,7 @@ test("aggregates unique partial fills and base commissions before paired replace
     price: 11,
   }
   await runtime.observeOrder({ executedOrder: partial,
-  fill: fill("trade-1",
-  0.4,
-  0.004) })
+  fill: fill({ id: "trade-1", quantity: 0.4, commission: 0.004 }) })
   await runtime.observeOrder({ executedOrder: partial,
   fill: fill("trade-1",
   0.4,
@@ -265,9 +261,7 @@ test("aggregates unique partial fills and base commissions before paired replace
   const result = await runtime.observeOrder({
     executedOrder: { ...partial,
     status: "FILLED" },
-    fill: fill("trade-2",
-    0.6,
-    0.006),
+    fill: fill({ id: "trade-2", quantity: 0.6, commission: 0.006 }),
   })
   assert.equal(result.matched,
   true)
@@ -449,9 +443,8 @@ test("runtime fails shutdown closed when cancellation cannot prove reconciliatio
   1)
 })
 
-test("commission-pending partial fills require replay of the missing fill before replacement", async () => {
-  const { runtime,
-  submitted } = fixture()
+async function createPendingCommissionFixture() {
+  const { runtime, submitted } = fixture()
   await runtime.observePrice({ currentPrice: 12 })
   await runtime.start()
   const buy = submitted[0]
@@ -462,61 +455,79 @@ test("commission-pending partial fills require replay of the missing fill before
     commissions: [],
     commissionStatus: "PENDING",
   }
-  await runtime.observeOrder({
-    executedOrder: { symbol: "TESTUSDT",
-    status: "PARTIALLY_FILLED",
-    side: "BUY",
-    orderId: buy.id,
-    executedQuantity: { amount: "0.4" } },
-    fill: partial,
-  })
   const finalFill = {
     id: "trade-final",
     market: { baseAsset: { id: "BASE" } },
     quantity: { amount: "0.6" },
-    commissions: [{ amount: { asset: { id: "BASE" },
-    amount: "0.006" } }],
+    commissions: [{
+      amount: {
+        asset: { id: "BASE" },
+        amount: "0.006",
+      },
+    }],
     commissionStatus: "COMPLETE",
   }
-  const deferred = await runtime.observeOrder({
-    executedOrder: { symbol: "TESTUSDT",
+  const executedOrder = {
+    symbol: "TESTUSDT",
     status: "FILLED",
     side: "BUY",
     orderId: buy.id,
     executedQuantity: { amount: "1" },
-    commission: 0 },
+    commission: 0,
+  }
+  await runtime.observeOrder({
+    executedOrder: { ...executedOrder, status: "PARTIALLY_FILLED", executedQuantity: { amount: "0.4" } },
+    fill: partial,
+  })
+  const deferred = await runtime.observeOrder({
+    executedOrder,
     fill: finalFill,
   })
-  assert.equal(deferred.deferred,
-  true)
-  assert.equal(runtime.getSnapshot().fillReconciliationPendingCount,
-  1)
-  assert.equal(submitted.length,
-  2)
-  const reconciled = await runtime.observeOrder({
-    executedOrder: { symbol: "TESTUSDT",
-    status: "FILLED",
-    side: "BUY",
-    orderId: buy.id,
-    executedQuantity: { amount: "1" },
-    commission: 0 },
-    fill: { ...partial,
-    commissionStatus: "COMPLETE",
-    commissions: [{ amount: { asset: { id: "BASE" },
-    amount: "0.004" } }] },
-  })
-  assert.equal(reconciled.matched,
-  true)
-  assert.deepEqual([submitted.at(-1).side,
-  submitted.at(-1).price,
-  submitted.at(-1).quantity],
-  ["SELL",
-  12,
-  0.99])
-  assert.equal(runtime.getSnapshot().fillReconciliationPendingCount,
-  0)
+  return {
+    runtime,
+    submitted,
+    buy,
+    partial,
+    executedOrder,
+    deferred,
+  }
+}
+
+test("commission-pending partial fills defer replacement until the missing fill is reconciled", async () => {
+  const { runtime, submitted, deferred } = await createPendingCommissionFixture()
+  assert.equal(deferred.deferred, true)
+  assert.equal(runtime.getSnapshot().fillReconciliationPendingCount, 1)
+  assert.equal(submitted.length, 2)
 })
 
+test("replayed canonical commission evidence completes a pending Grid replacement", async () => {
+  const {
+    runtime,
+    submitted,
+    partial,
+    executedOrder,
+  } = await createPendingCommissionFixture()
+  const reconciled = await runtime.observeOrder({
+    executedOrder,
+    fill: {
+      ...partial,
+      commissionStatus: "COMPLETE",
+      commissions: [{
+        amount: {
+          asset: { id: "BASE" },
+          amount: "0.004",
+        },
+      }],
+    },
+  })
+  assert.equal(reconciled.matched, true)
+  assert.deepEqual([
+    submitted.at(-1).side,
+    submitted.at(-1).price,
+    submitted.at(-1).quantity,
+  ], ["SELL", 12, 0.99])
+  assert.equal(runtime.getSnapshot().fillReconciliationPendingCount, 0)
+})
 
 test("does not submit a new BUY below a level that already has an active SELL", async () => {
   const { runtime,
