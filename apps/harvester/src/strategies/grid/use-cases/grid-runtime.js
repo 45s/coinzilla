@@ -1,13 +1,13 @@
-import { calculateClassicSpotGridReplacementOrder, findClassicSpotGridBuyPriceLevels } from "../domain/grid-calculations.js"
+import { calculateGridReplacementOrder, findGridBuyPriceLevels } from "../domain/grid-calculations.js"
 import { StrategyId } from "../../../shared/domain/strategy-ids.js"
-import { ClassicSpotGridStats } from "../domain/grid-stats.js"
+import { GridStats } from "../domain/grid-stats.js"
 
 const START_DELAY_MS = 10_000
 const RATE_LIMIT_ORDER_INDEX = 99
 const BATCH_DELAY_MS = 10_000
 const identity = (order) => order?.orderId ?? order?.id ?? order?.brokerOrderId
 
-export function createClassicSpotGridRuntime({
+export function createGridRuntime({
   settings,
   submitLimitOrder,
   cancelOwnedOrders,
@@ -29,7 +29,7 @@ export function createClassicSpotGridRuntime({
   const pendingFilledOrders = new Map()
   const pendingFillReconciliation = new Set()
   const pendingFillIdsByOrder = new Map()
-  const stats = new ClassicSpotGridStats({ now })
+  const stats = new GridStats({ now })
   let currentPrice = 0
   let running = false
   let stopped = false
@@ -98,7 +98,7 @@ export function createClassicSpotGridRuntime({
     if (startPromise) { return startPromise }
     startPromise = (async () => {
       running = true
-      const candidates = findClassicSpotGridBuyPriceLevels({ currentPrice, levelsInfo })
+      const candidates = findGridBuyPriceLevels({ currentPrice, levelsInfo })
       const submissions = []
       for (let index = 0; index < candidates.length; index += 1) {
         if (index === RATE_LIMIT_ORDER_INDEX) {
@@ -220,7 +220,7 @@ export function createClassicSpotGridRuntime({
     const quantity = Number(executedOrder.executedQuantity?.amount ??
       executedOrder.executedQuantity ?? accumulated?.quantity ?? executedOrder.quantity?.amount ?? executedOrder.quantity)
     const commission = Number(accumulated?.commission ?? executedOrder.commission ?? 0)
-    const replacement = calculateClassicSpotGridReplacementOrder({
+    const replacement = calculateGridReplacementOrder({
       executedOrder: { side: executedOrder.side, price, quantity, commission, orderId: executedOrder.orderId ?? executedOrder.id },
       settings,
       logger,

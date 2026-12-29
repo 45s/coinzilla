@@ -1,6 +1,6 @@
 import { StrategyId } from "../../../shared/domain/strategy-ids.js"
 
-export function createClassicSpotGridShutdownParticipant({ runtime } = {}) {
+export function createGridShutdownParticipant({ runtime } = {}) {
   if (typeof runtime?.stop !== "function" || typeof runtime?.getSnapshot !== "function") {
     throw new TypeError("Grid shutdown participant requires its runtime")
   }

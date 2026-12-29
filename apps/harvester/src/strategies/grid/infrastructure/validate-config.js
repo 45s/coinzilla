@@ -1,7 +1,7 @@
 import { StrategyId } from "../../../shared/domain/strategy-ids.js"
 import { fail, requireBoolean, requireRecord } from "../../../domain/configuration/config-validation.js"
 
-export function validateClassicSpotGridConfiguration(config) {
+export function validateGridConfiguration(config) {
   const strategy = config.strategies[StrategyId.GRID]
   if (strategy === undefined) { return }
   const path = `strategies.${StrategyId.GRID}`

@@ -1,13 +1,13 @@
 import test from "node:test"
 import assert from "node:assert/strict"
-import { createClassicSpotGridSettings } from "../domain/grid-settings.js"
-import { createClassicSpotGridRuntime } from "./grid-runtime.js"
+import { createGridSettings } from "../domain/grid-settings.js"
+import { createGridRuntime } from "./grid-runtime.js"
 
 function fixture() {
-  const settings = createClassicSpotGridSettings({ minRangePrice: 10, maxRangePrice: 14, levels: 4, amount: 80, symbol: "TESTUSDT", makerFee: 0, takerFee: 0.1, precision: 4, sizePrecision: 2, settingsId: "grid-test" })
+  const settings = createGridSettings({ minRangePrice: 10, maxRangePrice: 14, levels: 4, amount: 80, symbol: "TESTUSDT", makerFee: 0, takerFee: 0.1, precision: 4, sizePrecision: 2, settingsId: "grid-test" })
   const submitted = []
   let nextId = 1
-  const runtime = createClassicSpotGridRuntime({
+  const runtime = createGridRuntime({
     settings, now: () => 20_000, isTradingReady: () => true,
     submitLimitOrder: async (order) => { const placed = { ...order, id: nextId++ }; submitted.push(placed); return placed },
     cancelOwnedOrders: async () => ({ ok: true, reconciled: true, remainingOrders: [], unresolvedOrders: [] }),
@@ -48,16 +48,16 @@ test("stopped runtime rejects market activity", async () => {
 })
 
 test("requires an ownership-aware submission port", () => {
-  const settings = createClassicSpotGridSettings({ minRangePrice: 10, maxRangePrice: 14, levels: 4, amount: 80, symbol: "TESTUSDT", makerFee: 0, takerFee: 0.1, precision: 4, sizePrecision: 2 })
-  assert.throws(() => createClassicSpotGridRuntime({ settings }), /ownership-aware submitLimitOrder/)
+  const settings = createGridSettings({ minRangePrice: 10, maxRangePrice: 14, levels: 4, amount: 80, symbol: "TESTUSDT", makerFee: 0, takerFee: 0.1, precision: 4, sizePrecision: 2 })
+  assert.throws(() => createGridRuntime({ settings }), /ownership-aware submitLimitOrder/)
 })
 
 
 test("waits for user-data readiness warm-up before initial placement", async () => {
   let currentTime = 0
-  const settings = createClassicSpotGridSettings({ minRangePrice: 10, maxRangePrice: 14, levels: 4, amount: 80, symbol: "TESTUSDT", makerFee: 0, takerFee: 0.1, precision: 4, sizePrecision: 2 })
+  const settings = createGridSettings({ minRangePrice: 10, maxRangePrice: 14, levels: 4, amount: 80, symbol: "TESTUSDT", makerFee: 0, takerFee: 0.1, precision: 4, sizePrecision: 2 })
   const submitted = []
-  const runtime = createClassicSpotGridRuntime({
+  const runtime = createGridRuntime({
     settings,
     now: () => currentTime,
     isTradingReady: () => true,
@@ -97,9 +97,9 @@ test("stop cancels all tracked grid orders and clears only after confirmation", 
 
 
 test("unresolved submission outcome blocks shutdown until owned-order reconciliation proves terminality", async () => {
-  const settings = createClassicSpotGridSettings({ minRangePrice: 10, maxRangePrice: 14, levels: 4, amount: 80, symbol: "TESTUSDT", makerFee: 0, takerFee: 0.1, precision: 4, sizePrecision: 2 })
+  const settings = createGridSettings({ minRangePrice: 10, maxRangePrice: 14, levels: 4, amount: 80, symbol: "TESTUSDT", makerFee: 0, takerFee: 0.1, precision: 4, sizePrecision: 2 })
   let reconciliationInput
-  const runtime = createClassicSpotGridRuntime({
+  const runtime = createGridRuntime({
     settings,
     now: () => 20_000,
     isTradingReady: () => true,
@@ -150,9 +150,9 @@ test("aggregates unique partial fills and base commissions before paired replace
 test("runtime does not latch running before readiness and a market price are available", async () => {
   let currentTime = 20_000
   let ready = false
-  const settings = createClassicSpotGridSettings({ minRangePrice: 10, maxRangePrice: 14, levels: 4, amount: 80, symbol: "TESTUSDT", makerFee: 0, takerFee: 0.1, precision: 4, sizePrecision: 2 })
+  const settings = createGridSettings({ minRangePrice: 10, maxRangePrice: 14, levels: 4, amount: 80, symbol: "TESTUSDT", makerFee: 0, takerFee: 0.1, precision: 4, sizePrecision: 2 })
   const submitted = []
-  const runtime = createClassicSpotGridRuntime({
+  const runtime = createGridRuntime({
     settings,
     now: () => currentTime,
     isTradingReady: () => ready,
@@ -193,13 +193,13 @@ test("incomplete base commission defers a filled order until reconciliation", as
 })
 
 test("initial placement preserves Farmzilla's single wait before the 100th BUY", async () => {
-  const settings = createClassicSpotGridSettings({
+  const settings = createGridSettings({
     minRangePrice: 1, maxRangePrice: 103, levels: 102, amount: 102,
     symbol: "TESTUSDT", makerFee: 0, takerFee: 0.1, precision: 4, sizePrecision: 2,
   })
   const submitted = []
   const waits = []
-  const runtime = createClassicSpotGridRuntime({
+  const runtime = createGridRuntime({
     settings,
     now: () => 20_000,
     isTradingReady: () => true,
@@ -215,8 +215,8 @@ test("initial placement preserves Farmzilla's single wait before the 100th BUY",
 })
 
 test("runtime requires an authoritative readiness port", () => {
-  const settings = createClassicSpotGridSettings({ minRangePrice: 10, maxRangePrice: 14, levels: 4, amount: 80, symbol: "TESTUSDT", makerFee: 0, takerFee: 0.1, precision: 4, sizePrecision: 2 })
-  assert.throws(() => createClassicSpotGridRuntime({
+  const settings = createGridSettings({ minRangePrice: 10, maxRangePrice: 14, levels: 4, amount: 80, symbol: "TESTUSDT", makerFee: 0, takerFee: 0.1, precision: 4, sizePrecision: 2 })
+  assert.throws(() => createGridRuntime({
     settings,
     submitLimitOrder: async () => ({ id: "order-1" }),
     cancelOwnedOrders: async () => ({ ok: true, reconciled: true, remainingOrders: [], unresolvedOrders: [] }),
@@ -224,8 +224,8 @@ test("runtime requires an authoritative readiness port", () => {
 })
 
 test("runtime fails shutdown closed when cancellation cannot prove reconciliation", async () => {
-  const settings = createClassicSpotGridSettings({ minRangePrice: 10, maxRangePrice: 14, levels: 4, amount: 80, symbol: "TESTUSDT", makerFee: 0, takerFee: 0.1, precision: 4, sizePrecision: 2 })
-  const runtime = createClassicSpotGridRuntime({
+  const settings = createGridSettings({ minRangePrice: 10, maxRangePrice: 14, levels: 4, amount: 80, symbol: "TESTUSDT", makerFee: 0, takerFee: 0.1, precision: 4, sizePrecision: 2 })
+  const runtime = createGridRuntime({
     settings,
     now: () => 20_000,
     isTradingReady: () => true,
