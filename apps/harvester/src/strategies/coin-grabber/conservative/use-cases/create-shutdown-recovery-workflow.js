@@ -43,6 +43,7 @@ function getShutdownRecoveryReplacementBlocker({ dependencies, symbol } = {}) {
   return shutdownRecoveryError({
     code: "SHUTDOWN_RECOVERY_REPLACEMENT_BLOCKED",
     message: `Shutdown recovery SELL replacement is blocked for ${symbol}`,
+    context: { symbol, operation: "submit-recovery-sell-replacement" },
   })
 }
 
@@ -52,6 +53,7 @@ function getShutdownRecoveryReplacementDeferredFailure({ replacement, symbol } =
   return shutdownRecoveryError({
     code: "SHUTDOWN_RECOVERY_REPLACEMENT_DEFERRED",
     message: `Shutdown recovery SELL replacement was deferred for ${symbol}: ${reason}`,
+    context: { symbol, operation: "submit-recovery-sell-replacement", reason },
   })
 }
 
@@ -61,6 +63,7 @@ function getShutdownRecoveryReplacementSkippedFailure({ replacement, symbol } = 
   return shutdownRecoveryError({
     code: "SHUTDOWN_RECOVERY_REPLACEMENT_SKIPPED",
     message: `Shutdown recovery SELL replacement was skipped for ${symbol}: ${reason}`,
+    context: { symbol, operation: "submit-recovery-sell-replacement", reason },
   })
 }
 
@@ -75,6 +78,7 @@ function getShutdownRecoveryReplacementNotSubmittedFailure({ replacement, symbol
   const decisionSummary = decision
     ? {
       action: decision.action,
+      reasonCode: decision.reasonCode,
       reason: decision.reason,
       actions: decision.actions?.map(({ side, quantity, price, reason: actionReason }) => ({
         side,
@@ -89,6 +93,20 @@ function getShutdownRecoveryReplacementNotSubmittedFailure({ replacement, symbol
   return shutdownRecoveryError({
     code: "SHUTDOWN_RECOVERY_REPLACEMENT_NOT_SUBMITTED",
     message: `Shutdown recovery SELL replacement was not submitted for ${symbol}: ${reason}. Decision: ${JSON.stringify(decisionSummary)}. Deferred actions: ${JSON.stringify(replacement.data?.deferredActions ?? [])}`,
+    context: {
+      symbol,
+      operation: "submit-recovery-sell-replacement",
+      decisionAction: decision?.action ?? null,
+      decisionReasonCode: decision?.reasonCode ?? null,
+      decisionReason: decision?.reason ?? null,
+      inventoryDisposition: decision?.inventoryDisposition ?? null,
+      deferredActions: (replacement.data?.deferredActions ?? []).map((action) => ({
+        side: action.side ?? null,
+        reason: action.reason ?? null,
+        quantity: action.quantity ?? null,
+        price: action.price ?? null,
+      })),
+    },
   })
 }
 
@@ -176,6 +194,12 @@ async function reconcileRecoverySellForShutdownSymbol({ dependencies, symbol } =
       error: shutdownRecoveryError({
         code: "SHUTDOWN_RECOVERY_COVERAGE_INCOMPLETE",
         message: `Shutdown recovery SELL coverage remains incomplete for ${symbol}: ${assessment.reason}`,
+        context: {
+          symbol,
+          operation: "verify-recovery-sell-coverage",
+          reason: assessment.reason,
+          errorCode: assessment.errorCode ?? null,
+        },
       }),
     }
   }
