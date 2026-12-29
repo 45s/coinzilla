@@ -2672,7 +2672,7 @@ test("Aggressive-owned terminal SELL never enters the Conservative recovery-cycl
   )
 })
 
-test("logs unresolved fill ownership without changing the existing legacy accounting fallback", async () => {
+test("fails closed when a registered execution fill has no durable strategy ownership", async () => {
   const order = makeOrder()
   const fill = makeFill()
   const loggerCalls = []
@@ -2690,7 +2690,9 @@ test("logs unresolved fill ownership without changing the existing legacy accoun
     fill,
   })
 
-  assert.equal(result.ok, true, "Presentation attribution must not change legacy accounting-adapter behavior.")
+  assert.equal(result.ok, false)
+  assert.deepEqual(calls.accounting, [],
+    "An unresolved fill must not be routed to the Conservative accounting adapter.")
   assert.ok(
     loggerCalls.some((record) =>
       record.message === "ORDER_STRATEGY_OWNERSHIP_UNRESOLVED" &&
@@ -2699,9 +2701,10 @@ test("logs unresolved fill ownership without changing the existing legacy accoun
     ),
     "Unresolved ownership must be explicit without inventing a strategy identity.",
   )
-  assert.ok(
+  assert.equal(
     calls.published.some((event) => event.name === HARVESTER_EVENT_NAMES.FILL_APPLIED),
-    "A successfully accounted legacy fill must retain its normal lifecycle publication.",
+    false,
+    "An unowned fill must never publish a successful strategy accounting fact.",
   )
 })
 test("publishes applied fill lifecycle facts with the exact strategy owner registered for the order", async () => {
