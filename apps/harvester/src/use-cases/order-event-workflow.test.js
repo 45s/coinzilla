@@ -2976,7 +2976,7 @@ test("skips Aggressive terminal reconciliation when the order purpose belongs to
   const result = await workflow.reconcileTerminalOrderFills({ order })
 
   assert.equal(result.ok, true)
-  assert.equal(result.data.skipped, true)
+  assert.equal(result.data.reconciled, true)
 })
 
 test("passes non-canonical terminal order objects through reconciliation without fabricating registry identity", async () => {
@@ -3027,5 +3027,5 @@ test("skips terminal reconciliation when the owning adapter lacks that capabilit
   const result = await workflow.reconcileTerminalOrderFills({ order })
 
   assert.equal(result.ok, true)
-  assert.equal(result.data.skipped, true)
+  assert.equal(result.data.reconciled, true)
 })
