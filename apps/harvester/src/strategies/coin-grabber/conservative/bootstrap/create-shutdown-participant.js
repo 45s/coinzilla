@@ -23,7 +23,7 @@ export const RETRYABLE_CONSERVATIVE_SHUTDOWN_FAILURE_PREFIXES = Object.freeze([
   "OWNED_BUY_CANCELLATION:",
   "FINAL_OWNED_ORDER_RECONCILIATION:",
   "POST_RECOVERY_OWNED_ORDER_RECONCILIATION:",
-  "RECOVERY_SELL_COVERAGE:",
+  "RECOVERY_SELL_COVERAGE:LATE_BUY_FILL_INVALIDATED_RECOVERY_COVERAGE",
   "LATE_BUY_FILL_INVALIDATED_RECOVERY_COVERAGE",
   "LATE_MARKET_PRICE_INVALIDATED_RECOVERY_COVERAGE",
   "LATE_MARKET_PRICE_EVIDENCE",
@@ -253,9 +253,11 @@ export async function waitForConservativeMarkets({
   })
   let snapshot = engine.getShutdownSafetySnapshot()
   let failedMarkets = []
-  // A signal is required for cancellation, not permission to retry forever.
-  // The same finite safety-pass limit applies to production signal-driven shutdown.
-  const maxPasses = MAX_CONSERVATIVE_SHUTDOWN_SAFETY_PASSES_WITHOUT_SIGNAL
+  // Signal-driven reproof is bounded by the coordinator's shared shutdown deadline.
+  // Retry classification below must admit only explicitly transient blockers.
+  const maxPasses = signal
+    ? Number.POSITIVE_INFINITY
+    : MAX_CONSERVATIVE_SHUTDOWN_SAFETY_PASSES_WITHOUT_SIGNAL
   for (let pass = 0; pass < maxPasses; pass += 1) {
     throwIfShutdownAborted(signal)
     const result = await secureUnsafeMarkets({
