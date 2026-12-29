@@ -2255,7 +2255,8 @@ test("reduces subsequent fresh-price waits to the remaining shutdown deadline", 
 })
 
 
-test("bounds retryable safety failures even when shutdown has an AbortSignal", async () => {
+
+test("does not retry a permanent Recovery SELL exchange-filter rejection during signal-driven shutdown", async () => {
   const calls = []
   let recoveryAttempts = 0
   let priceRefreshAttempts = 0
@@ -2269,22 +2270,20 @@ test("bounds retryable safety failures even when shutdown has an AbortSignal", a
     return {
       ok: false,
       errors: [Object.assign(
-        new Error("Shutdown recovery input remains stale after authoritative refresh"),
+        new Error("Recovery SELL was not submitted: SELL_EXCHANGE_FILTER_REJECTED"),
         {
-          code: "SHUTDOWN_RECOVERY_INPUT_UNAVAILABLE",
-          reason: "STALE_MARKET_PRICE",
+          code: "SHUTDOWN_RECOVERY_REPLACEMENT_NOT_SUBMITTED",
+          reason: "SELL_EXCHANGE_FILTER_REJECTED",
         },
       )],
     }
   }
-  engine.waitForFreshMarketPrice = async ({ symbol, timeoutMs } = {}) => {
+  engine.waitForFreshMarketPrice = async () => {
     priceRefreshAttempts += 1
-    calls.push(`wait-price:${symbol}:${priceRefreshAttempts}`)
-    assert.ok(timeoutMs > 0, "Each signal-driven price wait must remain inside the participant deadline.")
     return {
-      symbol,
+      symbol: "DOGEUSDT",
       price: "0.125",
-      timestamp: 10_000 + priceRefreshAttempts,
+      timestamp: 10_000,
     }
   }
   const participant = createParticipant({
@@ -2299,23 +2298,24 @@ test("bounds retryable safety failures even when shutdown has an AbortSignal", a
     (error) => {
       assert.equal(error.code, "CONSERVATIVE_SHUTDOWN_SAFETY_UNPROVEN")
       assert.match(error.message, /DOGEUSDT/)
+      assert.match(error.message, /SELL_EXCHANGE_FILTER_REJECTED/)
       return true
     },
   )
 
   assert.equal(
     recoveryAttempts,
-    4,
-    "A signal-driven shutdown must stop after the configured two safety passes, with at most the initial and post-refresh recovery evaluation per pass.",
+    1,
+    "A permanent exchange-filter rejection must fail the market proof immediately instead of repeating the same recovery decision until the outer deadline.",
   )
   assert.equal(
     priceRefreshAttempts,
-    2,
-    "A persistent retryable price blocker may trigger only one bounded refresh in each safety pass.",
+    0,
+    "A permanent exchange-filter rejection is not a stale-price condition and must not trigger a price refresh.",
   )
   assert.equal(
     participant.isSafeToShutdown(),
     false,
-    "A bounded retry exhaustion must never publish a safe market marker.",
+    "A failed Recovery SELL coverage proof must never publish a safe market marker.",
   )
 })
