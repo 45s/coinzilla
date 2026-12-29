@@ -110,7 +110,7 @@ describe('YouTubeManagerApi', () => {
     const result = api.logout();
     const request = http.expectOne('http://127.0.0.1:4201/api/v1/youtube-manager/session');
     expect(request.request.method).toBe('DELETE');
-    expect(request.request.withCredentials).toBe(true);
+    expect(request.request.withCredentials, 'Comment edits must use the paired local session cookie.').toBe(true);
     expect(request.request.headers.get('X-CSRF-Token')).toBe('csrf-token-test-0123456789');
     expect(request.request.headers.has('Authorization')).toBe(false);
     request.flush({ authenticated: false });
@@ -152,10 +152,10 @@ describe('YouTubeManagerApi', () => {
   it("updates one known published comment through the owner-scoped local API", async () => {
     const result = api.updatePublishedComment("submission-1", "edited comment");
     const request = http.expectOne("http://127.0.0.1:4201/api/v1/youtube-manager/comments/submission-1");
-    expect(request.request.method).toBe("PATCH");
-    expect(request.request.body).toEqual({ body: "edited comment" });
+    expect(request.request.method, 'Comment edits must use the dedicated PATCH endpoint.').toBe("PATCH");
+    expect(request.request.body, 'The API must send only the edited comment body.').toEqual({ body: "edited comment" });
     expect(request.request.withCredentials).toBe(true);
-    expect(request.request.headers.get("X-CSRF-Token")).toBe("csrf-token-test-0123456789");
+    expect(request.request.headers.get("X-CSRF-Token"), 'Comment edits must carry the session CSRF token.').toBe("csrf-token-test-0123456789");
     request.flush({ comment: { id: "draft-1", body: "edited comment" } });
     await expect(result).resolves.toEqual({ comment: { id: "draft-1", body: "edited comment" } });
   });
