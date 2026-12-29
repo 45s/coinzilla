@@ -7748,6 +7748,11 @@
           "path": "src/infrastructure/config/app-config.test.js",
           "name": "registers Grid disabled by default and validates complete market settings",
           "kind": "normal"
+        },
+        {
+          "path": "src/strategies/grid/infrastructure/validate-config.test.js",
+          "name": "accepts an enabled Grid market with token-derived exchange precision",
+          "kind": "normal"
         }
       ],
       "runtimeStatus": "active",
@@ -8106,6 +8111,46 @@
           "path": "src/strategies/grid/use-cases/create-market-manager.test.js",
           "name": "submits initial BUY orders sequentially and waits before order 100",
           "kind": "normal"
+        },
+        {
+          "path": "src/strategies/grid/infrastructure/validate-config.test.js",
+          "name": "rejects invalid broker and every missing or non-finite numeric market field",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/grid/use-cases/create-fill-manager.test.js",
+          "name": "waits for complete commission evidence before replacing an owned filled order",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/grid/use-cases/create-runtime-composition.test.js",
+          "name": "submits initial Grid BUYs through the neutral strategy decision engine after warmup",
+          "kind": "integration"
+        },
+        {
+          "path": "src/strategies/grid/use-cases/create-runtime-composition.test.js",
+          "name": "does not submit Grid orders before every host readiness gate is open",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/grid/use-cases/create-runtime-composition.test.js",
+          "name": "keeps Grid submission unresolved when the neutral engine reports an unknown outcome",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/grid/use-cases/create-runtime-composition.test.js",
+          "name": "fails startup when a restored FILLED Grid order has not been processed",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/grid/use-cases/create-runtime-composition.test.js",
+          "name": "fails startup when startup reconciliation throws",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/grid/use-cases/create-runtime-composition.test.js",
+          "name": "fails closed when a Grid-owned order cancellation is rejected",
+          "kind": "failure"
         }
       ],
       "runtimeStatus": "active",
