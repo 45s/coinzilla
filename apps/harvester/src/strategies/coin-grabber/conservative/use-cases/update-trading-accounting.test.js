@@ -930,7 +930,7 @@ test("blocks Conservative evaluation when its Position and RecoveryLedger fill i
     "The strategy must not display or act on a position whose canonical fill identities disagree with its accounting ledger.")
 })
 
-test("reconciles the observed ADA fills exactly and keeps repeated deliveries zero-delta", () => {
+function createObservedAdaTraceFixture() {
   const adaBaseAsset = new Asset({
     id: "ada",
     code: "ADA",
@@ -963,22 +963,13 @@ test("reconciles the observed ADA fills exactly and keeps repeated deliveries ze
       fillMarket: adaMarket,
     }),
   ]
-  let portfolio = new Portfolio()
-  let recoveryLedger = RecoveryLedger.empty({
+  return {
     market: adaMarket,
-  })
-
-  for (const fill of fills) {
-    const result = updateTradingAccounting({
-      portfolio,
-      recoveryLedger,
-      fill,
-    })
-    assert.equal(result.ok, true, result.errors?.[0]?.message)
-    assert.equal(result.data.applied, true)
-    ;({ portfolio, recoveryLedger } = result.data)
+    fills,
   }
+}
 
+function replayObservedAdaFills({ portfolio, recoveryLedger, fills } = {}) {
   for (let replay = 0; replay < 12; replay += 1) {
     for (const fill of fills) {
       const result = updateTradingAccounting({
@@ -992,6 +983,23 @@ test("reconciles the observed ADA fills exactly and keeps repeated deliveries ze
       ;({ portfolio, recoveryLedger } = result.data)
     }
   }
+  return {
+    portfolio,
+    recoveryLedger,
+  }
+}
+
+test("reconciles the observed ADA fills exactly and keeps repeated deliveries zero-delta", () => {
+  const { market: adaMarket, fills } = createObservedAdaTraceFixture()
+  let { portfolio, recoveryLedger } = applyAccountingFills({
+    fills,
+    fillMarket: adaMarket,
+  })
+  ;({ portfolio, recoveryLedger } = replayObservedAdaFills({
+    portfolio,
+    recoveryLedger,
+    fills,
+  }))
 
   const position = portfolio.getPosition({
     marketId: adaMarket.id,
