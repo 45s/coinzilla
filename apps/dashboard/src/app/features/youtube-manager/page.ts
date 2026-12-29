@@ -398,6 +398,9 @@ export class YouTubeManagerComponent {
       this.accounts.set([]);
       this.drafts.set([]);
       this.submissions.set([]);
+      this.commentBodies.set({});
+      this.unresolvedAccountVideos.set([]);
+      this.videoUrl.set('');
       this.pairingState.set('unpaired');
       this.noticeMessage.set('The local Dashboard session was revoked.');
     } catch (error) {
