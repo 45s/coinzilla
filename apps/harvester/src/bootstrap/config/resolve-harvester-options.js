@@ -5,6 +5,7 @@ import { resolveRuntimeConfig } from "../../infrastructure/config/app-config.js"
 import { selectConservativePairsForTradingMode } from "../../strategies/coin-grabber/conservative/index.js"
 import { StrategyId, normalizeStrategyId } from "../../shared/domain/strategy-ids.js"
 import { TRADING_ENVIRONMENTS } from "../../domain/trading-environment.js"
+import { EXTERNAL_ORDERS_POLICIES } from "../../domain/external-orders-policy.js"
 import {
   createEffectiveHarvesterConfigurationFingerprint,
   EffectiveConfigurationError,
@@ -167,6 +168,9 @@ function resolveLegacyPositionReducerPairs({ strategyConfig, tradingMode, execut
 
 function resolveGridPairs({ strategyConfig, tradingMode, executionSymbols } = {}) {
   if (executionSymbols === undefined || executionSymbols.length === 0) {
+    if (strategyConfig?.enabled === true) {
+      throw new Error("Enabled Grid markets require explicit strategy/market execution routes")
+    }
     return {}
   }
   if (strategyConfig?.enabled !== true) {
@@ -188,9 +192,13 @@ function resolveGridPairs({ strategyConfig, tradingMode, executionSymbols } = {}
         pair.tradingEnvironment !== tradingMode) {
       throw new Error(`Grid market ${symbol} is not enabled for TRADING_MODE=${tradingMode}`)
     }
-    selectedPairs[symbol] = Object.fromEntries(
-      Object.entries(pair).filter(([key]) => key !== "tradingEnvironment" && key !== "enabled"),
-    )
+    selectedPairs[symbol] = {
+      ...Object.fromEntries(
+        Object.entries(pair).filter(([key]) => key !== "tradingEnvironment" && key !== "enabled"),
+      ),
+      externalOrdersPolicy: pair.externalOrdersPolicy ?? EXTERNAL_ORDERS_POLICIES.IGNORE,
+      enableVolatilityProtection: pair.enableVolatilityProtection ?? false,
+    }
   }
   return selectedPairs
 }

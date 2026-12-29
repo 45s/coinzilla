@@ -1,5 +1,6 @@
 import { StrategyId } from "../../../shared/domain/strategy-ids.js"
 import { TRADING_ENVIRONMENTS } from "../../../domain/trading-environment.js"
+import { EXTERNAL_ORDERS_POLICIES } from "../../../domain/external-orders-policy.js"
 import { fail, requireBoolean, requireRecord } from "../../../domain/configuration/config-validation.js"
 
 const GRID_PAIR_FIELDS = new Set([
@@ -87,6 +88,13 @@ function validateGridPair({ pair, symbol, path }) {
     requireBoolean({
       value: pair.enableVolatilityProtection,
       path: `${path}.enableVolatilityProtection`,
+    })
+  }
+  if (pair.externalOrdersPolicy !== undefined &&
+      !Object.values(EXTERNAL_ORDERS_POLICIES).includes(pair.externalOrdersPolicy)) {
+    fail({
+      path: `${path}.externalOrdersPolicy`,
+      expectation: "ignore or block",
     })
   }
   if (typeof symbol !== "string" || !symbol.trim()) {
