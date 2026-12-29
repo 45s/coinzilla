@@ -133,7 +133,10 @@ async function reconcileGridOrders({ engine, symbol }) {
 
 async function cancelActiveGridOrders({ engine, symbol }) {
   const failedCancellations = []
-  for (const order of getGridOwnedOrders({ engine, symbol })) {
+  for (const order of getGridOwnedOrders({
+    engine,
+    symbol,
+  })) {
     if (!order.brokerOrderId) {
       continue
     }
