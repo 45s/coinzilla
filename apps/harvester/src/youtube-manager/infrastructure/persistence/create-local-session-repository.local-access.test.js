@@ -28,6 +28,21 @@ test("creates independent browser sessions for one persistent local owner withou
   }
 })
 
+test("preserves an existing installation owner when initializing local sessions", async () => {
+  const database = await createYoutubeManagerTestDatabase({ filename: ":memory:" })
+  try {
+    const ownerId = "preserved-local-owner"
+    database.prepare("INSERT INTO youtube_manager_identity (singleton, owner_id, created_at) VALUES (1, ?, ?)")
+      .run(ownerId, new Date().toISOString())
+    const repository = createLocalSessionRepository({ database })
+    await repository.initialize()
+    const session = await repository.createSession()
+    assert.equal(repository.resolve(session.sessionId).ownerId, ownerId)
+  } finally {
+    await database.close()
+  }
+})
+
 test("revokes a local browser session without deleting the persistent owner", async () => {
   const database = await createYoutubeManagerTestDatabase({ filename: ":memory:" })
   try {
