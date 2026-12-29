@@ -1,30 +1,130 @@
 import { StrategyId } from "../../../shared/domain/strategy-ids.js"
-import { fail,
-requireBoolean,
-requireRecord } from "../../../domain/configuration/config-validation.js"
+import { TRADING_ENVIRONMENTS } from "../../../domain/trading-environment.js"
+import { fail, requireBoolean, requireRecord } from "../../../domain/configuration/config-validation.js"
+
+const GRID_PAIR_FIELDS = new Set([
+  "enabled",
+  "tradingEnvironment",
+  "minRangePrice",
+  "maxRangePrice",
+  "levels",
+  "amount",
+  "makerFee",
+  "takerFee",
+  "precision",
+  "sizePrecision",
+  "enableVolatilityProtection",
+  "externalOrdersPolicy",
+])
+
+function validateGridPair({ pair, symbol, path }) {
+  requireRecord({ value: pair, path })
+  for (const key of Object.keys(pair)) {
+    if (!GRID_PAIR_FIELDS.has(key)) {
+      fail({
+        path: `${path}.${key}`,
+        expectation: "a supported Grid market setting",
+      })
+    }
+  }
+  requireBoolean({ value: pair.enabled, path: `${path}.enabled` })
+  if (![
+    TRADING_ENVIRONMENTS.TESTNET,
+    TRADING_ENVIRONMENTS.LIVE,
+    TRADING_ENVIRONMENTS.BOTH,
+  ].includes(pair.tradingEnvironment)) {
+    fail({
+      path: `${path}.tradingEnvironment`,
+      expectation: "testnet, live, or both",
+    })
+  }
+  if (pair.enabled !== true) {
+    return
+  }
+  const requiredNumbers = [
+    "minRangePrice",
+    "maxRangePrice",
+    "levels",
+    "amount",
+    "makerFee",
+    "takerFee",
+    "precision",
+    "sizePrecision",
+  ]
+  for (const field of requiredNumbers) {
+    if (!Number.isFinite(pair[field])) {
+      fail({
+        path: `${path}.${field}`,
+        expectation: "a finite number",
+      })
+    }
+  }
+  if (pair.minRangePrice <= 0 || pair.maxRangePrice <= pair.minRangePrice) {
+    fail({
+      path,
+      expectation: "a positive range where minRangePrice is below maxRangePrice",
+    })
+  }
+  if (!Number.isInteger(pair.levels) || pair.levels < 1 || pair.amount <= 0) {
+    fail({
+      path,
+      expectation: "a positive level count and quote amount",
+    })
+  }
+  if (!Number.isInteger(pair.precision) || pair.precision < 1 ||
+      !Number.isInteger(pair.sizePrecision) || pair.sizePrecision < 1) {
+    fail({
+      path,
+      expectation: "positive integer price and quantity precision",
+    })
+  }
+  if (pair.enableVolatilityProtection !== undefined) {
+    requireBoolean({
+      value: pair.enableVolatilityProtection,
+      path: `${path}.enableVolatilityProtection`,
+    })
+  }
+  if (typeof symbol !== "string" || !symbol.trim()) {
+    fail({ path, expectation: "a non-empty market symbol" })
+  }
+}
 
 export function validateGridConfiguration(config) {
   const strategy = config.strategies[StrategyId.GRID]
-  if (strategy === undefined) { return }
+  if (strategy === undefined) {
+    return
+  }
   const path = `strategies.${StrategyId.GRID}`
-  requireRecord({ value: strategy,
-  path })
+  requireRecord({ value: strategy, path })
   for (const key of Object.keys(strategy)) {
     if (key !== "enabled" && key !== "pairs") {
-      fail({ path: `${path}.${key}`,
-      expectation: "only enabled and pairs are supported" })
+      fail({
+        path: `${path}.${key}`,
+        expectation: "only enabled and pairs are supported",
+      })
     }
   }
-  requireBoolean({ value: strategy.enabled,
-  path: `${path}.enabled` })
-  if (strategy.enabled) {
-    fail({ path: `${path}.enabled`,
-    expectation: "Grid remains disabled until runtime execution-route, persistence/recovery, and shutdown acceptance are complete" })
+  requireBoolean({ value: strategy.enabled, path: `${path}.enabled` })
+  requireRecord({ value: strategy.pairs, path: `${path}.pairs` })
+  const enabledPairs = Object.entries(strategy.pairs)
+    .filter(([, pair]) => pair?.enabled === true)
+  for (const [symbol, pair] of Object.entries(strategy.pairs)) {
+    validateGridPair({
+      pair,
+      symbol,
+      path: `${path}.pairs.${symbol}`,
+    })
   }
-  requireRecord({ value: strategy.pairs,
-  path: `${path}.pairs` })
-  if (Object.keys(strategy.pairs).length !== 0) {
-    fail({ path: `${path}.pairs`,
-    expectation: "no markets may be configured until the complete Harvester runtime is accepted" })
+  if (strategy.enabled && enabledPairs.length === 0) {
+    fail({
+      path: `${path}.pairs`,
+      expectation: "at least one explicitly enabled Grid market",
+    })
+  }
+  if (!strategy.enabled && enabledPairs.length > 0) {
+    fail({
+      path: `${path}.enabled`,
+      expectation: "true when one or more Grid markets are enabled",
+    })
   }
 }
