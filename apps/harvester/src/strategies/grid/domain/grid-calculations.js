@@ -1,66 +1,110 @@
 /**
- * Pure calculations ported from Farmzilla classic Grid helpers.
+ * Pure calculations ported from Farmzilla Grid helpers.
  * Keep this strategy independent from Coin Grabber, including Aggressive.
  */
-function roundToPrecision(value, precision) {
-  return Number(Math.round(value + `e+${precision}`) + `e-${precision}`)
+function roundToPrecision({ value, precision }) {
+  const shiftedValue = Number(`${value}e+${precision}`)
+  return Number(`${Math.round(shiftedValue)}e-${precision}`)
 }
 
-/** Return configured BUY levels strictly below current price, highest first. */
-export function findGridBuyPriceLevels({ currentPrice,
-levelsInfo } = {}) {
-  if (!(levelsInfo instanceof Map)) { throw new TypeError("levelsInfo must be a Map") }
-  return Array.from(levelsInfo.keys()).reverse().reduce((prices,
-  configuredPrice) => {
-    const price = Number(configuredPrice)
-    if (price < currentPrice) { prices.push(price) }
-    return prices
-  },
-  [])
-}
-
-/**
- * Farmzilla parity: opposite side at the paired level; deduct base commission.
- * For a BUY fill, raise SELL price to commission-adjusted break-even if needed.
- */
-export function calculateGridReplacementOrder({ executedOrder,
-settings,
-logger = { warn() {} } } = {}) {
+function validateReplacementInput({ executedOrder, settings }) {
   if (!executedOrder || !settings || !(settings.levelsInfo instanceof Map)) {
     throw new TypeError("Executed order and valid grid settings are required")
   }
-  const { side,
-  commission,
-  price,
-  quantity } = executedOrder
-  if (side !== "BUY" && side !== "SELL") { throw new TypeError("Executed order side must be BUY or SELL") }
-  if (!Number.isFinite(price) || price <= 0) { throw new RangeError("Executed order price must be greater than zero") }
-  if (!Number.isFinite(quantity) || quantity <= 0) { throw new RangeError("Executed order quantity must be greater than zero") }
-  if (commission !== undefined && (!Number.isFinite(commission) || commission < 0)) { throw new RangeError("Executed order commission must be non-negative") }
-  const { precision,
-  sizePrecision,
-  levelsInfo } = settings
-  const levelInfo = levelsInfo.get(price)
-  if (!levelInfo) { throw new RangeError(`Executed price ${price} is not a configured grid level`) }
-  const adjustedQuantity = Number((quantity - (commission || 0)).toFixed(sizePrecision))
+  const { side, commission, price, quantity } = executedOrder
+  if (side !== "BUY" && side !== "SELL") {
+    throw new TypeError("Executed order side must be BUY or SELL")
+  }
+  if (!Number.isFinite(price) || price <= 0) {
+    throw new RangeError("Executed order price must be greater than zero")
+  }
+  if (!Number.isFinite(quantity) || quantity <= 0) {
+    throw new RangeError("Executed order quantity must be greater than zero")
+  }
+  if (commission !== undefined && (!Number.isFinite(commission) || commission < 0)) {
+    throw new RangeError("Executed order commission must be non-negative")
+  }
+  const levelInfo = settings.levelsInfo.get(price)
+  if (!levelInfo) {
+    throw new RangeError(`Executed price ${price} is not a configured grid level`)
+  }
+  return { side, commission: commission ?? 0, price, quantity, levelInfo }
+}
+
+function calculateNetQuantity({ quantity, commission, sizePrecision }) {
+  const adjustedQuantity = Number((quantity - commission).toFixed(sizePrecision))
   if (!Number.isFinite(adjustedQuantity) || adjustedQuantity <= 0) {
     throw new RangeError("Executed quantity after commission must be greater than zero")
   }
-  const isBuySide = side === "BUY"
-  const calculatePrice = () => {
-    const { buyPrice,
-    sellPrice } = levelInfo
-    if (!commission) { return isBuySide ? sellPrice : buyPrice }
-    logger.warn({ why: `${executedOrder.orderId} order executed with commission: ${commission}`,
-    executedOrder })
-    if (isBuySide) {
-      const breakEvenPrice = roundToPrecision((price * quantity) / adjustedQuantity,
-      precision)
-      return sellPrice < breakEvenPrice ? breakEvenPrice : sellPrice
-    }
+  return adjustedQuantity
+}
+
+function calculateReplacementPrice({
+  side,
+  commission,
+  price,
+  quantity,
+  adjustedQuantity,
+  precision,
+  levelInfo,
+  executedOrder,
+  logger,
+}) {
+  const { buyPrice, sellPrice } = levelInfo
+  if (commission === 0) {
+    return side === "BUY" ? sellPrice : buyPrice
+  }
+  logger.warn({
+    why: `${executedOrder.orderId} order executed with commission: ${commission}`,
+    executedOrder,
+  })
+  if (side !== "BUY") {
     return buyPrice
   }
-  return { side: isBuySide ? "SELL" : "BUY",
-  price: calculatePrice(),
-  quantity: adjustedQuantity }
+  const breakEvenPrice = roundToPrecision({
+    value: (price * quantity) / adjustedQuantity,
+    precision,
+  })
+  return Math.max(sellPrice, breakEvenPrice)
+}
+
+/** Farmzilla parity: opposite side at the paired level; deduct base commission. */
+export function calculateGridReplacementOrder({
+  executedOrder,
+  settings,
+  logger = { warn() {} },
+} = {}) {
+  const validated = validateReplacementInput({ executedOrder, settings })
+  const adjustedQuantity = calculateNetQuantity({
+    quantity: validated.quantity,
+    commission: validated.commission,
+    sizePrecision: settings.sizePrecision,
+  })
+  const price = calculateReplacementPrice({
+    ...validated,
+    adjustedQuantity,
+    precision: settings.precision,
+    executedOrder,
+    logger,
+  })
+  return {
+    side: validated.side === "BUY" ? "SELL" : "BUY",
+    price,
+    quantity: adjustedQuantity,
+  }
+}
+
+/** Return configured BUY levels strictly below current price, highest first. */
+export function findGridBuyPriceLevels({ currentPrice, levelsInfo } = {}) {
+  if (!(levelsInfo instanceof Map)) {
+    throw new TypeError("levelsInfo must be a Map")
+  }
+  const prices = []
+  for (const configuredPrice of [...levelsInfo.keys()].reverse()) {
+    const price = Number(configuredPrice)
+    if (price < currentPrice) {
+      prices.push(price)
+    }
+  }
+  return prices
 }
