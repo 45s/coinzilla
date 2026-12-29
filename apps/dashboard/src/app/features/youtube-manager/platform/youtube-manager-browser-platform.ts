@@ -12,10 +12,6 @@ export type YouTubeManagerOAuthCallbackResult =
 export class YouTubeManagerBrowserPlatform {
   private readonly document = inject(DOCUMENT);
 
-  confirm(message: string): boolean {
-    return this.document.defaultView?.confirm(message) ?? false;
-  }
-
   createSubmissionKey(): string | null {
     const crypto = this.document.defaultView?.crypto;
     return crypto?.randomUUID?.() ?? null;

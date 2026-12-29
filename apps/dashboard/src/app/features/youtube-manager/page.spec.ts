@@ -18,28 +18,39 @@ const account: YouTubeAccount = {
   disconnectedAt: null,
 };
 
-const unknownSubmission: CommentSubmission = {
-  id: 'submission-1',
-  draftId: 'draft-1',
+const internalDraft: CommentDraft = {
+  id: 'comment-record-1',
   accountId: 'account-1',
+  videoId: 'abcdefghijk',
+  body: 'one human-written comment',
+  status: 'draft',
+  createdAt: '2026-12-18T00:00:00.000Z',
+  updatedAt: '2026-12-18T00:00:00.000Z',
+};
+
+const readyRecord: CommentDraft = { ...internalDraft, status: 'ready' };
+
+const succeededSubmission: CommentSubmission = {
+  id: 'submission-1',
+  draftId: internalDraft.id,
+  accountId: account.id,
   submissionKey: '00000000-0000-4000-8000-000000000001',
   attemptNumber: 1,
-  status: 'unknown',
-  youtubeCommentId: null,
-  errorCode: 'youtube_network_outcome_unknown',
-  errorMessage: 'The YouTube request outcome is unknown. YouTube may have accepted the comment; do not retry this draft automatically.',
+  status: 'succeeded',
+  youtubeCommentId: 'youtube-comment-1',
+  errorCode: null,
+  errorMessage: null,
   createdAt: '2026-12-18T00:00:00.000Z',
   completedAt: '2026-12-18T00:00:01.000Z',
 };
 
-const draft: CommentDraft = {
-  id: 'draft-1',
-  accountId: 'account-1',
-  videoId: 'abcdefghijk',
-  body: 'one human-written comment',
-  status: 'ready',
-  createdAt: '2026-12-18T00:00:00.000Z',
-  updatedAt: '2026-12-18T00:00:00.000Z',
+const unknownSubmission: CommentSubmission = {
+  ...succeededSubmission,
+  id: 'submission-unknown',
+  status: 'unknown',
+  youtubeCommentId: null,
+  errorCode: 'YOUTUBE_DRAFT_OUTCOME_UNKNOWN',
+  errorMessage: 'The YouTube request outcome is unknown. Do not retry this draft automatically.',
 };
 
 describe('YouTubeManagerComponent', () => {
@@ -49,11 +60,14 @@ describe('YouTubeManagerComponent', () => {
     listAccounts: ReturnType<typeof vi.fn>;
     listDrafts: ReturnType<typeof vi.fn>;
     listSubmissions: ReturnType<typeof vi.fn>;
-    submitDraft: ReturnType<typeof vi.fn>;
     createDraft: ReturnType<typeof vi.fn>;
+    markDraftReady: ReturnType<typeof vi.fn>;
+    cancelDraft: ReturnType<typeof vi.fn>;
+    submitDraft: ReturnType<typeof vi.fn>;
+    updatePublishedComment: ReturnType<typeof vi.fn>;
+    disconnectAccount: ReturnType<typeof vi.fn>;
   };
   let platform: {
-    confirm: ReturnType<typeof vi.fn>;
     createSubmissionKey: ReturnType<typeof vi.fn>;
     navigate: ReturnType<typeof vi.fn>;
     readOAuthCallbackResult: ReturnType<typeof vi.fn>;
@@ -63,14 +77,17 @@ describe('YouTubeManagerComponent', () => {
     api = {
       getSession: vi.fn().mockResolvedValue({ authenticated: true }),
       listAccounts: vi.fn().mockResolvedValue({ accounts: [account] }),
-      listDrafts: vi.fn().mockResolvedValue({ drafts: [draft] }),
+      listDrafts: vi.fn().mockResolvedValue({ drafts: [internalDraft] }),
       listSubmissions: vi.fn().mockResolvedValue({ submissions: [] }),
-      submitDraft: vi.fn().mockResolvedValue({ submission: unknownSubmission }),
-      createDraft: vi.fn().mockRejectedValue(new Error('The YouTube Manager session is missing its CSRF token. Pair the Dashboard again.')),
+      createDraft: vi.fn().mockResolvedValue({ draft: internalDraft }),
+      markDraftReady: vi.fn().mockResolvedValue({ draft: readyRecord }),
+      cancelDraft: vi.fn().mockResolvedValue({ draft: { ...internalDraft, status: 'cancelled' } }),
+      submitDraft: vi.fn().mockResolvedValue({ submission: succeededSubmission }),
+      updatePublishedComment: vi.fn().mockResolvedValue({ comment: { ...internalDraft, body: "updated comment" } }),
+      disconnectAccount: vi.fn().mockResolvedValue({ disconnected: true }),
     };
     platform = {
-      confirm: vi.fn().mockReturnValue(false),
-      createSubmissionKey: vi.fn().mockReturnValue(null),
+      createSubmissionKey: vi.fn().mockReturnValue('00000000-0000-4000-8000-000000000001'),
       navigate: vi.fn(),
       readOAuthCallbackResult: vi.fn().mockReturnValue(null),
     };
@@ -83,7 +100,10 @@ describe('YouTubeManagerComponent', () => {
     }).compileComponents();
     fixture = TestBed.createComponent(YouTubeManagerComponent);
     fixture.detectChanges();
-    await vi.waitFor(() => expect(fixture.componentInstance.pairingState()).toBe('authenticated'));
+    await vi.waitFor(() => {
+      expect(fixture.componentInstance.pairingState(), 'Session initializes before page assertions.')
+        .toBe('authenticated');
+    });
     fixture.detectChanges();
   });
 
@@ -93,45 +113,225 @@ describe('YouTubeManagerComponent', () => {
     TestBed.resetTestingModule();
   });
 
-  it('loads only safe account metadata and does not submit drafts during initialization', () => {
-    const root = fixture.nativeElement as HTMLElement;
-    expect(root.textContent).toContain('channel@example.com');
-    expect(root.textContent).toContain('one human-written comment');
-    expect(api.submitDraft).not.toHaveBeenCalled();
-    expect(api.listAccounts).toHaveBeenCalledTimes(1);
-    expect(api.listDrafts).toHaveBeenCalledTimes(1);
-  });
-
-  it('requires explicit account assignment instead of selecting the first connected account', () => {
+  function enterComment(): void {
     const component = fixture.componentInstance;
-    expect(component.selectedAccountId()).toBe('');
-    component.videoUrl.set('https://youtu.be/abcdefghijk');
-    component.commentBody.set('one manually assigned comment');
-    expect(component.canCreateDraft()).toBe(false);
+    component.updateVideoUrl({ target: { value: 'https://youtu.be/abcdefghijk' } } as unknown as Event);
+    component.updateCommentBody(account.id, { target: { value: 'one human-written comment' } } as unknown as Event);
+  }
 
-    component.updateSelectedAccount({ target: { value: 'account-1' } } as unknown as Event);
-    expect(component.selectedAccountId()).toBe('account-1');
-    expect(component.canCreateDraft()).toBe(true);
+  it('renders a direct publish composer with no draft workflow or confirmation dialog', () => {
+    const root = fixture.nativeElement as HTMLElement;
+    const visibleText = root.textContent?.toLowerCase() ?? '';
+
+    expect(visibleText, 'The page must expose a direct publish action.').toContain('publish comment');
+    expect(visibleText, 'Internal persistence terminology must not leak into the Dashboard UI.').not.toContain('draft');
+    expect(root.querySelector('button.confirm-button'), 'The extra confirmation action must be absent.').toBeNull();
+    expect(root.querySelectorAll('input, textarea').length, 'Composer fields render.').toBeGreaterThan(0);
   });
 
-  it('requires a separate browser confirmation for each individual public comment', async () => {
-    const confirm = platform.confirm;
-    confirm.mockReturnValueOnce(false).mockReturnValueOnce(true);
-    const createSubmissionKey = platform.createSubmissionKey;
-    createSubmissionKey.mockReturnValue('00000000-0000-4000-8000-000000000001');
+  it('renders every connected account with its own comment editor and no account dropdown', () => {
+    const secondAccount: YouTubeAccount = {
+      ...account,
+      id: 'account-2',
+      email: 'second@example.com',
+      displayName: 'Second Channel',
+    };
+    api.listAccounts.mockResolvedValue({ accounts: [account, secondAccount] });
+    fixture.componentInstance.accounts.set([account, secondAccount]);
+    fixture.componentInstance.videoUrl.set('https://youtu.be/abcdefghijk');
+    fixture.detectChanges();
 
-    await fixture.componentInstance.submitComment(draft);
-    expect(api.submitDraft).not.toHaveBeenCalled();
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.querySelector('select[name="accountId"]'), 'Account choice must not be hidden in a dropdown.')
+      .toBeNull();
+    expect(root.querySelectorAll('.account-comment-card'), 'Every connected account must have a visible comment card.')
+      .toHaveLength(2);
+    expect(root.querySelector('[data-account-id="account-1"] textarea'), 'The first account needs its own editor.')
+      .not.toBeNull();
+    expect(
+      root.querySelector('[data-account-id="account-2"] textarea'),
+      'The second account needs an independent editor.',
+    ).not.toBeNull();
+  });
 
+  it('prefills only the matching account editor with its previous successful comment', async () => {
+    const secondAccount: YouTubeAccount = {
+      ...account,
+      id: 'account-2',
+      email: 'second@example.com',
+      displayName: 'Second Channel',
+    };
+    api.listAccounts.mockResolvedValue({ accounts: [account, secondAccount] });
+    fixture.componentInstance.accounts.set([account, secondAccount]);
+    api.listDrafts.mockResolvedValue({ drafts: [internalDraft] });
+    api.listSubmissions.mockResolvedValue({ submissions: [succeededSubmission] });
+
+    await fixture.componentInstance.refreshData();
+    fixture.componentInstance.updateVideoUrl({
+      target: { value: 'https://youtu.be/abcdefghijk' },
+    } as unknown as Event);
+    fixture.detectChanges();
+
+    const root = fixture.nativeElement as HTMLElement;
+    const firstEditor = root.querySelector<HTMLTextAreaElement>('[data-account-id="account-1"] textarea');
+    const secondEditor = root.querySelector<HTMLTextAreaElement>('[data-account-id="account-2"] textarea');
+    expect(firstEditor?.value, 'The matching account must see its previously published text in an editable input.')
+      .toBe('one human-written comment');
+    expect(secondEditor?.value, 'An account without a prior comment must start with an empty input.')
+      .toBe('');
+    expect(root.querySelector('[data-account-id="account-1"] .update-comment-button'),
+      'A known successful comment must expose Update rather than Publish.').not.toBeNull();
+    expect(root.querySelector('[data-account-id="account-2"] .publish-comment-button'),
+      'An account without a previous comment must expose Publish.').not.toBeNull();
+
+    fixture.componentInstance.updateCommentBody('account-2', {
+      target: { value: 'a separate second-account comment' },
+    } as unknown as Event);
+    fixture.detectChanges();
+    expect(firstEditor?.value, 'Editing one account must not change another account\'s existing comment.')
+      .toBe('one human-written comment');
+    expect(secondEditor?.value, 'Each account must retain its own independent text.')
+      .toBe('a separate second-account comment');
+
+    fixture.componentInstance.updateVideoUrl({
+      target: { value: 'https://youtu.be/zyxwvutsrqp' },
+    } as unknown as Event);
+    fixture.detectChanges();
+    expect(firstEditor?.value, 'Changing videos must not carry stale text into the next video.')
+      .toBe('');
+    expect(secondEditor?.value, 'Changing videos must clear every account editor before loading matching history.')
+      .toBe('');
+  });
+
+  it('publishes one comment through the existing server safeguards from a single click', async () => {
+    enterComment();
+    api.listSubmissions.mockResolvedValue({ submissions: [succeededSubmission] });
+    const component = fixture.componentInstance;
+    expect(
+      component.canPublishForAccount(account.id),
+      'Valid input enables publishing for its connected account.',
+    ).toBe(true);
+
+    await component.publishComment(account.id);
+
+    expect(api.createDraft, 'Create one server-owned record.').toHaveBeenCalledWith({
+      accountId: account.id,
+      videoUrl: 'https://youtu.be/abcdefghijk',
+      body: 'one human-written comment',
+    });
+    expect(api.markDraftReady, 'Prepare the record internally.').toHaveBeenCalledWith(internalDraft.id);
+    expect(api.submitDraft, 'The Publish click must submit the prepared record exactly once.').toHaveBeenCalledWith(
+      internalDraft.id,
+      '00000000-0000-4000-8000-000000000001',
+    );
+    expect(
+      component.videoUrl(),
+      'Keep the video selected while preparing comments for other accounts.',
+    ).toBe('https://youtu.be/abcdefghijk');
+    expect(
+      component.commentBodyForAccount(account.id),
+      'Keep the account-specific comment visible after publishing.',
+    ).toBe('one human-written comment');
+    expect(component.noticeMessage(), 'A successful publish must provide an inline result.').toContain('confirmed');
+    expect(component.submissions(), 'Show durable submission in history.').toContainEqual(succeededSubmission);
+  });
+
+  it('updates the previously published comment for only the matching account', async () => {
+    api.listSubmissions.mockResolvedValue({ submissions: [succeededSubmission] });
+    await fixture.componentInstance.refreshData();
+    fixture.componentInstance.updateVideoUrl({
+      target: { value: 'https://youtu.be/abcdefghijk' },
+    } as unknown as Event);
+    fixture.componentInstance.updateCommentBody(account.id, {
+      target: { value: 'edited comment body' },
+    } as unknown as Event);
+
+    await fixture.componentInstance.updatePublishedComment(account.id);
+
+    expect(api.updatePublishedComment, 'Update the exact prior submission, not a new comment.')
+      .toHaveBeenCalledWith(succeededSubmission.id, 'edited comment body');
+    expect(api.createDraft, 'Editing must not create a duplicate comment record.')
+      .not.toHaveBeenCalled();
+    expect(api.submitDraft, 'Editing must not insert another YouTube comment.')
+      .not.toHaveBeenCalled();
+    expect(fixture.componentInstance.drafts()[0].body, 'Refresh the displayed persisted comment body after update.')
+      .toBe('updated comment');
+  });
+
+  it('keeps the composer input when record creation fails', async () => {
+    enterComment();
+    api.createDraft.mockRejectedValue(new Error('CSRF validation failed.'));
+
+    await fixture.componentInstance.publishComment(account.id);
+
+    expect(fixture.componentInstance.videoUrl(), 'Preserve URL before submission.')
+      .toBe('https://youtu.be/abcdefghijk');
+    expect(fixture.componentInstance.commentBodyForAccount(account.id), 'Preserve comment before submission.')
+      .toBe('one human-written comment');
+    expect(fixture.componentInstance.errorMessage(), 'Show request failure inline.')
+      .toContain('CSRF validation failed');
+    expect(api.submitDraft, 'A failed record creation must never reach YouTube submission.').not.toHaveBeenCalled();
+  });
+
+  it('cancels an internal record if preparation fails before submission starts', async () => {
+    enterComment();
+    api.markDraftReady.mockRejectedValue(new Error('Preparation failed.'));
+
+    await fixture.componentInstance.publishComment(account.id);
+
+    expect(api.cancelDraft, 'Clean up failed preparation.').toHaveBeenCalledWith(internalDraft.id);
+    expect(api.submitDraft, 'Preparation failure must prevent the YouTube mutation.').not.toHaveBeenCalled();
+    expect(fixture.componentInstance.commentBodyForAccount(account.id), 'Keep comment after preparation failure.')
+      .toBe('one human-written comment');
+  });
+
+  it('does not retry or leave the composer armed when a submission outcome is unknown', async () => {
+    enterComment();
+    api.submitDraft.mockRejectedValue(new Error('The response was interrupted.'));
     api.listSubmissions.mockResolvedValue({ submissions: [unknownSubmission] });
-    await fixture.componentInstance.submitComment(draft);
-    expect(confirm).toHaveBeenCalledTimes(2);
-    expect(createSubmissionKey).toHaveBeenCalledTimes(1);
-    expect(api.submitDraft).toHaveBeenCalledTimes(1);
-    expect(api.submitDraft).toHaveBeenCalledWith('draft-1', '00000000-0000-4000-8000-000000000001');
-    expect(fixture.componentInstance.noticeMessage()).toContain('outcome is unknown');
-    expect(fixture.componentInstance.noticeMessage()).toContain('do not retry this draft automatically');
-    expect(fixture.componentInstance.canSubmitDraft(draft)).toBe(false);
+
+    await fixture.componentInstance.publishComment(account.id);
+    await fixture.componentInstance.publishComment(account.id);
+
+    expect(api.submitDraft, 'Do not retry unknown outcomes.').toHaveBeenCalledTimes(1);
+    expect(
+      fixture.componentInstance.commentBodyForAccount(account.id),
+      'Keep the text visible while the account outcome is unresolved.',
+    ).toBe('one human-written comment');
+    expect(fixture.componentInstance.noticeMessage(), 'Explain no-retry requirement.')
+      .toContain('Do not publish this comment again');
+    expect(
+      (fixture.nativeElement as HTMLElement).textContent?.toLowerCase(),
+      'Hide internal terminology in history.',
+    ).not.toContain('draft');
+  });
+
+  it('blocks another publish while the previous request outcome cannot be checked', async () => {
+    enterComment();
+    api.submitDraft.mockRejectedValue(new Error('The response was interrupted.'));
+    api.listSubmissions.mockRejectedValueOnce(new Error('History is temporarily unavailable.'));
+
+    await fixture.componentInstance.publishComment(account.id);
+
+    expect(
+      fixture.componentInstance.canPublishForAccount(account.id),
+      'Lock only the affected account while outcome is unresolved.',
+    ).toBe(false);
+    await fixture.componentInstance.publishComment(account.id);
+    expect(api.submitDraft, 'Never retry without history.').toHaveBeenCalledTimes(1);
+
+    api.listSubmissions.mockResolvedValue({ submissions: [] });
+    await fixture.componentInstance.refreshData();
+    expect(
+      fixture.componentInstance.canPublishForAccount(account.id),
+      'Release after authoritative empty history.',
+    ).toBe(true);
+  });
+
+  it('disconnects the selected account directly without a browser confirmation dialog', async () => {
+    await fixture.componentInstance.disconnectAccount(account);
+
+    expect(api.disconnectAccount, 'Disconnect on explicit click.').toHaveBeenCalledWith(account.id);
   });
 
   it('renders the unpaired state when the local server has no valid session', async () => {
@@ -139,51 +339,29 @@ describe('YouTubeManagerComponent', () => {
     api.getSession.mockRejectedValue(new HttpErrorResponse({ status: 401 }));
     fixture = TestBed.createComponent(YouTubeManagerComponent);
     fixture.detectChanges();
-    await vi.waitFor(() => expect(fixture.componentInstance.pairingState()).toBe('unpaired'));
+    await vi.waitFor(() => {
+      expect(fixture.componentInstance.pairingState(), 'Return expired sessions to pairing.')
+        .toBe('unpaired');
+    });
     fixture.detectChanges();
-    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Pair this local Dashboard');
+    expect(
+      (fixture.nativeElement as HTMLElement).textContent,
+      'Explain how to restore local access.',
+    ).toContain('Pair this local Dashboard');
   });
 
-  it('preserves Google OAuth callback failures after loading authenticated data', async () => {
-    fixture.destroy();
-    platform.readOAuthCallbackResult.mockReturnValue('authorization_failed');
-    fixture = TestBed.createComponent(YouTubeManagerComponent);
-    fixture.detectChanges();
-    await vi.waitFor(() => expect(fixture.componentInstance.errorMessage()).toContain('Google authorization was not completed'));
-  });
-
-  it('shows an actionable message for a typed Google OAuth callback failure', async () => {
+  it('preserves typed Google OAuth callback failures after account connection', async () => {
     fixture.destroy();
     platform.readOAuthCallbackResult.mockReturnValue('authorization_failed:YOUTUBE_SCOPE_NOT_GRANTED');
     fixture = TestBed.createComponent(YouTubeManagerComponent);
     fixture.detectChanges();
-    await vi.waitFor(() => expect(fixture.componentInstance.errorMessage()).toContain('YouTube comment permission was not granted'));
+    await vi.waitFor(() => {
+      expect(fixture.componentInstance.errorMessage(), 'Preserve actionable OAuth failure.')
+        .toContain('YouTube comment permission was not granted');
+    });
   });
 
-  it('surfaces feature-owned browser client errors instead of replacing them with generic fallbacks', async () => {
-    const component = fixture.componentInstance;
-    component.selectedAccountId.set('account-1');
-    component.videoUrl.set('https://youtu.be/abcdefghijk');
-    component.commentBody.set('one manually assigned comment');
-
-    await component.createDraft();
-
-    expect(component.errorMessage()).toBe(
-      'The YouTube Manager session is missing its CSRF token. Pair the Dashboard again.',
-    );
-  });
-
-  it('explains missing historical encryption keys after an OAuth callback', async () => {
-    fixture.destroy();
-    platform.readOAuthCallbackResult.mockReturnValue(
-      'authorization_failed:YOUTUBE_MANAGER_CREDENTIAL_DECRYPTION_KEY_UNAVAILABLE',
-    );
-    fixture = TestBed.createComponent(YouTubeManagerComponent);
-    fixture.detectChanges();
-    await vi.waitFor(() => expect(fixture.componentInstance.errorMessage()).toContain('YOUTUBE_MANAGER_CREDENTIAL_KEYS'));
-  });
-
-  it('displays the safe error message returned by the local service', async () => {
+  it('displays safe diagnostics returned by the local service', async () => {
     api.listAccounts.mockRejectedValue(new HttpErrorResponse({
       status: 503,
       error: {
@@ -194,33 +372,12 @@ describe('YouTubeManagerComponent', () => {
         },
       },
     }));
+
     await fixture.componentInstance.refreshData();
-    expect(fixture.componentInstance.errorMessage()).toBe(
-      'CODE: OAUTH_UNAVAILABLE — Google authorization is temporarily unavailable. REASON: The credential store could not be opened.',
+
+    expect(fixture.componentInstance.errorMessage(), 'Preserve safe service diagnostics.').toBe(
+      'CODE: OAUTH_UNAVAILABLE — Google authorization is temporarily unavailable. '
+        + 'REASON: The credential store could not be opened.',
     );
-  });
-
-  it('describes the optional Harvester-hosted feature when its API is unavailable', async () => {
-    fixture.destroy();
-    api.getSession.mockRejectedValue(new HttpErrorResponse({
-      status: 503,
-      error: {
-        error: {
-          code: 'YOUTUBE_MANAGER_DATABASE_OPEN_FAILED',
-          message: 'YouTube Manager could not open its dedicated SQLite database.',
-          reason: 'SQLITE_CANTOPEN: unable to open database file',
-        },
-      },
-    }));
-    fixture = TestBed.createComponent(YouTubeManagerComponent);
-    fixture.detectChanges();
-    await vi.waitFor(() => expect(fixture.componentInstance.pairingState()).toBe('unavailable'));
-    fixture.detectChanges();
-
-    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
-    expect(text).toContain('CODE: YOUTUBE_MANAGER_DATABASE_OPEN_FAILED — YouTube Manager could not open its dedicated SQLite database. REASON: SQLITE_CANTOPEN: unable to open database file');
-    expect(text).toContain('does not depend on Trading History');
-    expect(text).not.toContain('isolated YouTube Manager service');
-    expect(text).not.toContain('does not use Harvester');
   });
 });

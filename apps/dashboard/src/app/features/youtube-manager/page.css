@@ -13,9 +13,6 @@
 .panel-heading,
 .page-actions,
 .account-card,
-.draft-card-heading,
-.draft-meta,
-.draft-actions,
 .form-actions,
 .history-row {
   display: flex;
@@ -50,8 +47,7 @@
 }
 
 .page-actions,
-.account-actions,
-.draft-actions {
+.account-actions {
   flex-wrap: wrap;
   justify-content: flex-end;
 }
@@ -145,8 +141,7 @@
 }
 
 .pairing-form,
-.draft-form,
-.draft-edit-form {
+.comment-form {
   display: grid;
   gap: 9px;
   padding: 0 16px;
@@ -209,6 +204,62 @@ button:focus-visible {
   overflow: hidden;
 }
 
+.video-target {
+  display: grid;
+  gap: 8px;
+  padding: 0 14px 14px;
+}
+
+.account-comment-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  padding: 0 14px 14px;
+}
+
+.account-comment-card {
+  display: grid;
+  min-width: 0;
+  gap: 10px;
+  padding: 13px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface, transparent);
+}
+
+.account-comment-heading,
+.inactive-account-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.account-publish-button {
+  justify-self: end;
+  min-width: 170px;
+}
+
+.existing-comment-note {
+  margin: 0;
+  color: var(--text-muted, var(--muted));
+  font-size: 9px;
+  line-height: 1.5;
+}
+
+.inactive-accounts {
+  display: grid;
+  gap: 8px;
+  padding: 0 14px 14px;
+}
+
+.inactive-account-row {
+  align-items: center;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+}
+
 .account-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -232,7 +283,6 @@ button:focus-visible {
 }
 
 .account-main strong,
-.draft-card-heading strong,
 .history-row strong {
   overflow-wrap: anywhere;
   color: var(--text-primary, var(--text));
@@ -241,8 +291,6 @@ button:focus-visible {
 
 .account-main span,
 .account-main small,
-.draft-card-heading span,
-.draft-meta,
 .history-row span,
 .history-row small {
   color: var(--text-muted, var(--muted));
@@ -253,7 +301,7 @@ button:focus-visible {
   align-items: flex-end;
 }
 
-.draft-form {
+.comment-form {
   grid-template-columns: minmax(0, 1fr);
   padding-bottom: 16px;
 }
@@ -276,65 +324,14 @@ button:focus-visible {
   margin-top: 3px;
 }
 
-.draft-list,
+.publish-button {
+  min-width: 150px;
+}
+
 .history-list {
   display: grid;
   gap: 8px;
   padding: 0 14px 14px;
-}
-
-.draft-card {
-  display: grid;
-  min-width: 0;
-  gap: 10px;
-  padding: 13px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: var(--surface, transparent);
-}
-
-.draft-card-heading {
-  align-items: flex-start;
-}
-
-.draft-card-heading > div,
-.history-row > div {
-  display: grid;
-  min-width: 0;
-  gap: 4px;
-}
-
-.draft-body {
-  margin: 0;
-  color: var(--text-primary, var(--text));
-  font-size: 11px;
-  line-height: 1.65;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-
-.draft-meta {
-  flex-wrap: wrap;
-  justify-content: flex-start;
-  gap: 6px 14px;
-}
-
-.submission-state.warning,
-.locked-note {
-  color: var(--warning, #e1a75e);
-}
-
-.submission-state.connected {
-  color: var(--accent-blue, #65d6ad);
-}
-
-.locked-note {
-  font-size: 9px;
-}
-
-.confirm-button {
-  background: var(--warning, #e1a75e);
-  color: #161b22;
 }
 
 .history-row {
@@ -348,6 +345,8 @@ button:focus-visible {
 }
 
 .history-row > div {
+  display: grid;
+  min-width: 0;
   gap: 4px;
 }
 
@@ -421,12 +420,14 @@ button:focus-visible {
     justify-content: flex-start;
   }
 
-  .account-grid {
+  .account-grid,
+  .account-comment-grid {
     grid-template-columns: 1fr;
   }
 
   .account-card,
-  .draft-actions,
+  .account-comment-heading,
+  .inactive-account-row,
   .history-row {
     align-items: flex-start;
     flex-direction: column;

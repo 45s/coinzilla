@@ -30,6 +30,7 @@ import {
   handleDraftAction,
   handleCommentSubmission,
   handleSubmissionHistory,
+  handlePublishedCommentUpdate,
 } from "./draft-routes.js"
 export { isYoutubeManagerRequest } from "./http-security.js"
 
@@ -373,6 +374,38 @@ async function handleDraftRoute(input) {
   return handleDraftItemRoute(input)
 }
 
+async function handlePublishedCommentRoute({ context, pathname }) {
+  const {
+    request,
+    response,
+    server,
+    resolveSession,
+    updatePublishedComment,
+    allowedOrigins,
+  } = context
+  const match = pathname.match(/^\/api\/v1\/youtube-manager\/comments\/([A-Za-z0-9-]{1,128})$/)
+  if (!match) {return false}
+  if (request.method !== "PATCH") {
+    handleMethodNotAllowed({
+      request,
+      response,
+      allowedOrigins,
+      allow: "PATCH, OPTIONS",
+    })
+    return true
+  }
+  await handlePublishedCommentUpdate({
+    request,
+    response,
+    server,
+    resolveSession,
+    updatePublishedComment,
+    submissionId: match[1],
+    allowedOrigins,
+  })
+  return true
+}
+
 async function handleSubmissionRoute({ context, pathname }) {
   const { request, response, resolveSession, listSubmissionHistory, allowedOrigins } = context
   if (pathname !== SUBMISSIONS_PATH) {return false}
@@ -444,6 +477,7 @@ pathname }
   if (await handleOAuthRoute(routeContext)) {return}
   if (await handleAccountRoute(routeContext)) {return}
   if (await handleDraftRoute(routeContext)) {return}
+  if (await handlePublishedCommentRoute(routeContext)) {return}
   if (await handleSubmissionRoute(routeContext)) {return}
   handleNotFound({ request,
 response,
@@ -468,6 +502,7 @@ export function createYoutubeManagerRequestHandler(options = {}) {
     cancelDraft,
     submitComment,
     listSubmissionHistory,
+    updatePublishedComment,
     allowedDashboardOrigins = DEFAULT_DASHBOARD_ORIGINS,
     logger,
   } = options
@@ -492,6 +527,7 @@ export function createYoutubeManagerRequestHandler(options = {}) {
     cancelDraft,
     submitComment,
     listSubmissionHistory,
+    updatePublishedComment,
     allowedOrigins,
     logger,
   }
@@ -541,6 +577,7 @@ function createRequestHandler({ dependencies, getServer }) {
  *   cancelDraft?: (input: { ownerId: string, draftId: string }) => unknown,
  *   submitComment?: (input: { ownerId: string, draftId: string, submissionKey: string, confirmed: true }) => unknown,
  *   listSubmissionHistory?: (input: { ownerId: string, draftId?: string }) => unknown[],
+ *   updatePublishedComment?: (input: { ownerId: string, submissionId: string, body: string }) => unknown,
  *   allowedDashboardOrigins?: string[],
  *   logger?: object
  * }} [options]
@@ -562,6 +599,7 @@ export function createYoutubeManagerServer({
   cancelDraft,
   submitComment,
   listSubmissionHistory,
+  updatePublishedComment,
   allowedDashboardOrigins = DEFAULT_DASHBOARD_ORIGINS,
   logger,
 } = {}) {
@@ -584,6 +622,7 @@ markDraftReady,
 cancelDraft,
 submitComment,
     listSubmissionHistory,
+updatePublishedComment,
 allowedOrigins,
     logger,
   }

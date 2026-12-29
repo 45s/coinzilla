@@ -10,10 +10,14 @@ function createCallLedger() {
     complete: [],
     list: [],
     reauthorization: [],
+    update: [],
   }
 }
 
-function createSubmissionFake({ calls, overrides }) {
+function createSubmissionFake({
+  calls,
+  overrides,
+}) {
   return {
     async begin(input) {
       calls.begin.push(input)
@@ -44,10 +48,22 @@ function createSubmissionFake({ calls, overrides }) {
       calls.list.push(input)
       return []
     },
+    get(input) {
+      return {
+        id: input.submissionId,
+        draftId: "draft-id",
+        accountId: "assigned-account",
+        status: "succeeded",
+        youtubeCommentId: "comment-id",
+      }
+    },
   }
 }
 
-function createGoogleAccountsFake({ calls, overrides }) {
+function createGoogleAccountsFake({
+  calls,
+  overrides,
+}) {
   return {
     async getAccessToken(input) {
       calls.token.push(input)
@@ -65,8 +81,20 @@ function createGoogleAccountsFake({ calls, overrides }) {
   }
 }
 
-function createYoutubeApiFake({ calls, overrides }) {
+function createYoutubeApiFake({
+  calls,
+  overrides,
+}) {
   return {
+    async updateTopLevelComment(input) {
+      calls.update.push(input)
+      if (overrides.updateApiError) {
+        throw overrides.updateApiError
+      }
+      return {
+    commentId: input.commentId,
+  }
+    },
     async insertTopLevelComment(input) {
       calls.submit.push(input)
       if (overrides.apiError) {
@@ -95,6 +123,23 @@ function createFakes(overrides = {}) {
       calls,
       overrides,
     }),
+    drafts: {
+      get: (input) => ({
+        id: "draft-id",
+        accountId: overrides.draftAccountId ?? "assigned-account",
+        videoId: "abcdefghijk",
+        body: "old comment",
+        status: "ready",
+        ...input,
+      }),
+      updatePublishedComment: (input) => {
+        calls.update.push(input)
+        return {
+          id: "draft-id",
+          body: input.body,
+        }
+      },
+    },
   }
   return {
     calls,
@@ -150,10 +195,12 @@ test("submits only the assigned draft account and records the confirmed result",
     errorCode: null,
     errorMessage: null,
   })
-  assert.deepEqual(calls.token, [{
-    ownerId: "owner",
-    accountId: "assigned-account",
-  }])
+  assert.deepEqual(calls.token, [
+    {
+      ownerId: "owner",
+      accountId: "assigned-account",
+    },
+  ])
   assert.deepEqual(calls.submit, [{
     accessToken: "ephemeral-access-token",
     videoId: "abcdefghijk",
@@ -165,6 +212,36 @@ test("submits only the assigned draft account and records the confirmed result",
     status: "succeeded",
     youtubeCommentId: "comment-id",
   })
+})
+
+test("rejects a published comment whose stored draft is assigned to another account", async () => {
+  const { calls, useCases } = createFakes({ draftAccountId: "different-account" })
+  await assert.rejects(useCases.updatePublishedComment({
+    ownerId: "owner",
+    submissionId: "submission-id",
+    body: "edited comment",
+  }), (error) => error.code === "PUBLISHED_COMMENT_NOT_EDITABLE",
+  "The edit must reject an account mismatch before obtaining credentials or calling YouTube.")
+  assert.deepEqual(calls.token, [], "A mismatched account must never receive an access token for this edit.")
+  assert.deepEqual(calls.update, [], "A mismatched account must never call comments.update or persist an edit.")
+})
+
+test("marks the account for reauthorization when YouTube rejects a published comment edit", async () => {
+  const { calls, useCases } = createFakes({
+    updateApiError: Object.assign(new Error("reauthorization required"), {
+      code: "reauthorization_required",
+    }),
+  })
+  await assert.rejects(useCases.updatePublishedComment({
+    ownerId: "owner",
+    submissionId: "submission-id",
+    body: "edited comment",
+  }), /reauthorization required/, "A denied edit must surface the account reauthorization failure.")
+  assert.deepEqual(calls.reauthorization, [{
+    ownerId: "owner",
+    accountId: "assigned-account",
+  }])
+  assert.equal(calls.update.length, 1)
 })
 
 test("does not call YouTube when the assigned Google account needs reauthorization", async () => {
@@ -245,4 +322,38 @@ test("returns an existing idempotent submission without calling Google or YouTub
   assert.equal(result.id, "existing")
   assert.deepEqual(calls.token, [])
   assert.deepEqual(calls.submit, [])
+})
+
+
+test("edits only an existing successful comment using its persisted YouTube ID", async () => {
+  const { calls, useCases } = createFakes()
+  const result = await useCases.updatePublishedComment({
+    ownerId: "owner",
+    submissionId: "submission-id",
+    body: "edited comment body",
+  })
+  assert.deepEqual(result, {
+    id: "draft-id",
+    body: "edited comment body",
+  })
+  assert.deepEqual(calls.token, [
+    {
+      ownerId: "owner",
+      accountId: "assigned-account",
+    },
+  ])
+  assert.deepEqual(calls.update, [
+    {
+      accessToken: "ephemeral-access-token",
+      commentId: "comment-id",
+      commentText: "edited comment body",
+    },
+    {
+      ownerId: "owner",
+      draftId: "draft-id",
+      submissionId: "submission-id",
+      body: "edited comment body",
+    },
+  ])
+  assert.deepEqual(calls.submit, [], "Editing an existing comment must never insert a duplicate comment.")
 })

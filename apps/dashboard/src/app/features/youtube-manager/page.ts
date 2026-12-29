@@ -7,10 +7,12 @@ import { YouTubeManagerBrowserPlatform } from './platform/youtube-manager-browse
 import type { CommentDraft, CommentSubmission, YouTubeAccount } from './contracts';
 import {
   accountLabel,
-  accountsRequiringReauthorization,
-  canCreateDraft,
+  canPublishAccountComment,
   connectedAccounts,
   latestSubmissionForDraft,
+  parseYouTubeVideoId,
+  publishedCommentForAccount,
+  reconcileUnresolvedAccountVideos as reconcileAccountVideoLocks,
   statusLabel,
 } from './domain/youtube-manager-rules';
 
@@ -43,6 +45,10 @@ function resolveOAuthCallbackFailureMessage(code: string | undefined): string {
     : 'Google authorization was not completed. You can try connecting the account again.';
 }
 
+function replaceInternalDraftTerminology(message: string): string {
+  return message.replace(/drafts?/gi, (match) => match.toLowerCase() === 'drafts' ? 'comments' : 'comment');
+}
+
 function getErrorMessage(error: unknown, fallback: string): string {
   if (typeof error === 'object' && error !== null) {
     const payload = (error as {
@@ -62,18 +68,18 @@ function getErrorMessage(error: unknown, fallback: string): string {
         ? `CODE: ${code} — `
         : '';
       const diagnosticMessage = `${safeCode}${message}`;
-      return typeof reason === 'string' && reason.trim() !== ''
+      return replaceInternalDraftTerminology(typeof reason === 'string' && reason.trim() !== ''
         ? `${diagnosticMessage} REASON: ${reason}`
-        : diagnosticMessage;
+        : diagnosticMessage);
     }
     const status = getErrorStatus(error);
     if (status === 0) return "Harvester's local API is unavailable. Check that Harvester is running.";
-    if (status !== null) return fallback;
+    if (status !== null) return replaceInternalDraftTerminology(fallback);
   }
   if (error instanceof Error && error.message.trim() !== '') {
-    return error.message;
+    return replaceInternalDraftTerminology(error.message);
   }
-  return fallback;
+  return replaceInternalDraftTerminology(fallback);
 }
 
 @Component({
@@ -94,26 +100,15 @@ export class YouTubeManagerComponent {
   readonly accounts = signal<readonly YouTubeAccount[]>([]);
   readonly drafts = signal<readonly CommentDraft[]>([]);
   readonly submissions = signal<readonly CommentSubmission[]>([]);
-  readonly selectedAccountId = signal('');
   readonly videoUrl = signal('');
-  readonly commentBody = signal('');
-  readonly editingDraftId = signal<string | null>(null);
-  readonly editAccountId = signal('');
-  readonly editVideoUrl = signal('');
-  readonly editBody = signal('');
+  readonly commentBodies = signal<Readonly<Record<string, string>>>({});
   readonly loading = signal(false);
   readonly saving = signal(false);
+  readonly unresolvedAccountVideos = signal<readonly string[]>([]);
   readonly errorMessage = signal<string | null>(null);
   readonly noticeMessage = signal<string | null>(null);
 
   readonly connectedAccounts = computed(() => connectedAccounts(this.accounts()));
-  readonly reauthorizationAccounts = computed(() => accountsRequiringReauthorization(this.accounts()));
-  readonly canCreateDraft = computed(() => canCreateDraft({
-    accounts: this.accounts(),
-    selectedAccountId: this.selectedAccountId(),
-    videoUrl: this.videoUrl(),
-    body: this.commentBody(),
-  }) && !this.saving());
 
   constructor() {
     void this.initialize();
@@ -147,28 +142,14 @@ export class YouTubeManagerComponent {
     this.pairingCode.set((event.target as HTMLInputElement).value);
   }
 
-  updateSelectedAccount(event: Event): void {
-    this.selectedAccountId.set((event.target as HTMLSelectElement).value);
-  }
-
   updateVideoUrl(event: Event): void {
     this.videoUrl.set((event.target as HTMLInputElement).value);
+    this.commentBodies.set({});
   }
 
-  updateCommentBody(event: Event): void {
-    this.commentBody.set((event.target as HTMLTextAreaElement).value);
-  }
-
-  updateEditAccount(event: Event): void {
-    this.editAccountId.set((event.target as HTMLSelectElement).value);
-  }
-
-  updateEditVideoUrl(event: Event): void {
-    this.editVideoUrl.set((event.target as HTMLInputElement).value);
-  }
-
-  updateEditBody(event: Event): void {
-    this.editBody.set((event.target as HTMLTextAreaElement).value);
+  updateCommentBody(accountId: string, event: Event): void {
+    const body = (event.target as HTMLTextAreaElement).value;
+    this.commentBodies.update((current) => ({ ...current, [accountId]: body }));
   }
 
   async pair(): Promise<void> {
@@ -187,8 +168,8 @@ export class YouTubeManagerComponent {
     }
   }
 
-  async refreshData(): Promise<void> {
-    if (this.pairingState() !== 'authenticated') return;
+  async refreshData(): Promise<boolean> {
+    if (this.pairingState() !== 'authenticated') return false;
     this.loading.set(true);
     this.errorMessage.set(null);
     try {
@@ -196,15 +177,11 @@ export class YouTubeManagerComponent {
       this.accounts.set(data.accounts);
       this.drafts.set(data.drafts);
       this.submissions.set(data.submissions);
-      const selectedAccountId = this.selectedAccountId();
-      if (
-        selectedAccountId
-        && !data.accounts.some((account) => account.id === selectedAccountId && account.status === 'connected')
-      ) {
-        this.selectedAccountId.set('');
-      }
+      this.reconcileUnresolvedAccountVideos(data.drafts, data.submissions);
+      return true;
     } catch (error) {
       this.errorMessage.set(getErrorMessage(error, 'YouTube Manager data could not be loaded.'));
+      return false;
     } finally {
       this.loading.set(false);
     }
@@ -223,10 +200,6 @@ export class YouTubeManagerComponent {
   }
 
   async disconnectAccount(account: YouTubeAccount): Promise<void> {
-    const confirmed = this.platform.confirm(
-      `Disconnect ${account.email ?? account.displayName ?? 'this YouTube account'}? Its stored refresh credential will be revoked and deleted.`,
-    );
-    if (!confirmed) return;
     this.saving.set(true);
     this.errorMessage.set(null);
     try {
@@ -240,131 +213,169 @@ export class YouTubeManagerComponent {
     }
   }
 
-  async createDraft(): Promise<void> {
-    if (!this.canCreateDraft()) return;
-    this.saving.set(true);
-    this.errorMessage.set(null);
-    try {
-      await this.useCases.createDraft({
-        accountId: this.selectedAccountId(),
-        videoUrl: this.videoUrl(),
-        body: this.commentBody(),
-      }, this.accounts());
-      this.videoUrl.set('');
-      this.commentBody.set('');
-      this.noticeMessage.set('Draft saved and assigned to the selected connected account. Nothing has been posted.');
-      await this.refreshData();
-    } catch (error) {
-      this.errorMessage.set(getErrorMessage(error, 'The comment draft could not be saved.'));
-    } finally {
-      this.saving.set(false);
-    }
+  hasInactiveAccounts(): boolean {
+    return this.accounts().some((account) => account.status !== 'connected');
   }
 
-  prepareEdit(draft: CommentDraft): void {
-    this.editingDraftId.set(draft.id);
-    this.editAccountId.set(draft.accountId);
-    this.editVideoUrl.set(`https://www.youtube.com/watch?v=${draft.videoId}`);
-    this.editBody.set(draft.body);
+  private accountVideoKey(accountId: string, videoId: string): string {
+    return `${accountId}:${videoId}`;
   }
 
-  stopEditing(): void {
-    this.editingDraftId.set(null);
+  private addUnresolvedAccountVideo(accountId: string, videoId: string): void {
+    const key = this.accountVideoKey(accountId, videoId);
+    this.unresolvedAccountVideos.update((current) => current.includes(key) ? current : [...current, key]);
   }
 
-  async saveEdit(draft: CommentDraft): Promise<void> {
-    this.saving.set(true);
-    this.errorMessage.set(null);
-    try {
-      await this.useCases.updateDraft(draft, {
-        accountId: this.editAccountId(),
-        videoUrl: this.editVideoUrl(),
-        body: this.editBody(),
-      }, this.accounts(), this.submissions());
-      this.editingDraftId.set(null);
-      this.noticeMessage.set('Draft updated. Review it and prepare it again before submission.');
-      await this.refreshData();
-    } catch (error) {
-      this.errorMessage.set(getErrorMessage(error, 'The draft could not be updated.'));
-    } finally {
-      this.saving.set(false);
-    }
+  private reconcileUnresolvedAccountVideos(
+    drafts: readonly CommentDraft[],
+    submissions: readonly CommentSubmission[],
+  ): void {
+    this.unresolvedAccountVideos.set(reconcileAccountVideoLocks({
+      keys: this.unresolvedAccountVideos(),
+      drafts,
+      submissions,
+    }));
   }
 
-  async markReady(draft: CommentDraft): Promise<void> {
-    this.saving.set(true);
-    this.errorMessage.set(null);
-    try {
-      await this.useCases.prepareDraft(draft, this.accounts());
-      this.noticeMessage.set('Draft prepared. Submission still requires a separate confirmation.');
-      await this.refreshData();
-    } catch (error) {
-      this.errorMessage.set(getErrorMessage(error, 'The draft could not be prepared.'));
-    } finally {
-      this.saving.set(false);
-    }
+  existingPublishedComment(accountId: string): ReturnType<typeof publishedCommentForAccount> {
+    const videoId = parseYouTubeVideoId(this.videoUrl());
+    if (!videoId) return null;
+    return publishedCommentForAccount({
+      accountId,
+      videoId,
+      drafts: this.drafts(),
+      submissions: this.submissions(),
+    });
   }
 
-  async cancelDraft(draft: CommentDraft): Promise<void> {
-    const confirmed = this.platform.confirm('Cancel this draft? No YouTube comment will be submitted.');
-    if (!confirmed) return;
-    this.saving.set(true);
-    this.errorMessage.set(null);
-    try {
-      await this.useCases.cancelDraft(draft, this.submissions());
-      this.noticeMessage.set('Draft cancelled.');
-      await this.refreshData();
-    } catch (error) {
-      this.errorMessage.set(getErrorMessage(error, 'The draft could not be cancelled.'));
-    } finally {
-      this.saving.set(false);
-    }
+  commentBodyForAccount(accountId: string): string {
+    if (Object.hasOwn(this.commentBodies(), accountId)) return this.commentBodies()[accountId] ?? '';
+    return this.existingPublishedComment(accountId)?.draft.body ?? '';
   }
 
-  async submitComment(draft: CommentDraft): Promise<void> {
-    const account = this.accounts().find((entry) => entry.id === draft.accountId);
-    const confirmed = this.platform.confirm(
-      `Submit this one comment to video ${draft.videoId} using ${account?.email ?? account?.displayName ?? 'the assigned account'}?\n\n${draft.body}\n\nThis action posts a real public YouTube comment and cannot be automatically undone.`,
-    );
-    if (!confirmed) return;
+  canPublishForAccount(accountId: string): boolean {
+    const videoId = parseYouTubeVideoId(this.videoUrl());
+    if (!videoId || this.saving()) return false;
+    if (this.unresolvedAccountVideos().includes(this.accountVideoKey(accountId, videoId))) return false;
+    return canPublishAccountComment({
+      accountId,
+      videoId,
+      body: this.commentBodyForAccount(accountId),
+      accounts: this.accounts(),
+      drafts: this.drafts(),
+      submissions: this.submissions(),
+      blockedAccountVideos: this.unresolvedAccountVideos(),
+    });
+  }
+
+  canUpdateForAccount(accountId: string): boolean {
+    const existing = this.existingPublishedComment(accountId);
+    const body = this.commentBodyForAccount(accountId).trim();
+    return Boolean(existing && body && body.length <= 10_000 && !this.saving());
+  }
+
+  async publishComment(accountId: string): Promise<void> {
+    if (!this.canPublishForAccount(accountId)) return;
     const submissionKey = this.platform.createSubmissionKey();
     if (!submissionKey) {
-      this.errorMessage.set('A secure browser random-number generator is required to confirm a submission.');
+      this.errorMessage.set('A secure browser random-number generator is required to publish a comment.');
       return;
     }
     this.saving.set(true);
     this.errorMessage.set(null);
+    this.noticeMessage.set(null);
     try {
-      const response = await this.useCases.submitDraft({
-        draft,
+      const result = await this.useCases.publishComment({
+        input: {
+          accountId,
+          videoUrl: this.videoUrl(),
+          body: this.commentBodyForAccount(accountId),
+        },
         accounts: this.accounts(),
-        submissions: this.submissions(),
-        confirmed: true,
         submissionKey,
       });
+      if (!result.ok) {
+        const videoId = parseYouTubeVideoId(this.videoUrl());
+        if (videoId) this.addUnresolvedAccountVideo(accountId, videoId);
+        const historyLoaded = await this.refreshData();
+        const persisted = latestSubmissionForDraft(this.submissions(), result.submissionRecordId);
+        if (persisted && ['pending', 'unknown', 'succeeded'].includes(persisted.status)) {
+          this.errorMessage.set(null);
+          this.noticeMessage.set(persisted.status === 'succeeded'
+            ? 'YouTube confirmed the comment was published.'
+            : 'The result is not confirmed. Do not publish this comment again until its status is resolved.');
+        } else if (!historyLoaded) {
+          this.noticeMessage.set('Publish response interrupted; refresh comment activity before publishing again.');
+        } else {
+          this.errorMessage.set(getErrorMessage(
+            result.error,
+            'The comment could not be published. Your input has been kept.',
+          ));
+        }
+        return;
+      }
       this.submissions.update((current) => [
-        ...current.filter((submission) => submission.id !== response.submission.id),
-        response.submission,
+        ...current.filter((submission) => submission.id !== result.submission.id),
+        result.submission,
       ]);
-      if (response.submission.status === 'unknown') {
-        this.noticeMessage.set(response.submission.errorMessage
-          ?? 'The YouTube request outcome is unknown. Do not submit this draft again; inspect its history first.');
-      } else if (response.submission.status === 'succeeded') {
-        this.noticeMessage.set('YouTube confirmed the comment submission.');
-      } else {
-        this.noticeMessage.set([
-          `The comment was not confirmed as posted (${response.submission.errorCode ?? 'request failed'}).`,
-          response.submission.errorMessage,
-        ].filter(Boolean).join(' '));
+      if (result.submission.status === 'unknown' || result.submission.status === 'pending') {
+        const videoId = parseYouTubeVideoId(this.videoUrl());
+        if (videoId) this.addUnresolvedAccountVideo(accountId, videoId);
       }
       await this.refreshData();
+      this.showSubmissionResult(result.submission);
     } catch (error) {
-      const message = getErrorMessage(error, 'The submission result could not be confirmed. Check history before taking any further action.');
+      const message = getErrorMessage(error, 'The comment could not be published. Your input has been kept.');
       await this.refreshData();
       this.errorMessage.set(message);
     } finally {
       this.saving.set(false);
     }
+  }
+
+  async updatePublishedComment(accountId: string): Promise<void> {
+    if (!this.canUpdateForAccount(accountId)) return;
+    const existing = this.existingPublishedComment(accountId);
+    if (!existing) return;
+    this.saving.set(true);
+    this.errorMessage.set(null);
+    this.noticeMessage.set(null);
+    try {
+      const result = await this.useCases.updatePublishedComment(
+        existing.submission.id,
+        this.commentBodyForAccount(accountId),
+      );
+      this.drafts.update((current) => current.map((draft) =>
+        draft.id === result.comment.id ? result.comment : draft));
+      this.noticeMessage.set(`Updated the existing comment for ${this.accountLabelForId(accountId)}.`);
+    } catch (error) {
+      this.errorMessage.set(getErrorMessage(
+        error,
+        'The existing YouTube comment could not be updated. Your input has been kept.',
+      ));
+    } finally {
+      this.saving.set(false);
+    }
+  }
+
+  private showSubmissionResult(submission: CommentSubmission): void {
+    if (submission.status === 'unknown' || submission.status === 'pending') {
+      this.noticeMessage.set(
+        submission.errorMessage
+          ?? 'The result is not confirmed. Do not publish this comment again; inspect its history.',
+      );
+      return;
+    }
+    if (submission.status === 'succeeded') {
+      this.noticeMessage.set('YouTube confirmed the comment was published.');
+      return;
+    }
+    this.noticeMessage.set([
+      `YouTube did not confirm publication (${(submission.errorCode ? replaceInternalDraftTerminology(submission.errorCode) : 'request failed')}).`,
+      submission.errorMessage
+        ? replaceInternalDraftTerminology(submission.errorMessage)
+        : null,
+    ].filter(Boolean).join(' '));
   }
 
   async logout(): Promise<void> {
@@ -375,6 +386,9 @@ export class YouTubeManagerComponent {
       this.accounts.set([]);
       this.drafts.set([]);
       this.submissions.set([]);
+      this.commentBodies.set({});
+      this.unresolvedAccountVideos.set([]);
+      this.videoUrl.set('');
       this.pairingState.set('unpaired');
       this.noticeMessage.set('The local Dashboard session was revoked.');
     } catch (error) {
@@ -384,24 +398,20 @@ export class YouTubeManagerComponent {
     }
   }
 
-  latestSubmission(draftId: string): CommentSubmission | null {
-    return latestSubmissionForDraft(this.submissions(), draftId);
+  videoIdForSubmission(submission: CommentSubmission): string | null {
+    return this.drafts().find((draft) => draft.id === submission.draftId)?.videoId ?? null;
   }
 
-  canSubmitDraft(draft: CommentDraft): boolean {
-    return this.useCases.canSubmitDraft({
-      draft,
-      accounts: this.accounts(),
-      submissions: this.submissions(),
-    }) && !this.saving();
+  submissionErrorMessage(submission: CommentSubmission): string | null {
+    return submission.errorMessage
+      ? replaceInternalDraftTerminology(submission.errorMessage)
+      : null;
   }
 
-  canEditDraft(draft: CommentDraft): boolean {
-    return this.useCases.canEditDraft(draft, this.submissions());
-  }
-
-  canCancelDraft(draft: CommentDraft): boolean {
-    return this.useCases.canCancelDraft(draft, this.submissions());
+  submissionErrorCode(submission: CommentSubmission): string | null {
+    return submission.errorCode
+      ? replaceInternalDraftTerminology(submission.errorCode)
+      : null;
   }
 
   accountLabelForId(accountId: string): string {
