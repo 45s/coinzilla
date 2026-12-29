@@ -40,11 +40,13 @@ async function persistAuthorizedAccount({
                                           transaction,
                                           googleOAuth,
                                           accounts,
+                                          youtubeApi,
                                         }) {
   if (!Array.isArray(tokens.scope) || !tokens.scope.includes(REQUIRED_YOUTUBE_SCOPE)) {
     const revokeFailure = await revokeUnpersistedRefreshToken({
       googleOAuth,
       refreshToken: tokens.refreshToken,
+      ...(channelProfile ? { channelProfile } : {}),
     })
     throw new YouTubeManagerOAuthError({
       code: "YOUTUBE_SCOPE_NOT_GRANTED",
@@ -58,6 +60,12 @@ async function persistAuthorizedAccount({
   }
   try {
     const identity = await googleOAuth.fetchIdentity({ accessToken: tokens.accessToken })
+    let channelProfile = null
+    try {
+      channelProfile = await youtubeApi.fetchMyChannelProfile({ accessToken: tokens.accessToken })
+    } catch {
+      // Channel metadata is optional; OAuth linking must survive a temporary profile lookup failure.
+    }
     const accountId = await accounts.upsertAuthorizedAccount({
       ownerId: transaction.ownerId,
       identity,
@@ -113,6 +121,7 @@ async function linkAuthorizationAccount({
                                           transaction,
                                           googleOAuth,
                                           accounts,
+                                          youtubeApi,
                                         }) {
   try {
     return await persistAuthorizedAccount({
@@ -120,6 +129,7 @@ async function linkAuthorizationAccount({
                                             transaction,
                                             googleOAuth,
                                             accounts,
+                                            youtubeApi,
                                           })
   } catch (cause) {
     if (cause instanceof YouTubeManagerOAuthError) {
@@ -182,6 +192,7 @@ async function completeAuthorization({
                                                          transaction,
                                                          googleOAuth,
                                                          accounts,
+                                                         youtubeApi,
                                                        })
   return Object.freeze({
     accountId: linkedAccount.accountId,
@@ -299,6 +310,7 @@ function createGoogleAccountUseCaseOperations({
   oauthTransactions,
   googleOAuth,
   accounts,
+  youtubeApi,
   redirectUri,
 }) {
   return {
@@ -307,9 +319,23 @@ function createGoogleAccountUseCaseOperations({
       oauthTransactions,
       googleOAuth,
       accounts,
+      youtubeApi,
       redirectUri,
     }),
-    listAccounts: ({ ownerId }) => accounts.list({ ownerId }),
+    async listAccounts({ ownerId }) {
+      const current = accounts.list({ ownerId })
+      for (const account of current) {
+        if (account.avatarUrl || account.status !== "connected") continue
+        try {
+          const token = await getAccessToken({ ownerId, accountId: account.id, googleOAuth, accounts })
+          const profile = await youtubeApi.fetchMyChannelProfile({ accessToken: token.accessToken })
+          if (profile) accounts.updateChannelProfile({ ownerId, accountId: account.id, profile })
+        } catch {
+          // Keep account listing available; missing metadata is retried on the next refresh.
+        }
+      }
+      return accounts.list({ ownerId })
+    },
     markAccountReauthorizationRequired: ({ ownerId, accountId }) =>
       accounts.markReauthorizationRequired({
         ownerId,
@@ -334,9 +360,10 @@ export function createGoogleAccountUseCases({
   oauthTransactions,
   googleOAuth,
   accounts,
+  youtubeApi,
   redirectUri,
 }) {
-  if (!oauthTransactions || !googleOAuth || !accounts || typeof redirectUri !== "string") {
+  if (!oauthTransactions || !googleOAuth || !accounts || !youtubeApi || typeof youtubeApi.fetchMyChannelProfile !== "function" || typeof redirectUri !== "string") {
     throw new TypeError("Google OAuth use-case dependencies are required.")
   }
 
