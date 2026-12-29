@@ -56,3 +56,43 @@ test("selects enabled markets by default and preserves metadata-unavailable find
   assert.equal(result.data.findings[0].inventoryDisposition, null)
   assert.deepEqual(result.data.marketPriceEventIds, { ADAUSDT: 42 })
 })
+
+
+test("reports an ownership lookup failure as an unproven coverage finding", async () => {
+  const ownershipFailure = new Error("ownership store unavailable")
+  const order = {
+    side: "SELL",
+    status: "OPEN",
+    clientOrderId: "possibly-owned-sell",
+    brokerOrderId: "exchange-order-1",
+    market: { id: "market-ada", symbol: "ADAUSDT" },
+    remainingQuantity: { amount: "9" },
+  }
+  const dependencies = {
+    runTransition: async ({ task }) => task(),
+    pairs: { ADAUSDT: { enabled: true, keepQuantity: "1" } },
+    state: {
+      registry: {
+        orders: [order],
+        getActiveOrders: () => [order],
+        getOwnership: () => { throw ownershipFailure },
+      },
+      marketPriceEventIds: new Map(),
+    },
+    getCurrentMarketMetadata: () => ({ market: { id: "market-ada" } }),
+    getPortfolio: () => ({
+      getPosition: () => ({
+        positionId: "position-1",
+        quantity: { amount: "10" },
+        spent: { amount: "100" },
+      }),
+    }),
+  }
+  const result = await auditShutdownRecoverySellCoverage({ dependencies })
+  assert.equal(result.ok, true, "A safety audit must return structured findings when ownership evidence is unavailable")
+  assert.equal(result.data.covered, false, "Unknown ownership must never be treated as proven Recovery SELL coverage")
+  assert.equal(result.data.findings[0].reason, "RECOVERY_SELL_OWNERSHIP_UNVERIFIED", "The finding must identify the unresolved ownership proof")
+  assert.equal(result.data.findings[0].errorCode, "RECOVERY_SELL_OWNERSHIP_LOOKUP_FAILED", "The finding must retain the stable lookup failure code")
+  assert.equal(result.data.findings[0].errorMessage, "Conservative shutdown recovery could not verify SELL order ownership", "The finding must preserve an actionable lookup failure message")
+  assert.equal(result.data.findings[0].errorContext.symbol, "ADAUSDT", "The lookup failure must retain the affected market")
+})
