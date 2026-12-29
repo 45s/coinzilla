@@ -91,7 +91,10 @@ function resolveDuplicateOrder({ context, key, level, side }) {
   }
   const existingOrder = level.orders.find((order) => order.side === side)
   if ((side === "BUY" || context.restoring) && existingOrder) {
-    if (isExistingOrderFillPending({ context, order: existingOrder })) {
+    if (isExistingOrderFillPending({
+      context,
+      order: existingOrder,
+    })) {
       return {
         deferred: true,
         reason: "existing-order-fill-reconciliation-pending",
@@ -123,67 +126,71 @@ function handleGridOrderSubmissionFailure({ context, error, side, price }) {
   })
 }
 
-export function createGridOrderManager({ context } = {}) {
-  async function placeOrder({ side,
-  price,
-  quantity = context.settings.positionSize } = {}) {
-    const level = resolveGridOrderLevel({
-      levelsInfo: context.levelsInfo,
-      side,
-      price,
-    })
-    if (!validateOrderRequest({
+async function submitAndRecordGridOrder({ context, level, side, price, quantity }) {
+  try {
+    const submitted = await submitOrder({
       context,
-      side,
-      price,
-      level,
-    })) {
-      return undefined
-    }
-    const key = `${price}_${side}`
-    const duplicate = resolveDuplicateOrder({
-      context,
-      key,
-      level,
-      side,
-    })
-    if (duplicate) {
-      return duplicate
-    }
-    context.processing.add(key)
-    try {
-      const submitted = await submitOrder({
-        context,
-        order: {
-          side,
-          type: "LIMIT",
-          price,
-          quantity,
-          timeInForce: "GTC",
-        },
-      })
-      if (submitted?.deferred === true || submitted?.rejected === true) {
-        return undefined
-      }
-      return recordSubmittedOrder({
-        context,
-        level,
+      order: {
         side,
+        type: "LIMIT",
         price,
         quantity,
-        submitted,
-      })
-    } catch (error) {
-      handleGridOrderSubmissionFailure({
-        context,
-        error,
-        side,
-        price,
-      })
+        timeInForce: "GTC",
+      },
+    })
+    if (submitted?.deferred === true || submitted?.rejected === true) {
       return undefined
-    } finally {
-      context.processing.delete(key)
     }
+    return recordSubmittedOrder({
+      context,
+      level,
+      side,
+      price,
+      quantity,
+      submitted,
+    })
+  } catch (error) {
+    handleGridOrderSubmissionFailure({
+      context,
+      error,
+      side,
+      price,
+    })
+    return undefined
+  }
+}
+
+async function placeGridOrder({ context, side, price, quantity }) {
+  const level = resolveGridOrderLevel({
+    levelsInfo: context.levelsInfo,
+    side,
+    price,
+  })
+  if (!validateOrderRequest({ context, side, price, level })) {
+    return undefined
+  }
+  const key = `${price}_${side}`
+  const duplicate = resolveDuplicateOrder({ context, key, level, side })
+  if (duplicate) {
+    return duplicate
+  }
+  context.processing.add(key)
+  try {
+    return await submitAndRecordGridOrder({
+      context,
+      level,
+      side,
+      price,
+      quantity,
+    })
+  } finally {
+    context.processing.delete(key)
+  }
+}
+
+export function createGridOrderManager({ context } = {}) {
+  async function placeOrder({ side, price, quantity = context.settings.positionSize } = {}) {
+    return placeGridOrder({ context, side, price, quantity })
   }
   return Object.freeze({ placeOrder })
 }
