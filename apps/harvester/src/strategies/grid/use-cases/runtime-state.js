@@ -47,7 +47,9 @@ export function createGridRuntimeState(options = {}) {
     currentPrice: 0,
     running: false,
     stopped: false,
+    stopping: false,
     submissionUnresolved: false,
+    unresolvedSubmissionOrder: undefined,
     startPromise: undefined,
   }
 }
@@ -63,6 +65,11 @@ function createRestoredGridOrder({ context, order }) {
   }
   if (!order.brokerOrderId) {
     context.submissionUnresolved = true
+    context.unresolvedSubmissionOrder = {
+      side: order.side,
+      price,
+      clientOrderId: order.clientOrderId,
+    }
   }
   return {
     settingsId: context.settings.settingsId,

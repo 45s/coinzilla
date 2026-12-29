@@ -31,13 +31,17 @@ function createGridSettingsId({ symbol, pair }) {
   return `grid:${symbol}:${digest}`
 }
 
-function getGridOwnedOrders({ engine, symbol }) {
+function getAllGridOwnedOrders({ engine, symbol }) {
   return engine.getOrders()
     .filter((order) => order.market?.symbol === symbol)
     .filter((order) => engine.getOrderOwnership({
       clientOrderId: order.clientOrderId,
       brokerOrderId: order.brokerOrderId,
     })?.strategyId === StrategyId.GRID)
+}
+
+function getGridOwnedOrders({ engine, symbol }) {
+  return getAllGridOwnedOrders({ engine, symbol })
     .filter((order) => !isGridTerminalOrder(order))
 }
 
@@ -103,56 +107,107 @@ function createGridSubmissionPort({
   }
 }
 
-function createGridCancellationPort({ engine, symbol }) {
+function createGridCancellationPort({ engine, symbol, getRuntime }) {
   return async function cancelGridOwnedOrders({
     unresolvedSubmission = false,
+    unresolvedSubmissionOrder,
     fillReconciliationPending = [],
+    pendingFilledOrders = [],
   } = {}) {
-    const errors = []
+    const initialOwnedOrders = getAllGridOwnedOrders({
+      engine,
+      symbol,
+    })
+    await engine.reconcileOwnedOrders({
+      symbol,
+      strategyId: StrategyId.GRID,
+      activeOnly: false,
+    })
+    const failedCancellations = []
     const orders = getGridOwnedOrders({
       engine,
       symbol,
     })
     for (const order of orders) {
+      if (!order.brokerOrderId) {
+        continue
+      }
       const result = await engine.cancelOwnedOrder({
         order,
         strategyId: StrategyId.GRID,
         reason: "GRID_SHUTDOWN",
       })
       if (result?.ok !== true) {
-        errors.push(...(result?.errors ?? [new Error("Grid-owned order cancellation was not acknowledged")]))
+        failedCancellations.push(order)
       }
     }
     const reconciliation = await engine.reconcileOwnedOrders({
       symbol,
       strategyId: StrategyId.GRID,
-      activeOnly: true,
+      activeOnly: false,
     })
-    if (reconciliation?.ok !== true) {
-      errors.push(...(reconciliation?.errors ?? [new Error("Grid-owned order reconciliation was not acknowledged")]))
-    }
-    if (unresolvedSubmission) {
-      errors.push(new Error("Grid shutdown cannot confirm an unresolved submission outcome"))
-    }
-    if (fillReconciliationPending.length > 0) {
-      errors.push(new Error("Grid shutdown cannot complete with pending fill reconciliation"))
-    }
     const remainingOrders = getGridOwnedOrders({
       engine,
       symbol,
     })
     const unresolvedOrders = remainingOrders.filter((order) =>
       !order.brokerOrderId || ["PENDING", "UNKNOWN", "CANCEL_PENDING", "CANCEL_UNKNOWN"].includes(order.status))
+    const remainingOrderIds = new Set(remainingOrders.map((order) =>
+      order.brokerOrderId ?? order.clientOrderId))
+    const errors = failedCancellations
+      .filter((order) => remainingOrderIds.has(order.brokerOrderId ?? order.clientOrderId))
+      .map(() => new Error("Grid-owned order cancellation was not acknowledged"))
+    if (reconciliation?.ok !== true) {
+      errors.push(...(reconciliation?.errors ?? [
+        new Error("Grid-owned order and fill reconciliation was not acknowledged"),
+      ]))
+    }
+    let unresolvedSubmissionRemaining = unresolvedSubmission
+    if (unresolvedSubmission) {
+      const allOwnedOrders = getAllGridOwnedOrders({
+        engine,
+        symbol,
+      })
+      const matchesUnresolvedSubmission = (order) => {
+        if (unresolvedSubmissionOrder?.clientOrderId) {
+          return order.clientOrderId === unresolvedSubmissionOrder.clientOrderId
+        }
+        return order.side === unresolvedSubmissionOrder?.side &&
+          Number(order.price?.amount ?? order.price) === unresolvedSubmissionOrder?.price
+      }
+      const reconciledSubmission = allOwnedOrders.find(matchesUnresolvedSubmission)
+      const submissionConfirmed = initialOwnedOrders.length > 0 &&
+        reconciliation?.ok === true &&
+        reconciledSubmission?.brokerOrderId &&
+        isGridTerminalOrder(reconciledSubmission) &&
+        unresolvedOrders.length === 0
+      if (submissionConfirmed) {
+        getRuntime()?.confirmSubmissionReconciled()
+        unresolvedSubmissionRemaining = false
+      } else {
+        errors.push(new Error("Grid shutdown cannot prove the unresolved submission reached a terminal broker state"))
+      }
+    }
+    const runtimeSnapshot = getRuntime()?.getSnapshot()
+    const remainingFillReconciliation = runtimeSnapshot?.pendingFillReconciliation ??
+      [...fillReconciliationPending, ...pendingFilledOrders]
+    if (remainingOrders.length > 0) {
+      errors.push(new Error("Grid shutdown left owned orders active"))
+    }
+    if (remainingFillReconciliation.length > 0) {
+      errors.push(new Error("Grid shutdown cannot complete with unresolved canonical fill evidence"))
+    }
     return {
-      ok: errors.length === 0,
-      reconciled: errors.length === 0,
+      ok: errors.length === 0 && !unresolvedSubmissionRemaining,
+      reconciled: errors.length === 0 && !unresolvedSubmissionRemaining,
       remainingOrders,
       unresolvedOrders,
+      remainingFillReconciliation,
+      unresolvedSubmission: unresolvedSubmissionRemaining,
       errors,
     }
   }
 }
-
 function isGridTradingReady({ startup, resources, engine, symbol }) {
   if (startup.tradingEnabled !== true || resources.userDataState.ready !== true ||
       resources.userDataState.stopped === true ||
@@ -178,7 +233,8 @@ function createGridRuntimeForMarket({ startup, resources, engine, symbol, pair }
     logger: startup.logger,
     strategyId: StrategyId.GRID,
   })
-  return createGridRuntime({
+  let runtime
+  runtime = createGridRuntime({
     settings,
     submitLimitOrder: createGridSubmissionPort({
       engine,
@@ -187,6 +243,7 @@ function createGridRuntimeForMarket({ startup, resources, engine, symbol, pair }
     cancelOwnedOrders: createGridCancellationPort({
       engine,
       symbol,
+      getRuntime: () => runtime,
     }),
     isTradingReady: () => isGridTradingReady({
       startup,
@@ -197,6 +254,7 @@ function createGridRuntimeForMarket({ startup, resources, engine, symbol, pair }
     now: startup.now,
     logger,
   })
+  return runtime
 }
 
 function createGridRuntimes({ startup, resources, engine }) {

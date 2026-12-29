@@ -18,7 +18,11 @@ function createGridSnapshot(context) {
     currentPrice: context.currentPrice,
     running: context.running,
     stopped: context.stopped,
+    stopping: context.stopping,
     submissionUnresolved: context.submissionUnresolved,
+    unresolvedSubmissionOrder: context.unresolvedSubmissionOrder,
+    pendingFillReconciliation: [...context.pendingFillReconciliation],
+    pendingFilledOrderIds: [...context.pendingFilledOrders.keys()],
     fillReconciliationPendingCount: context.pendingFillReconciliation.size,
     levels,
     stats: context.stats.value,
@@ -27,6 +31,8 @@ function createGridSnapshot(context) {
 
 export function createGridRuntime(options = {}) {
   const context = createGridRuntimeState(options)
+  const hostIsTradingReady = context.isTradingReady
+  context.isTradingReady = (request) => context.stopping !== true && hostIsTradingReady(request)
   const { placeOrder } = createGridOrderManager({ context })
   const fillManager = createGridFillManager({ context,
   placeOrder })
@@ -35,7 +41,17 @@ export function createGridRuntime(options = {}) {
     placeOrder,
     processPendingFilledOrders: fillManager.processPendingFilledOrders,
   })
-  const { stop } = createGridShutdownManager({ context })
+  const shutdown = createGridShutdownManager({ context })
+  async function stop() {
+    if (context.stopped) {
+      return { stopped: true, alreadyStopped: true }
+    }
+    context.stopping = true
+    const result = await shutdown.stop()
+    context.stopped = true
+    context.stopping = false
+    return result
+  }
   return Object.freeze({
     start: marketManager.start,
     stop,
