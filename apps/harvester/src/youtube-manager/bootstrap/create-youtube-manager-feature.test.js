@@ -65,7 +65,10 @@ async function createFeatureSession({ baseUrl } = {}) {
   const cookie = setCookies.map((value) => value.split(';')[0]).join('; ')
   assert.match(cookie, /youtube_manager_session=/)
   assert.match(cookie, /youtube_manager_csrf=/)
-  return { cookie, csrfToken: session.csrfToken }
+  return {
+    cookie,
+    csrfToken: session.csrfToken,
+  }
 }
 async function assertAuthenticatedFeatureReads({ baseUrl, headers } = {}) {
   const sessionResponse = await fetch(`${baseUrl}/session`, {
