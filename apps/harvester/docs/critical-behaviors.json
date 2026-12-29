@@ -7925,7 +7925,9 @@
         "src/bootstrap/start-harvester-runtime-contexts.js",
         "src/bootstrap/start-harvester/service-startup.js",
         "src/bootstrap/start-harvester/shutdown-lifecycle.js",
-        "src/strategies/grid/index.js"
+        "src/strategies/grid/index.js",
+        "src/bootstrap/strategy-metadata.js",
+        "src/strategies/grid/README.md"
       ],
       "integrationRequired": true,
       "tests": [
@@ -8028,6 +8030,16 @@
           "path": "src/strategies/grid/use-cases/grid-runtime.test.js",
           "name": "retains a filled Grid order and retries its paired replacement after deferred submission",
           "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/strategy-metadata.test.js",
+          "name": "strategy metadata covers every canonical strategy ID without changing identity",
+          "kind": "normal"
+        },
+        {
+          "path": "src/strategies/grid/bootstrap/create-grid-runtime-composition.test.js",
+          "name": "uses a distinct settings fingerprint when the Grid trading environment changes",
+          "kind": "normal"
         }
       ],
       "runtimeStatus": "active",
@@ -14066,6 +14078,15 @@
     },
     {
       "path": "src/strategies/grid/bootstrap/create-grid-runtime-composition.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/bootstrap/strategy-metadata.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,
