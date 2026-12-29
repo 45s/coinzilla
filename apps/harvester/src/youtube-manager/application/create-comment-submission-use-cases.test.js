@@ -10,6 +10,7 @@ function createCallLedger() {
     complete: [],
     list: [],
     reauthorization: [],
+    update: [],
   }
 }
 
@@ -44,6 +45,9 @@ function createSubmissionFake({ calls, overrides }) {
       calls.list.push(input)
       return []
     },
+    get(input) {
+      return { id: input.submissionId, draftId: "draft-id", accountId: "assigned-account", status: "succeeded", youtubeCommentId: "comment-id" }
+    },
   }
 }
 
@@ -67,6 +71,10 @@ function createGoogleAccountsFake({ calls, overrides }) {
 
 function createYoutubeApiFake({ calls, overrides }) {
   return {
+    async updateTopLevelComment(input) {
+      calls.update.push(input)
+      return { commentId: input.commentId }
+    },
     async insertTopLevelComment(input) {
       calls.submit.push(input)
       if (overrides.apiError) {
@@ -95,6 +103,13 @@ function createFakes(overrides = {}) {
       calls,
       overrides,
     }),
+    drafts: {
+      get: (input) => ({ id: "draft-id", accountId: "assigned-account", videoId: "abcdefghijk", body: "old comment", status: "ready", ...input }),
+      updatePublishedComment: (input) => {
+        calls.update.push(input)
+        return { id: "draft-id", body: input.body }
+      },
+    },
   }
   return {
     calls,
@@ -245,4 +260,30 @@ test("returns an existing idempotent submission without calling Google or YouTub
   assert.equal(result.id, "existing")
   assert.deepEqual(calls.token, [])
   assert.deepEqual(calls.submit, [])
+})
+
+
+test("edits only an existing successful comment using its persisted YouTube ID", async () => {
+  const { calls, useCases } = createFakes()
+  const result = await useCases.updatePublishedComment({
+    ownerId: "owner",
+    submissionId: "submission-id",
+    body: "edited comment body",
+  })
+  assert.deepEqual(result, { id: "draft-id", body: "edited comment body" })
+  assert.deepEqual(calls.token, [{ ownerId: "owner", accountId: "assigned-account" }])
+  assert.deepEqual(calls.update, [
+    {
+      accessToken: "ephemeral-access-token",
+      commentId: "comment-id",
+      commentText: "edited comment body",
+    },
+    {
+      ownerId: "owner",
+      draftId: "draft-id",
+      submissionId: "submission-id",
+      body: "edited comment body",
+    },
+  ])
+  assert.deepEqual(calls.submit, [], "Editing an existing comment must never insert a duplicate comment.")
 })
