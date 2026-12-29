@@ -35,7 +35,7 @@ The composition supplies:
 - strategy-scoped logging and market-data subscriptions;
 - fail-closed shutdown cancellation and reconciliation.
 
-Grid settings IDs are deterministic for a market/configuration. Startup restores
+Grid settings IDs are deterministic for a market, configuration, and trading environment. Startup restores
 Grid-owned orders into their price levels and reconciles broker state before
 trading services are allowed to activate. If the Grid settings change while
 orders from the previous settings remain, startup fails closed; reconcile the
