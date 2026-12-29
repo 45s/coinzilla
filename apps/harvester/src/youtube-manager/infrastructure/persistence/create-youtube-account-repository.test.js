@@ -38,11 +38,15 @@ test("creates a safe owner-scoped account and stores only an encrypted refresh t
       },
       scopes: ["openid", "https://www.googleapis.com/auth/youtube.force-ssl"],
       refreshToken: "refresh-token-secret",
+      channelProfile: { youtubeChannelId: "channel-1", channelTitle: "Owner Channel", avatarUrl: "https://yt3.example/avatar.jpg" },
     })
     const [account] = repository.list({ ownerId: "owner-a" })
     assert.equal(account.id, accountId)
     assert.equal(account.status, "connected")
     assert.equal(account.email, "owner@example.com")
+    assert.equal(account.youtubeChannelId, "channel-1", "The public account projection must retain the YouTube channel identifier.")
+    assert.equal(account.channelTitle, "Owner Channel", "The public account projection must expose the YouTube channel title.")
+    assert.equal(account.avatarUrl, "https://yt3.example/avatar.jpg", "The account card must receive the persisted HTTPS channel avatar.")
     assert.deepEqual(account.scopes, ["openid", "https://www.googleapis.com/auth/youtube.force-ssl"])
     assert.equal("refreshToken" in account, false)
     assert.deepEqual(repository.list({ ownerId: "owner-b" }), [])
@@ -145,5 +149,15 @@ status: "connected" }),
     })
     expectThrows({ action: repository.list.bind(repository, { ownerId: "" }),
 expected: /Account owner/ })
+  })
+})
+
+test("updates channel profile metadata only for the owning local account", async () => {
+  await withRepository(async ({ repository }) => {
+    const accountId = await repository.upsertAuthorizedAccount({ ownerId: "owner-a", identity: { subject: "google-subject-profile", email: "profile@example.com", displayName: "Profile" }, scopes: ["openid"], refreshToken: "refresh-token" })
+    const profile = { youtubeChannelId: "channel-2", channelTitle: "Second Channel", avatarUrl: "https://yt3.example/second.jpg" }
+    assert.equal(repository.updateChannelProfile({ ownerId: "owner-b", accountId, profile }), false, "A different local owner must never update this account profile.")
+    assert.equal(repository.updateChannelProfile({ ownerId: "owner-a", accountId, profile }), true, "The owning local session may persist the authenticated channel profile.")
+    assert.equal(repository.list({ ownerId: "owner-a" })[0].avatarUrl, profile.avatarUrl, "The profile update must be visible in the owner-scoped account list.")
   })
 })
