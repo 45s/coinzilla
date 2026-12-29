@@ -89,8 +89,14 @@ test("fails closed when metadata or order-ownership lookups throw", () => {
       },
     },
   }
-  const order = { side: "SELL", clientOrderId: "unverified-sell" }
-  assert.equal(isConservativeOwnedSell({ state, order }), false)
+  const order = {
+    side: "SELL",
+    clientOrderId: "unverified-sell",
+  }
+  assert.equal(isConservativeOwnedSell({
+    state,
+    order,
+  }), false)
   const scope = getConservativeRecoverySellCancellationScope({
     state,
     activeSells: [order],
