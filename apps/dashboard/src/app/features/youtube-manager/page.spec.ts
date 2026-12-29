@@ -204,7 +204,8 @@ describe('YouTubeManagerComponent', () => {
   });
 
   it('publishes one comment through the existing server safeguards from a single click', async () => {
-8211    api.listSubmissions.mockResolvedValue({ submissions: [succeededSubmission] });
+    enterComment();
+    api.listSubmissions.mockResolvedValue({ submissions: [succeededSubmission] });
     const component = fixture.componentInstance;
     expect(
       component.canPublishForAccount(account.id),
