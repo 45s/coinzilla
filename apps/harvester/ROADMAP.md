@@ -1,7 +1,3 @@
-## Issue #2300 — Bitunix Futures console startup reconciliation and direct order entry
-
-**Status: IN PROGRESS — implementation and regression coverage added; exact-head CI verification pending.** Startup now invokes the full private-session reconciliation use case rather than the resource-only read helper, and startup fails closed if reconciliation or acknowledgement does not complete. The Dashboard Trading configuration replaces the separate Review Live Order/confirmation modal with direct BUY / LONG and SELL / SHORT actions. The existing server-side live-mutation opt-in, private-session readiness, complete account snapshots, exchange validation, one-shot submission and unknown-outcome gate remain authoritative. No LIVE or TESTNET order mutations.
-
 # Harvester roadmap
 
 ## Issue #2294 — distinct, actionable shutdown stage diagnostics
