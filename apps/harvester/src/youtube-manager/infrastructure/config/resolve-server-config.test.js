@@ -5,7 +5,6 @@ import { resolveServerConfig } from "./resolve-server-config.js"
 test("uses the existing Harvester API port and local Dashboard origin", () => {
   assert.deepEqual(resolveServerConfig({ env: {} }), {
     port: 4201,
-    pairingCode: null,
     dashboardOrigins: ["http://127.0.0.1:4200", "http://localhost:4200", "http://[::1]:4200"],
     credentialKeyRing: null,
     googleOAuth: null,
@@ -24,23 +23,9 @@ test("rejects a non-object environment", () => {
   assert.throws(() => resolveServerConfig({ env: null }), /env must be an object/)
 })
 
-test("accepts a deployment-managed pairing code and exact local Dashboard origins", () => {
-  const pairingCode = "deployment-managed-pairing-secret-0123456789"
-  const config = resolveServerConfig({
-    env: {
-      YOUTUBE_MANAGER_PAIRING_CODE: pairingCode,
-      YOUTUBE_MANAGER_DASHBOARD_ORIGINS: "http://127.0.0.1:4200,http://localhost:4200,http://[::1]:4200",
-    },
-  })
-  assert.equal(config.pairingCode, pairingCode)
-  assert.deepEqual(config.dashboardOrigins, ["http://127.0.0.1:4200", "http://localhost:4200", "http://[::1]:4200"])
-})
-
-test("rejects weak pairing codes and non-loopback Dashboard origins", () => {
-  assert.throws(() => resolveServerConfig({ env: { YOUTUBE_MANAGER_PAIRING_CODE: "short" } }), /YOUTUBE_MANAGER_PAIRING_CODE/)
-  for (const origin of ["https://dashboard.example", "http://attacker.example", "http://127.0.0.1:4200/path"]) {
-    assert.throws(() => resolveServerConfig({ env: { YOUTUBE_MANAGER_DASHBOARD_ORIGINS: origin } }), /YOUTUBE_MANAGER_DASHBOARD_ORIGINS/)
-  }
+test("ignores the retired pairing environment variable", () => {
+  assert.doesNotThrow(() => resolveServerConfig({ env: { YOUTUBE_MANAGER_PAIRING_CODE: "obsolete" } }))
+  assert.equal("pairingCode" in resolveServerConfig({ env: {} }), false)
 })
 
 test("accepts a versioned deployment-managed credential key ring", () => {
