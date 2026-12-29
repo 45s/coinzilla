@@ -342,7 +342,8 @@ test("tracks base-asset commissions and residual DOGE/LINK inventory from canoni
       tradeId: "base-fee-buy",
       quantity: "100",
       commissions: [
-        new Commission({ amount: new Money({ amount: "0.1", asset: baseAsset }) }),
+        new Commission({ amount: new Money({ amount: "0.1",
+ asset: baseAsset }) }),
       ],
     }),
   }).ledger
@@ -353,13 +354,15 @@ test("tracks base-asset commissions and residual DOGE/LINK inventory from canoni
       quantity: "99.8",
       quoteQuantity: "10.1",
       commissions: [
-        new Commission({ amount: new Money({ amount: "0.02", asset: baseAsset }) }),
+        new Commission({ amount: new Money({ amount: "0.02",
+ asset: baseAsset }) }),
       ],
     }),
   }).ledger
   assert.equal(afterBaseFeeSell.netBaseQuantity, "0.08")
 
-  const dogeBaseAsset = new Asset({ id: "asset:DOGE", code: "DOGE" })
+  const dogeBaseAsset = new Asset({ id: "asset:DOGE",
+ code: "DOGE" })
   const dogeMarket = new Market({
     venue: "binance",
     symbol: "DOGEUSDT",
@@ -372,9 +375,12 @@ test("tracks base-asset commissions and residual DOGE/LINK inventory from canoni
       brokerOrderId: "doge-buy-order",
       market: dogeMarket,
       side: "BUY",
-      price: new Money({ amount: "0.1", asset: quoteAsset }),
-      quantity: new Quantity({ amount: "400", asset: dogeBaseAsset }),
-      quoteQuantity: new Money({ amount: "40", asset: quoteAsset }),
+      price: new Money({ amount: "0.1",
+ asset: quoteAsset }),
+      quantity: new Quantity({ amount: "400",
+ asset: dogeBaseAsset }),
+      quoteQuantity: new Money({ amount: "40",
+ asset: quoteAsset }),
       commissionStatus: "COMPLETE",
     }),
   }).ledger
@@ -384,15 +390,19 @@ test("tracks base-asset commissions and residual DOGE/LINK inventory from canoni
       brokerOrderId: "doge-sell-order",
       market: dogeMarket,
       side: "SELL",
-      price: new Money({ amount: "0.101", asset: quoteAsset }),
-      quantity: new Quantity({ amount: "398", asset: dogeBaseAsset }),
-      quoteQuantity: new Money({ amount: "40.198", asset: quoteAsset }),
+      price: new Money({ amount: "0.101",
+ asset: quoteAsset }),
+      quantity: new Quantity({ amount: "398",
+ asset: dogeBaseAsset }),
+      quoteQuantity: new Money({ amount: "40.198",
+ asset: quoteAsset }),
       commissionStatus: "COMPLETE",
     }),
   }).ledger
   assert.equal(dogeResidual.netBaseQuantity, "2")
 
-  const linkBaseAsset = new Asset({ id: "asset:LINK", code: "LINK" })
+  const linkBaseAsset = new Asset({ id: "asset:LINK",
+ code: "LINK" })
   const linkMarket = new Market({
     venue: "binance",
     symbol: "LINKUSDT",
@@ -405,9 +415,12 @@ test("tracks base-asset commissions and residual DOGE/LINK inventory from canoni
       brokerOrderId: "link-buy-order",
       market: linkMarket,
       side: "BUY",
-      price: new Money({ amount: "10", asset: quoteAsset }),
-      quantity: new Quantity({ amount: "2", asset: linkBaseAsset }),
-      quoteQuantity: new Money({ amount: "20", asset: quoteAsset }),
+      price: new Money({ amount: "10",
+ asset: quoteAsset }),
+      quantity: new Quantity({ amount: "2",
+ asset: linkBaseAsset }),
+      quoteQuantity: new Money({ amount: "20",
+ asset: quoteAsset }),
       commissionStatus: "COMPLETE",
     }),
   }).ledger
@@ -417,9 +430,12 @@ test("tracks base-asset commissions and residual DOGE/LINK inventory from canoni
       brokerOrderId: "link-sell-order",
       market: linkMarket,
       side: "SELL",
-      price: new Money({ amount: "10.1", asset: quoteAsset }),
-      quantity: new Quantity({ amount: "1.98", asset: linkBaseAsset }),
-      quoteQuantity: new Money({ amount: "19.998", asset: quoteAsset }),
+      price: new Money({ amount: "10.1",
+ asset: quoteAsset }),
+      quantity: new Quantity({ amount: "1.98",
+ asset: linkBaseAsset }),
+      quoteQuantity: new Money({ amount: "19.998",
+ asset: quoteAsset }),
       commissionStatus: "COMPLETE",
     }),
   }).ledger
