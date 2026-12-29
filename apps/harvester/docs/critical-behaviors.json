@@ -89,6 +89,8 @@
     "src/strategies/coin-grabber/conservative/",
     "src/strategies/coin-grabber/conservative/domain/",
     "src/strategies/coin-grabber/conservative/use-cases/create-shutdown-recovery-workflow.js",
+    "src/strategies/coin-grabber/conservative/use-cases/shutdown-recovery-sell-coverage-audit.js",
+    "src/strategies/coin-grabber/conservative/use-cases/shutdown-recovery-sell-coverage.js",
     "src/strategies/coin-grabber/conservative/use-cases/create-shutdown-safety.js",
     "src/strategies/grid/bootstrap/",
     "src/strategies/grid/domain/",
@@ -3460,6 +3462,8 @@
         "src/strategies/coin-grabber/conservative/bootstrap/create-shutdown-participant.js",
         "src/strategies/coin-grabber/conservative/use-cases/create-engine-runtime-operations.js",
         "src/strategies/coin-grabber/conservative/use-cases/create-shutdown-recovery-workflow.js",
+        "src/strategies/coin-grabber/conservative/use-cases/shutdown-recovery-sell-coverage.js",
+        "src/strategies/coin-grabber/conservative/use-cases/shutdown-recovery-sell-coverage-audit.js",
         "src/strategies/coin-grabber/conservative/use-cases/create-shutdown-safety.js",
         "src/strategies/legacy-position-reducer/bootstrap/create-shutdown-participant.js",
         "src/strategies/legacy-position-reducer/use-cases/create-shutdown-sell-coverage-workflow.js",
@@ -7053,6 +7057,8 @@
         "src/strategies/coin-grabber/conservative/bootstrap/create-shutdown-participant.js",
         "src/strategies/coin-grabber/conservative/use-cases/create-shutdown-safety.js",
         "src/strategies/coin-grabber/conservative/use-cases/create-shutdown-recovery-workflow.js",
+        "src/strategies/coin-grabber/conservative/use-cases/shutdown-recovery-sell-coverage.js",
+        "src/strategies/coin-grabber/conservative/use-cases/shutdown-recovery-sell-coverage-audit.js",
         "src/strategies/legacy-position-reducer/bootstrap/create-shutdown-participant.js",
         "src/strategies/legacy-position-reducer/use-cases/create-shutdown-sell-coverage-workflow.js",
         "src/use-cases/create-market-price-transition-handler.js",
@@ -12012,6 +12018,24 @@
       },
       "baselineRevision": "66f201dc9b0b24edb2630341bd527723a67e707a",
       "baselineSource": "Measured from the exact PR #2107 Test Coverage run 48178630470, Harvester job 147875501085; floors follow the repository's five-point measured-baseline policy."
+    },
+    {
+      "path": "src/strategies/coin-grabber/conservative/use-cases/shutdown-recovery-sell-coverage-audit.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/coin-grabber/conservative/use-cases/shutdown-recovery-sell-coverage.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
     },
     {
       "path": "src/strategies/coin-grabber/conservative/use-cases/create-shutdown-safety.js",
