@@ -165,7 +165,10 @@ async function loadEditablePublishedComment({ submissions, drafts, ownerId, subm
       message: "The published YouTube comment does not belong to this account.",
     })
   }
-  return { submission, draft }
+  return {
+    submission,
+    draft,
+  }
 }
 
 async function markAccountForReauthorizationIfRequired({ googleAccounts, ownerId, accountId, error }) {
