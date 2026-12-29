@@ -42,6 +42,10 @@ function resolveOAuthCallbackFailureMessage(code: string | undefined): string {
     : 'Google authorization was not completed. You can try connecting the account again.';
 }
 
+function replaceInternalDraftTerminology(message: string): string {
+  return message.replace(/\\bdrafts?\\b/gi, (match) => match.toLowerCase() === 'drafts' ? 'comments' : 'comment');
+}
+
 function getErrorMessage(error: unknown, fallback: string): string {
   if (typeof error === 'object' && error !== null) {
     const payload = (error as {
@@ -61,18 +65,18 @@ function getErrorMessage(error: unknown, fallback: string): string {
         ? `CODE: ${code} — `
         : '';
       const diagnosticMessage = `${safeCode}${message}`;
-      return typeof reason === 'string' && reason.trim() !== ''
+      return replaceInternalDraftTerminology(typeof reason === 'string' && reason.trim() !== ''
         ? `${diagnosticMessage} REASON: ${reason}`
-        : diagnosticMessage;
+        : diagnosticMessage);
     }
     const status = getErrorStatus(error);
     if (status === 0) return "Harvester's local API is unavailable. Check that Harvester is running.";
-    if (status !== null) return fallback;
+    if (status !== null) return replaceInternalDraftTerminology(fallback);
   }
   if (error instanceof Error && error.message.trim() !== '') {
-    return error.message;
+    return replaceInternalDraftTerminology(error.message);
   }
-  return fallback;
+  return replaceInternalDraftTerminology(fallback);
 }
 
 @Component({
@@ -316,6 +320,12 @@ export class YouTubeManagerComponent {
 
   videoIdForSubmission(submission: CommentSubmission): string | null {
     return this.drafts().find((draft) => draft.id === submission.draftId)?.videoId ?? null;
+  }
+
+  submissionErrorMessage(submission: CommentSubmission): string | null {
+    return submission.errorMessage
+      ? replaceInternalDraftTerminology(submission.errorMessage)
+      : null;
   }
 
   accountLabelForId(accountId: string): string {
