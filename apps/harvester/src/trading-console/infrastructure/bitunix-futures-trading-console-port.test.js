@@ -29,7 +29,7 @@ test("maps the Bitunix broker API to the neutral Futures application port", asyn
   assert.equal(port.isPrivateSessionReady, true,
     "The neutral port must expose private-session readiness without exposing provider status.")
   await port.listTradableMarkets()
-  await port.readBalances({ assetCode: "USDT" })
+  await port.readBalances()
   await port.readPositions()
   await port.readMarketRules({ symbol: "BTCUSDT" })
   await port.readMarketPrices({ symbol: "BTCUSDT" })
