@@ -7076,7 +7076,8 @@
         "src/strategies/coin-grabber/conservative/use-cases/shutdown-safety-diagnostics.js",
         "src/shared/application/recovery-sell-cancellation-command.js",
         "src/shared/application/recovery-sell-cancellation-application.js",
-        "src/bootstrap/shutdown/lifecycle/prove-strategy-safety-owned-order-sweep.js"
+        "src/bootstrap/shutdown/lifecycle/prove-strategy-safety-owned-order-sweep.js",
+        "src/strategies/coin-grabber/conservative/use-cases/shutdown-recovery-sell-inventory.js"
       ],
       "integrationRequired": true,
       "tests": [
@@ -7246,12 +7247,12 @@
           "kind": "normal"
         },
         {
-          "path": "src/strategies/coin-grabber/conservative/use-cases/shutdown-recovery-sell-coverage.test.js",
+          "path": "src/strategies/coin-grabber/conservative/use-cases/shutdown-recovery-sell-inventory.test.js",
           "name": "recognizes only a canonical Conservative Recovery SELL as owned",
           "kind": "normal"
         },
         {
-          "path": "src/strategies/coin-grabber/conservative/use-cases/shutdown-recovery-sell-coverage.test.js",
+          "path": "src/strategies/coin-grabber/conservative/use-cases/shutdown-recovery-sell-inventory.test.js",
           "name": "creates a stable shutdown recovery error identity",
           "kind": "normal"
         },
@@ -7261,7 +7262,7 @@
           "kind": "normal"
         },
         {
-          "path": "src/strategies/coin-grabber/conservative/use-cases/shutdown-recovery-sell-coverage.test.js",
+          "path": "src/strategies/coin-grabber/conservative/use-cases/shutdown-recovery-sell-inventory.test.js",
           "name": "fails closed when metadata or order-ownership lookups throw",
           "kind": "failure"
         },
@@ -7301,12 +7302,12 @@
           "kind": "normal"
         },
         {
-          "path": "src/strategies/coin-grabber/conservative/use-cases/shutdown-recovery-sell-coverage.test.js",
+          "path": "src/strategies/coin-grabber/conservative/use-cases/shutdown-recovery-sell-inventory.test.js",
           "name": "uses an owner-specific typed error and preserves safe context and cause",
           "kind": "failure"
         },
         {
-          "path": "src/strategies/coin-grabber/conservative/use-cases/shutdown-recovery-sell-coverage.test.js",
+          "path": "src/strategies/coin-grabber/conservative/use-cases/shutdown-recovery-sell-inventory.test.js",
           "name": "does not treat a failed ownership lookup as proof that a SELL is unowned",
           "kind": "failure"
         },
@@ -7328,6 +7329,26 @@
         {
           "path": "src/strategies/coin-grabber/conservative/use-cases/create-shutdown-recovery-workflow.test.js",
           "name": "does not cancel or replace when Recovery SELL ownership cannot be verified",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/use-cases/shutdown-recovery-sell-inventory.test.js",
+          "name": "preserves metadata lookup failures as typed errors",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/use-cases/shutdown-recovery-sell-inventory.test.js",
+          "name": "fails closed when ownership evidence is unavailable during cancellation-scope resolution",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/use-cases/shutdown-recovery-sell-inventory.test.js",
+          "name": "rejects cancellation when active Recovery SELLs do not share one canonical Position",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/use-cases/shutdown-recovery-sell-inventory.test.js",
+          "name": "reports missing market metadata without inventing an empty portfolio",
           "kind": "failure"
         }
       ],
