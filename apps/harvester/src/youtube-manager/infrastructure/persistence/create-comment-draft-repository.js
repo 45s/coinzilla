@@ -1,11 +1,16 @@
 import { randomUUID } from "node:crypto"
+import { SystemCustomError } from "@coinzilla/utils"
 import { parseYoutubeVideoId } from "../../domain/parse-youtube-video-id.js"
 
-export class CommentDraftError extends Error {
+export class CommentDraftError extends SystemCustomError {
   constructor({ code, message }) {
-    super(message)
-    this.name = "CommentDraftError"
-    this.code = code
+    super(message, {
+      code,
+      context: {
+        component: "youtube-manager",
+        operation: "comment-draft-persistence",
+      },
+    })
   }
 }
 
