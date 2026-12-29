@@ -2,16 +2,8 @@ import assert from "node:assert/strict"
 import test from "node:test"
 import { createBitunixFuturesPort } from "./bitunix-futures-trading-console-port.js"
 
-test("maps the Bitunix broker API to the neutral Futures application port", async () => {
-  const calls = []
-  const successful = operation => async input => {
-    calls.push([operation, input])
-    return {
-      ok: true,
-      data: [],
-    }
-  }
-  const broker = {
+function createSuccessfulBroker(calls) {
+  return {
     isUserDataReady: true,
     connect: successful("connect"),
     disconnect: successful("disconnect"),
@@ -37,6 +29,18 @@ test("maps the Bitunix broker API to the neutral Futures application port", asyn
     getCanonicalOrder: successful("findOrder"),
     createFuturesOrder: successful("submitOrder"),
   }
+}
+
+test("maps the Bitunix broker API to the neutral Futures application port", async () => {
+  const calls = []
+  const successful = operation => async input => {
+    calls.push([operation, input])
+    return {
+      ok: true,
+      data: [],
+    }
+  }
+  const broker = createSuccessfulBroker(calls)
   const port = createBitunixFuturesPort({ broker })
   assert.equal(port.isPrivateSessionReady, true,
     "The neutral port must expose private-session readiness without exposing provider status.")
