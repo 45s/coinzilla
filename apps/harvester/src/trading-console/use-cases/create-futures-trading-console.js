@@ -13,6 +13,7 @@
  * @typedef {Object} FuturesTradingConsolePort
  * @property {() => void | Promise<void>} connect
  * @property {() => Promise<void>} disconnect
+ * @property {"live" | "testnet"} environment
  * @property {boolean} isPrivateSessionReady
  * @property {() => FuturesPortOperation} listTradableMarkets
  * @property {() => FuturesPortOperation} readBalances
@@ -489,7 +490,7 @@ function createWorkspaceReader({
       data: {
                 marketType: "futures",
         symbol: selection.selectedSymbol,
-        environment: "live",
+        environment: port.environment,
         connected: state.connected,
         userDataReady: port.isPrivateSessionReady === true,
         userDataStatus: state.userDataStatus,
