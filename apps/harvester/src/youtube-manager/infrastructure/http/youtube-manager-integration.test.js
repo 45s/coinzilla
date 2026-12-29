@@ -105,9 +105,18 @@ function createGoogleOAuthMock({ redirectUri, revokedToken }) {
   })
 }
 
-function createYoutubeApiMock({ mutationCount }) {
+function createYoutubeApiMock({ mutationCount, editCount }) {
   return createYoutubeDataApi({
     fetchImpl: async (request) => {
+      if (request.url === "https://youtube.googleapis.com/youtube/v3/comments?part=snippet") {
+        editCount.value += 1
+        assert.equal(request.method, "PUT", "Editing must use the existing-comment update operation.")
+        assert.equal(request.headers.get("authorization"), "Bearer ephemeral-refreshed-access-token", "The linked account token must authorize the edit.")
+        const body = JSON.parse(await request.clone().text())
+        assert.equal(body.id, "youtube-comment-1", "The edit must target the persisted YouTube comment ID.")
+        assert.equal(body.snippet.textOriginal, "An edited comment.", "The edit must send the new human-written text.")
+        return new Response(JSON.stringify({ id: body.id, snippet: { textOriginal: body.snippet.textOriginal } }), { status: 200 })
+      }
       mutationCount.value += 1
       assert.equal(
         request.url,
@@ -161,6 +170,7 @@ async function createFixture() {
   const application = { googleAccounts: null,
 submissionUseCases: null }
   const mutationCount = { value: 0 }
+  const editCount = { value: 0 }
   const revokedToken = { value: null }
   const { server } = createHttpServer({ persistence,
 application })
@@ -188,6 +198,7 @@ revokedToken })
     baseUrl: `http://127.0.0.1:${port}/api/v1/youtube-manager`,
     redirectUri,
     mutationCount,
+    editCount,
     revokedToken,
   }
 }
@@ -363,6 +374,41 @@ account })
 paired,
 account,
 draft })
+  } finally {
+    await closeFixture({ fixture })
+  }
+})
+
+
+test("edits an existing successful comment without inserting a duplicate", async () => {
+  const fixture = await createFixture()
+  try {
+    const paired = await pairDashboard({ baseUrl: fixture.baseUrl })
+    const account = await linkGoogleAccount({
+      baseUrl: fixture.baseUrl,
+      paired,
+      redirectUri: fixture.redirectUri,
+    })
+    const draft = await createReadyDraft({ baseUrl: fixture.baseUrl, paired, account })
+    await submitOnceAndReplay({
+      baseUrl: fixture.baseUrl,
+      paired,
+      draft,
+      mutationCount: fixture.mutationCount,
+    })
+    const history = await fetch(`${fixture.baseUrl}/submissions?draftId=${draft.id}`, {
+      headers: { origin: DASHBOARD_ORIGIN, cookie: paired.cookie },
+    })
+    const submission = (await history.json()).submissions[0]
+    const updated = await fetch(`${fixture.baseUrl}/comments/${submission.id}`, {
+      method: "PATCH",
+      headers: mutationHeaders(paired),
+      body: JSON.stringify({ body: "An edited comment." }),
+    })
+    assert.equal(updated.status, 200, "The authenticated owner must be able to edit a previously successful comment.")
+    assert.equal((await updated.json()).comment.body, "An edited comment.", "The local record must reflect the successful remote edit.")
+    assert.equal(fixture.editCount.value, 1, "The exact existing YouTube comment must be updated once.")
+    assert.equal(fixture.mutationCount.value, 1, "Editing must not create a second top-level comment.")
   } finally {
     await closeFixture({ fixture })
   }
