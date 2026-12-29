@@ -24,8 +24,14 @@ const GRID_PAIR_FIELDS = new Set([
   "externalOrdersPolicy",
 ])
 
-function validateGridPairShape({ pair, path }) {
-  requireRecord({ value: pair, path })
+function validateGridPairShape({
+    pair,
+    path,
+  }) {
+  requireRecord({
+    value: pair,
+    path,
+  })
   for (const key of Object.keys(pair)) {
     if (!GRID_PAIR_FIELDS.has(key)) {
       fail({
@@ -51,7 +57,10 @@ function validateGridPairShape({ pair, path }) {
   }
 }
 
-function validateGridPairNumbers({ pair, path }) {
+function validateGridPairNumbers({
+    pair,
+    path,
+  }) {
   if (pair.broker !== BROKER_IDS.BINANCE) {
     fail({
       path: `${path}.broker`,
@@ -102,7 +111,10 @@ function validateGridPairNumbers({ pair, path }) {
   }
 }
 
-function validateGridPairPolicies({ pair, path }) {
+function validateGridPairPolicies({
+    pair,
+    path,
+  }) {
   if (pair.enableVolatilityProtection !== undefined) {
     requireBoolean({
       value: pair.enableVolatilityProtection,

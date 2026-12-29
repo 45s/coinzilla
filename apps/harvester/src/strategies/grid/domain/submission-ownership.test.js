@@ -5,7 +5,10 @@ import { validateGridSubmissionOwnership } from "./submission-ownership.js"
 
 test("Grid submission ownership accepts matching settings id, purpose, and side", () => {
   const ownership = validateGridSubmissionOwnership({
-    order: { side: "BUY", type: "LIMIT" },
+    order: {
+      side: "BUY",
+      type: "LIMIT",
+    },
     purpose: "GRID_BUY",
     ownership: {
       strategyId: StrategyId.GRID,
@@ -22,7 +25,10 @@ test("Grid submission ownership accepts matching settings id, purpose, and side"
 
 test("Grid submission ownership rejects a purpose/side mismatch", () => {
   assert.throws(() => validateGridSubmissionOwnership({
-    order: { side: "SELL", type: "LIMIT" },
+    order: {
+      side: "SELL",
+      type: "LIMIT",
+    },
     purpose: "GRID_BUY",
     ownership: {
       strategyId: StrategyId.GRID,
@@ -47,7 +53,10 @@ test("Grid submission ownership rejects another strategy identity", () => {
 
 test("Grid submission ownership rejects non-limit order types", () => {
   assert.throws(() => validateGridSubmissionOwnership({
-    order: { side: "BUY", type: "MARKET" },
+    order: {
+      side: "BUY",
+      type: "MARKET",
+    },
     purpose: "GRID_BUY",
     ownership: {
       strategyId: StrategyId.GRID,

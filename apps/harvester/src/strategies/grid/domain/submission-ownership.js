@@ -30,7 +30,10 @@ context = {} } = {}) {
   })
 }
 
-function validateOwnershipShape({ ownership, purpose }) {
+function validateOwnershipShape({
+    ownership,
+    purpose,
+  }) {
   if (ownership === null || typeof ownership !== "object" || Array.isArray(ownership)) {
     throw createOwnershipError({
       code: "HARVESTER_GRID_SUBMISSION_OWNERSHIP_REQUIRED",

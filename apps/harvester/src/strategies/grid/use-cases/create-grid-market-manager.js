@@ -75,18 +75,27 @@ placeOrder }) {
   }
 }
 
-function shouldIgnorePrice({ context, currentPrice }) {
+function shouldIgnorePrice({
+      context,
+      currentPrice,
+    }) {
   return context.stopped || !Number.isFinite(currentPrice) ||
     currentPrice <= 0 || currentPrice === context.currentPrice ||
     !isMarketReady(context)
 }
 
-function isPriceWithinGridRange({ context, currentPrice }) {
+function isPriceWithinGridRange({
+      context,
+      currentPrice,
+    }) {
   return currentPrice >= context.settings.minRangePrice &&
     currentPrice <= context.settings.maxRangePrice
 }
 
-async function startIfWarm({ context, start }) {
+async function startIfWarm({
+      context,
+      start,
+    }) {
   if (context.running) {
     return false
   }
@@ -96,7 +105,10 @@ async function startIfWarm({ context, start }) {
   return true
 }
 
-function resolveTransitionBuyPrice({ context, currentPrice }) {
+function resolveTransitionBuyPrice({
+      context,
+      currentPrice,
+    }) {
   const level = context.levelsInfo.get(currentPrice)
   const previousLevel = context.levelsInfo.get(level?.buyPrice)
   const hasSellOrder = level?.orders.some((order) => order.side === "SELL")
