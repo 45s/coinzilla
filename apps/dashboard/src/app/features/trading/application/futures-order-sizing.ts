@@ -69,7 +69,7 @@ export function calculateFuturesOrderQuantity(input: {
   const marginNumerator = balance.coefficient * BigInt(input.percentage)
   const marginScale = balance.scale + 2
   const marginBudget = formatDecimal(marginNumerator, marginScale)
-  // Bitunix Futures qty is base-coin amount: initial-margin budget * leverage / order price.
+  // Futures quantity is derived from the initial-margin budget, leverage and order price.
   const quantityNumerator = balance.coefficient
     * BigInt(input.percentage)
     * BigInt(input.leverage)
