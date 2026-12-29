@@ -27,3 +27,31 @@ test("returns an immutable empty audit for an explicitly empty market scope", as
   })
   assert.equal(Object.isFrozen(result.data), true)
 })
+
+test("selects enabled markets by default and preserves metadata-unavailable findings", async () => {
+  const dependencies = {
+    runTransition: async ({ task }) => task(),
+    pairs: {
+      ADAUSDT: { enabled: true },
+      LINKUSDT: { enabled: false },
+    },
+    state: {
+      registry: {
+        orders: [],
+        getActiveOrders: () => [],
+        getOwnership: () => undefined,
+      },
+      marketPriceEventIds: new Map([["ADAUSDT", 42]]),
+    },
+    getCurrentMarketMetadata: () => undefined,
+  }
+  const result = await auditShutdownRecoverySellCoverage({ dependencies })
+  assert.equal(result.ok, true)
+  assert.equal(result.data.covered, false)
+  assert.deepEqual(result.data.symbols, ["ADAUSDT"])
+  assert.equal(result.data.findings.length, 1)
+  assert.equal(result.data.findings[0].reason, "MARKET_METADATA_UNAVAILABLE")
+  assert.equal(result.data.findings[0].decisionReasonCode, null)
+  assert.equal(result.data.findings[0].inventoryDisposition, null)
+  assert.deepEqual(result.data.marketPriceEventIds, { ADAUSDT: 42 })
+})
