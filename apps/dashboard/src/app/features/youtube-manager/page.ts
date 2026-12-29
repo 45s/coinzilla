@@ -98,6 +98,7 @@ export class YouTubeManagerComponent {
   readonly commentBody = signal('');
   readonly loading = signal(false);
   readonly saving = signal(false);
+  readonly unresolvedSubmissionDraftId = signal<string | null>(null);
   readonly errorMessage = signal<string | null>(null);
   readonly noticeMessage = signal<string | null>(null);
 
@@ -107,7 +108,7 @@ export class YouTubeManagerComponent {
     selectedAccountId: this.selectedAccountId(),
     videoUrl: this.videoUrl(),
     body: this.commentBody(),
-  }) && !this.saving());
+  }) && !this.saving() && this.unresolvedSubmissionDraftId() === null);
 
   constructor() {
     void this.initialize();
@@ -169,8 +170,8 @@ export class YouTubeManagerComponent {
     }
   }
 
-  async refreshData(): Promise<void> {
-    if (this.pairingState() !== 'authenticated') return;
+  async refreshData(): Promise<boolean> {
+    if (this.pairingState() !== 'authenticated') return false;
     this.loading.set(true);
     this.errorMessage.set(null);
     try {
@@ -178,6 +179,7 @@ export class YouTubeManagerComponent {
       this.accounts.set(data.accounts);
       this.drafts.set(data.drafts);
       this.submissions.set(data.submissions);
+      this.resolveUncertainSubmission(data.submissions);
       const selectedAccountId = this.selectedAccountId();
       if (
         selectedAccountId
@@ -185,8 +187,10 @@ export class YouTubeManagerComponent {
       ) {
         this.selectedAccountId.set('');
       }
+      return true;
     } catch (error) {
       this.errorMessage.set(getErrorMessage(error, 'YouTube Manager data could not be loaded.'));
+      return false;
     } finally {
       this.loading.set(false);
     }
@@ -261,13 +265,12 @@ export class YouTubeManagerComponent {
           // Keep the original publish failure; refresh below exposes any durable server state.
         }
       }
-      await this.refreshData();
-      const persisted = createdDraft
-        ? latestSubmissionForDraft(this.submissions(), createdDraft.id)
-        : null;
-      if (persisted && ['pending', 'unknown', 'succeeded'].includes(persisted.status)) {
-        this.clearComposer();
-        this.showSubmissionResult(persisted);
+      if (createdDraft && submissionRequested) {
+        this.unresolvedSubmissionDraftId.set(createdDraft.id);
+      }
+      const historyLoaded = await this.refreshData();
+      if (!historyLoaded && createdDraft && submissionRequested) {
+        this.noticeMessage.set('The publish response was interrupted and history is unavailable. Refresh comment activity before publishing again.');
       } else {
         this.errorMessage.set(getErrorMessage(
           error,
@@ -277,6 +280,20 @@ export class YouTubeManagerComponent {
     } finally {
       this.saving.set(false);
     }
+  }
+
+  private resolveUncertainSubmission(submissions: readonly CommentSubmission[]): void {
+    const draftId = this.unresolvedSubmissionDraftId();
+    if (!draftId) return;
+    const submission = latestSubmissionForDraft(submissions, draftId);
+    this.unresolvedSubmissionDraftId.set(null);
+    if (!submission) return;
+    if (['pending', 'unknown', 'succeeded'].includes(submission.status)) {
+      this.clearComposer();
+      this.showSubmissionResult(submission);
+      return;
+    }
+    this.noticeMessage.set('The previous attempt failed definitively. You can publish a new attempt.');
   }
 
   private clearComposer(): void {
