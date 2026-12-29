@@ -352,11 +352,9 @@ executedOrder }) {
   }
 }
 
-export function createGridFillManager({ context,
-placeOrder } = {}) {
+function createFilledOrderProcessor() {
   const processingFilledOrders = new Set()
-
-  async function processFilledOrderOnce(input) {
+  return async function processFilledOrderOnce(input) {
     const { orderKey } = input
     if (processingFilledOrders.has(orderKey)) {
       return {
@@ -372,6 +370,11 @@ placeOrder } = {}) {
       processingFilledOrders.delete(orderKey)
     }
   }
+}
+
+export function createGridFillManager({ context,
+placeOrder } = {}) {
+  const processFilledOrderOnce = createFilledOrderProcessor()
 
   async function observeOrder({ executedOrder,
   fill } = {}) {
