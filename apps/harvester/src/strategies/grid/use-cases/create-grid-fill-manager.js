@@ -26,18 +26,18 @@ fillId }) {
 
 function sumBaseCommission(fill) {
   const baseAssetId = fill.market?.baseAsset?.id
-  return (fill.commissions ?? []).reduce((total,
-  commission) => {
+  let total = 0
+  for (const commission of fill.commissions ?? []) {
     if (commission?.amount?.asset?.id !== baseAssetId) {
-      return total
+      continue
     }
     const amount = Number(commission.amount.amount)
     if (!Number.isFinite(amount) || amount < 0) {
       throw new TypeError("Grid requires valid base-asset commission amounts")
     }
-    return total + amount
-  },
-  0)
+    total += amount
+  }
+  return total
 }
 
 function accumulateFill({ context,
@@ -230,12 +230,12 @@ placeOrder } = {}) {
   fill } = {}) {
     if (context.stopped || !executedOrder ||
         executedOrder.symbol !== context.settings.symbol) {
-      return
+      return undefined
     }
     const orderId = executedOrder.orderId ?? executedOrder.id ??
       executedOrder.brokerOrderId ?? executedOrder.clientOrderId
     if (orderId === undefined || orderId === null) {
-      return
+      return undefined
     }
     const orderKey = String(orderId)
     if (!findOwnedLevel({
@@ -243,7 +243,7 @@ placeOrder } = {}) {
       orderKey,
       clientOrderId: executedOrder.clientOrderId,
     })) {
-      return
+      return undefined
     }
     accumulateFill({ context,
     orderId,
@@ -252,11 +252,11 @@ placeOrder } = {}) {
     orderKey,
     executedOrder })
     if (executedOrder.status !== "FILLED") {
-      return
+      return undefined
     }
     context.pendingFilledOrders.set(orderKey,
     executedOrder)
-    return processFilledOrder({
+    return await processFilledOrder({
       context,
       orderKey,
       executedOrder,
