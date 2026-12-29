@@ -208,7 +208,10 @@ application })
     redirectUri,
     revokedToken,
   })
-  const youtubeApi = createYoutubeApiMock({ mutationCount, editCount })
+  const youtubeApi = createYoutubeApiMock({
+    mutationCount,
+    editCount,
+  })
   application.googleAccounts = createGoogleAccountUseCases({
     oauthTransactions: persistence.oauthTransactions,
     googleOAuth,
