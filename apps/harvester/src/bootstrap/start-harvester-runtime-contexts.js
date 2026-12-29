@@ -122,25 +122,6 @@ function createHarvesterUserDataEventRuntime({ startup,
     logger: startup.logger,
     onUserDataEvent: createExchangeAccountMonitorObserver({
       onUserDataEvent: async (input = {}) => {
-        const gridRuntime = startup.gridRuntime
-        const executedOrder = input.event?.executedOrder
-        if (gridRuntime && input.event?.eventType === "executionReport" && executedOrder) {
-          try {
-            const fill = input.event.fill
-            await gridRuntime.observeOrder({
-              executedOrder: {
-                ...executedOrder,
-                symbol: executedOrder.symbol ?? executedOrder.market?.symbol,
-                orderId: executedOrder.brokerOrderId ?? executedOrder.orderId ?? executedOrder.id,
-              },
-              fill,
-            })
-          } catch (error) {
-            startup.logger.error?.({ message: "Grid execution observer failed",
-            strategyId: StrategyId.GRID,
-            error })
-          }
-        }
         await startup.onUserDataEvent(input)
       },
       listeners: resources.exchangeAccountUpdateListeners,

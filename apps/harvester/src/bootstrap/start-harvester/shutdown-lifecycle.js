@@ -129,11 +129,11 @@ function createAggressiveShutdownParticipants({ startup, resources, userDataEven
 }
 
 function createGridShutdownParticipants({ startup, configuredStrategyIds }) {
-  if (!startup.tradingEnabled || !startup.gridRuntime ||
-      configuredStrategyIds.has(StrategyId.GRID)) {
+  if (!startup.tradingEnabled || !(startup.gridRuntimes instanceof Map) ||
+      startup.gridRuntimes.size === 0 || configuredStrategyIds.has(StrategyId.GRID)) {
     return []
   }
-  return [createGridShutdownParticipant({ runtime: startup.gridRuntime })]
+  return [createGridShutdownParticipant({ runtimes: startup.gridRuntimes })]
 }
 
 function createLegacyPositionReducerShutdownParticipants({ startup, resources, configuredStrategyIds }) {
