@@ -164,7 +164,10 @@ function createRecoverySellOrder({ clientOrderId, brokerOrderId, remainingQuanti
 function createRecoveryReconciliationHarness({
   recoveryManagedPause = false,
   hasBlockingOpenOrdersForSymbol = () => false,
-  evaluateLatestTransition = async () => ({ ok: true, data: { submittedOrders: [] } }),
+  evaluateLatestTransition = async () => ({
+    ok: true,
+    data: { submittedOrders: [] },
+  }),
 } = {}) {
   let harness
   harness = createOwnedRecoveryCoverageHarness({
