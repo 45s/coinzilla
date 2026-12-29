@@ -140,7 +140,7 @@ describe("Trading Console application controller", () => {
     })
   })
 
-  it("requires a connected reconciled LIVE workspace before reviewing or placing an order", async () => {
+  it("requires a connected reconciled LIVE workspace before placing an order", async () => {
     const fixture = createFixture({
       workspace: {
         ...workspace,
@@ -149,24 +149,18 @@ describe("Trading Console application controller", () => {
     })
     await fixture.controller.refresh()
     fixture.controller.setQuantity("1.250")
-    fixture.controller.reviewOrder()
-    await fixture.controller.placeOrder()
+    await fixture.controller.placeOrder("BUY")
 
     expect(fixture.controller.canReviewOrder()).toBe(false)
-    expect(fixture.getState().confirm).toBe(false)
     expect(fixture.api.placeOrder).not.toHaveBeenCalled()
   })
 
-  it("submits exact decimal input only after review and refreshes the workspace", async () => {
+  it("submits exact decimal input directly from the selected BUY or SELL action", async () => {
     const fixture = createFixture()
     await fixture.controller.refresh()
     fixture.controller.setQuantity("1.250")
     fixture.controller.setPrice("25.50")
-    fixture.controller.setSide("SELL")
-    fixture.controller.reviewOrder()
-
-    expect(fixture.getState().confirm).toBe(true)
-    await fixture.controller.placeOrder()
+    await fixture.controller.placeOrder("SELL")
 
     expect(fixture.api.placeOrder).toHaveBeenCalledWith(
       {
@@ -187,8 +181,26 @@ describe("Trading Console application controller", () => {
       },
     )
     expect(fixture.api.getWorkspace).toHaveBeenCalledTimes(2)
-    expect(fixture.getState().confirm).toBe(false)
     expect(fixture.getState().workspace).toEqual(workspace)
+  })
+
+  it("surfaces the sanitized private-session startup failure instead of a generic reconciliation blocker", async () => {
+    const fixture = createFixture({
+      workspace: {
+        ...workspace,
+        userDataReady: false,
+        orderMutationState: "RECONCILIATION_REQUIRED",
+        status: { startupError: { message: "Bitunix private WebSocket authentication failed (code 10004)." } },
+      },
+    })
+    await fixture.controller.refresh()
+    fixture.controller.setQuantity("1")
+
+    expect(fixture.controller.orderReviewBlockers()).toContain(
+      "Private user-data session is not ready: Bitunix private WebSocket authentication failed (code 10004).",
+    )
+    await fixture.controller.placeOrder("BUY")
+    expect(fixture.api.placeOrder).not.toHaveBeenCalled()
   })
 
   it("ignores a failed stale workspace refresh after a newer market selection", async () => {
@@ -242,10 +254,9 @@ describe("Trading Console application controller", () => {
     })
     await fixture.controller.refresh()
     fixture.controller.setQuantity("1")
-    fixture.controller.reviewOrder()
+    await fixture.controller.placeOrder("BUY")
 
     expect(fixture.controller.canReviewOrder()).toBe(false)
-    expect(fixture.getState().confirm).toBe(false)
     expect(fixture.api.placeOrder).not.toHaveBeenCalled()
   })
 
