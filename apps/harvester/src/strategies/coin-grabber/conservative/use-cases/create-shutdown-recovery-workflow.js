@@ -165,6 +165,14 @@ async function reconcileRecoverySellForShutdownSymbol({ dependencies, symbol } =
       error: shutdownRecoveryError({
         code: "SHUTDOWN_RECOVERY_INPUT_UNAVAILABLE",
         message: `Shutdown recovery SELL cannot be safely evaluated for ${symbol}: ${assessment.reason}`,
+        context: {
+          symbol,
+          operation: "evaluate-shutdown-recovery-sell",
+          reason: assessment.reason,
+          underlyingErrorCode: assessment.errorCode ?? null,
+          underlyingErrorMessage: assessment.errorMessage ?? null,
+        },
+        cause: assessment.cause,
       }),
     }
   }
