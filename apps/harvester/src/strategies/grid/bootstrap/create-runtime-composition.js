@@ -24,7 +24,7 @@ function createGridSettingsId({ symbol, pair }) {
     pair.makerFee,
     pair.takerFee,
     pair.precision,
-    pair.sizePrecision,
+    pair.quantityPrecision,
   ].join("|")
   const digest = createHash("sha256").update(fingerprint).digest("hex").slice(0,
   16)
@@ -166,6 +166,7 @@ function isGridTradingReady({ startup, resources, engine, symbol }) {
 function createGridRuntimeForMarket({ startup, resources, engine, symbol, pair }) {
   const settings = createGridSettings({
     ...pair,
+    quantityPrecision: pair.quantityPrecision,
     symbol,
     settingsId: createGridSettingsId({
       symbol,

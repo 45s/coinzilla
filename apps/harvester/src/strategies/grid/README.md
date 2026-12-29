@@ -63,7 +63,7 @@ routing assigns each enabled pair to a configured Binance TESTNET account. Each 
 - `minRangePrice` and `maxRangePrice`;
 - `levels` and quote `amount`;
 - `makerFee` and `takerFee`;
-- significant-digit `precision` and `sizePrecision`.
+- significant-digit `precision`; exchange `pricePrecision` and `quantityPrecision` are resolved automatically from `token-specification.json` by exact market symbol. Do not add precision fields to this config.
 
 Optional market policy fields are `externalOrdersPolicy` (defaults to
 `ignore`) and `enableVolatilityProtection` (defaults to `false`). Enabling

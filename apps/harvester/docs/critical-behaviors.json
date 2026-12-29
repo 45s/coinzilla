@@ -7909,21 +7909,21 @@
       "id": "GRID_ORDER_LIFECYCLE",
       "title": "Grid strategy owns its price levels, orders, fills, restoration and shutdown",
       "sourceModules": [
-        "src/strategies/grid/domain/grid-calculations.js",
-        "src/strategies/grid/domain/grid-settings.js",
-        "src/strategies/grid/domain/grid-stats.js",
+        "src/strategies/grid/domain/calculations.js",
+        "src/strategies/grid/domain/settings.js",
+        "src/strategies/grid/domain/stats.js",
         "src/strategies/grid/domain/submission-ownership.js",
         "src/strategies/grid/infrastructure/validate-config.js",
-        "src/strategies/grid/use-cases/grid-runtime-state.js",
-        "src/strategies/grid/use-cases/create-grid-order-manager.js",
-        "src/strategies/grid/use-cases/create-grid-fill-manager.js",
-        "src/strategies/grid/use-cases/create-grid-market-manager.js",
-        "src/strategies/grid/use-cases/create-grid-shutdown-manager.js",
-        "src/strategies/grid/use-cases/create-grid-submission-policy.js",
-        "src/strategies/grid/use-cases/create-grid-order-event-adapter.js",
-        "src/strategies/grid/use-cases/grid-runtime.js",
+        "src/strategies/grid/use-cases/runtime-state.js",
+        "src/strategies/grid/use-cases/create-order-manager.js",
+        "src/strategies/grid/use-cases/create-fill-manager.js",
+        "src/strategies/grid/use-cases/create-market-manager.js",
+        "src/strategies/grid/use-cases/create-shutdown-manager.js",
+        "src/strategies/grid/use-cases/create-submission-policy.js",
+        "src/strategies/grid/use-cases/create-order-event-adapter.js",
+        "src/strategies/grid/use-cases/runtime.js",
         "src/strategies/grid/bootstrap/create-shutdown-participant.js",
-        "src/strategies/grid/bootstrap/create-grid-runtime-composition.js",
+        "src/strategies/grid/bootstrap/create-runtime-composition.js",
         "src/bootstrap/providers/resolve-execution-symbols-by-provider.js",
         "src/bootstrap/providers/resolve-market-data-symbols-by-provider.js",
         "src/bootstrap/start-harvester-runtime-contexts.js",
@@ -7935,12 +7935,12 @@
       "integrationRequired": true,
       "tests": [
         {
-          "path": "src/strategies/grid/domain/grid-calculations.test.js",
+          "path": "src/strategies/grid/domain/calculations.test.js",
           "name": "classic grid selects BUY levels strictly below current price, highest first",
           "kind": "normal"
         },
         {
-          "path": "src/strategies/grid/domain/grid-settings.test.js",
+          "path": "src/strategies/grid/domain/settings.test.js",
           "name": "classic grid constructs Farmzilla-compatible levels and per-level position size",
           "kind": "normal"
         },
@@ -7950,32 +7950,32 @@
           "kind": "normal"
         },
         {
-          "path": "src/strategies/grid/use-cases/grid-runtime.test.js",
+          "path": "src/strategies/grid/use-cases/runtime.test.js",
           "name": "submits initial BUY levels below current price in descending order",
           "kind": "normal"
         },
         {
-          "path": "src/strategies/grid/use-cases/grid-runtime.test.js",
+          "path": "src/strategies/grid/use-cases/runtime.test.js",
           "name": "aggregates unique partial fills and base commissions before paired replacement",
           "kind": "normal"
         },
         {
-          "path": "src/strategies/grid/use-cases/grid-runtime.test.js",
+          "path": "src/strategies/grid/use-cases/runtime.test.js",
           "name": "commission-pending partial fills defer replacement until the missing fill is reconciled",
           "kind": "normal"
         },
         {
-          "path": "src/strategies/grid/use-cases/grid-runtime.test.js",
+          "path": "src/strategies/grid/use-cases/runtime.test.js",
           "name": "restores broker-owned orders into their exact Grid price levels",
           "kind": "normal"
         },
         {
-          "path": "src/strategies/grid/use-cases/grid-runtime.test.js",
+          "path": "src/strategies/grid/use-cases/runtime.test.js",
           "name": "fails closed when restored Grid order price is outside configured levels",
           "kind": "failure"
         },
         {
-          "path": "src/strategies/grid/use-cases/create-grid-submission-policy.test.js",
+          "path": "src/strategies/grid/use-cases/create-submission-policy.test.js",
           "name": "Grid submission policy blocks new orders while Harvester is stopping",
           "kind": "failure"
         },
@@ -8005,32 +8005,32 @@
           "kind": "normal"
         },
         {
-          "path": "src/strategies/grid/use-cases/create-grid-order-event-adapter.test.js",
+          "path": "src/strategies/grid/use-cases/create-order-event-adapter.test.js",
           "name": "applies canonical execution fills to the matching Grid runtime",
           "kind": "normal"
         },
         {
-          "path": "src/strategies/grid/use-cases/grid-runtime.test.js",
+          "path": "src/strategies/grid/use-cases/runtime.test.js",
           "name": "defers a terminal Grid fill until canonical quantity evidence is available",
           "kind": "failure"
         },
         {
-          "path": "src/strategies/grid/bootstrap/create-grid-runtime-composition.test.js",
+          "path": "src/strategies/grid/bootstrap/create-runtime-composition.test.js",
           "name": "restores owned Grid orders into configured levels and reconciles by strategy",
           "kind": "integration"
         },
         {
-          "path": "src/strategies/grid/bootstrap/create-grid-runtime-composition.test.js",
+          "path": "src/strategies/grid/bootstrap/create-runtime-composition.test.js",
           "name": "refuses to restore orders created under a different Grid settings fingerprint",
           "kind": "failure"
         },
         {
-          "path": "src/strategies/grid/bootstrap/create-grid-runtime-composition.test.js",
+          "path": "src/strategies/grid/bootstrap/create-runtime-composition.test.js",
           "name": "fails startup when the neutral engine cannot reconcile restored Grid orders",
           "kind": "failure"
         },
         {
-          "path": "src/strategies/grid/use-cases/grid-runtime.test.js",
+          "path": "src/strategies/grid/use-cases/runtime.test.js",
           "name": "retains a filled Grid order and retries its paired replacement after deferred submission",
           "kind": "failure"
         },
@@ -8040,12 +8040,12 @@
           "kind": "normal"
         },
         {
-          "path": "src/strategies/grid/bootstrap/create-grid-runtime-composition.test.js",
+          "path": "src/strategies/grid/bootstrap/create-runtime-composition.test.js",
           "name": "uses a distinct settings fingerprint when the Grid trading environment changes",
           "kind": "normal"
         },
         {
-          "path": "src/strategies/grid/domain/grid-stats.test.js",
+          "path": "src/strategies/grid/domain/stats.test.js",
           "name": "classic grid stats expose valid zero-valued snapshots before the first fill",
           "kind": "failure"
         }
@@ -12154,7 +12154,7 @@
       }
     },
     {
-      "path": "src/strategies/grid/domain/grid-calculations.js",
+      "path": "src/strategies/grid/domain/calculations.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,
@@ -12163,7 +12163,7 @@
       }
     },
     {
-      "path": "src/strategies/grid/domain/grid-settings.js",
+      "path": "src/strategies/grid/domain/settings.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,
@@ -12172,7 +12172,7 @@
       }
     },
     {
-      "path": "src/strategies/grid/domain/grid-stats.js",
+      "path": "src/strategies/grid/domain/stats.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,
@@ -12208,7 +12208,7 @@
       }
     },
     {
-      "path": "src/strategies/grid/use-cases/create-grid-fill-manager.js",
+      "path": "src/strategies/grid/use-cases/create-fill-manager.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,
@@ -12217,7 +12217,7 @@
       }
     },
     {
-      "path": "src/strategies/grid/use-cases/create-grid-market-manager.js",
+      "path": "src/strategies/grid/use-cases/create-market-manager.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,
@@ -12226,7 +12226,7 @@
       }
     },
     {
-      "path": "src/strategies/grid/use-cases/create-grid-order-event-adapter.js",
+      "path": "src/strategies/grid/use-cases/create-order-event-adapter.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,
@@ -12235,7 +12235,7 @@
       }
     },
     {
-      "path": "src/strategies/grid/use-cases/create-grid-order-manager.js",
+      "path": "src/strategies/grid/use-cases/create-order-manager.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,
@@ -12244,7 +12244,7 @@
       }
     },
     {
-      "path": "src/strategies/grid/use-cases/create-grid-shutdown-manager.js",
+      "path": "src/strategies/grid/use-cases/create-shutdown-manager.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,
@@ -12253,7 +12253,7 @@
       }
     },
     {
-      "path": "src/strategies/grid/use-cases/create-grid-submission-policy.js",
+      "path": "src/strategies/grid/use-cases/create-submission-policy.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,
@@ -12262,7 +12262,7 @@
       }
     },
     {
-      "path": "src/strategies/grid/use-cases/grid-runtime-state.js",
+      "path": "src/strategies/grid/use-cases/runtime-state.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,
@@ -12271,7 +12271,7 @@
       }
     },
     {
-      "path": "src/strategies/grid/use-cases/grid-runtime.js",
+      "path": "src/strategies/grid/use-cases/runtime.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,
@@ -14085,7 +14085,7 @@
       }
     },
     {
-      "path": "src/strategies/grid/bootstrap/create-grid-runtime-composition.js",
+      "path": "src/strategies/grid/bootstrap/create-runtime-composition.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,
