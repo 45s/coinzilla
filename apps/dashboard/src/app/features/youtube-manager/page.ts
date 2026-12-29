@@ -98,7 +98,7 @@ export class YouTubeManagerComponent {
   readonly commentBody = signal('');
   readonly loading = signal(false);
   readonly saving = signal(false);
-  readonly unresolvedSubmissionDraftId = signal<string | null>(null);
+  readonly unresolvedSubmissionRecordId = signal<string | null>(null);
   readonly errorMessage = signal<string | null>(null);
   readonly noticeMessage = signal<string | null>(null);
 
@@ -108,7 +108,7 @@ export class YouTubeManagerComponent {
     selectedAccountId: this.selectedAccountId(),
     videoUrl: this.videoUrl(),
     body: this.commentBody(),
-  }) && !this.saving() && this.unresolvedSubmissionDraftId() === null);
+  }) && !this.saving() && this.unresolvedSubmissionRecordId() === null);
 
   constructor() {
     void this.initialize();
@@ -232,73 +232,42 @@ export class YouTubeManagerComponent {
     this.saving.set(true);
     this.errorMessage.set(null);
     this.noticeMessage.set(null);
-    let createdDraft: CommentDraft | null = null;
-    let submissionRequested = false;
     try {
-      const input = {
+      const result = await this.useCases.publishComment({
         accountId: this.selectedAccountId(),
         videoUrl: this.videoUrl(),
         body: this.commentBody(),
-      };
-      createdDraft = (await this.useCases.createDraft(input, this.accounts())).draft;
-      const readyDraft = (await this.useCases.prepareDraft(createdDraft, this.accounts())).draft;
-      submissionRequested = true;
-      const response = await this.useCases.submitDraft({
-        draft: readyDraft,
-        accounts: this.accounts(),
-        submissions: [],
-        confirmed: true,
-        submissionKey,
-      });
+      }, this.accounts(), submissionKey);
+      if (!result.ok) {
+        this.unresolvedSubmissionRecordId.set(result.submissionRecordId);
+        const historyLoaded = await this.refreshData();
+        const persisted = latestSubmissionForDraft(this.submissions(), result.submissionRecordId);
+        if (persisted && ['pending', 'unknown', 'succeeded'].includes(persisted.status)) {
+          this.errorMessage.set(null);
+        } else if (!historyLoaded) {
+          this.noticeMessage.set('The publish response was interrupted and history is unavailable. Refresh comment activity before publishing again.');
+        } else {
+          this.errorMessage.set(getErrorMessage(
+            result.error,
+            'The comment could not be published. Your input has been kept.',
+          ));
+        }
+        return;
+      }
       this.submissions.update((current) => [
-        ...current.filter((submission) => submission.id !== response.submission.id),
-        response.submission,
+        ...current.filter((submission) => submission.id !== result.submission.id),
+        result.submission,
       ]);
       this.clearComposer();
       await this.refreshData();
-      this.showSubmissionResult(response.submission);
+      this.showSubmissionResult(result.submission);
     } catch (error) {
-      if (createdDraft && !submissionRequested) {
-        try {
-          await this.useCases.cancelDraft(createdDraft, []);
-        } catch {
-          // Keep the original publish failure; refresh below exposes any durable server state.
-        }
-      }
-      if (createdDraft && submissionRequested) {
-        this.unresolvedSubmissionDraftId.set(createdDraft.id);
-      }
-      const historyLoaded = await this.refreshData();
-      const persisted = createdDraft
-        ? latestSubmissionForDraft(this.submissions(), createdDraft.id)
-        : null;
-      if (persisted && ['pending', 'unknown', 'succeeded'].includes(persisted.status)) {
-        this.errorMessage.set(null);
-      } else if (!historyLoaded && createdDraft && submissionRequested) {
-        this.noticeMessage.set('The publish response was interrupted and history is unavailable. Refresh comment activity before publishing again.');
-      } else {
-        this.errorMessage.set(getErrorMessage(
-          error,
-          'The comment could not be published. Your input has been kept.',
-        ));
-      }
+      const message = getErrorMessage(error, 'The comment could not be published. Your input has been kept.');
+      await this.refreshData();
+      this.errorMessage.set(message);
     } finally {
       this.saving.set(false);
     }
-  }
-
-  private resolveUncertainSubmission(submissions: readonly CommentSubmission[]): void {
-    const draftId = this.unresolvedSubmissionDraftId();
-    if (!draftId) return;
-    const submission = latestSubmissionForDraft(submissions, draftId);
-    this.unresolvedSubmissionDraftId.set(null);
-    if (!submission) return;
-    if (['pending', 'unknown', 'succeeded'].includes(submission.status)) {
-      this.clearComposer();
-      this.showSubmissionResult(submission);
-      return;
-    }
-    this.noticeMessage.set('The previous attempt failed definitively. You can publish a new attempt.');
   }
 
   private clearComposer(): void {
