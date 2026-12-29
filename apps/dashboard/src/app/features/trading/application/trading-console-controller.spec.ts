@@ -371,6 +371,32 @@ describe("Trading Console application controller", () => {
     expect(incompleteFixture.getState().sizingMessage).toContain("Verified symbol precision")
   })
 
+  it("uses the collateral asset supplied by a different Futures capability", async () => {
+    const fixture = createFixture({
+      capabilities: {
+        getDefaultSelection: () => ({ broker: "hyperliquid", marketType: "futures" }),
+        get: () => ({
+          tradeSide: "OPEN",
+          reduceOnly: false,
+          getSizingInput: () => ({
+            availableBalance: "100",
+            collateralAssetCode: "USDC",
+            leverage: 5,
+            price: "10",
+            quantityPrecision: 2,
+            minimumQuantity: "0.01",
+          }),
+        }),
+      },
+    })
+    await fixture.controller.refresh()
+    fixture.controller.setBalancePercentage(10)
+    expect(fixture.getState().qty).toBe("5")
+    expect(fixture.getState().sizingMessage).toContain(
+      "10% of available USDC balance (10 USDC initial-margin budget) at 5x",
+    )
+  })
+
   it("sets quantity from a verified available-balance percentage using current leverage and metadata", async () => {
     const sizingWorkspace: TradingConsoleWorkspace = {
       ...workspace,
