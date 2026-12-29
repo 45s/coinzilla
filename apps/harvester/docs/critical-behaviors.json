@@ -686,6 +686,26 @@
           "path": "src/bootstrap/operational-state/callbacks.test.js",
           "name": "forwards the composed strategy ownership validator to durable submission outcome recording",
           "kind": "normal"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/use-cases/submission-reservation.test.js",
+          "name": "treats a registered pre-broker SELL deferral as a known rejection and releases its reservation",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/use-cases/submission-reservation.test.js",
+          "name": "latches a STOP only when registered known-not-sent cleanup cannot be confirmed",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/use-cases/order-callbacks.test.js",
+          "name": "releases the exact SELL reservation for a known pre-broker deferral",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/use-cases/create-order-submitter.test.js",
+          "name": "releases a registered SELL reservation when the post-registration gate defers before broker placement",
+          "kind": "failure"
         }
       ],
       "runtimeStatus": "active",
@@ -697,7 +717,8 @@
         "A definite LPR SELL filter rejection is handled only after the callback confirms both exact pending-order removal and exact reservation release; missing cleanup acknowledgement latches STOP and propagates failure.",
         "Definite LPR SELL rejection cleanup requires a PENDING order with no brokerOrderId on the order, reservation, or cycle identity; acknowledgement evidence retains the reservation and follows STOP/reconciliation.",
         "LPR submitter composition requires an order-validation failure handler; a definite filter rejection cannot be reported handled if refresh/pause orchestration is absent.",
-        "After a definite LPR SELL filter rejection, the retry must preserve the original market price and submit the unchanged profitable SELL floor even when current market price is below that floor; never mutate market data to make the retry eligible."
+        "After a definite LPR SELL filter rejection, the retry must preserve the original market price and submit the unchanged profitable SELL floor even when current market price is below that floor; never mutate market data to make the retry eligible.",
+        "A registered order deferred before broker placement is a known-not-sent outcome: persist the REJECTED outcome, remove the exact pending order and release its matching LPR SELL reservation; do not latch an unknown broker outcome. If cleanup cannot be confirmed, fail closed with a durable STOP."
       ]
     },
     {
@@ -989,18 +1010,33 @@
         },
         {
           "path": "src/strategies/coin-grabber/conservative/domain/recovery-fill-accounting.test.js",
-          "name": "rejects incomplete commission data and unvalued third-asset fees",
-          "kind": "failure"
-        },
-        {
-          "path": "test/replays/doge-zro-conservative-replay.test.js",
-          "name": "completes the recovery cycle only after the SELL fill report is received and reconciled",
-          "kind": "integration"
+          "name": "aggregates multiple base and quote commission entries for BUY cost and SELL proceeds",
+          "kind": "normal"
         },
         {
           "path": "src/strategies/coin-grabber/conservative/domain/recovery-fill-accounting.test.js",
-          "name": "rejects missing market or fill before accounting",
+          "name": "checks aggregated commissions against the executed amount",
           "kind": "failure"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/domain/recovery-fill-accounting.test.js",
+          "name": "credits SELL proceeds net of actual quote commission",
+          "kind": "normal"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/domain/recovery-fill-accounting.test.js",
+          "name": "deducts a reliable third-asset quote valuation from SELL proceeds",
+          "kind": "normal"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/domain/recovery-fill-accounting.test.js",
+          "name": "does not convert base BUY commission into quote recovery cost",
+          "kind": "normal"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/domain/recovery-fill-accounting.test.js",
+          "name": "does not deduct base SELL commission from quote recovery proceeds",
+          "kind": "normal"
         },
         {
           "path": "src/strategies/coin-grabber/conservative/domain/recovery-fill-accounting.test.js",
@@ -1009,7 +1045,22 @@
         },
         {
           "path": "src/strategies/coin-grabber/conservative/domain/recovery-fill-accounting.test.js",
-          "name": "rejects unsupported fill sides",
+          "name": "rejects base commission entries whose aggregate exceeds executed quantity",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/domain/recovery-fill-accounting.test.js",
+          "name": "rejects base commission greater than SELL execution quantity",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/domain/recovery-fill-accounting.test.js",
+          "name": "rejects incomplete commission data and unvalued third-asset fees",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/domain/recovery-fill-accounting.test.js",
+          "name": "rejects missing market or fill before accounting",
           "kind": "failure"
         },
         {
@@ -1019,7 +1070,42 @@
         },
         {
           "path": "src/strategies/coin-grabber/conservative/domain/recovery-fill-accounting.test.js",
+          "name": "rejects negative commission amounts before accounting",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/domain/recovery-fill-accounting.test.js",
+          "name": "rejects quote commission greater than BUY quote notional",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/domain/recovery-fill-accounting.test.js",
+          "name": "rejects quote commission greater than SELL proceeds",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/domain/recovery-fill-accounting.test.js",
+          "name": "rejects third-asset quote valuation with a wrong asset or non-positive amount",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/domain/recovery-fill-accounting.test.js",
+          "name": "rejects unsupported fill sides",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/domain/recovery-fill-accounting.test.js",
           "name": "rejects zero and negative quote notionals",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/use-cases/record-recovery-cycle-completed.test.js",
+          "name": "rejects incomplete recovery-cycle evidence before writing a durable completion fact",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/use-cases/record-recovery-cycle-not-completed.test.js",
+          "name": "rejects incomplete recovery-cycle evidence before writing a durable non-completion fact",
           "kind": "failure"
         },
         {
@@ -1033,14 +1119,9 @@
           "kind": "integration"
         },
         {
-          "path": "src/strategies/coin-grabber/conservative/use-cases/record-recovery-cycle-completed.test.js",
-          "name": "rejects incomplete recovery-cycle evidence before writing a durable completion fact",
-          "kind": "failure"
-        },
-        {
-          "path": "src/strategies/coin-grabber/conservative/use-cases/record-recovery-cycle-not-completed.test.js",
-          "name": "rejects incomplete recovery-cycle evidence before writing a durable non-completion fact",
-          "kind": "failure"
+          "path": "test/replays/doge-zro-conservative-replay.test.js",
+          "name": "completes the recovery cycle only after the SELL fill report is received and reconciled",
+          "kind": "integration"
         }
       ],
       "runtimeStatus": "active",
@@ -1207,6 +1288,46 @@
           "path": "src/use-cases/strategy-account-balance-context.test.js",
           "name": "portfolio balance context requires an explicit strategy identity",
           "kind": "failure"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/use-cases/accounting-projection-invariant.test.js",
+          "name": "accepts matching Conservative Position and RecoveryLedger fill identities and cost basis",
+          "kind": "normal"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/use-cases/accounting-projection-invariant.test.js",
+          "name": "rejects the observed ADA-sized inventory when it has no canonical fill evidence",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/use-cases/accounting-projection-invariant.test.js",
+          "name": "rejects a Conservative Position when its RecoveryLedger is missing",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/use-cases/accounting-projection-invariant.test.js",
+          "name": "rejects mismatched canonical fill fingerprints even when fill IDs match",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/use-cases/accounting-projection-invariant.test.js",
+          "name": "rejects a cost-basis mirror that disagrees with the authoritative Position.spent",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/use-cases/accounting-projection-invariant.test.js",
+          "name": "rejects multiple Conservative Positions for one market rather than selecting an arbitrary projection",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/use-cases/accounting-projection-invariant.test.js",
+          "name": "rejects RecoveryLedger totals that have no canonical fill evidence",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/use-cases/update-trading-accounting.test.js",
+          "name": "keeps the ADA trace accounting and realized P&L stable across duplicate delivery",
+          "kind": "integration"
         }
       ],
       "runtimeStatus": "active",
@@ -1214,7 +1335,8 @@
         "Portfolio and RecoveryLedger consume the same canonical fill exactly once and preserve consistent quote basis/proceeds.",
         "Strategy IDs are normalized to non-empty trimmed strings for Position ownership and derived identity; normalization does not restrict IDs to the current strategy registry.",
         "Reset cycle basis only after verified profitable SELL completion and retained-inventory allocation.",
-        "Incremental recovery SELL fills add actual net quote proceeds while preserving the full spent basis; a partial order cannot complete the recovery cycle."
+        "Incremental recovery SELL fills add actual net quote proceeds while preserving the full spent basis; a partial order cannot complete the recovery cycle.",
+        "Conservative Portfolio and RecoveryLedger projections must agree on canonical fill IDs and fingerprints and on the cost-basis mirror; nonzero active/free inventory or recovery totals without canonical fill evidence fail closed before evaluation."
       ],
       "integrationRequired": true
     },
@@ -5538,57 +5660,33 @@
       "id": "LEGACY_POSITION_REDUCER_ORDER_SUBMISSION_OWNERSHIP",
       "title": "Legacy Position Reducer order callbacks preserve canonical strategy, Position and cycle ownership",
       "sourceModules": [
-        "src/domain/orders/order-registry.js",
-        "src/domain/orders/order-ownership.js",
-        "src/strategies/legacy-position-reducer/use-cases/create-action-authorizer.js",
-        "src/strategies/legacy-position-reducer/use-cases/create-order-submitter.js",
-        "src/strategies/legacy-position-reducer/use-cases/order-callbacks.js",
-        "src/shared/domain/orders/strategy-submission-ownership.js",
         "src/bootstrap/create-harvester-strategy-submission-ownership-validator.js",
+        "src/domain/orders/order-ownership.js",
+        "src/domain/orders/order-registry.js",
+        "src/shared/domain/orders/strategy-submission-ownership.js",
         "src/strategies/coin-grabber/conservative/domain/submission-ownership.js",
         "src/strategies/legacy-position-reducer/domain/submission-ownership.js",
         "src/strategies/legacy-position-reducer/index.js",
-        "src/strategies/legacy-position-reducer/use-cases/latch-submission-failure.js",
-        "src/strategies/legacy-position-reducer/use-cases/create-submission-rejection-handler.js",
-        "src/use-cases/record-order-submission-intent.js",
-        "src/strategies/legacy-position-reducer/use-cases/record-mixed-sell-reconciled.js",
+        "src/strategies/legacy-position-reducer/use-cases/buy-fill-accounting.js",
         "src/strategies/legacy-position-reducer/use-cases/create-accounting-workflow.js",
-        "src/use-cases/order-event-workflow.js",
-        "src/use-cases/execution-fill-workflow.js",
+        "src/strategies/legacy-position-reducer/use-cases/create-action-authorizer.js",
+        "src/strategies/legacy-position-reducer/use-cases/create-order-submitter.js",
+        "src/strategies/legacy-position-reducer/use-cases/create-submission-rejection-handler.js",
+        "src/strategies/legacy-position-reducer/use-cases/latch-submission-failure.js",
+        "src/strategies/legacy-position-reducer/use-cases/order-callbacks.js",
+        "src/strategies/legacy-position-reducer/use-cases/record-mixed-sell-reconciled.js",
+        "src/strategies/legacy-position-reducer/use-cases/submission-execution.js",
         "src/strategies/legacy-position-reducer/use-cases/submission-reservation.js",
-        "src/strategies/legacy-position-reducer/use-cases/submission-execution.js"
+        "src/use-cases/execution-fill-workflow.js",
+        "src/use-cases/order-event-workflow.js",
+        "src/use-cases/record-order-submission-intent.js"
       ],
       "integrationRequired": false,
       "tests": [
         {
-          "path": "src/strategies/legacy-position-reducer/use-cases/order-callbacks.test.js",
-          "name": "registers pending LPR order ownership and preserves it through broker acknowledgement",
+          "path": "src/strategies/legacy-position-reducer/domain/position-identity.test.js",
+          "name": "normalizes a historical LPR owner alias without rewriting its stable Position key",
           "kind": "normal"
-        },
-        {
-          "path": "src/strategies/legacy-position-reducer/use-cases/order-callbacks.test.js",
-          "name": "retains UNKNOWN submission outcomes and their ownership for reconciliation",
-          "kind": "failure"
-        },
-        {
-          "path": "src/strategies/legacy-position-reducer/use-cases/order-callbacks.test.js",
-          "name": "removes a rejected pending LPR order and its ownership without retaining a false active order",
-          "kind": "normal"
-        },
-        {
-          "path": "src/strategies/legacy-position-reducer/use-cases/order-callbacks.test.js",
-          "name": "distinguishes an unregistered deferral from a registered pending-order deferral",
-          "kind": "normal"
-        },
-        {
-          "path": "src/strategies/legacy-position-reducer/use-cases/order-callbacks.test.js",
-          "name": "rejects pending LPR orders without complete strategy and cycle ownership",
-          "kind": "failure"
-        },
-        {
-          "path": "test/scenarios/legacy-position-reducer/runtime/rs-runtime-sell-submission-001-production-recovery-seller-runtime-submits-one/execution.test.js",
-          "name": "RS-RUNTIME-SELL-SUBMISSION-001 executes its canonical production Legacy Position Reducer runtime behavior through HSR",
-          "kind": "integration"
         },
         {
           "path": "src/strategies/legacy-position-reducer/domain/submission-ownership.test.js",
@@ -5601,9 +5699,9 @@
           "kind": "failure"
         },
         {
-          "path": "src/strategies/legacy-position-reducer/domain/position-identity.test.js",
-          "name": "normalizes a historical LPR owner alias without rewriting its stable Position key",
-          "kind": "normal"
+          "path": "src/strategies/legacy-position-reducer/domain/submission-ownership.test.js",
+          "name": "reports LPR submission ownership violations as structured domain errors",
+          "kind": "failure"
         },
         {
           "path": "src/strategies/legacy-position-reducer/infrastructure/project-journal-recovery-ownership.test.js",
@@ -5611,33 +5709,8 @@
           "kind": "normal"
         },
         {
-          "path": "src/strategies/legacy-position-reducer/use-cases/latch-submission-failure.test.js",
-          "name": "fails closed when the durable global STOP workflow is unavailable",
-          "kind": "failure"
-        },
-        {
-          "path": "src/strategies/legacy-position-reducer/use-cases/latch-submission-failure.test.js",
-          "name": "latches durable STOP with immutable order identity and diagnostic reason",
-          "kind": "normal"
-        },
-        {
-          "path": "src/strategies/legacy-position-reducer/use-cases/latch-submission-failure.test.js",
-          "name": "explains LPR intent persistence failure before reservation and broker placement",
-          "kind": "failure"
-        },
-        {
-          "path": "src/use-cases/record-order-submission-intent.test.js",
-          "name": "classifies a TypeError returned by the durable store as persistence failure, never validation",
-          "kind": "failure"
-        },
-        {
-          "path": "test/scenarios/legacy-position-reducer/runtime/rs-runtime-sell-intent-persistence-failure-001-production-recovery-seller-fails-closed-when-s/execution.test.js",
-          "name": "RS-RUNTIME-SELL-INTENT-PERSISTENCE-FAILURE-001 executes its canonical production LPR runtime behavior through HSR",
-          "kind": "integration"
-        },
-        {
-          "path": "test/scenarios/legacy-position-reducer/runtime/rs-runtime-sell-intent-validation-failure-001-production-lpr-rejects-invalid-ownership/execution.test.js",
-          "name": "RS-RUNTIME-SELL-INTENT-VALIDATION-FAILURE-001 executes its canonical production LPR runtime behavior through HSR",
+          "path": "src/strategies/legacy-position-reducer/use-cases/create-accounting-workflow.test.js",
+          "name": "applies LPR BUY fills to the registered Position exactly once and rejects mismatched order identity",
           "kind": "integration"
         },
         {
@@ -5651,13 +5724,68 @@
           "kind": "normal"
         },
         {
-          "path": "src/strategies/legacy-position-reducer/domain/submission-ownership.test.js",
-          "name": "reports LPR submission ownership violations as structured domain errors",
+          "path": "src/strategies/legacy-position-reducer/use-cases/latch-submission-failure.test.js",
+          "name": "explains LPR intent persistence failure before reservation and broker placement",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/use-cases/latch-submission-failure.test.js",
+          "name": "fails closed when the durable global STOP workflow is unavailable",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/use-cases/latch-submission-failure.test.js",
+          "name": "latches durable STOP with immutable order identity and diagnostic reason",
+          "kind": "normal"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/use-cases/order-callbacks.test.js",
+          "name": "distinguishes an unregistered deferral from a registered pending-order deferral",
+          "kind": "normal"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/use-cases/order-callbacks.test.js",
+          "name": "registers pending LPR order ownership and preserves it through broker acknowledgement",
+          "kind": "normal"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/use-cases/order-callbacks.test.js",
+          "name": "rejects pending LPR orders without complete strategy and cycle ownership",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/use-cases/order-callbacks.test.js",
+          "name": "removes a rejected pending LPR order and its ownership without retaining a false active order",
+          "kind": "normal"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/use-cases/order-callbacks.test.js",
+          "name": "retains UNKNOWN submission outcomes and their ownership for reconciliation",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/record-order-submission-intent.test.js",
+          "name": "classifies a TypeError returned by the durable store as persistence failure, never validation",
           "kind": "failure"
         },
         {
           "path": "test/scenarios/legacy-position-reducer/runtime/rs-runtime-full-cycle-001-production-lpr-completes-buy-to-sell-cycle/execution.test.js",
           "name": "RS-RUNTIME-FULL-CYCLE-001 executes the complete production LPR BUY-to-SELL lifecycle through HSR",
+          "kind": "integration"
+        },
+        {
+          "path": "test/scenarios/legacy-position-reducer/runtime/rs-runtime-sell-intent-persistence-failure-001-production-recovery-seller-fails-closed-when-s/execution.test.js",
+          "name": "RS-RUNTIME-SELL-INTENT-PERSISTENCE-FAILURE-001 executes its canonical production LPR runtime behavior through HSR",
+          "kind": "integration"
+        },
+        {
+          "path": "test/scenarios/legacy-position-reducer/runtime/rs-runtime-sell-intent-validation-failure-001-production-lpr-rejects-invalid-ownership/execution.test.js",
+          "name": "RS-RUNTIME-SELL-INTENT-VALIDATION-FAILURE-001 executes its canonical production LPR runtime behavior through HSR",
+          "kind": "integration"
+        },
+        {
+          "path": "test/scenarios/legacy-position-reducer/runtime/rs-runtime-sell-submission-001-production-recovery-seller-runtime-submits-one/execution.test.js",
+          "name": "RS-RUNTIME-SELL-SUBMISSION-001 executes its canonical production Legacy Position Reducer runtime behavior through HSR",
           "kind": "integration"
         },
         {
@@ -6739,7 +6867,8 @@
         "Compact market summaries are deterministically projected from broker history with exact-decimal accounting; permanent per-fill Ledger records are not written, and unknown commission accounting remains unavailable rather than being treated as zero.",
         "Intermediate progress snapshots are observational and cannot abort canonical broker-history retrieval; final synchronization-status persistence remains required.",
         "Binance Spot position reporting exposes cumulative gross BUY and SELL quantities separately from fee-adjusted remaining inventory.",
-        "Operator console summaries preserve the offending trade, side and exact inventory debit/remaining facts for market-accounting failures, plus failed markets and safe provider cause codes for synchronization failures."
+        "Operator console summaries preserve the offending trade, side and exact inventory debit/remaining facts for market-accounting failures, plus failed markets and safe provider cause codes for synchronization failures.",
+        "Dual-store history writes retain the exact store operation and original cause; partial success cannot advance the shared cursor until an idempotent retry converges every configured store."
       ],
       "sourceModules": [
         "src/ledger/use-cases/synchronize-ledger.js",
@@ -6778,127 +6907,34 @@
         "src/infrastructure/http/trading-history-api-ledger-routes.js",
         "src/infrastructure/http/trading-history-api-auxiliary-routes.js",
         "src/bootstrap/trading-history/start-trading-history-api.js",
-        "src/infrastructure/http/trading-history-api-server.js"
+        "src/infrastructure/http/trading-history-api-server.js",
+        "src/ledger/infrastructure/ledger-projection-convergence.js",
+        "src/ledger/infrastructure/ledger-store-write-operations.js"
       ],
       "tests": [
         {
-          "path": "src/ledger/use-cases/synchronize-ledger.test.js",
-          "name": "projects broker fill pages and reports a completed synchronization without per-fill writes",
-          "kind": "normal"
-        },
-        {
-          "path": "src/ledger/use-cases/synchronize-ledger.test.js",
-          "name": "reports failure when no market history was imported",
+          "path": "src/bootstrap/history/create-startup-exchange-history-synchronizer.test.js",
+          "name": "logs structured partial history failures without blocking runtime startup",
           "kind": "failure"
         },
         {
-          "path": "src/ledger/use-cases/ledger-queries.test.js",
-          "name": "calculates market summaries and emits only remaining active positions",
+          "path": "src/bootstrap/history/create-startup-exchange-history-synchronizer.test.js",
+          "name": "passes canonical broker, account, market and compact-store dependencies to Ledger synchronization",
           "kind": "normal"
         },
         {
-          "path": "src/ledger/use-cases/ledger-queries.test.js",
-          "name": "marks accounting unavailable instead of treating unknown commissions as zero",
-          "kind": "failure"
-        },
-        {
-          "path": "src/use-cases/synchronize-account-history/sync-acc-history.test.js",
-          "name": "publishes the last persisted execution in market progress after the trade cursor is saved",
-          "kind": "normal"
-        },
-        {
-          "path": "src/ledger/use-cases/synchronize-ledger.test.js",
-          "name": "persists per-market progress and preserves the last successful synchronization timestamp",
-          "kind": "normal"
-        },
-        {
-          "path": "src/ledger/use-cases/synchronize-ledger.test.js",
-          "name": "does not abort broker-history synchronization when a progress-status write fails",
-          "kind": "failure"
-        },
-        {
-          "path": "src/ledger/infrastructure/logging/create-ledger-console-presentation.test.js",
-          "name": "shows the offending execution and exact inventory facts for Ledger accounting failures",
-          "kind": "failure"
-        },
-        {
-          "path": "src/ledger/infrastructure/logging/create-ledger-console-presentation.test.js",
-          "name": "shows failed markets and safe provider causes for Ledger history synchronization failures",
-          "kind": "failure"
-        },
-        {
-          "path": "src/ledger/use-cases/get-exchange-account-positions.test.js",
-          "name": "reports gross bought and sold base quantities separately from remaining inventory",
-          "kind": "normal"
-        },
-        {
-          "path": "src/ledger/use-cases/synchronize-ledger.test.js",
-          "name": "continues scanning later markets after a progress-status write fails in the real history synchronizer",
-          "kind": "failure"
-        },
-        {
-          "path": "src/ledger/infrastructure/ledger-history-repositories.test.js",
-          "name": "keeps order and trade history cursors monotonic and account-scoped",
-          "kind": "normal"
-        },
-        {
-          "path": "src/bootstrap/trading-history/start-trading-history-api.test.js",
-          "name": "automatically synchronizes MongoDB Ledger history during API startup and shares the account guard with manual sync",
-          "kind": "integration"
-        },
-        {
-          "path": "src/use-cases/synchronize-account-history/sync-acc-history.test.js",
-          "name": "reconciles an existing legacy Ledger non-destructively from the oldest available order history",
-          "kind": "integration"
-        },
-        {
-          "path": "src/use-cases/synchronize-account-history/sync-acc-history.test.js",
-          "name": "replays a trade page after a fill write failure without advancing its durable cursor",
-          "kind": "integration"
-        },
-        {
-          "path": "src/ledger/infrastructure/ledger-history-repositories.test.js",
-          "name": "marks a completed non-destructive history backfill without changing its order anchor",
-          "kind": "normal"
-        },
-        {
-          "path": "src/ledger/infrastructure/ledger-history-repositories.test.js",
-          "name": "restarts only legacy cursor metadata for a full backfill and preserves Ledger business records",
-          "kind": "failure"
-        },
-        {
-          "path": "src/use-cases/synchronize-account-history/sync-acc-history.test.js",
-          "name": "fails closed when the saved ORDER_ID anchor is absent from broker history",
-          "kind": "failure"
-        },
-        {
-          "path": "src/domain/fills/create-enriched-fill.test.js",
-          "name": "enriches canonical broker fills with stable account scope and resolved client identity",
-          "kind": "normal"
-        },
-        {
-          "path": "src/domain/fills/create-enriched-fill.test.js",
-          "name": "rejects unsupported environments and non-canonical fills",
-          "kind": "failure"
-        },
-        {
-          "path": "src/use-cases/synchronize-account-history/sync-acc-history.test.js",
-          "name": "forces a deterministic full broker-history rebuild from the earliest available order and trade",
-          "kind": "normal"
-        },
-        {
-          "path": "src/ledger/infrastructure/ledger-history-repositories.test.js",
-          "name": "keeps terminal orders until their executed quantity is reconciled against broker fills",
-          "kind": "normal"
-        },
-        {
-          "path": "src/ledger/infrastructure/ledger-history-repositories.test.js",
-          "name": "never removes a pending order even when a caller requests terminal cleanup",
+          "path": "src/bootstrap/history/create-startup-exchange-history-synchronizer.test.js",
+          "name": "skips providers that do not declare canonical history capabilities",
           "kind": "failure"
         },
         {
           "path": "src/bootstrap/history/create-startup-exchange-history-synchronizer.test.js",
           "name": "startup history synchronization is independent of recovery switches",
+          "kind": "normal"
+        },
+        {
+          "path": "src/bootstrap/history/create-startup-exchange-history-synchronizer.test.js",
+          "name": "treats an already-running account synchronization as a benign startup outcome",
           "kind": "normal"
         },
         {
@@ -6912,14 +6948,9 @@
           "kind": "failure"
         },
         {
-          "path": "src/bootstrap/history/create-startup-exchange-history-synchronizer.test.js",
-          "name": "passes canonical broker, account, market and compact-store dependencies to Ledger synchronization",
+          "path": "src/bootstrap/process-startup-resources.test.js",
+          "name": "does not prepare Ledger persistence when no Ledger store is required",
           "kind": "normal"
-        },
-        {
-          "path": "src/bootstrap/history/create-startup-exchange-history-synchronizer.test.js",
-          "name": "logs structured partial history failures without blocking runtime startup",
-          "kind": "failure"
         },
         {
           "path": "src/bootstrap/process-startup-resources.test.js",
@@ -6927,9 +6958,9 @@
           "kind": "integration"
         },
         {
-          "path": "src/bootstrap/process-startup-resources.test.js",
-          "name": "does not prepare Ledger persistence when no Ledger store is required",
-          "kind": "normal"
+          "path": "src/bootstrap/start-harvester.test.js",
+          "name": "keeps startup account-history synchronization independent of recovery switches",
+          "kind": "integration"
         },
         {
           "path": "src/bootstrap/start-harvester.test.js",
@@ -6937,74 +6968,24 @@
           "kind": "failure"
         },
         {
-          "path": "src/bootstrap/start-harvester.test.js",
-          "name": "keeps startup account-history synchronization independent of recovery switches",
+          "path": "src/bootstrap/trading-history/start-trading-history-api.test.js",
+          "name": "automatically synchronizes MongoDB Ledger history during API startup and shares the account guard with manual sync",
           "kind": "integration"
         },
         {
-          "path": "src/bootstrap/history/create-startup-exchange-history-synchronizer.test.js",
-          "name": "skips providers that do not declare canonical history capabilities",
+          "path": "src/domain/fills/create-enriched-fill.test.js",
+          "name": "enriches canonical broker fills with stable account scope and resolved client identity",
+          "kind": "normal"
+        },
+        {
+          "path": "src/domain/fills/create-enriched-fill.test.js",
+          "name": "rejects unsupported environments and non-canonical fills",
           "kind": "failure"
         },
         {
-          "path": "src/use-cases/synchronize-account-history/helpers/validate-input.test.js",
-          "name": "allows brokers without a current open-order snapshot capability",
-          "kind": "normal"
-        },
-        {
-          "path": "src/use-cases/synchronize-account-history/sync-acc-history.test.js",
-          "name": "completes canonical history sync when the broker has no current open-order snapshot",
-          "kind": "integration"
-        },
-        {
-          "path": "src/use-cases/synchronize-account-history/helpers/resolve-broker-history-capabilities.test.js",
-          "name": "requires declared canonical order and fill history capabilities",
+          "path": "src/ledger/application/ports/ledger-persistence-ports.test.js",
+          "name": "rejects incomplete Ledger adapters at the application boundary",
           "kind": "failure"
-        },
-        {
-          "path": "src/use-cases/synchronize-account-history/helpers/resolve-broker-history-capabilities.test.js",
-          "name": "treats current open-order snapshots as an optional capability",
-          "kind": "normal"
-        },
-        {
-          "path": "src/use-cases/synchronize-account-history/helpers/resolve-broker-history-capabilities.test.js",
-          "name": "preserves method-based compatibility when capability metadata is absent",
-          "kind": "normal"
-        },
-        {
-          "path": "src/bootstrap/history/create-startup-exchange-history-synchronizer.test.js",
-          "name": "treats an already-running account synchronization as a benign startup outcome",
-          "kind": "normal"
-        },
-        {
-          "path": "src/ledger/infrastructure/ledger-position-repository.test.js",
-          "name": "rejects a preserved position from a different account scope",
-          "kind": "failure"
-        },
-        {
-          "path": "src/use-cases/synchronize-account-history/helpers/map-history-records.test.js",
-          "name": "maps canonical orders into account-scoped history records",
-          "kind": "normal"
-        },
-        {
-          "path": "src/use-cases/synchronize-account-history/helpers/map-history-records.test.js",
-          "name": "enriches a canonical fill with its stored order identity and account scope",
-          "kind": "normal"
-        },
-        {
-          "path": "src/use-cases/synchronize-account-history/helpers/map-history-records.test.js",
-          "name": "rejects a fill whose supplied account identity conflicts with the synchronization scope",
-          "kind": "failure"
-        },
-        {
-          "path": "src/use-cases/synchronize-account-history/helpers/map-history-records.test.js",
-          "name": "rejects a fill whose client order identity conflicts with its stored order",
-          "kind": "failure"
-        },
-        {
-          "path": "src/use-cases/synchronize-account-history/helpers/map-history-records.test.js",
-          "name": "maps fill commissions with and without quote valuation",
-          "kind": "normal"
         },
         {
           "path": "src/ledger/application/ports/ledger-persistence-ports.test.js",
@@ -7012,8 +6993,68 @@
           "kind": "normal"
         },
         {
-          "path": "src/ledger/application/ports/ledger-persistence-ports.test.js",
-          "name": "rejects incomplete Ledger adapters at the application boundary",
+          "path": "src/ledger/infrastructure/ledger-history-repositories.test.js",
+          "name": "keeps order and trade history cursors monotonic and account-scoped",
+          "kind": "normal"
+        },
+        {
+          "path": "src/ledger/infrastructure/ledger-history-repositories.test.js",
+          "name": "keeps terminal orders until their executed quantity is reconciled against broker fills",
+          "kind": "normal"
+        },
+        {
+          "path": "src/ledger/infrastructure/ledger-history-repositories.test.js",
+          "name": "marks a completed non-destructive history backfill without changing its order anchor",
+          "kind": "normal"
+        },
+        {
+          "path": "src/ledger/infrastructure/ledger-history-repositories.test.js",
+          "name": "never removes a pending order even when a caller requests terminal cleanup",
+          "kind": "failure"
+        },
+        {
+          "path": "src/ledger/infrastructure/ledger-history-repositories.test.js",
+          "name": "restarts only legacy cursor metadata for a full backfill and preserves Ledger business records",
+          "kind": "failure"
+        },
+        {
+          "path": "src/ledger/infrastructure/ledger-position-repository.test.js",
+          "name": "rejects a preserved position from a different account scope",
+          "kind": "failure"
+        },
+        {
+          "path": "src/ledger/infrastructure/ledger-store-coordinator.test.js",
+          "name": "identifies the failing Ledger store and converges after an idempotent retry",
+          "kind": "failure"
+        },
+        {
+          "path": "src/ledger/infrastructure/ledger-store-coordinator.test.js",
+          "name": "rejects a configured store that does not implement the requested persistence operation",
+          "kind": "failure"
+        },
+        {
+          "path": "src/ledger/infrastructure/ledger-store-coordinator.test.js",
+          "name": "reports divergent projections and the explicit single-store state",
+          "kind": "normal"
+        },
+        {
+          "path": "src/ledger/infrastructure/ledger-store-coordinator.test.js",
+          "name": "reports malformed projection identifiers explicitly instead of throwing a localeCompare TypeError",
+          "kind": "failure"
+        },
+        {
+          "path": "src/ledger/infrastructure/ledger-store-coordinator.test.js",
+          "name": "writes directly to repository instances without requiring wrapper objects",
+          "kind": "normal"
+        },
+        {
+          "path": "src/ledger/infrastructure/logging/create-ledger-console-presentation.test.js",
+          "name": "shows failed markets and safe provider causes for Ledger history synchronization failures",
+          "kind": "failure"
+        },
+        {
+          "path": "src/ledger/infrastructure/logging/create-ledger-console-presentation.test.js",
+          "name": "shows the offending execution and exact inventory facts for Ledger accounting failures",
           "kind": "failure"
         },
         {
@@ -7027,9 +7068,124 @@
           "kind": "failure"
         },
         {
+          "path": "src/ledger/use-cases/get-exchange-account-positions.test.js",
+          "name": "reports gross bought and sold base quantities separately from remaining inventory",
+          "kind": "normal"
+        },
+        {
+          "path": "src/ledger/use-cases/ledger-queries.test.js",
+          "name": "calculates market summaries and emits only remaining active positions",
+          "kind": "normal"
+        },
+        {
+          "path": "src/ledger/use-cases/ledger-queries.test.js",
+          "name": "marks accounting unavailable instead of treating unknown commissions as zero",
+          "kind": "failure"
+        },
+        {
+          "path": "src/ledger/use-cases/synchronize-ledger.test.js",
+          "name": "continues scanning later markets after a progress-status write fails in the real history synchronizer",
+          "kind": "failure"
+        },
+        {
+          "path": "src/ledger/use-cases/synchronize-ledger.test.js",
+          "name": "does not abort broker-history synchronization when a progress-status write fails",
+          "kind": "failure"
+        },
+        {
+          "path": "src/ledger/use-cases/synchronize-ledger.test.js",
+          "name": "persists per-market progress and preserves the last successful synchronization timestamp",
+          "kind": "normal"
+        },
+        {
+          "path": "src/ledger/use-cases/synchronize-ledger.test.js",
+          "name": "projects broker fill pages and reports a completed synchronization without per-fill writes",
+          "kind": "normal"
+        },
+        {
+          "path": "src/ledger/use-cases/synchronize-ledger.test.js",
+          "name": "reports failure when no market history was imported",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/synchronize-account-history/helpers/map-history-records.test.js",
+          "name": "enriches a canonical fill with its stored order identity and account scope",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/synchronize-account-history/helpers/map-history-records.test.js",
+          "name": "maps canonical orders into account-scoped history records",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/synchronize-account-history/helpers/map-history-records.test.js",
+          "name": "maps fill commissions with and without quote valuation",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/synchronize-account-history/helpers/map-history-records.test.js",
+          "name": "rejects a fill whose client order identity conflicts with its stored order",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/synchronize-account-history/helpers/map-history-records.test.js",
+          "name": "rejects a fill whose supplied account identity conflicts with the synchronization scope",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/synchronize-account-history/helpers/resolve-broker-history-capabilities.test.js",
+          "name": "preserves method-based compatibility when capability metadata is absent",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/synchronize-account-history/helpers/resolve-broker-history-capabilities.test.js",
+          "name": "requires declared canonical order and fill history capabilities",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/synchronize-account-history/helpers/resolve-broker-history-capabilities.test.js",
+          "name": "treats current open-order snapshots as an optional capability",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/synchronize-account-history/helpers/validate-input.test.js",
+          "name": "allows brokers without a current open-order snapshot capability",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/synchronize-account-history/sync-acc-history.test.js",
+          "name": "completes canonical history sync when the broker has no current open-order snapshot",
+          "kind": "integration"
+        },
+        {
+          "path": "src/use-cases/synchronize-account-history/sync-acc-history.test.js",
+          "name": "fails closed when the saved ORDER_ID anchor is absent from broker history",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/synchronize-account-history/sync-acc-history.test.js",
+          "name": "forces a deterministic full broker-history rebuild from the earliest available order and trade",
+          "kind": "normal"
+        },
+        {
           "path": "src/use-cases/synchronize-account-history/sync-acc-history.test.js",
           "name": "paginates configured-market order and trade history and persists exchange provenance",
           "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/synchronize-account-history/sync-acc-history.test.js",
+          "name": "publishes the last persisted execution in market progress after the trade cursor is saved",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/synchronize-account-history/sync-acc-history.test.js",
+          "name": "reconciles an existing legacy Ledger non-destructively from the oldest available order history",
+          "kind": "integration"
+        },
+        {
+          "path": "src/use-cases/synchronize-account-history/sync-acc-history.test.js",
+          "name": "replays a trade page after a fill write failure without advancing its durable cursor",
+          "kind": "integration"
         },
         {
           "path": "src/use-cases/trading-history/queries.test.js",
@@ -7791,7 +7947,9 @@
         "src/ledger/application/ports/ledger-history-cursor-repository.js",
         "src/ledger/infrastructure/ledger-store-coordinator.js",
         "src/ledger/infrastructure/ledger-history-repositories.js",
-        "src/use-cases/synchronize-account-history/helpers/resolve-broker-history-capabilities.js"
+        "src/use-cases/synchronize-account-history/helpers/resolve-broker-history-capabilities.js",
+        "src/ledger/infrastructure/ledger-projection-convergence.js",
+        "src/ledger/infrastructure/ledger-store-write-operations.js"
       ],
       "runtimeStatus": "active",
       "integrationRequired": true,
@@ -7804,17 +7962,103 @@
         "Broker history capability resolution accepts both runtime capability objects and serialized capability arrays without provider-specific assumptions.",
         "When execution and resolved market-symbol lists are empty, startup history synchronization derives configured markets from strategy pair keys, including markets disabled for execution.",
         "Trade-history pagination scans every configured market independently of order-history results, including markets whose order-history page is empty.",
-        "A runtime cursor read failure fails closed; a peer cursor write failure cannot advance the shared cursor, and recovery selects the minimum/null cursor for idempotent replay."
+        "A runtime cursor read failure fails closed; a peer cursor write failure cannot advance the shared cursor, and recovery selects the minimum/null cursor for idempotent replay.",
+        "Dual-store history writes retain the exact store operation and original cause; partial success cannot advance the shared cursor until an idempotent retry converges every configured store."
       ],
       "tests": [
+        {
+          "path": "src/bootstrap/create-harvester-journal-replay-adapters.test.js",
+          "name": "rejects replay when no item, order, or session can establish a strategy owner",
+          "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/create-harvester-journal-replay-adapters.test.js",
+          "name": "rejects unsupported explicit strategy identities and malformed recovery projections",
+          "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/create-harvester-journal-replay-adapters.test.js",
+          "name": "uses a single legacy session mode when the fill has no exact order purpose evidence",
+          "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/history/create-startup-exchange-history-synchronizer.test.js",
+          "name": "derives startup history scope from configured strategy pairs when execution symbols are empty",
+          "kind": "normal"
+        },
+        {
+          "path": "src/bootstrap/history/create-startup-exchange-history-synchronizer.test.js",
+          "name": "skips history synchronization when cursor reconciliation methods are missing",
+          "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/start-harvester.test.js",
+          "name": "keeps startup account-history synchronization independent of recovery switches",
+          "kind": "normal"
+        },
+        {
+          "path": "src/ledger/infrastructure/ledger-history-repositories.test.js",
+          "name": "rejects a client order ID rebound to a different broker order in the same account market",
+          "kind": "failure"
+        },
+        {
+          "path": "src/ledger/infrastructure/ledger-store-coordinator.test.js",
+          "name": "fails closed when a configured store is unavailable during cursor reads",
+          "kind": "failure"
+        },
+        {
+          "path": "src/ledger/infrastructure/ledger-store-coordinator.test.js",
+          "name": "fails closed when stores disagree on the timestamp for the same trade cursor",
+          "kind": "failure"
+        },
+        {
+          "path": "src/ledger/infrastructure/ledger-store-coordinator.test.js",
+          "name": "identifies the failing Ledger store and converges after an idempotent retry",
+          "kind": "failure"
+        },
+        {
+          "path": "src/ledger/infrastructure/ledger-store-coordinator.test.js",
+          "name": "keeps the composite cursor at the minimum after a peer cursor write fails",
+          "kind": "failure"
+        },
+        {
+          "path": "src/ledger/infrastructure/ledger-store-coordinator.test.js",
+          "name": "rejects a configured store that does not implement the requested persistence operation",
+          "kind": "failure"
+        },
+        {
+          "path": "src/ledger/infrastructure/ledger-store-coordinator.test.js",
+          "name": "reports divergent projections and the explicit single-store state",
+          "kind": "normal"
+        },
+        {
+          "path": "src/ledger/infrastructure/ledger-store-coordinator.test.js",
+          "name": "reports malformed projection identifiers explicitly instead of throwing a localeCompare TypeError",
+          "kind": "failure"
+        },
+        {
+          "path": "src/ledger/infrastructure/ledger-store-coordinator.test.js",
+          "name": "uses the minimum persisted trade cursor and its timestamp when stores disagree",
+          "kind": "normal"
+        },
+        {
+          "path": "src/ledger/infrastructure/ledger-store-coordinator.test.js",
+          "name": "writes directly to repository instances without requiring wrapper objects",
+          "kind": "normal"
+        },
         {
           "path": "src/persistence/infrastructure/relational-trading-history.test.js",
           "name": "persists history cursor reconciliation state without losing existing cursors",
           "kind": "integration"
         },
         {
-          "path": "src/bootstrap/history/create-startup-exchange-history-synchronizer.test.js",
-          "name": "skips history synchronization when cursor reconciliation methods are missing",
+          "path": "src/use-cases/synchronize-account-history/helpers/resolve-broker-history-capabilities.test.js",
+          "name": "reads serialized broker capability metadata",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/synchronize-account-history/sync-acc-history.test.js",
+          "name": "does not mark final reconciliation complete when terminal-order cleanup fails",
           "kind": "failure"
         },
         {
@@ -7826,66 +8070,6 @@
           "path": "src/use-cases/synchronize-account-history/sync-acc-history.test.js",
           "name": "resumes from durable per-market cursors without re-persisting prior pages",
           "kind": "normal"
-        },
-        {
-          "path": "src/ledger/infrastructure/ledger-store-coordinator.test.js",
-          "name": "uses the minimum persisted trade cursor and its timestamp when stores disagree",
-          "kind": "normal"
-        },
-        {
-          "path": "src/ledger/infrastructure/ledger-store-coordinator.test.js",
-          "name": "fails closed when stores disagree on the timestamp for the same trade cursor",
-          "kind": "failure"
-        },
-        {
-          "path": "src/use-cases/synchronize-account-history/sync-acc-history.test.js",
-          "name": "does not mark final reconciliation complete when terminal-order cleanup fails",
-          "kind": "failure"
-        },
-        {
-          "path": "src/ledger/infrastructure/ledger-history-repositories.test.js",
-          "name": "rejects a client order ID rebound to a different broker order in the same account market",
-          "kind": "failure"
-        },
-        {
-          "path": "src/bootstrap/start-harvester.test.js",
-          "name": "keeps startup account-history synchronization independent of recovery switches",
-          "kind": "normal"
-        },
-        {
-          "path": "src/use-cases/synchronize-account-history/helpers/resolve-broker-history-capabilities.test.js",
-          "name": "reads serialized broker capability metadata",
-          "kind": "normal"
-        },
-        {
-          "path": "src/bootstrap/history/create-startup-exchange-history-synchronizer.test.js",
-          "name": "derives startup history scope from configured strategy pairs when execution symbols are empty",
-          "kind": "normal"
-        },
-        {
-          "path": "src/ledger/infrastructure/ledger-store-coordinator.test.js",
-          "name": "fails closed when a configured store is unavailable during cursor reads",
-          "kind": "failure"
-        },
-        {
-          "path": "src/ledger/infrastructure/ledger-store-coordinator.test.js",
-          "name": "keeps the composite cursor at the minimum after a peer cursor write fails",
-          "kind": "failure"
-        },
-        {
-          "path": "src/bootstrap/create-harvester-journal-replay-adapters.test.js",
-          "name": "uses a single legacy session mode when the fill has no exact order purpose evidence",
-          "kind": "failure"
-        },
-        {
-          "path": "src/bootstrap/create-harvester-journal-replay-adapters.test.js",
-          "name": "rejects replay when no item, order, or session can establish a strategy owner",
-          "kind": "failure"
-        },
-        {
-          "path": "src/bootstrap/create-harvester-journal-replay-adapters.test.js",
-          "name": "rejects unsupported explicit strategy identities and malformed recovery projections",
-          "kind": "failure"
         }
       ]
     },
@@ -14430,6 +14614,24 @@
     },
     {
       "path": "src/bootstrap/strategy-metadata.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/ledger/infrastructure/ledger-projection-convergence.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/ledger/infrastructure/ledger-store-write-operations.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,

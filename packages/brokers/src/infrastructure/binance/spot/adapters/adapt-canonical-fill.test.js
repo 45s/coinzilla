@@ -57,6 +57,18 @@ code: "BNB" },
   })
 })
 
+it("preserves the current Binance client order ID on the canonical Fill", () => {
+  const fill = adaptCanonicalFill({
+    trade: {
+      ...trade,
+      clientOrderId: "current-client-order",
+    },
+    market,
+  })
+
+  assert.equal(fill.clientOrderId, "current-client-order")
+})
+
 it("reuses market asset identity for commissions paid in a market asset", () => {
   const fill = adaptCanonicalFill({
     trade: { ...trade,
@@ -77,6 +89,20 @@ commissionAsset: null },
   })
 
   assert.equal(fill.commissionStatus, "COMPLETE")
+  assert.deepEqual(fill.commissions, [])
+})
+
+it("keeps commission status UNKNOWN when the exchange omits the commission amount", () => {
+  const fill = adaptCanonicalFill({
+    trade: {
+      ...trade,
+      commission: undefined,
+      commissionAsset: undefined,
+    },
+    market,
+  })
+
+  assert.equal(fill.commissionStatus, "UNKNOWN")
   assert.deepEqual(fill.commissions, [])
 })
 

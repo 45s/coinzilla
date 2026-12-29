@@ -85,10 +85,10 @@ function createProviderAttributedFillHistoryBroker({ broker, state, ordersByBrok
 }
 
 function resolveStrategyOrderEventAdapter({ dependencies, ownership } = {}) {
-  if (ownership?.strategyId) {
-    return dependencies.strategyOrderEventAdapters?.[ownership.strategyId]
+  if (!ownership?.strategyId) {
+    return undefined
   }
-  return dependencies.defaultOrderEventAdapter
+  return dependencies.strategyOrderEventAdapters?.[ownership.strategyId]
 }
 
 function createTerminalOrderReconciler({
@@ -106,6 +106,11 @@ function createTerminalOrderReconciler({
       clientOrderId: registeredOrder?.clientOrderId,
       brokerOrderId: registeredOrder?.brokerOrderId,
     })
+    if (!ownership?.strategyId) {
+      return toResult({
+        error: new Error("Terminal order reconciliation requires explicit registered strategy ownership"),
+      })
+    }
     const adapter = resolveStrategyOrderEventAdapter({
       dependencies: {
         strategyOrderEventAdapters,

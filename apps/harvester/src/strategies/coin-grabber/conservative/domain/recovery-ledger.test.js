@@ -79,6 +79,7 @@ asset: quoteAsset }) }),
   assert.equal(afterReplacement.outstandingRecoveryAmount, "0")
   assert.equal(afterReplacement.realizedNetProfit, "0.46")
   assert.equal(afterReplacement.appliedFillIds.length, 3)
+  assert.equal(afterReplacement.netBaseQuantity, "1")
 })
 
 test("deduplicates the same canonical fill without changing recovery accounting", () => {
@@ -90,6 +91,7 @@ test("deduplicates the same canonical fill without changing recovery accounting"
   assert.equal(duplicate.applied, false)
   assert.equal(duplicate.duplicate, true)
   assert.equal(duplicate.ledger, ledger)
+  assert.equal(duplicate.ledger.netBaseQuantity, "100")
 })
 
 test("rejects fills for another market", () => {
@@ -185,6 +187,7 @@ asset: quoteAsset }) })
 
   assert.equal(reset.buyCost, "0")
   assert.equal(reset.netSellProceeds, "0")
+  assert.equal(reset.netBaseQuantity, "0")
   assert.equal("maxObservedCommissionRate" in reset.value, false)
   assert.equal(reset.appliedFillIds.length, 2)
   assert.equal(
@@ -330,4 +333,126 @@ test("deduplicates equivalent REST and WebSocket fills in either delivery order"
   assert.equal(duplicateRest.applied, false)
   assert.equal(duplicateRest.duplicate, true)
   assert.equal(duplicateRest.ledger.buyCost, websocketThenRest.buyCost)
+})
+
+
+function createResidualFill({
+  tradeId,
+  residualMarket,
+  side,
+  quantity,
+  quoteQuantity,
+} = {}) {
+  return new Fill({
+    tradeId,
+    brokerOrderId: `order-${tradeId}`,
+    market: residualMarket,
+    side,
+    price: new Money({
+      amount: "0.1",
+      asset: quoteAsset,
+    }),
+    quantity: new Quantity({
+      amount: quantity,
+      asset: residualMarket.baseAsset,
+    }),
+    quoteQuantity: new Money({
+      amount: quoteQuantity,
+      asset: quoteAsset,
+    }),
+    commissionStatus: "COMPLETE",
+  })
+}
+
+function createResidualLedger({
+  symbol,
+  assetCode,
+  buyQuantity,
+  sellQuantity,
+  buyQuote,
+  sellQuote,
+} = {}) {
+  const residualBaseAsset = new Asset({
+    id: `asset:${assetCode}`,
+    code: assetCode,
+  })
+  const residualMarket = new Market({
+    venue: "binance",
+    symbol,
+    baseAsset: residualBaseAsset,
+    quoteAsset,
+  })
+  const bought = RecoveryLedger.empty({
+    market: residualMarket,
+  }).applyFill({
+    fill: createResidualFill({
+      tradeId: `${assetCode.toLowerCase()}-residual-buy`,
+      residualMarket,
+      side: "BUY",
+      quantity: buyQuantity,
+      quoteQuantity: buyQuote,
+    }),
+  }).ledger
+  return bought.applyFill({
+    fill: createResidualFill({
+      tradeId: `${assetCode.toLowerCase()}-residual-sell`,
+      residualMarket,
+      side: "SELL",
+      quantity: sellQuantity,
+      quoteQuantity: sellQuote,
+    }),
+  }).ledger
+}
+
+test("tracks base-asset commissions and residual DOGE/LINK inventory from canonical fills", () => {
+  const baseFeeLedger = RecoveryLedger.empty({
+    market,
+  }).applyFill({
+    fill: makeFill({
+      tradeId: "base-fee-buy",
+      quantity: "100",
+      commissions: [
+        new Commission({
+          amount: new Money({
+            amount: "0.1",
+            asset: baseAsset,
+          }),
+        }),
+      ],
+    }),
+  }).ledger
+  const afterBaseFeeSell = baseFeeLedger.applyFill({
+    fill: makeFill({
+      tradeId: "base-fee-sell",
+      side: "SELL",
+      quantity: "99.8",
+      quoteQuantity: "10.1",
+      commissions: [
+        new Commission({
+          amount: new Money({
+            amount: "0.02",
+            asset: baseAsset,
+          }),
+        }),
+      ],
+    }),
+  }).ledger
+
+  assert.equal(afterBaseFeeSell.netBaseQuantity, "0.08")
+  assert.equal(createResidualLedger({
+    symbol: "DOGEUSDT",
+    assetCode: "DOGE",
+    buyQuantity: "400",
+    sellQuantity: "398",
+    buyQuote: "40",
+    sellQuote: "40.198",
+  }).netBaseQuantity, "2")
+  assert.equal(createResidualLedger({
+    symbol: "LINKUSDT",
+    assetCode: "LINK",
+    buyQuantity: "2",
+    sellQuantity: "1.98",
+    buyQuote: "20",
+    sellQuote: "19.998",
+  }).netBaseQuantity, "0.02")
 })
