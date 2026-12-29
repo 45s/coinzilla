@@ -59,3 +59,61 @@ test("submits the previous empty BUY level on an exact price transition", async 
     },
   ])
 })
+
+function createSequentialStartContext({ wait }) {
+  const settings = createGridSettings({
+    minRangePrice: 1,
+    maxRangePrice: 102,
+    levels: 101,
+    amount: 101,
+    symbol: "TESTUSDT",
+    makerFee: 0,
+    takerFee: 0.001,
+    precision: 5,
+    quantityPrecision: 2,
+    settingsId: "grid-sequential-start",
+  })
+  const context = createGridRuntimeState({
+    settings,
+    submitLimitOrder: async () => undefined,
+    cancelOwnedOrders: async () => ({
+      ok: true,
+      reconciled: true,
+      remainingOrders: [],
+      unresolvedOrders: [],
+    }),
+    isTradingReady: () => true,
+    wait,
+  })
+  context.currentPrice = 103
+  return context
+}
+
+test("submits initial BUY orders sequentially and waits before order 100", async () => {
+  const submitted = []
+  const context = createSequentialStartContext({
+    wait: async (milliseconds) => {
+      assert.equal(milliseconds, 10_000)
+      assert.equal(submitted.length, 99)
+    },
+  })
+  let active = 0
+  let maximumActive = 0
+  const manager = createGridMarketManager({
+    context,
+    placeOrder: async (order) => {
+      active += 1
+      maximumActive = Math.max(maximumActive, active)
+      submitted.push(order)
+      await Promise.resolve()
+      active -= 1
+    },
+    processPendingFilledOrders: async () => {},
+  })
+
+  const result = await manager.start()
+
+  assert.equal(result.initialBuyLevels, 101)
+  assert.equal(submitted.length, 101)
+  assert.equal(maximumActive, 1)
+})
