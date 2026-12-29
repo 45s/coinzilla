@@ -586,6 +586,7 @@ export function createYoutubeManagerServer({
   cancelDraft,
   submitComment,
   listSubmissionHistory,
+  updatePublishedComment,
   allowedDashboardOrigins = DEFAULT_DASHBOARD_ORIGINS,
   logger,
 } = {}) {
@@ -608,6 +609,7 @@ markDraftReady,
 cancelDraft,
 submitComment,
     listSubmissionHistory,
+updatePublishedComment,
 allowedOrigins,
     logger,
   }
