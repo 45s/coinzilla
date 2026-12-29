@@ -149,3 +149,15 @@ describe('YouTubeManagerApi', () => {
     expect(() => api.beginGoogleAuthorization()).toThrow(/CSRF token/);
   });
 });
+
+
+test("updates one known published comment through the owner-scoped local API", async () => {
+  const result = api.updatePublishedComment("submission-1", "edited comment")
+  const request = http.expectOne("http://127.0.0.1:4201/api/v1/youtube-manager/comments/submission-1")
+  expect(request.request.method).toBe("PATCH")
+  expect(request.request.body).toEqual({ body: "edited comment" })
+  expect(request.request.withCredentials).toBe(true)
+  expect(request.request.headers.get("X-CSRF-Token")).toBe("csrf-token-test-0123456789")
+  request.flush({ comment: { id: "draft-1", body: "edited comment" } })
+  await expect(result).resolves.toEqual({ comment: { id: "draft-1", body: "edited comment" } })
+})
