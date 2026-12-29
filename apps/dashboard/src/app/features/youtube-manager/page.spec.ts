@@ -181,6 +181,24 @@ describe('YouTubeManagerComponent', () => {
       'A known successful comment must expose Update rather than Publish.').not.toBeNull();
     expect(root.querySelector('[data-account-id="account-2"] .publish-comment-button'),
       'An account without a previous comment must expose Publish.').not.toBeNull();
+
+    fixture.componentInstance.updateCommentBody('account-2', {
+      target: { value: 'a separate second-account comment' },
+    } as unknown as Event);
+    fixture.detectChanges();
+    expect(firstEditor?.value, 'Editing one account must not change another account\'s existing comment.')
+      .toBe('one human-written comment');
+    expect(secondEditor?.value, 'Each account must retain its own independent text.')
+      .toBe('a separate second-account comment');
+
+    fixture.componentInstance.updateVideoUrl({
+      target: { value: 'https://youtu.be/zyxwvutsrqp' },
+    } as unknown as Event);
+    fixture.detectChanges();
+    expect(firstEditor?.value, 'Changing videos must not carry stale text into the next video.')
+      .toBe('');
+    expect(secondEditor?.value, 'Changing videos must clear every account editor before loading matching history.')
+      .toBe('');
   });
 
   it('publishes one comment through the existing server safeguards from a single click', async () => {
