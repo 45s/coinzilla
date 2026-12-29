@@ -92,6 +92,18 @@ function createFixture(input: {
         tradeSide: "OPEN",
         reduceOnly: false,
         getSizingInput: fakeSizingInput,
+        getFuturesSettings: (currentWorkspace, symbol) => {
+          const result = currentWorkspace.data["tradingSettings"] as { ok?: boolean; data?: Array<Record<string, unknown>> } | undefined
+          if (result?.ok !== true || !Array.isArray(result.data)) return null
+          const row = result.data.find((setting) => setting["symbol"] === symbol)
+          if (!row) return null
+          return {
+            ...(typeof row["leverage"] === "number" ? { leverage: row["leverage"] } : {}),
+            ...(typeof row["longLeverage"] === "number" ? { longLeverage: row["longLeverage"] } : {}),
+            ...(typeof row["shortLeverage"] === "number" ? { shortLeverage: row["shortLeverage"] } : {}),
+            ...(typeof row["marginMode"] === "string" ? { marginMode: row["marginMode"] } : {}),
+          }
+        },
       }
       : null,
   }
