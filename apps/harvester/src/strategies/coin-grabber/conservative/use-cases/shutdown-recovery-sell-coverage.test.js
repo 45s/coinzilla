@@ -22,12 +22,14 @@ test("classifies unavailable recovery inputs without misclassifying exchange-fil
     "MARKET_METADATA_UNAVAILABLE",
     "KEEP_QUANTITY_UNAVAILABLE",
     "RECOVERY_SELL_PLAN_UNAVAILABLE",
+    "MARKET_METADATA_LOOKUP_FAILED",
+    "RECOVERY_SELL_OWNERSHIP_UNVERIFIED",
   ]) {
-    assert.equal(isShutdownRecoveryInputUnavailable({ assessment: { reason } }), true)
+    assert.equal(isShutdownRecoveryInputUnavailable({ assessment: { reason } }), true, `The ${reason} state must block recovery evaluation`)
   }
   assert.equal(isShutdownRecoveryInputUnavailable({
     assessment: { reason: "SELL_EXCHANGE_FILTER_REJECTED" },
-  }), false)
+  }), false, "A strategy exchange-filter decision is distinct from unavailable recovery inputs")
 })
 
 test("recognizes only a canonical Conservative Recovery SELL as owned", () => {
@@ -46,14 +48,14 @@ test("recognizes only a canonical Conservative Recovery SELL as owned", () => {
   assert.equal(isConservativeOwnedSell({
     state,
     order,
-  }), true)
+  }), true, "Only a canonical Conservative Recovery SELL may be classified as owned")
   assert.equal(isConservativeOwnedSell({
     state,
     order: {
       ...order,
       side: "BUY",
     },
-  }), false)
+  }), false, "A BUY order must never qualify as Conservative Recovery SELL coverage")
   state.registry.getOwnership = () => ({
     strategyId: "legacy-position-reducer",
     purpose: "RECOVERY_SELL",
@@ -70,10 +72,10 @@ test("creates a stable shutdown recovery error identity", () => {
     code: "SHUTDOWN_RECOVERY_COVERAGE_UNAVAILABLE",
     message: "Recovery coverage could not be proven.",
   })
-  assert.equal(error.name, "Error")
+  assert.equal(error.name, "ShutdownRecoveryError", "The failure must identify the owning shutdown recovery feature")
   assert.equal(error.name, "ShutdownRecoveryError", "The error name must identify the Conservative shutdown recovery owner")
-  assert.equal(error.code, "SHUTDOWN_RECOVERY_COVERAGE_UNAVAILABLE")
-  assert.equal(error.message, "Recovery coverage could not be proven.")
+  assert.equal(error.code, "SHUTDOWN_RECOVERY_COVERAGE_UNAVAILABLE", "The shutdown recovery error must retain its stable code")
+  assert.equal(error.message, "Recovery coverage could not be proven.", "The shutdown recovery error must retain its actionable message")
 })
 
 test("fails closed when metadata or order-ownership lookups throw", () => {
@@ -110,7 +112,7 @@ test("fails closed when metadata or order-ownership lookups throw", () => {
     activeSells: [order],
     symbol: "ADAUSDT",
   })
-  assert.equal(scope.ok, false)
+  assert.equal(scope.ok, false, "Cancellation must fail closed when ownership cannot be verified")
   assert.equal(scope.error.code, "RECOVERY_SELL_OWNERSHIP_LOOKUP_FAILED", "The original ownership lookup failure must be distinguished from a genuine ownership mismatch")
 })
 
