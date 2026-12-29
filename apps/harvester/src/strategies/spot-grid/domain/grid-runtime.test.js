@@ -1,0 +1,52 @@
+import test from "node:test"
+import assert from "node:assert/strict"
+import { createClassicSpotGridSettings } from "./grid-settings.js"
+import { createClassicSpotGridRuntime } from "./grid-runtime.js"
+
+function fixture() {
+  const settings = createClassicSpotGridSettings({ minRangePrice: 10, maxRangePrice: 14, levels: 4, amount: 80, symbol: "TESTUSDT", makerFee: 0, takerFee: 0.1, precision: 4, sizePrecision: 2, settingsId: "grid-test" })
+  const submitted = []
+  let nextId = 1
+  const runtime = createClassicSpotGridRuntime({
+    settings, now: () => 20_000,
+    submitLimitOrder: async (order) => { const placed = { ...order, id: nextId++ }; submitted.push(placed); return placed },
+    logger: { info() {}, warn() {}, error() {} },
+  })
+  return { runtime, submitted }
+}
+
+test("submits initial BUY levels below current price in descending order", async () => {
+  const { runtime, submitted } = fixture()
+  await runtime.observePrice({ currentPrice: 12 })
+  await runtime.start()
+  assert.deepEqual(submitted.map(({ side, price }) => [side, price]), [["BUY", 11], ["BUY", 10]])
+})
+
+test("matches owned fills and submits the paired opposite order", async () => {
+  const { runtime, submitted } = fixture()
+  await runtime.observePrice({ currentPrice: 12 })
+  await runtime.start()
+  const buy = submitted[0]
+  const result = await runtime.observeOrder({ executedOrder: { symbol: "TESTUSDT", status: "FILLED", side: "BUY", orderId: buy.id, price: 11, quantity: 1, commission: 0 } })
+  assert.equal(result.matched, true)
+  assert.deepEqual([submitted.at(-1).side, submitted.at(-1).price, submitted.at(-1).quantity], ["SELL", 12, 1])
+})
+
+test("ignores fills not owned by this grid or belonging to another market", async () => {
+  const { runtime } = fixture()
+  assert.equal(await runtime.observeOrder({ executedOrder: { symbol: "OTHER", status: "FILLED", side: "BUY", orderId: 1, price: 11, quantity: 1 } }), undefined)
+  assert.equal(await runtime.observeOrder({ executedOrder: { symbol: "TESTUSDT", status: "FILLED", side: "BUY", orderId: 999, price: 11, quantity: 1 } }), undefined)
+})
+
+test("stopped runtime rejects market activity", async () => {
+  const { runtime, submitted } = fixture()
+  await runtime.stop()
+  await runtime.observePrice({ currentPrice: 12 })
+  assert.equal(submitted.length, 0)
+  assert.equal(runtime.getSnapshot().stopped, true)
+})
+
+test("requires an ownership-aware submission port", () => {
+  const settings = createClassicSpotGridSettings({ minRangePrice: 10, maxRangePrice: 14, levels: 4, amount: 80, symbol: "TESTUSDT", makerFee: 0, takerFee: 0.1, precision: 4, sizePrecision: 2 })
+  assert.throws(() => createClassicSpotGridRuntime({ settings }), /ownership-aware submitLimitOrder/)
+})

@@ -1,32 +1,37 @@
 # Classic Spot Grid
 
 This bounded context ports Farmzilla's classic Spot Grid algorithm. It is
-separate from Coin Grabber Aggressive and does not reuse its trading policy.
+independent from Coin Grabber Aggressive; no existing trading logic is reused
+or changed.
 
-## Migrated calculation behavior
+## Ported algorithm
 
-- Grid construction preserves Farmzilla's interval, precision, per-level quote allocation, position-size rounding, and level-to-level price pairing.
-- Initial BUY candidates are grid prices strictly below observed market price,
-  traversed from highest to lowest.
-- A filled BUY creates the paired SELL at the level's configured sell price.
-- A filled SELL creates the paired BUY at the level's configured buy price.
-- Executed base commission is deducted from replacement quantity.
-- If BUY commission makes the normal SELL price insufficient to recover quote
-  spend, the replacement SELL is raised to the commission-adjusted break-even.
-- SELL commission changes replacement quantity but not the configured BUY price.
+- Linear price levels, rounded interval, per-level quote allocation, and fixed
+  position size derived from the highest BUY level.
+- Initial BUY levels strictly below the first observed market price, highest
+  first; activation waits for the user-data subscription warm-up.
+- Price transitions submit the previous empty BUY level only when the current
+  level has no SELL order.
+- Only matching, owned FILLED orders trigger paired replacement orders.
+- BUY fills create the paired SELL; SELL fills create the paired BUY.
+- Base commission is deducted from replacement quantity. A BUY replacement
+  SELL is raised to commission-adjusted break-even when required.
+- Initial orders are paced in batches of 100 with a ten-second delay.
+- Runtime has no direct broker access and requires a submission port.
 
-Source files in Farmzilla: src/bots/spot-grid/helpers/find-buy-price-levels.js
-and src/bots/spot-grid/helpers/calculate-place-order-params.js.
+## Host integration and safety
 
-## Delivery boundary
+The submitLimitOrder dependency MUST be Harvester's ownership-aware order
+submission workflow. Never pass the raw broker placeOrder method: that bypasses
+durable order intent, strategy ownership, reconciliation, safety gates, and
+shutdown accounting.
 
-The current implementation is the pure calculation layer only. It is not yet
-a launchable Harvester strategy. Runtime lifecycle, broker/order ownership,
-market-data and execution-event adapters, application configuration,
-registration, and offline production-flow scenario coverage remain outstanding.
-Do not enable or submit orders for this strategy until those boundaries and
-tests are complete.
+This is the strategy's domain/runtime implementation, not a completed
+application integration. It is deliberately not enabled or registered as an
+execution route yet. Market-price and owned execution-report routing,
+configuration validation, persistence/recovery, and a shutdown participant
+must be integrated and tested before the feature can be enabled.
 
-Farmzilla MongoDB persistence, Binance-specific websocket wiring, hardcoded
-symbol, and environment-variable access are not part of this port. No
-Coin Grabber Aggressive behavior is reused.
+Farmzilla's MongoDB settings persistence, hardcoded sample market, direct
+Binance WebSocket wiring, and environment-variable feature toggle are replaced
+by Harvester-owned composition responsibilities.
