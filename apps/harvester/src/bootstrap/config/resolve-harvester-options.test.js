@@ -296,7 +296,7 @@ test("rejects duplicate Conservative strategy routes before selecting runtime pa
         },
       ],
     }),
-    /duplicate CG market/i,
+    /duplicate CG_coinGrabber market/i,
   )
 })
 
