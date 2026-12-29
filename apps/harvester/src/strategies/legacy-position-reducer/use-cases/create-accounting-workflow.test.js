@@ -1141,13 +1141,8 @@ function makeRecoveryBuyRegistry({ order, targetPositionId = positionId } = {}) 
   })
 }
 
-test("applies LPR BUY fills to the registered Position exactly once and rejects mismatched order identity", async () => {
-  const order = makeRecoveryBuyOrder()
-  const workflow = createLegacyPositionReducerAccountingWorkflow({
-    initialPortfolio: new Portfolio(),
-    initialOrderRegistry: makeRecoveryBuyRegistry({ order }),
-  })
-  const missingClientOrderId = await workflow.applyBuyFill({
+async function assertMissingLprClientOrderIdFillIsRejected({ workflow } = {}) {
+  const result = await workflow.applyBuyFill({
     fill: makeRecoveryBuyFill({
       tradeId: "rs-buy-fill-missing-client-id",
       clientOrderId: null,
@@ -1155,9 +1150,17 @@ test("applies LPR BUY fills to the registered Position exactly once and rejects 
       quoteQuantity: "2",
     }),
   })
-  assert.equal(missingClientOrderId.ok, false)
-  assert.equal(workflow.getPortfolio().positions.length, 0,
-    "A BUY Fill without the registered client order identity must not create recovery inventory.")
+  assert.equal(result.ok, false)
+  assert.equal(workflow.getPortfolio().positions.length, 0)
+}
+
+test("applies LPR BUY fills to the registered Position exactly once and rejects mismatched order identity", async () => {
+  const order = makeRecoveryBuyOrder()
+  const workflow = createLegacyPositionReducerAccountingWorkflow({
+    initialPortfolio: new Portfolio(),
+    initialOrderRegistry: makeRecoveryBuyRegistry({ order }),
+  })
+  await assertMissingLprClientOrderIdFillIsRejected({ workflow })
 
   const firstFill = makeRecoveryBuyFill({
     tradeId: "rs-buy-fill-1",
