@@ -415,6 +415,38 @@ test("keeps Grid submission unresolved when the neutral engine reports an unknow
   )
 })
 
+test("does not resolve an unknown Grid submission against an unrelated terminal order at the same price", async () => {
+  const unrelatedTerminalOrder = {
+    market: { symbol: "BTCUSDT" },
+    brokerOrderId: "previous-grid-order",
+    clientOrderId: "previous-grid-client",
+    side: "BUY",
+    type: "LIMIT",
+    status: "CANCELED",
+    quantity: { amount: "1" },
+    price: { amount: "10" },
+  }
+  const fixture = createFixture({ orders: [unrelatedTerminalOrder] })
+  fixture.startup.clock.now = 31_000
+  const unknown = new Error("Broker outcome unknown")
+  unknown.outcomeUnknown = true
+  fixture.engine.submitStrategyDecision = async () => ({
+    ok: false,
+    errors: [unknown],
+  })
+
+  const runtime = fixture.startup.gridRuntimes.get("BTCUSDT")
+  await runtime.observePrice({ currentPrice: 11 })
+  assert.equal(runtime.getSnapshot().submissionUnresolved, true)
+
+  await assert.rejects(
+    runtime.stop(),
+    /Grid shutdown cannot prove the unresolved submission reached a terminal broker state/,
+  )
+  assert.equal(runtime.getSnapshot().stopping, true)
+  assert.equal(runtime.getSnapshot().submissionUnresolved, true)
+})
+
 test("fails startup when a restored FILLED Grid order has not been processed", async () => {
   const order = {
     market: { symbol: "BTCUSDT" },
