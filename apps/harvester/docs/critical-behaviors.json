@@ -7340,6 +7340,51 @@
           "path": "src/strategies/coin-grabber/conservative/use-cases/shutdown-recovery-sell-inventory.test.js",
           "name": "creates an owner-specific typed shutdown recovery error with safe context and cause",
           "kind": "failure"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/use-cases/shutdown-recovery-sell-coverage.test.js",
+          "name": "preserves generic strategy-evaluation failures as unavailable recovery evidence",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/use-cases/shutdown-recovery-sell-coverage.test.js",
+          "name": "preserves an existing typed strategy-evaluation failure without wrapping it",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/use-cases/shutdown-recovery-sell-coverage.test.js",
+          "name": "reports unavailable and stale market prices before evaluating a recovery SELL",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/use-cases/shutdown-recovery-sell-coverage.test.js",
+          "name": "accepts a market with no position or owned Recovery SELL as requiring no recovery",
+          "kind": "normal"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/use-cases/shutdown-recovery-sell-coverage.test.js",
+          "name": "reports an owned Recovery SELL as unnecessary when inventory is already at keepQuantity",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/use-cases/shutdown-recovery-sell-coverage.test.js",
+          "name": "returns an explicit typed failure when cancellation metadata is unavailable",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/use-cases/shutdown-recovery-sell-coverage.test.js",
+          "name": "wraps unexpected cancellation precondition failures with the affected market",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/use-cases/shutdown-recovery-sell-coverage.test.js",
+          "name": "preserves cancellation failures and unresolved cancellation responses",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/use-cases/shutdown-recovery-sell-coverage.test.js",
+          "name": "does not cancel a Recovery SELL when its canonical Position ownership cannot be verified",
+          "kind": "failure"
         }
       ],
       "runtimeStatus": "active",
