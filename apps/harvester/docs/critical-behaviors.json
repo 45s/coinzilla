@@ -1010,18 +1010,33 @@
         },
         {
           "path": "src/strategies/coin-grabber/conservative/domain/recovery-fill-accounting.test.js",
-          "name": "rejects incomplete commission data and unvalued third-asset fees",
-          "kind": "failure"
-        },
-        {
-          "path": "test/replays/doge-zro-conservative-replay.test.js",
-          "name": "completes the recovery cycle only after the SELL fill report is received and reconciled",
-          "kind": "integration"
+          "name": "aggregates multiple base and quote commission entries for BUY cost and SELL proceeds",
+          "kind": "normal"
         },
         {
           "path": "src/strategies/coin-grabber/conservative/domain/recovery-fill-accounting.test.js",
-          "name": "rejects missing market or fill before accounting",
+          "name": "checks aggregated commissions against the executed amount",
           "kind": "failure"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/domain/recovery-fill-accounting.test.js",
+          "name": "credits SELL proceeds net of actual quote commission",
+          "kind": "normal"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/domain/recovery-fill-accounting.test.js",
+          "name": "deducts a reliable third-asset quote valuation from SELL proceeds",
+          "kind": "normal"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/domain/recovery-fill-accounting.test.js",
+          "name": "does not convert base BUY commission into quote recovery cost",
+          "kind": "normal"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/domain/recovery-fill-accounting.test.js",
+          "name": "does not deduct base SELL commission from quote recovery proceeds",
+          "kind": "normal"
         },
         {
           "path": "src/strategies/coin-grabber/conservative/domain/recovery-fill-accounting.test.js",
@@ -1030,7 +1045,22 @@
         },
         {
           "path": "src/strategies/coin-grabber/conservative/domain/recovery-fill-accounting.test.js",
-          "name": "rejects unsupported fill sides",
+          "name": "rejects base commission entries whose aggregate exceeds executed quantity",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/domain/recovery-fill-accounting.test.js",
+          "name": "rejects base commission greater than SELL execution quantity",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/domain/recovery-fill-accounting.test.js",
+          "name": "rejects incomplete commission data and unvalued third-asset fees",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/domain/recovery-fill-accounting.test.js",
+          "name": "rejects missing market or fill before accounting",
           "kind": "failure"
         },
         {
@@ -1040,7 +1070,42 @@
         },
         {
           "path": "src/strategies/coin-grabber/conservative/domain/recovery-fill-accounting.test.js",
+          "name": "rejects negative commission amounts before accounting",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/domain/recovery-fill-accounting.test.js",
+          "name": "rejects quote commission greater than BUY quote notional",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/domain/recovery-fill-accounting.test.js",
+          "name": "rejects quote commission greater than SELL proceeds",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/domain/recovery-fill-accounting.test.js",
+          "name": "rejects third-asset quote valuation with a wrong asset or non-positive amount",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/domain/recovery-fill-accounting.test.js",
+          "name": "rejects unsupported fill sides",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/domain/recovery-fill-accounting.test.js",
           "name": "rejects zero and negative quote notionals",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/use-cases/record-recovery-cycle-completed.test.js",
+          "name": "rejects incomplete recovery-cycle evidence before writing a durable completion fact",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/use-cases/record-recovery-cycle-not-completed.test.js",
+          "name": "rejects incomplete recovery-cycle evidence before writing a durable non-completion fact",
           "kind": "failure"
         },
         {
@@ -1054,14 +1119,9 @@
           "kind": "integration"
         },
         {
-          "path": "src/strategies/coin-grabber/conservative/use-cases/record-recovery-cycle-completed.test.js",
-          "name": "rejects incomplete recovery-cycle evidence before writing a durable completion fact",
-          "kind": "failure"
-        },
-        {
-          "path": "src/strategies/coin-grabber/conservative/use-cases/record-recovery-cycle-not-completed.test.js",
-          "name": "rejects incomplete recovery-cycle evidence before writing a durable non-completion fact",
-          "kind": "failure"
+          "path": "test/replays/doge-zro-conservative-replay.test.js",
+          "name": "completes the recovery cycle only after the SELL fill report is received and reconciled",
+          "kind": "integration"
         }
       ],
       "runtimeStatus": "active",
