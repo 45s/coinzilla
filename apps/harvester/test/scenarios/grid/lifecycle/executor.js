@@ -37,26 +37,12 @@ function countActiveOrders(runtime) {
   return count
 }
 
-function createAssertion({ actual, expected }) {
-  return Object.freeze({
-    name: "Farmzilla Grid order placement, paired fills and shutdown match the independent scenario oracle",
-    passed: isDeepStrictEqual(actual, expected),
-    actual,
-    expected,
-  })
-}
-
-export async function executeGridLifecycleScenario({
-  runId,
-  definition,
-  signal,
-} = {}) {
-  if (signal?.aborted) {
-    throw new Error("Scenario worker was cancelled")
+function createGridScenarioContext({ definition, signal }) {
+  const clock = { now: 0 }
+  const counters = {
+    nextOrderId: 0,
+    cancelCalls: 0,
   }
-  let now = 0
-  let nextOrderId = 0
-  let cancelCalls = 0
   const submissions = []
   const settings = createGridSettings({
     symbol: definition.given.symbol,
@@ -76,11 +62,11 @@ export async function executeGridLifecycleScenario({
       if (signal?.aborted) {
         throw new Error("Scenario worker was cancelled")
       }
-      nextOrderId += 1
+      counters.nextOrderId += 1
       const submittedOrder = {
         ...order,
-        brokerOrderId: `grid-broker-${nextOrderId}`,
-        clientOrderId: `grid-client-${nextOrderId}`,
+        brokerOrderId: `grid-broker-${counters.nextOrderId}`,
+        clientOrderId: `grid-client-${counters.nextOrderId}`,
         status: "NEW",
         symbol: settings.symbol,
       }
@@ -88,7 +74,7 @@ export async function executeGridLifecycleScenario({
       return submittedOrder
     },
     cancelOwnedOrders: async ({ orders }) => {
-      cancelCalls += 1
+      counters.cancelCalls += 1
       return {
         ok: true,
         reconciled: true,
@@ -98,7 +84,7 @@ export async function executeGridLifecycleScenario({
       }
     },
     isTradingReady: () => true,
-    now: () => now,
+    now: () => clock.now,
     wait: async () => {},
     logger: {
       info() {},
@@ -106,12 +92,26 @@ export async function executeGridLifecycleScenario({
       error() {},
     },
   })
+  return {
+    clock,
+    counters,
+    runtime,
+    settings,
+    submissions,
+  }
+}
 
-  now = 11_000
-  await runtime.observePrice({ currentPrice: definition.given.currentPrice })
-  const initialBuys = submissions.slice(0, 3)
+async function startGrid({ context, definition }) {
+  context.clock.now = 11_000
+  await context.runtime.observePrice({
+    currentPrice: definition.given.currentPrice,
+  })
+  return context.submissions.slice(0, 3)
+}
+
+async function executePairedFillCycle({ context, definition, initialBuys }) {
   const buyOrder = initialBuys.find((order) => order.price === 14)
-  await runtime.observeOrder({
+  await context.runtime.observeOrder({
     executedOrder: createExecutedOrder(buyOrder),
     fill: createFill({
       id: "grid-buy-fill-1",
@@ -119,8 +119,8 @@ export async function executeGridLifecycleScenario({
       commission: definition.given.baseCommission,
     }),
   })
-  const pairedSellOrder = submissions.at(-1)
-  await runtime.observeOrder({
+  const pairedSellOrder = context.submissions.at(-1)
+  await context.runtime.observeOrder({
     executedOrder: createExecutedOrder(pairedSellOrder),
     fill: createFill({
       id: "grid-sell-fill-1",
@@ -128,9 +128,20 @@ export async function executeGridLifecycleScenario({
       commission: definition.given.baseCommission,
     }),
   })
-  const pairedBuyOrder = submissions.at(-1)
-  const shutdown = await runtime.stop()
-  const actual = {
+  return {
+    pairedSellOrder,
+    pairedBuyOrder: context.submissions.at(-1),
+  }
+}
+
+function createActualOutput({
+  context,
+  initialBuys,
+  pairedSellOrder,
+  pairedBuyOrder,
+  shutdown,
+}) {
+  return {
     initialBuyPrices: initialBuys.map((order) => order.price),
     pairedSell: {
       side: pairedSellOrder.side,
@@ -142,23 +153,37 @@ export async function executeGridLifecycleScenario({
       price: pairedBuyOrder.price,
       quantity: pairedBuyOrder.quantity,
     },
-    submittedOrderCount: submissions.length,
+    submittedOrderCount: context.submissions.length,
     shutdown: {
       stopped: shutdown.stopped,
       canceledOrders: shutdown.canceledOrders,
-      cancelCalls,
-      activeOrdersAfterStop: countActiveOrders(runtime),
+      cancelCalls: context.counters.cancelCalls,
+      activeOrdersAfterStop: countActiveOrders(context.runtime),
     },
   }
-  const expected = definition.then
-  const assertion = createAssertion({ actual, expected })
+}
+
+function createAssertion({ actual, expected }) {
+  return Object.freeze({
+    name: "Farmzilla Grid order placement, paired fills and shutdown match the independent scenario oracle",
+    passed: isDeepStrictEqual(actual, expected),
+    actual,
+    expected,
+  })
+}
+
+function createScenarioResult({ runId, definition, actual }) {
+  const assertion = createAssertion({
+    actual,
+    expected: definition.then,
+  })
   return Object.freeze({
     runId,
     strategyId: "grid",
     scenarioId: definition.id,
     output: actual,
     businessState: actual,
-    expected,
+    expected: definition.then,
     assertions: Object.freeze([assertion]),
     passed: assertion.passed,
     trace: Object.freeze([
@@ -166,19 +191,16 @@ export async function executeGridLifecycleScenario({
         id: "grid-start",
         kind: "production-use-case",
         label: "Farmzilla-compatible initial Grid placement",
-        outputs: initialBuys,
       }),
       Object.freeze({
         id: "grid-buy-fill",
         kind: "canonical-fill",
         label: "BUY fill creates the paired SELL",
-        outputs: pairedSellOrder,
       }),
       Object.freeze({
         id: "grid-sell-fill",
         kind: "canonical-fill",
         label: "SELL fill creates the paired BUY",
-        outputs: pairedBuyOrder,
       }),
       Object.freeze({
         id: "grid-shutdown",
@@ -189,5 +211,34 @@ export async function executeGridLifecycleScenario({
     ]),
     diagnostics: Object.freeze([]),
     source: "production-grid-runtime",
+  })
+}
+
+export async function executeGridLifecycleScenario({
+  runId,
+  definition,
+  signal,
+} = {}) {
+  if (signal?.aborted) {
+    throw new Error("Scenario worker was cancelled")
+  }
+  const context = createGridScenarioContext({ definition, signal })
+  const initialBuys = await startGrid({ context, definition })
+  const pairedOrders = await executePairedFillCycle({
+    context,
+    definition,
+    initialBuys,
+  })
+  const shutdown = await context.runtime.stop()
+  const actual = createActualOutput({
+    context,
+    initialBuys,
+    ...pairedOrders,
+    shutdown,
+  })
+  return createScenarioResult({
+    runId,
+    definition,
+    actual,
   })
 }
