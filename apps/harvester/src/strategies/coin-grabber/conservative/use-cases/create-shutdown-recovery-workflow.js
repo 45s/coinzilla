@@ -49,7 +49,7 @@ function getShutdownRecoveryReplacementBlocker({ dependencies, symbol } = {}) {
 
 function getShutdownRecoveryReplacementDeferredFailure({ replacement, symbol } = {}) {
   if (replacement.data?.deferred !== true) {return null}
-  const reason = replacement.data.reason ?? "UNKNOWN"
+  const reason = typeof replacement.data.reason === "string" ? replacement.data.reason : "UNKNOWN"
   return shutdownRecoveryError({
     code: "SHUTDOWN_RECOVERY_REPLACEMENT_DEFERRED",
     message: `Shutdown recovery SELL replacement was deferred for ${symbol}: ${reason}`,
@@ -99,13 +99,10 @@ function getShutdownRecoveryReplacementNotSubmittedFailure({ replacement, symbol
       decisionAction: decision?.action ?? null,
       decisionReasonCode: decision?.reasonCode ?? null,
       decisionReason: decision?.reason ?? null,
-      inventoryDisposition: decision?.inventoryDisposition ?? null,
-      deferredActions: (replacement.data?.deferredActions ?? []).map((action) => ({
-        side: action.side ?? null,
-        reason: action.reason ?? null,
-        quantity: action.quantity ?? null,
-        price: action.price ?? null,
-      })),
+      inventoryDispositionJson: decision?.inventoryDisposition === undefined
+        ? null
+        : JSON.stringify(decision.inventoryDisposition),
+      deferredActionsJson: JSON.stringify(replacement.data?.deferredActions ?? []),
     },
   })
 }
