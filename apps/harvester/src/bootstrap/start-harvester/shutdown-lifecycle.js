@@ -35,12 +35,15 @@ async function cleanupFailedHarvesterStartup({ error,
     bookSubscriptions: resources.bookSubscriptions,
     userDataSubscription: resources.userDataSubscription,
   })
-  const cleanupErrors = [...operatorCleanupErrors, ...brokerCleanupErrors]
+  const cleanupErrors = [...operatorCleanupErrors,
+  ...brokerCleanupErrors]
   throwIfStartupCleanupFailed({ error,
 cleanupErrors })
   if (error !== null && typeof error === "object") {
     try {
-      Object.defineProperty(error, "startupCleanupConfirmed", {
+      Object.defineProperty(error,
+      "startupCleanupConfirmed",
+      {
         value: true,
         configurable: true,
       })
