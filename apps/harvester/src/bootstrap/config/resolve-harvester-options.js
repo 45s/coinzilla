@@ -196,6 +196,8 @@ function resolveGridPairs({ strategyConfig, tradingMode, executionSymbols } = {}
       ...Object.fromEntries(
         Object.entries(pair).filter(([key]) => key !== "tradingEnvironment" && key !== "enabled"),
       ),
+      enabled: true,
+      tradingEnvironment: pair.tradingEnvironment,
       externalOrdersPolicy: pair.externalOrdersPolicy ?? EXTERNAL_ORDERS_POLICIES.IGNORE,
       enableVolatilityProtection: pair.enableVolatilityProtection ?? false,
     }
