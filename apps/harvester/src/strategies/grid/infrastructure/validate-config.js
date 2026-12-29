@@ -71,11 +71,16 @@ function validateGridPair({ pair, symbol, path }) {
       expectation: "a positive level count and quote amount",
     })
   }
-  if (!Number.isInteger(pair.precision) || pair.precision < 1 ||
-      !Number.isInteger(pair.sizePrecision) || pair.sizePrecision < 1) {
+  if (!Number.isInteger(pair.precision) || pair.precision < 1) {
     fail({
-      path,
-      expectation: "positive integer price and quantity precision",
+      path: `${path}.precision`,
+      expectation: "a positive integer price precision",
+    })
+  }
+  if (!Number.isInteger(pair.sizePrecision) || pair.sizePrecision < 1) {
+    fail({
+      path: `${path}.sizePrecision`,
+      expectation: "a positive integer quantity precision",
     })
   }
   if (pair.enableVolatilityProtection !== undefined) {
