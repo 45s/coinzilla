@@ -155,8 +155,89 @@ function normalizeCommentResult({ payload, response }) {
   })
 }
 
+async function insertTopLevelComment({ fetchImpl, accessToken, videoId, commentText }) {
+  validateCommentInput({
+    accessToken,
+    videoId,
+    commentText,
+  })
+  let response
+  try {
+    response = await fetchImpl(createCommentRequest({
+      accessToken,
+      videoId,
+      commentText,
+    }))
+  } catch (cause) {
+    throw new YouTubeDataApiError({
+      code: "youtube_network_outcome_unknown",
+      outcome: "unknown",
+      cause,
+    })
+  }
+  const payload = await readResponsePayload({
+    response,
+    operation: "insert-top-level-comment",
+  })
+  if (!response.ok) {
+    throwRejectedResponse({
+      payload,
+      response,
+    })
+  }
+  return normalizeCommentResult({
+    payload,
+    response,
+  })
+}
+
+async function updateTopLevelComment({ fetchImpl, accessToken, commentId, commentText }) {
+  validateCommentUpdateInput({
+    accessToken,
+    commentId,
+    commentText,
+  })
+  let response
+  try {
+    response = await fetchImpl(createCommentUpdateRequest({
+      accessToken,
+      commentId,
+      commentText,
+    }))
+  } catch (cause) {
+    throw new YouTubeDataApiError({
+      code: "youtube_update_network_outcome_unknown",
+      outcome: "unknown",
+      operation: "update-top-level-comment",
+      cause,
+    })
+  }
+  const payload = await readResponsePayload({
+    response,
+    operation: "update-top-level-comment",
+  })
+  if (!response.ok) {
+    const error = mapGoogleError({
+      payload,
+      status: response.status,
+    })
+    throw new YouTubeDataApiError({
+      code: error,
+      status: response.status,
+      outcome: error === "youtube_outcome_unknown" ? "unknown" : "failed",
+      operation: "update-top-level-comment",
+    })
+  }
+  return normalizeCommentUpdateResult({
+    payload,
+    response,
+    expectedCommentId: commentId,
+    expectedCommentText: commentText.trim(),
+  })
+}
+
 /**
- * Minimal official YouTube Data API v3 adapter for a single confirmed comment.
+ * Minimal official YouTube Data API v3 adapter for single-comment operations.
  * A network or server failure is explicitly ambiguous and must never be retried
  * automatically or represented as success.
  *
@@ -166,86 +247,14 @@ export function createYoutubeDataApi({ fetchImpl = fetch } = {}) {
   if (typeof fetchImpl !== "function") {
     throw new TypeError("fetchImpl must be a function.")
   }
-
   return Object.freeze({
-    async insertTopLevelComment({ accessToken, videoId, commentText }) {
-      validateCommentInput({
-        accessToken,
-        videoId,
-        commentText,
-      })
-      let response
-      try {
-        response = await fetchImpl(createCommentRequest({
-          accessToken,
-          videoId,
-          commentText,
-        }))
-      } catch (cause) {
-        throw new YouTubeDataApiError({
-          code: "youtube_network_outcome_unknown",
-          outcome: "unknown",
-          cause,
-        })
-      }
-      const payload = await readResponsePayload({
-        response,
-        operation: "insert-top-level-comment",
-      })
-      if (!response.ok) {
-        throwRejectedResponse({
-          payload,
-          response,
-        })
-      }
-      return normalizeCommentResult({
-        payload,
-        response,
-      })
-    },
-    async updateTopLevelComment({ accessToken, commentId, commentText }) {
-      validateCommentUpdateInput({
-        accessToken,
-        commentId,
-        commentText,
-      })
-      let response
-      try {
-        response = await fetchImpl(createCommentUpdateRequest({
-          accessToken,
-          commentId,
-          commentText,
-        }))
-      } catch (cause) {
-        throw new YouTubeDataApiError({
-          code: "youtube_update_network_outcome_unknown",
-          outcome: "unknown",
-          operation: "update-top-level-comment",
-          cause,
-        })
-      }
-      const payload = await readResponsePayload({
-        response,
-        operation: "update-top-level-comment",
-      })
-      if (!response.ok) {
-        const error = mapGoogleError({
-          payload,
-          status: response.status,
-        })
-        throw new YouTubeDataApiError({
-          code: error,
-          status: response.status,
-          outcome: error === "youtube_outcome_unknown" ? "unknown" : "failed",
-          operation: "update-top-level-comment",
-        })
-      }
-      return normalizeCommentUpdateResult({
-        payload,
-        response,
-        expectedCommentId: commentId,
-        expectedCommentText: commentText.trim(),
-      })
-    },
+    insertTopLevelComment: (input) => insertTopLevelComment({
+      ...input,
+      fetchImpl,
+    }),
+    updateTopLevelComment: (input) => updateTopLevelComment({
+      ...input,
+      fetchImpl,
+    }),
   })
 }
