@@ -52,7 +52,11 @@ function createCommentRequest({ accessToken, videoId, commentText }) {
 }
 
 
-function validateCommentUpdateInput({ accessToken, commentId, commentText }) {
+function validateCommentUpdateInput({
+        accessToken,
+        commentId,
+        commentText,
+      }) {
   const validToken = typeof accessToken === "string" && accessToken !== ""
   const validCommentId = typeof commentId === "string" && commentId !== ""
   const validComment = typeof commentText === "string"
@@ -62,7 +66,11 @@ function validateCommentUpdateInput({ accessToken, commentId, commentText }) {
   }
 }
 
-function createCommentUpdateRequest({ accessToken, commentId, commentText }) {
+function createCommentUpdateRequest({
+          accessToken,
+          commentId,
+          commentText,
+        }) {
   const url = new URL("https://youtube.googleapis.com/youtube/v3/comments")
   url.searchParams.set("part", "snippet")
   return new Request(url, {
@@ -174,13 +182,20 @@ commentText }))
           cause,
         })
       }
-      const payload = await readResponsePayload({ response, operation: "insert-top-level-comment" })
+      const payload = await readResponsePayload({
+        response,
+        operation: "insert-top-level-comment",
+      })
       if (!response.ok) {
-        throwRejectedResponse({ payload,
-response })
+        throwRejectedResponse({
+          payload,
+          response,
+        })
       }
-      return normalizeCommentResult({ payload,
-response })
+      return normalizeCommentResult({
+        payload,
+        response,
+      })
     },
     async updateTopLevelComment({ accessToken, commentId, commentText }) {
       validateCommentUpdateInput({ accessToken, commentId, commentText })
@@ -195,9 +210,15 @@ response })
           cause,
         })
       }
-      const payload = await readResponsePayload({ response, operation: "update-top-level-comment" })
+      const payload = await readResponsePayload({
+        response,
+        operation: "update-top-level-comment",
+      })
       if (!response.ok) {
-        const error = mapGoogleError({ payload, status: response.status })
+        const error = mapGoogleError({
+          payload,
+          status: response.status,
+        })
         throw new YouTubeDataApiError({
           code: error,
           status: response.status,
