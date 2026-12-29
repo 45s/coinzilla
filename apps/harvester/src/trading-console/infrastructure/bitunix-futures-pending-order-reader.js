@@ -60,7 +60,10 @@ async function readPage({ fetchPage, skip, readItems }) {
       error: result,
     }
   }
-  const validated = validateItems({ result, readItems })
+  const validated = validateItems({
+    result,
+    readItems,
+  })
   return validated.ok
     ? {
       ...validated,
