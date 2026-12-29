@@ -354,3 +354,10 @@ Dual-store ledger writes are complete only when every required store has persist
 Conservative evaluation requires the strategy Position and its RecoveryLedger to contain identical canonical fill identities and fingerprints, with matching cost basis. A non-zero position without canonical fill evidence, a missing/divergent ledger projection, or a cost-basis mismatch fails closed before evaluation. Commission status is authoritative: missing commission evidence remains UNKNOWN; an empty commission list is not independently proof of zero fees. Only a canonical fill marked COMPLETE by the broker adapter may be included in realized P&L.
 
 The LPR `CYCLE_ACCUMULATING` eligibility reason is a SELL-cycle gate in the current transition evaluator. It must not be reinterpreted as a BUY denial or bypassed to manufacture inventory. Without LPR-owned canonical fills there is no LPR recovery inventory to sell; exchange wallet balances and unowned orders are not substitutes for LPR inventory.
+
+
+### Conservative base-inventory projection integrity
+
+The Conservative RecoveryLedger mirrors total strategy-owned base inventory in netBaseQuantity, including free residual inventory. Every canonical BUY contributes executed base quantity less base-asset commission; every canonical SELL removes executed base quantity plus base-asset commission. The mirror is preserved across recovery-cycle resets and must match Portfolio.Position.totalBaseQuantity before and after each accounting update and before strategy evaluation. A mismatch fails closed with both projection values and a market-wide, strategy-labelled position diagnostic; it is never repaired by substituting order-requested quantity.
+
+Commission completeness remains authoritative: UNKNOWN or PARTIAL commission evidence is rejected before either projection is committed. The Binance fill adapter distinguishes an explicit zero commission from an absent raw commission field; the latter remains UNKNOWN and cannot be treated as zero.
