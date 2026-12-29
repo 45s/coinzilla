@@ -14,7 +14,7 @@ async function listJavaScriptFiles(directory) {
     if (entry.isDirectory()) {
       return listJavaScriptFiles(path)
     }
-    return entry.isFile() && entry.name.endsWith(".js") ? [path] : []
+    return entry.isFile() && entry.name.endsWith(".js") && !entry.name.endsWith(".test.js") ? [path] : []
   }))
   return nested.flat()
 }
