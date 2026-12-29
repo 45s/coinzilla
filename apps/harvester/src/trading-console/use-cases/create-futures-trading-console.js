@@ -524,7 +524,7 @@ export function createFuturesTradingConsole({
   allowLiveOrderMutations = false,
 } = {}) {
   if (!port || typeof port.connect !== "function") {
-    throw new TypeError("A Futures port port is required")
+    throw new TypeError("A Futures application port is required")
   }
   const state = createState()
   const ensurePrivateSession = createPrivateSession({
