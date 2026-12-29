@@ -69,6 +69,39 @@ export function createYouTubeManagerUseCases(api: YouTubeManagerApiPort) {
       return api.createDraft(validateDraftInput(input, accounts))
     },
 
+    async publishComment(input: DraftInput, accounts: readonly YouTubeAccount[], submissionKey: string) {
+      const validatedInput = validateDraftInput(input, accounts)
+      if (!submissionKey || submissionKey.length > 128) {
+        throw new Error("A unique submission key is required for each public comment.")
+      }
+      const created = await api.createDraft(validatedInput)
+      let prepared
+      try {
+        prepared = await api.markDraftReady(created.draft.id)
+      } catch (cause) {
+        try {
+          await api.cancelDraft(created.draft.id)
+        } catch (cleanupCause) {
+          throw new AggregateError(
+            [cause, cleanupCause],
+            "YouTube Manager could not prepare the comment or clean up its internal record.",
+            { cause },
+          )
+        }
+        throw cause
+      }
+      try {
+        const response = await api.submitDraft(prepared.draft.id, submissionKey)
+        return Object.freeze({ ok: true as const, submission: response.submission })
+      } catch (error) {
+        return Object.freeze({
+          ok: false as const,
+          submissionRecordId: prepared.draft.id,
+          error,
+        })
+      }
+    },
+
     updateDraft(draft: CommentDraft, input: DraftInput, accounts: readonly YouTubeAccount[], submissions: readonly CommentSubmission[]) {
       if (!canEditDraft(draft, submissions)) throw new Error("This draft can no longer be edited.")
       return api.updateDraft(draft.id, validateDraftInput(input, accounts))
