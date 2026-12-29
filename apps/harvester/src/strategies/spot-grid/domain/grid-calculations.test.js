@@ -47,3 +47,11 @@ test("classic grid rejects execution prices absent from configured levels", () =
     executedOrder: { side: "BUY", price: 99, quantity: 1, commission: 0 }, settings: createSettings(),
   }), /not a configured grid level/, "an unknown execution price must not create a replacement order")
 })
+
+
+test("classic grid rejects a fill whose commission consumes the full base quantity", () => {
+  assert.throws(() => calculateClassicSpotGridReplacementOrder({
+    executedOrder: { side: "BUY", price: 11, quantity: 1, commission: 1 },
+    settings: createSettings(),
+  }), /quantity after commission must be greater than zero/)
+})

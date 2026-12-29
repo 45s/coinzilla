@@ -50,3 +50,31 @@ test("requires an ownership-aware submission port", () => {
   const settings = createClassicSpotGridSettings({ minRangePrice: 10, maxRangePrice: 14, levels: 4, amount: 80, symbol: "TESTUSDT", makerFee: 0, takerFee: 0.1, precision: 4, sizePrecision: 2 })
   assert.throws(() => createClassicSpotGridRuntime({ settings }), /ownership-aware submitLimitOrder/)
 })
+
+
+test("waits for user-data readiness warm-up before initial placement", async () => {
+  let currentTime = 0
+  const settings = createClassicSpotGridSettings({ minRangePrice: 10, maxRangePrice: 14, levels: 4, amount: 80, symbol: "TESTUSDT", makerFee: 0, takerFee: 0.1, precision: 4, sizePrecision: 2 })
+  const submitted = []
+  const runtime = createClassicSpotGridRuntime({
+    settings,
+    now: () => currentTime,
+    submitLimitOrder: async (order) => { const result = { ...order, id: submitted.length + 1 }; submitted.push(result); return result },
+    logger: { info() {}, warn() {}, error() {} },
+  })
+  await runtime.observePrice({ currentPrice: 12 })
+  assert.equal(submitted.length, 0)
+  currentTime = 10_001
+  await runtime.observePrice({ currentPrice: 13 })
+  assert.deepEqual(submitted.map(({ side, price }) => [side, price]), [["BUY", 12], ["BUY", 11], ["BUY", 10]])
+})
+
+test("price-level transition submits the previous level BUY only when it is empty", async () => {
+  const { runtime, submitted } = fixture()
+  await runtime.observePrice({ currentPrice: 12 })
+  await runtime.start()
+  await runtime.observePrice({ currentPrice: 13 })
+  assert.deepEqual([submitted.at(-1).side, submitted.at(-1).price], ["BUY", 12])
+  await runtime.observePrice({ currentPrice: 13.5 })
+  assert.equal(submitted.length, 3, "a non-grid tick does not submit another order")
+})
