@@ -7252,19 +7252,9 @@
           "kind": "normal"
         },
         {
-          "path": "src/strategies/coin-grabber/conservative/use-cases/shutdown-recovery-sell-inventory.test.js",
-          "name": "creates a stable shutdown recovery error identity",
-          "kind": "normal"
-        },
-        {
           "path": "src/strategies/coin-grabber/conservative/use-cases/shutdown-recovery-sell-coverage-audit.test.js",
           "name": "returns an immutable empty audit for an explicitly empty market scope",
           "kind": "normal"
-        },
-        {
-          "path": "src/strategies/coin-grabber/conservative/use-cases/shutdown-recovery-sell-inventory.test.js",
-          "name": "fails closed when metadata or order-ownership lookups throw",
-          "kind": "failure"
         },
         {
           "path": "src/strategies/coin-grabber/conservative/use-cases/shutdown-recovery-sell-coverage-audit.test.js",
@@ -7300,11 +7290,6 @@
           "path": "src/strategies/coin-grabber/conservative/use-cases/create-shutdown-recovery-workflow.test.js",
           "name": "accepts a reconciled stale Recovery SELL when cancellation leaves authoritative coverage",
           "kind": "normal"
-        },
-        {
-          "path": "src/strategies/coin-grabber/conservative/use-cases/shutdown-recovery-sell-inventory.test.js",
-          "name": "uses an owner-specific typed error and preserves safe context and cause",
-          "kind": "failure"
         },
         {
           "path": "src/strategies/coin-grabber/conservative/use-cases/shutdown-recovery-sell-inventory.test.js",
@@ -7349,6 +7334,11 @@
         {
           "path": "src/strategies/coin-grabber/conservative/use-cases/shutdown-recovery-sell-inventory.test.js",
           "name": "reports missing market metadata without inventing an empty portfolio",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/use-cases/shutdown-recovery-sell-inventory.test.js",
+          "name": "creates an owner-specific typed shutdown recovery error with safe context and cause",
           "kind": "failure"
         }
       ],
