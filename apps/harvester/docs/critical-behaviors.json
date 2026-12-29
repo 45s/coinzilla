@@ -8073,6 +8073,11 @@
           "kind": "normal"
         },
         {
+          "path": "src/strategies/grid/use-cases/create-fill-manager.test.js",
+          "name": "does not submit duplicate paired orders when the same canonical fill is delivered concurrently",
+          "kind": "failure"
+        },
+        {
           "path": "src/strategies/grid/use-cases/create-market-manager.test.js",
           "name": "submits the previous empty BUY level on an exact price transition",
           "kind": "normal"
