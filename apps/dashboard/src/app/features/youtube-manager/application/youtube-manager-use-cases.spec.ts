@@ -119,14 +119,14 @@ describe("YouTube Manager use cases", () => {
       submissionKey: "publish-key-0001",
     })
 
-    expect(api.createDraft, "The use case must validate and create one server-owned comment record.").toHaveBeenCalledWith({
+    expect(api.createDraft, "Validate and create one record.").toHaveBeenCalledWith({
       accountId: account.id,
       videoUrl: "https://youtu.be/abcdefghijk",
       body: "one comment",
     })
-    expect(api.markDraftReady, "The internal record must be prepared without a separate UI action.").toHaveBeenCalledWith(newRecord.id)
-    expect(api.submitDraft, "The same click must result in one explicit server submission.").toHaveBeenCalledWith(newRecord.id, "publish-key-0001")
-    expect(result, "The use case must return the durable submission result.").toEqual({ ok: true, submission: succeeded })
+    expect(api.markDraftReady, "Prepare without another UI action.").toHaveBeenCalledWith(newRecord.id)
+    expect(api.submitDraft, "Submit once from the same click.").toHaveBeenCalledWith(newRecord.id, "publish-key-0001")
+    expect(result, "Return the durable result.").toEqual({ ok: true, submission: succeeded })
   })
 
   it("returns the internal record identity when the submission response is uncertain", async () => {
@@ -147,7 +147,7 @@ describe("YouTube Manager use cases", () => {
       submissionKey: "publish-key-0002",
     })
 
-    expect(result, "An interrupted response must retain the record ID so the caller can reconcile instead of retrying.").toEqual({
+    expect(result, "Retain record ID for reconciliation.").toEqual({
       ok: false,
       submissionRecordId: newRecord.id,
       error: cause,
