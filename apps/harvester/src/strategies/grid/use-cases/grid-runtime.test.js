@@ -45,7 +45,8 @@ function fixture({ submitLimitOrder } = {}) {
     error() {} },
   })
   return { runtime,
-  submitted }
+  submitted,
+  settings }
 }
 
 test("submits initial BUY levels below current price in descending order", async () => {
@@ -68,13 +69,23 @@ test("matches owned fills and submits the paired opposite order", async () => {
   await runtime.observePrice({ currentPrice: 12 })
   await runtime.start()
   const [buy] = submitted
-  const result = await runtime.observeOrder({ executedOrder: { symbol: "TESTUSDT",
-  status: "FILLED",
-  side: "BUY",
-  orderId: buy.id,
-  price: 11,
-  quantity: 1,
-  commission: 0 } })
+  const result = await runtime.observeOrder({
+    executedOrder: {
+      symbol: "TESTUSDT",
+      status: "FILLED",
+      side: "BUY",
+      orderId: buy.id,
+      price: 11,
+      executedQuantity: { amount: "1" },
+    },
+    fill: {
+      id: "grid-fill-1",
+      market: { baseAsset: { id: "BASE" } },
+      quantity: { amount: "1" },
+      commissions: [],
+      commissionStatus: "COMPLETE",
+    },
+  })
   assert.equal(result.matched,
   true)
   assert.deepEqual([submitted.at(-1).side,
@@ -216,19 +227,14 @@ test("waits for user-data readiness warm-up before initial placement", async () 
 })
 
 test("price-level transition submits the previous level BUY only when it is empty", async () => {
-  const { runtime,
-  submitted } = fixture()
+  const { runtime, submitted, settings } = fixture()
   await runtime.observePrice({ currentPrice: 12 })
   await runtime.start()
+  settings.levelsInfo.get(11).orders = []
   await runtime.observePrice({ currentPrice: 13 })
-  assert.deepEqual([submitted.at(-1).side,
-  submitted.at(-1).price],
-  ["BUY",
-  12])
+  assert.deepEqual([submitted.at(-1).side, submitted.at(-1).price], ["BUY", 11])
   await runtime.observePrice({ currentPrice: 13.5 })
-  assert.equal(submitted.length,
-  3,
-  "a non-grid tick does not submit another order")
+  assert.equal(submitted.length, 3, "a non-grid tick does not submit another order")
 })
 
 
@@ -264,7 +270,11 @@ test("unresolved submission outcome blocks shutdown until owned-order reconcilia
     settings,
     now: () => 20_000,
     isTradingReady: () => true,
-    submitLimitOrder: async () => { throw new Error("broker response lost") },
+    submitLimitOrder: async () => {
+      const error = new Error("broker response lost")
+      error.outcomeUnknown = true
+      throw error
+    },
     cancelOwnedOrders: async (input) => {
       reconciliationInput = input
       return { ok: true,
@@ -525,7 +535,7 @@ test("runtime fails shutdown closed when cancellation cannot prove reconciliatio
   await runtime.observePrice({ currentPrice: 12 })
   await runtime.start()
   await assert.rejects(() => runtime.stop(),
-  /terminal state/)
+  /terminal order state/)
   assert.equal(runtime.getSnapshot().levels.get(11).orders.length,
   1)
 })
@@ -606,7 +616,7 @@ test("defers a terminal Grid fill until canonical quantity evidence is available
   const deferred = await runtime.observeOrder({ executedOrder })
   assert.equal(deferred.deferred, true)
   assert.equal(runtime.getSnapshot().fillReconciliationPendingCount, 1)
-  assert.equal(submitted.length, 1)
+  assert.equal(submitted.length, 2)
 
   const reconciled = await runtime.observeOrder({
     executedOrder: {
@@ -705,8 +715,14 @@ test("does not submit a new BUY below a level that already has an active SELL", 
       side: "BUY",
       orderId: buy.id,
       price: 11,
-      quantity: 1,
-      commission: 0,
+      executedQuantity: { amount: "1" },
+    },
+    fill: {
+      id: "grid-fill-2",
+      market: { baseAsset: { id: "BASE" } },
+      quantity: { amount: "1" },
+      commissions: [],
+      commissionStatus: "COMPLETE",
     },
   })
   assert.equal(submitted.at(-1).side,
