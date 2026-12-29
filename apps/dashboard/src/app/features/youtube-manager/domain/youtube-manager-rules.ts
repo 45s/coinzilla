@@ -107,3 +107,36 @@ export function publishedCommentForAccount(input: {
       || right.submission.attemptNumber - left.submission.attemptNumber)
   return matching[0] ?? null
 }
+
+const VIDEO_ID_PATTERN = /^[A-Za-z0-9_-]{11}$/
+const YOUTUBE_HOSTS = new Set([
+  "youtube.com",
+  "www.youtube.com",
+  "m.youtube.com",
+  "music.youtube.com",
+  "youtu.be",
+  "www.youtube-nocookie.com",
+])
+
+export function parseYouTubeVideoId(input: string): string | null {
+  if (!input.trim()) return null
+  let url: URL
+  try {
+    url = new URL(input.trim())
+  } catch {
+    return null
+  }
+  if (url.protocol !== "https:" || url.username || url.password || !YOUTUBE_HOSTS.has(url.hostname.toLowerCase())) {
+    return null
+  }
+  const hostname = url.hostname.toLowerCase()
+  const segments = url.pathname.split("/").filter(Boolean)
+  const candidate = hostname === "youtu.be"
+    ? segments[0]
+    : url.pathname === "/watch"
+      ? url.searchParams.get("v")
+      : segments.length === 2 && ["shorts", "live", "embed", "v"].includes(segments[0])
+        ? segments[1]
+        : null
+  return candidate && VIDEO_ID_PATTERN.test(candidate) ? candidate : null
+}
