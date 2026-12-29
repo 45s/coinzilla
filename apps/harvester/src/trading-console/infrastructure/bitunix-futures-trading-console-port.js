@@ -30,7 +30,7 @@ async function readProviderOperation(operation) {
   }
 }
 
-function createBitunixFuturesPort({ broker }) {
+export function createBitunixFuturesPort({ broker }) {
   return {
     connect: () => broker.connect(),
     disconnect: () => broker.disconnect(),
