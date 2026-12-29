@@ -11,8 +11,7 @@ function isGridTerminalOrder(order) {
   "EXPIRED"].includes(order?.status)
 }
 
-function createGridSettingsId({ symbol,
-pair }) {
+function createGridSettingsId({ symbol, pair }) {
   const fingerprint = [
     symbol,
     pair.broker,
@@ -30,8 +29,7 @@ pair }) {
   return `grid:${symbol}:${digest}`
 }
 
-function getGridOwnedOrders({ engine,
-symbol }) {
+function getGridOwnedOrders({ engine, symbol }) {
   return engine.getOrders()
     .filter((order) => order.market?.symbol === symbol)
     .filter((order) => engine.getOrderOwnership({
@@ -103,10 +101,7 @@ function createGridSubmissionPort({
   }
 }
 
-function createGridCancellationPort({
-      engine,
-      symbol,
-    }) {
+function createGridCancellationPort({ engine, symbol }) {
   return async function cancelGridOwnedOrders({
     unresolvedSubmission = false,
     fillReconciliationPending = [],
@@ -156,10 +151,7 @@ function createGridCancellationPort({
   }
 }
 
-function isGridTradingReady({ startup,
-resources,
-engine,
-symbol }) {
+function isGridTradingReady({ startup, resources, engine, symbol }) {
   if (startup.tradingEnabled !== true || resources.userDataState.ready !== true ||
       resources.userDataState.stopped === true ||
       resources.userDataState.shutdownRequested === true ||
@@ -169,29 +161,30 @@ symbol }) {
   return !(engine.getPausedMarkets?.() ?? []).includes(symbol)
 }
 
-function createGridRuntimeForMarket({ startup,
-resources,
-engine,
-symbol,
-pair }) {
+function createGridRuntimeForMarket({ startup, resources, engine, symbol, pair }) {
   const settings = createGridSettings({
     ...pair,
     symbol,
-    settingsId: createGridSettingsId({ symbol,
-    pair }),
+    settingsId: createGridSettingsId({
+      symbol,
+      pair,
+    }),
   })
-  startup.gridSettingsIds.set(symbol,
-  settings.settingsId)
+  startup.gridSettingsIds.set(symbol, settings.settingsId)
   const logger = createStrategyLogger({
     logger: startup.logger,
     strategyId: StrategyId.GRID,
   })
   return createGridRuntime({
     settings,
-    submitLimitOrder: createGridSubmissionPort({ engine,
-    settings }),
-    cancelOwnedOrders: createGridCancellationPort({ engine,
-    symbol }),
+    submitLimitOrder: createGridSubmissionPort({
+      engine,
+      settings,
+    }),
+    cancelOwnedOrders: createGridCancellationPort({
+      engine,
+      symbol,
+    }),
     isTradingReady: () => isGridTradingReady({
       startup,
       resources,
@@ -203,15 +196,11 @@ pair }) {
   })
 }
 
-function createGridRuntimes({ startup,
-resources,
-engine }) {
+function createGridRuntimes({ startup, resources, engine }) {
   const runtimes = startup.gridRuntimes ?? new Map()
   startup.gridSettingsIds = new Map()
-  for (const [symbol,
-  pair] of Object.entries(startup.gridPairs ?? {})) {
-    runtimes.set(symbol,
-    createGridRuntimeForMarket({
+  for (const [symbol, pair] of Object.entries(startup.gridPairs ?? {})) {
+    runtimes.set(symbol, createGridRuntimeForMarket({
       startup,
       resources,
       engine,
@@ -222,10 +211,8 @@ engine }) {
   startup.gridRuntimes = runtimes
 }
 
-function restoreGridOwnedOrders({ startup,
-engine }) {
-  for (const [symbol,
-  runtime] of startup.gridRuntimes ?? []) {
+function restoreGridOwnedOrders({ startup, engine }) {
+  for (const [symbol, runtime] of startup.gridRuntimes ?? []) {
     const settingsId = startup.gridSettingsIds.get(symbol)
     const ownedOrders = engine.getOrders().filter((order) => {
       if (order.market?.symbol !== symbol) {
@@ -295,9 +282,9 @@ async function reconcileRestoredGridOrders({
       }
       const snapshot = runtime.getSnapshot()
       const unresolvedOrders = getGridOwnedOrders({
-      engine,
-      symbol,
-    }).filter((order) =>
+        engine,
+        symbol,
+      }).filter((order) =>
         !order.brokerOrderId || ["PENDING", "UNKNOWN", "CANCEL_PENDING", "CANCEL_UNKNOWN"].includes(order.status))
       const unprocessedFilledOrders = getUnprocessedFilledGridOrders({
         engine,
