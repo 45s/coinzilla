@@ -1,5 +1,38 @@
 import { StrategyId } from "../../../shared/domain/strategy-ids.js"
 
+function getOwnedOrders(context) {
+  return [...context.levelsInfo.values()]
+    .flatMap((level) => level.orders)
+}
+
+function hasPendingWork({ context, ownedOrders }) {
+  return ownedOrders.length > 0 ||
+    context.submissionUnresolved ||
+    context.pendingFilledOrders.size > 0 ||
+    context.pendingFillReconciliation.size > 0
+}
+
+function isCancellationConfirmed(result) {
+  return result?.ok === true &&
+    result.reconciled === true &&
+    Array.isArray(result.remainingOrders) &&
+    result.remainingOrders.length === 0 &&
+    Array.isArray(result.unresolvedOrders) &&
+    result.unresolvedOrders.length === 0
+}
+
+function clearRuntimeOrderState(context) {
+  context.submissionUnresolved = false
+  context.pendingFillReconciliation.clear()
+  context.pendingFillIdsByOrder.clear()
+  context.pendingFilledOrders.clear()
+  context.accumulatedFills.clear()
+  context.seenFillIds.clear()
+  for (const level of context.levelsInfo.values()) {
+    level.orders = []
+  }
+}
+
 export function createGridShutdownManager({ context } = {}) {
   async function stop() {
     context.stopped = true
@@ -7,15 +40,12 @@ export function createGridShutdownManager({ context } = {}) {
       await context.startPromise.catch(() => {})
     }
     await Promise.allSettled([...context.inFlightSubmissions])
-    const ownedOrders = [...context.levelsInfo.values()]
-      .flatMap((level) => level.orders)
-    const hasPendingWork = ownedOrders.length > 0 ||
-      context.submissionUnresolved ||
-      context.pendingFilledOrders.size > 0 ||
-      context.pendingFillReconciliation.size > 0
-    if (!hasPendingWork) {
-      return { stopped: true,
-      canceledOrders: 0 }
+    const ownedOrders = getOwnedOrders(context)
+    if (!hasPendingWork({ context, ownedOrders })) {
+      return {
+        stopped: true,
+        canceledOrders: 0,
+      }
     }
     const result = await context.cancelOwnedOrders({
       strategyId: StrategyId.GRID,
@@ -24,27 +54,15 @@ export function createGridShutdownManager({ context } = {}) {
       unresolvedSubmission: context.submissionUnresolved,
       fillReconciliationPending: [...context.pendingFillReconciliation],
     })
-    const cancellationConfirmed = result?.ok === true &&
-      result.reconciled === true &&
-      Array.isArray(result.remainingOrders) &&
-      result.remainingOrders.length === 0 &&
-      Array.isArray(result.unresolvedOrders) &&
-      result.unresolvedOrders.length === 0
-    if (!cancellationConfirmed) {
+    if (!isCancellationConfirmed(result)) {
       throw result?.errors?.[0] ??
         new Error("Grid shutdown could not confirm terminal state for every owned order")
     }
-    context.submissionUnresolved = false
-    context.pendingFillReconciliation.clear()
-    context.pendingFillIdsByOrder.clear()
-    context.pendingFilledOrders.clear()
-    context.accumulatedFills.clear()
-    context.seenFillIds.clear()
-    for (const level of context.levelsInfo.values()) {
-      level.orders = []
+    clearRuntimeOrderState(context)
+    return {
+      stopped: true,
+      canceledOrders: ownedOrders.length,
     }
-    return { stopped: true,
-    canceledOrders: ownedOrders.length }
   }
   return Object.freeze({ stop })
 }
