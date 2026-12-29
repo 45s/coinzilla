@@ -4,3 +4,6 @@ export { createGridRuntime } from "./use-cases/grid-runtime.js"
 export { GridStats } from "./domain/grid-stats.js"
 export { createGridShutdownParticipant } from "./bootstrap/create-shutdown-participant.js"
 export { validateGridConfiguration } from "./infrastructure/validate-config.js"
+
+export { validateGridSubmissionOwnership } from "./domain/submission-ownership.js"
+export { createGridSubmissionPolicy } from "./use-cases/create-grid-submission-policy.js"
