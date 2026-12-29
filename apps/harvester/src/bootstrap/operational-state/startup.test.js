@@ -1,6 +1,7 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 import { HARVESTER_EVENT_NAMES } from "../../application/events/event-names.js"
+import { handleHarvesterUserDataStatus } from "../harvester-user-data-runtime.js"
 import {
   publishInitialUserDataReadiness,
   startPendingUserDataRecovery,
@@ -59,6 +60,60 @@ test("does not publish initial readiness when startup preflight did not confirm 
   })
 
   assert.equal(events.length, 0, "An unconfirmed readiness state must not publish a READY lifecycle event")
+})
+
+test("does not publish startup readiness twice when a status callback wins the activation race", () => {
+  const events = []
+  const eventPublisher = {
+    publish: (event) => {
+      events.push(event)
+      return { ok: true }
+    },
+  }
+  const userDataState = {
+    ready: false,
+    status: "STARTUP_READINESS_AUDIT_PENDING",
+  }
+  let lastReportedUserDataReady = false
+
+  handleHarvesterUserDataStatus({
+    status: { type: "ready" },
+    userDataState,
+    now: () => 100,
+    getLastReportedUserDataReady: () => lastReportedUserDataReady,
+    setLastReportedUserDataReady: (ready) => {
+      lastReportedUserDataReady = ready
+    },
+    handleUserDataStatusTransition: () => {
+      userDataState.ready = true
+      userDataState.status = "READY"
+    },
+    eventPublisher,
+    brokerName: "binance",
+    eventNames: HARVESTER_EVENT_NAMES,
+    mapUserDataReadinessChangedData: (data) => ({ ok: true, data }),
+    publishLifecycleEvent: ({ eventPublisher: publisher, eventName, dataResult }) => {
+      publisher.publish({ name: eventName, data: dataResult.data })
+    },
+  })
+
+  publishInitialUserDataReadiness({
+    lastReportedUserDataReady,
+    setLastReportedUserDataReady: (ready) => {
+      lastReportedUserDataReady = ready
+    },
+    eventPublisher,
+    brokerName: "binance",
+    userDataState,
+  })
+
+  assert.equal(
+    events.filter((event) => event.name === HARVESTER_EVENT_NAMES.USER_DATA_READINESS_CHANGED).length,
+    1,
+    "A readiness transition published by the user-data status callback must not be repeated by the post-activation startup publisher.",
+  )
+  assert.equal(lastReportedUserDataReady, true,
+    "The shared readiness publication state must remain aligned with the already-published READY transition.")
 })
 
 test("starts pending user-data recovery exactly when the state marks it pending", () => {
