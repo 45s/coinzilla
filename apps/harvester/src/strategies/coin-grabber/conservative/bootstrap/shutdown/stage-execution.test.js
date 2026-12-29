@@ -7,9 +7,18 @@ test("uses a distinct human-readable message for each shutdown stage and market"
   const records = []
   const stageDiagnostics = new Map()
   stageDiagnostics.logger = {
-    debug: (record) => records.push({ level: "debug", ...record }),
-    info: (record) => records.push({ level: "info", ...record }),
-    warn: (record) => records.push({ level: "warn", ...record }),
+    debug: (record) => records.push({
+      level: "debug",
+      ...record,
+    }),
+    info: (record) => records.push({
+      level: "info",
+      ...record,
+    }),
+    warn: (record) => records.push({
+      level: "warn",
+      ...record,
+    }),
   }
   stageDiagnostics.startedAt = new Map()
 
@@ -48,7 +57,9 @@ test("uses a distinct human-readable message for each shutdown stage and market"
 
 test("preserves actionable error and nested cause identity in failed stage diagnostics", async () => {
   const records = []
-  const cause = Object.assign(new Error("broker user-data stream closed"), {
+  const cause = Object.assign(
+    new Error("broker user-data stream closed"),
+    {
     code: "USER_DATA_STREAM_CLOSED",
   })
   const failure = Object.assign(new Error("owned order reconciliation could not finish"), {
@@ -61,7 +72,7 @@ test("preserves actionable error and nested cause identity in failed stage diagn
   const stageDiagnostics = new Map()
   stageDiagnostics.logger = {
     debug: (record) => records.push({ level: "debug", ...record }),
-    warn: (record) => records.push({ level: "warn", ...record }),
+    warn: (record) => records.push({\n      level: "warn",\n      ...record,\n    }),
   }
   stageDiagnostics.startedAt = new Map()
 
