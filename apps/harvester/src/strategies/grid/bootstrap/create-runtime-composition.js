@@ -107,105 +107,144 @@ function createGridSubmissionPort({
   }
 }
 
-function createGridCancellationPort({ engine, symbol, getRuntime }) {
-  return async function cancelGridOwnedOrders({
-    unresolvedSubmission = false,
-    unresolvedSubmissionOrder,
-    fillReconciliationPending = [],
-    pendingFilledOrders = [],
-  } = {}) {
-    const initialOwnedOrders = getAllGridOwnedOrders({
-      engine,
-      symbol,
-    })
-    await engine.reconcileOwnedOrders({
+async function reconcileGridOrders({ engine, symbol }) {
+  try {
+    return await engine.reconcileOwnedOrders({
       symbol,
       strategyId: StrategyId.GRID,
       activeOnly: false,
     })
-    const failedCancellations = []
-    const orders = getGridOwnedOrders({
-      engine,
-      symbol,
-    })
-    for (const order of orders) {
-      if (!order.brokerOrderId) {
-        continue
-      }
+  } catch (error) {
+    return {
+      ok: false,
+      errors: [error],
+    }
+  }
+}
+
+async function cancelActiveGridOrders({ engine, symbol }) {
+  const failedCancellations = []
+  for (const order of getGridOwnedOrders({ engine, symbol })) {
+    if (!order.brokerOrderId) {
+      continue
+    }
+    try {
       const result = await engine.cancelOwnedOrder({
         order,
         strategyId: StrategyId.GRID,
         reason: "GRID_SHUTDOWN",
       })
       if (result?.ok !== true) {
-        failedCancellations.push(order)
+        failedCancellations.push({
+          order,
+          error: result?.errors?.[0],
+        })
       }
+    } catch (error) {
+      failedCancellations.push({ order, error })
     }
-    const reconciliation = await engine.reconcileOwnedOrders({
-      symbol,
-      strategyId: StrategyId.GRID,
-      activeOnly: false,
-    })
-    const remainingOrders = getGridOwnedOrders({
+  }
+  return failedCancellations
+}
+
+function findReconciledGridSubmission({ engine, symbol, unresolvedSubmissionOrder }) {
+  return getAllGridOwnedOrders({ engine, symbol }).find((order) => {
+    if (unresolvedSubmissionOrder?.clientOrderId) {
+      return order.clientOrderId === unresolvedSubmissionOrder.clientOrderId
+    }
+    return order.side === unresolvedSubmissionOrder?.side &&
+      Number(order.price?.amount ?? order.price) === unresolvedSubmissionOrder?.price
+  })
+}
+
+function buildGridCancellationResult({
+  engine,
+  symbol,
+  getRuntime,
+  initialOwnedOrders,
+  failedCancellations,
+  reconciliation,
+  unresolvedSubmission,
+  unresolvedSubmissionOrder,
+  fillReconciliationPending,
+  pendingFilledOrders,
+}) {
+  const remainingOrders = getGridOwnedOrders({ engine, symbol })
+  const unresolvedOrders = remainingOrders.filter((order) =>
+    !order.brokerOrderId || ["PENDING", "UNKNOWN", "CANCEL_PENDING", "CANCEL_UNKNOWN"].includes(order.status))
+  const remainingOrderIds = new Set(remainingOrders.map((order) =>
+    order.brokerOrderId ?? order.clientOrderId))
+  const errors = failedCancellations
+    .filter(({ order }) => remainingOrderIds.has(order.brokerOrderId ?? order.clientOrderId))
+    .map(({ error }) => error ?? new Error("Grid-owned order cancellation was not acknowledged"))
+  if (reconciliation?.ok !== true) {
+    errors.push(...(reconciliation?.errors ?? [
+      new Error("Grid-owned order and fill reconciliation was not acknowledged"),
+    ]))
+  }
+  let unresolvedSubmissionRemaining = unresolvedSubmission
+  if (unresolvedSubmission) {
+    const reconciledSubmission = findReconciledGridSubmission({
       engine,
       symbol,
+      unresolvedSubmissionOrder,
     })
-    const unresolvedOrders = remainingOrders.filter((order) =>
-      !order.brokerOrderId || ["PENDING", "UNKNOWN", "CANCEL_PENDING", "CANCEL_UNKNOWN"].includes(order.status))
-    const remainingOrderIds = new Set(remainingOrders.map((order) =>
-      order.brokerOrderId ?? order.clientOrderId))
-    const errors = failedCancellations
-      .filter((order) => remainingOrderIds.has(order.brokerOrderId ?? order.clientOrderId))
-      .map(() => new Error("Grid-owned order cancellation was not acknowledged"))
-    if (reconciliation?.ok !== true) {
-      errors.push(...(reconciliation?.errors ?? [
-        new Error("Grid-owned order and fill reconciliation was not acknowledged"),
-      ]))
+    const submissionConfirmed = initialOwnedOrders.length > 0 &&
+      reconciliation?.ok === true &&
+      reconciledSubmission?.brokerOrderId &&
+      isGridTerminalOrder(reconciledSubmission) &&
+      unresolvedOrders.length === 0
+    if (submissionConfirmed) {
+      getRuntime()?.confirmSubmissionReconciled()
+      unresolvedSubmissionRemaining = false
+    } else {
+      errors.push(new Error("Grid shutdown cannot prove the unresolved submission reached a terminal broker state"))
     }
-    let unresolvedSubmissionRemaining = unresolvedSubmission
-    if (unresolvedSubmission) {
-      const allOwnedOrders = getAllGridOwnedOrders({
-        engine,
-        symbol,
-      })
-      const matchesUnresolvedSubmission = (order) => {
-        if (unresolvedSubmissionOrder?.clientOrderId) {
-          return order.clientOrderId === unresolvedSubmissionOrder.clientOrderId
-        }
-        return order.side === unresolvedSubmissionOrder?.side &&
-          Number(order.price?.amount ?? order.price) === unresolvedSubmissionOrder?.price
-      }
-      const reconciledSubmission = allOwnedOrders.find(matchesUnresolvedSubmission)
-      const submissionConfirmed = initialOwnedOrders.length > 0 &&
-        reconciliation?.ok === true &&
-        reconciledSubmission?.brokerOrderId &&
-        isGridTerminalOrder(reconciledSubmission) &&
-        unresolvedOrders.length === 0
-      if (submissionConfirmed) {
-        getRuntime()?.confirmSubmissionReconciled()
-        unresolvedSubmissionRemaining = false
-      } else {
-        errors.push(new Error("Grid shutdown cannot prove the unresolved submission reached a terminal broker state"))
-      }
-    }
-    const runtimeSnapshot = getRuntime()?.getSnapshot()
-    const remainingFillReconciliation = runtimeSnapshot?.pendingFillReconciliation ??
-      [...fillReconciliationPending, ...pendingFilledOrders]
-    if (remainingOrders.length > 0) {
-      errors.push(new Error("Grid shutdown left owned orders active"))
-    }
-    if (remainingFillReconciliation.length > 0) {
-      errors.push(new Error("Grid shutdown cannot complete with unresolved canonical fill evidence"))
-    }
-    return {
-      ok: errors.length === 0 && !unresolvedSubmissionRemaining,
-      reconciled: errors.length === 0 && !unresolvedSubmissionRemaining,
-      remainingOrders,
-      unresolvedOrders,
-      remainingFillReconciliation,
-      unresolvedSubmission: unresolvedSubmissionRemaining,
-      errors,
-    }
+  }
+  const runtimeSnapshot = getRuntime()?.getSnapshot()
+  const remainingFillReconciliation = runtimeSnapshot?.pendingFillReconciliation ??
+    [...new Set([...fillReconciliationPending, ...pendingFilledOrders])]
+  if (remainingOrders.length > 0) {
+    errors.push(new Error("Grid shutdown left owned orders active"))
+  }
+  if (remainingFillReconciliation.length > 0) {
+    errors.push(new Error("Grid shutdown cannot complete with unresolved canonical fill evidence"))
+  }
+  return {
+    ok: errors.length === 0 && !unresolvedSubmissionRemaining,
+    reconciled: errors.length === 0 && !unresolvedSubmissionRemaining,
+    remainingOrders,
+    unresolvedOrders,
+    remainingFillReconciliation,
+    unresolvedSubmission: unresolvedSubmissionRemaining,
+    errors,
+  }
+}
+
+function createGridCancellationPort({ engine, symbol, getRuntime }) {
+  return async function cancelGridOwnedOrders(options = {}) {
+    const {
+      unresolvedSubmission = false,
+      unresolvedSubmissionOrder,
+      fillReconciliationPending = [],
+      pendingFilledOrders = [],
+    } = options
+    const initialOwnedOrders = getAllGridOwnedOrders({ engine, symbol })
+    await reconcileGridOrders({ engine, symbol })
+    const failedCancellations = await cancelActiveGridOrders({ engine, symbol })
+    const reconciliation = await reconcileGridOrders({ engine, symbol })
+    return buildGridCancellationResult({
+      engine,
+      symbol,
+      getRuntime,
+      initialOwnedOrders,
+      failedCancellations,
+      reconciliation,
+      unresolvedSubmission,
+      unresolvedSubmissionOrder,
+      fillReconciliationPending,
+      pendingFilledOrders,
+    })
   }
 }
 function isGridTradingReady({ startup, resources, engine, symbol }) {
@@ -233,8 +272,7 @@ function createGridRuntimeForMarket({ startup, resources, engine, symbol, pair }
     logger: startup.logger,
     strategyId: StrategyId.GRID,
   })
-  let runtime
-  runtime = createGridRuntime({
+  const runtime = createGridRuntime({
     settings,
     submitLimitOrder: createGridSubmissionPort({
       engine,
@@ -243,7 +281,7 @@ function createGridRuntimeForMarket({ startup, resources, engine, symbol, pair }
     cancelOwnedOrders: createGridCancellationPort({
       engine,
       symbol,
-      getRuntime: () => runtime,
+      getRuntime: () => startup.gridRuntimes?.get(symbol),
     }),
     isTradingReady: () => isGridTradingReady({
       startup,
