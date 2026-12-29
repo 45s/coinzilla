@@ -55,7 +55,7 @@ describe("Futures order sizing", () => {
     expect(calculateFuturesOrderQuantity({
       ...base,
       availableBalance: "0",
-    })).toEqual({ ok: false, reason: "Available USDT Futures balance is unavailable." })
+    })).toEqual({ ok: false, reason: "Available Futures collateral balance is unavailable." })
     expect(calculateFuturesOrderQuantity({
       ...base,
       availableBalance: "100",
@@ -142,7 +142,7 @@ describe("Futures order sizing", () => {
   })
 
   it.each([
-    [{ availableBalance: "", percentage: 10, leverage: 5, price: "100", quantityPrecision: 3, minimumQuantity: "0.001" }, "Available USDT Futures balance is unavailable."],
+    [{ availableBalance: "", percentage: 10, leverage: 5, price: "100", quantityPrecision: 3, minimumQuantity: "0.001" }, "Available Futures collateral balance is unavailable."],
     [{ availableBalance: "100", percentage: 10, leverage: 5, price: "", quantityPrecision: 3, minimumQuantity: "0.001" }, "A fresh positive order price is required."],
     [{ availableBalance: "100", percentage: 10, leverage: 0, price: "100", quantityPrecision: 3, minimumQuantity: "0.001" }, "Current symbol leverage is unavailable."],
     [{ availableBalance: "100", percentage: 10, leverage: 5, price: "100", quantityPrecision: -1, minimumQuantity: "0.001" }, "Verified Futures quantity precision is unavailable."],
@@ -162,6 +162,6 @@ describe("Futures order sizing", () => {
       price: "100",
       quantityPrecision: 3,
       minimumQuantity: "0.001",
-    })).toEqual({ ok: false, reason: "Available USDT Futures balance is unavailable." })
+    })).toEqual({ ok: false, reason: "Available Futures collateral balance is unavailable." })
   })
 })

@@ -368,7 +368,7 @@ describe("Trading Console application controller", () => {
     await incompleteFixture.controller.refresh()
     incompleteFixture.controller.setBalancePercentage(10)
     expect(incompleteFixture.getState().qty).toBe("")
-    expect(incompleteFixture.getState().sizingMessage).toContain("Verified symbol precision")
+    expect(incompleteFixture.getState().sizingMessage).toContain("Verified balance, price, leverage and exchange quantity rules")
   })
 
   it("uses the collateral asset supplied by a different Futures capability", async () => {
