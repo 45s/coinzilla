@@ -115,6 +115,7 @@ function handleGridOrderSubmissionFailure({ context, error, side, price }) {
       side,
       price,
       clientOrderId: error.clientOrderId ?? error.order?.clientOrderId,
+      brokerOrderId: error.brokerOrderId ?? error.order?.brokerOrderId,
     }
   }
   context.logger.error({
