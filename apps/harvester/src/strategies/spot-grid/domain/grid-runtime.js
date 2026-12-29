@@ -40,6 +40,9 @@ export function createClassicSpotGridRuntime({
       level.orders.push({ settingsId: settings.settingsId, type: submitted.type ?? "LIMIT", side, symbol: settings.symbol, quantity: submitted.quantity ?? quantity, price: submitted.price ?? price, id: identity(submitted), clientOrderId: submitted.clientOrderId })
       logger.info({ message: "Classic Spot Grid order submitted", symbol: settings.symbol, side, price, orderId: identity(submitted) })
       return submitted
+    } catch (error) {
+      logger.error({ message: "Classic Spot Grid order submission failed", symbol: settings.symbol, side, price, error })
+      return undefined
     } finally {
       processing.delete(key)
     }
@@ -52,13 +55,17 @@ export function createClassicSpotGridRuntime({
     startPromise = (async () => {
       running = true
       const candidates = findClassicSpotGridBuyPriceLevels({ currentPrice, levelsInfo })
+      let batch = []
       for (let index = 0; index < candidates.length; index += 1) {
         if (index > 0 && index % BATCH_SIZE === 0) {
+          await Promise.all(batch)
+          batch = []
           await wait(BATCH_DELAY_MS)
           if (stopped) break
         }
-        await placeOrder({ side: "BUY", price: candidates[index] })
+        batch.push(placeOrder({ side: "BUY", price: candidates[index] }))
       }
+      await Promise.all(batch)
       return { started: true, initialBuyLevels: candidates.length }
     })()
     try { return await startPromise } catch (error) { running = false; throw error } finally { startPromise = undefined }
@@ -72,7 +79,7 @@ export function createClassicSpotGridRuntime({
     }
     currentPrice = nextPrice
     if (!running) {
-      if (stats.runningTimeInSeconds * 1000 >= START_DELAY_MS && isTradingReady({ symbol: settings.symbol, strategyId: StrategyId.CLASSIC_SPOT_GRID })) await start()
+      if (stats.runningTimeInSeconds * 1000 > START_DELAY_MS && isTradingReady({ symbol: settings.symbol, strategyId: StrategyId.CLASSIC_SPOT_GRID })) await start()
       return
     }
     const level = levelsInfo.get(nextPrice)
