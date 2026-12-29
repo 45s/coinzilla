@@ -62,6 +62,7 @@ describe("Bitunix Futures Trading capability", () => {
     })
     expect(input).toEqual({
       availableBalance: "125.5000",
+      collateralAssetCode: "USDT",
       leverage: 12,
       price: "50000",
       quantityPrecision: 3,
@@ -84,6 +85,7 @@ describe("Bitunix Futures Trading capability", () => {
     })
     expect(input).toEqual({
       availableBalance: "125.5000",
+      collateralAssetCode: "USDT",
       leverage: 5,
       price: "51000.25",
       quantityPrecision: 3,
