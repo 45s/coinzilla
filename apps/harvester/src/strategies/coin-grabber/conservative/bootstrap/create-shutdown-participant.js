@@ -253,9 +253,9 @@ export async function waitForConservativeMarkets({
   })
   let snapshot = engine.getShutdownSafetySnapshot()
   let failedMarkets = []
-  const maxPasses = signal
-    ? Number.POSITIVE_INFINITY
-    : MAX_CONSERVATIVE_SHUTDOWN_SAFETY_PASSES_WITHOUT_SIGNAL
+  // A signal is required for cancellation, not permission to retry forever.
+  // The same finite safety-pass limit applies to production signal-driven shutdown.
+  const maxPasses = MAX_CONSERVATIVE_SHUTDOWN_SAFETY_PASSES_WITHOUT_SIGNAL
   for (let pass = 0; pass < maxPasses; pass += 1) {
     throwIfShutdownAborted(signal)
     const result = await secureUnsafeMarkets({
