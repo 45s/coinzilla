@@ -3,7 +3,7 @@
  * This module contains no broker, persistence, environment, or exchange access.
  */
 function precise(value, precision) {
-  return Number(value.toPrecision(precision))
+  return Number(value.toFixed(precision))
 }
 
 export function createClassicSpotGridSettings({

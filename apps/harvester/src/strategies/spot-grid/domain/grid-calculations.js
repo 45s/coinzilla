@@ -31,6 +31,9 @@ export function calculateClassicSpotGridReplacementOrder({ executedOrder, settin
   const levelInfo = levelsInfo.get(price)
   if (!levelInfo) throw new RangeError(`Executed price ${price} is not a configured grid level`)
   const adjustedQuantity = Number((quantity - (commission || 0)).toFixed(sizePrecision))
+  if (!Number.isFinite(adjustedQuantity) || adjustedQuantity <= 0) {
+    throw new RangeError("Executed quantity after commission must be greater than zero")
+  }
   const isBuySide = side === "BUY"
   const calculatePrice = () => {
     const { buyPrice, sellPrice } = levelInfo

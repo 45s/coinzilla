@@ -8,6 +8,7 @@ export const StrategyId = Object.freeze({
   COIN_GRABBER: "CG_coinGrabber",
   COIN_GRABBER_AGGRESSIVE: "GC-aggressive",
   LEGACY_POSITION_REDUCER: "legacy-position-reducer",
+  CLASSIC_SPOT_GRID: "classic-spot-grid",
 })
 
 /**

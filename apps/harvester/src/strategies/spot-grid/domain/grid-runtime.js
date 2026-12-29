@@ -1,4 +1,5 @@
 import { calculateClassicSpotGridReplacementOrder, findClassicSpotGridBuyPriceLevels } from "./grid-calculations.js"
+import { StrategyId } from "../../../shared/domain/strategy-ids.js"
 
 const START_DELAY_MS = 10_000
 const BATCH_SIZE = 100
@@ -26,14 +27,14 @@ export function createClassicSpotGridRuntime({
 
   async function placeOrder({ side, price, quantity = settings.positionSize } = {}) {
     if (stopped || price === -1 || !Number.isFinite(price) || price <= 0) return undefined
-    if (!isTradingReady({ symbol: settings.symbol, strategyId: "classic-spot-grid" })) return undefined
+    if (!isTradingReady({ symbol: settings.symbol, strategyId: StrategyId.CLASSIC_SPOT_GRID })) return undefined
     const key = `${price}_${side}`
     const level = levelsInfo.get(price)
     if (!level) throw new RangeError(`Price ${price} is not a configured grid level`)
     if (processing.has(key) || (side === "BUY" && level.orders.some((order) => order.side === "BUY"))) return undefined
     processing.add(key)
     try {
-      const submitted = await submitLimitOrder({ strategyId: "classic-spot-grid", symbol: settings.symbol, side, type: "LIMIT", price, quantity, timeInForce: "GTC" })
+      const submitted = await submitLimitOrder({ strategyId: StrategyId.CLASSIC_SPOT_GRID, symbol: settings.symbol, side, type: "LIMIT", price, quantity, timeInForce: "GTC" })
       if (identity(submitted) === undefined || identity(submitted) === null) throw new TypeError("Submission port must return a broker order identity")
       level.orders.push({ settingsId: settings.settingsId, type: submitted.type ?? "LIMIT", side, symbol: settings.symbol, quantity: submitted.quantity ?? quantity, price: submitted.price ?? price, id: identity(submitted), clientOrderId: submitted.clientOrderId })
       logger.info({ message: "Classic Spot Grid order submitted", symbol: settings.symbol, side, price, orderId: identity(submitted) })
@@ -70,7 +71,7 @@ export function createClassicSpotGridRuntime({
     }
     currentPrice = nextPrice
     if (!running) {
-      if (now() - stats.startedAt >= START_DELAY_MS && isTradingReady({ symbol: settings.symbol, strategyId: "classic-spot-grid" })) await start()
+      if (now() - stats.startedAt >= START_DELAY_MS && isTradingReady({ symbol: settings.symbol, strategyId: StrategyId.CLASSIC_SPOT_GRID })) await start()
       return
     }
     const level = levelsInfo.get(nextPrice)
