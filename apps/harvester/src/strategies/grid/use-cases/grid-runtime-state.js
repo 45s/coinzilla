@@ -9,9 +9,11 @@ export function createGridRuntimeState(options = {}) {
     now = Date.now,
     wait = (milliseconds) => new Promise((resolve) => setTimeout(resolve,
     milliseconds)),
-    logger = { info() {},
-    warn() {},
-    error() {} },
+    logger = {
+      info() {},
+      warn() {},
+      error() {},
+    },
   } = options
   if (!(settings?.levelsInfo instanceof Map)) {
     throw new TypeError("Grid settings are required")
@@ -50,38 +52,49 @@ export function createGridRuntimeState(options = {}) {
   }
 }
 
+function createRestoredGridOrder({ context, order }) {
+  const price = Number(order.price?.amount ?? order.price)
+  const quantity = Number(order.quantity?.amount ?? order.quantity)
+  const id = order.brokerOrderId ?? order.id ?? order.clientOrderId
+  const level = context.levelsInfo.get(price)
+  if (!level || !id || !["BUY", "SELL"].includes(order.side) ||
+      !Number.isFinite(quantity) || quantity <= 0) {
+    throw new Error("A restored Grid order does not match the configured grid levels or identity")
+  }
+  if (!order.brokerOrderId) {
+    context.submissionUnresolved = true
+  }
+  return {
+    settingsId: context.settings.settingsId,
+    type: order.type ?? "LIMIT",
+    side: order.side,
+    symbol: context.settings.symbol,
+    quantity,
+    price,
+    id,
+    clientOrderId: order.clientOrderId,
+  }
+}
+
+function isDuplicateRestoredOrder({ level, order }) {
+  return level.orders.some((item) =>
+    String(item.id) === String(order.id) ||
+    (order.clientOrderId && item.clientOrderId === order.clientOrderId))
+}
+
 export function restoreGridRuntimeOrders({ context, orders } = {}) {
   if (!Array.isArray(orders)) {
     throw new TypeError("Restored Grid orders must be an array")
   }
-  for (const order of orders) {
-    const price = Number(order.price?.amount ?? order.price)
-    const level = context.levelsInfo.get(price)
-    const id = order.brokerOrderId ?? order.id ?? order.clientOrderId
-    const quantity = Number(order.quantity?.amount ?? order.quantity)
-    if (!level || !id || !["BUY", "SELL"].includes(order.side) ||
-        !Number.isFinite(quantity) || quantity <= 0) {
-      throw new Error("A restored Grid order does not match the configured grid levels or identity")
-    }
-    const existing = level.orders.find((item) =>
-      String(item.id) === String(id) ||
-      (order.clientOrderId && item.clientOrderId === order.clientOrderId))
-    if (existing) {
-      continue
-    }
-    if (!order.brokerOrderId) {
-      context.submissionUnresolved = true
-    }
-    level.orders.push({
-      settingsId: context.settings.settingsId,
-      type: order.type ?? "LIMIT",
-      side: order.side,
-      symbol: context.settings.symbol,
-      quantity,
-      price,
-      id,
-      clientOrderId: order.clientOrderId,
+  for (const sourceOrder of orders) {
+    const order = createRestoredGridOrder({
+      context,
+      order: sourceOrder,
     })
+    const level = context.levelsInfo.get(order.price)
+    if (!isDuplicateRestoredOrder({ level, order })) {
+      level.orders.push(order)
+    }
   }
   return { restoredOrders: orders.length }
 }
