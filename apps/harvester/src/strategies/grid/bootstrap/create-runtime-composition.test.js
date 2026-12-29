@@ -427,7 +427,7 @@ test("fails closed when a Grid-owned order cancellation is rejected", async () =
   await fixture.composition.reconcileRestoredOrders()
   await assert.rejects(
     fixture.startup.gridRuntimes.get("BTCUSDT").stop(),
-    /Grid order submission was not acknowledged|Grid-owned order cancellation was not acknowledged|Grid shutdown left owned orders active/,
+    /Grid cancellation rejected|Grid-owned order cancellation was not acknowledged|Grid shutdown left owned orders active/,
   )
   assert.equal(
     fixture.startup.gridRuntimes.get("BTCUSDT").getSnapshot().stopping,
