@@ -110,10 +110,14 @@ describe("YouTube Manager use cases", () => {
     const useCases = createYouTubeManagerUseCases(api)
 
     const result = await useCases.publishComment({
-      accountId: account.id,
-      videoUrl: "https://youtu.be/abcdefghijk",
-      body: " one comment ",
-    }, [account], "publish-key-0001")
+      input: {
+        accountId: account.id,
+        videoUrl: "https://youtu.be/abcdefghijk",
+        body: " one comment ",
+      },
+      accounts: [account],
+      submissionKey: "publish-key-0001",
+    })
 
     expect(api.createDraft, "The use case must validate and create one server-owned comment record.").toHaveBeenCalledWith({
       accountId: account.id,
@@ -134,10 +138,14 @@ describe("YouTube Manager use cases", () => {
     const useCases = createYouTubeManagerUseCases(api)
 
     const result = await useCases.publishComment({
-      accountId: account.id,
-      videoUrl: "https://youtu.be/abcdefghijk",
-      body: "one comment",
-    }, [account], "publish-key-0002")
+      input: {
+        accountId: account.id,
+        videoUrl: "https://youtu.be/abcdefghijk",
+        body: "one comment",
+      },
+      accounts: [account],
+      submissionKey: "publish-key-0002",
+    })
 
     expect(result, "An interrupted response must retain the record ID so the caller can reconcile instead of retrying.").toEqual({
       ok: false,
