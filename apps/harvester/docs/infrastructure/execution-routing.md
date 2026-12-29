@@ -53,7 +53,7 @@ ETHUSDT: {
 },
 ```
 
-For multi-provider configurations without an explicit execution route table, every enabled strategy-market must have a broker selector. Current operator-maintained pair maps already declare `BROKER_IDS.BINANCE` by default. Explicit route tables remain supported, but each route must agree with the market's `broker` selector. The operator-maintained Conservative and LPR pair maps explicitly set `broker: BROKER_IDS.BINANCE`; this makes the intended provider visible in configuration and ensures provider matching is enforced in both single- and multi-provider routing. Compatibility callers constructing older in-memory pair maps without `broker` retain legacy single-provider inference. Market-data sources are still selected only by `marketDataRouting.routes`; `broker` does not alter data-source routing.
+For multi-provider configurations without an explicit execution route table, every enabled strategy-market must have a broker selector. Current operator-maintained pair maps already declare `BROKER_IDS.BINANCE` by default. Explicit route tables remain supported, but each route must agree with the market's `broker` selector. The operator-maintained Conservative, LPR and Grid pair maps explicitly set `broker: BROKER_IDS.BINANCE`; this makes the intended provider visible in configuration and ensures provider matching is enforced in both single- and multi-provider routing. Compatibility callers constructing older in-memory pair maps without `broker` retain legacy single-provider inference. Market-data sources are still selected only by `marketDataRouting.routes`; `broker` does not alter data-source routing.
 
 The selector is routing metadata, not provider readiness evidence. A provider must still be registered by the production adapter factory and pass its declared required capabilities before account startup. In particular, this change does not bypass Bitunix Spot/Futures production exclusions or authorize LIVE mutations.
 
@@ -67,7 +67,7 @@ Execution routing is defined per `(strategyId, symbol)`. The provider's market-d
 
 ## Strategy route identity at provider startup
 
-The provider-account startup input carries the immutable `executionRoutes` array separately from the deduplicated `executionSymbols` list. The same-market regression verifies that CG and LPR both reach the provider boundary while only one market subscription is requested. PR #1515 completed production LPR policy/order lifecycle, terminal mixed-SELL integration, shared reservations and offline lifecycle proof. PR #1696 completed legacy single-provider routing and LPR-only startup. LPR is enabled by default; per-market `enabled` and `tradingEnvironment` fields control eligibility. Route metadata does not start the process or authorize an exchange session.
+The provider-account startup input carries the immutable `executionRoutes` array separately from the deduplicated `executionSymbols` list. The same-market regression verifies that CG and LPR both reach the provider boundary while only one market subscription is requested; Grid retains its own strategy route and market-data subscription when enabled. PR #1515 completed production LPR policy/order lifecycle, terminal mixed-SELL integration, shared reservations and offline lifecycle proof. PR #1696 completed legacy single-provider routing and LPR-only startup. LPR is enabled by default; per-market `enabled` and `tradingEnvironment` fields control eligibility. Route metadata does not start the process or authorize an exchange session.
 
 ## Strategy route identity through runtime metadata
 
@@ -87,11 +87,11 @@ The production provider-factory map currently registers Binance only. Bitunix Sp
 
 ## Backward compatibility
 
-When brokers.instances, executionRouting, and marketDataRouting are absent, the single-provider Binance compatibility path infers execution routes for every enabled executable strategy from that strategy's own pair map. The market-data subscription set is the deduplicated union of enabled markets from those strategies. This includes LPR-only configurations and does not require enabling or adding a Conservative route for the same symbol. A market is inferred only when its configured trading environment is compatible with the sole provider; there is no cross-environment fallback. Multi-provider mode still requires explicit execution and market-data routing tables; there is no first-connected-broker fallback.
+When brokers.instances, executionRouting, and marketDataRouting are absent, the single-provider Binance compatibility path infers execution routes for every enabled executable strategy from that strategy's own pair map. The market-data subscription set is the deduplicated union of enabled markets from those strategies. This includes LPR-only and Grid-only configurations and does not require enabling or adding a Conservative route for the same symbol. A market is inferred only when its configured trading environment is compatible with the sole provider; there is no cross-environment fallback. Multi-provider mode still requires explicit execution and market-data routing tables; there is no first-connected-broker fallback.
 
 ## Deferred boundaries
 
-Process-restart restoration remains disabled under issue #654. LPR-4/LPR-5 offline runtime acceptance and the PR #1696 routing/startup acceptance are complete, but `LEGACY_POSITION_REDUCER_CONFIG.enabled` is true by default; LINEAUSDT remains TESTNET-only through its pair-level `tradingEnvironment`. The controlled TESTNET runbook remains CLOSED / PAUSED; no live or TESTNET order mutations are authorized by engineering verification.
+Generic Harvester process-restart restoration remains disabled under issue #654. Grid separately restores its strategy-owned orders into deterministic configured levels and fails closed when settings or broker reconciliation do not match. LPR-4/LPR-5 offline runtime acceptance and the PR #1696 routing/startup acceptance are complete, but `LEGACY_POSITION_REDUCER_CONFIG.enabled` is true by default; LINEAUSDT remains TESTNET-only through its pair-level `tradingEnvironment`. The controlled TESTNET runbook remains CLOSED / PAUSED; no live or TESTNET order mutations are authorized by engineering verification.
 
 ## Legacy Position Reducer account routes
 
@@ -117,8 +117,8 @@ type ExecutionRoutesByProvider = ReadonlyMap<string, readonly ExecutionRoute[]>;
 type SymbolsByProvider = ReadonlyMap<string, readonly string[]>;
 ```
 
-- Execution route records preserve one owner per `(strategyId, symbol)`. The symbol resolver deduplicates symbols only after ownership has been resolved; the market-data regression verifies that a symbol shared by CG and LPR produces exactly one subscription per provider.
-- In legacy single-provider mode, enabled CG and enabled LPR pairs are read from their separate pair maps and assigned to the one already-resolved provider only when their `tradingEnvironment` is `both` or matches that provider.
+- Execution route records preserve one owner per `(strategyId, symbol)`. The symbol resolver deduplicates symbols only after ownership has been resolved; the market-data regression verifies that a symbol shared by CG, LPR and Grid produces exactly one subscription per provider.
+- In legacy single-provider mode, enabled CG, LPR and Grid pairs are read from their separate pair maps and assigned to the one already-resolved provider only when their `tradingEnvironment` is `both` or matches that provider.
 - The market-data symbol set is the union of enabled, environment-compatible markets across enabled strategies, deduplicated by symbol. Disabled pairs remain visible to explicit-route validation so an explicit route to a disabled market fails with the correct reason, but they are never subscribed.
 - In explicit multi-provider mode, every enabled strategy-market requires an explicit execution route and every enabled market requires an explicit market-data source. There is no inferred provider, first-provider fallback, or cross-environment fallback.
 - An LPR-only provider account has an empty Conservative execution-pair map and a non-empty LPR pair map. The Conservative evaluator skips a symbol with no Conservative pair; the shared transition evaluator then invokes the LPR transition evaluator for that symbol. The LPR market is not added to Conservative configuration.
@@ -136,12 +136,12 @@ sequenceDiagram
 
   C->>P: Resolve provider identity + TESTNET/LIVE
   P-->>A: One resolved provider
-  A->>E: Resolve enabled CG/LPR pair maps
+  A->>E: Resolve enabled CG/LPR/Grid pair maps
   E-->>A: (strategyId, symbol) routes
   A->>M: Resolve enabled strategy-market union
   M-->>A: Deduplicated symbols by provider
   A->>H: executionRoutes + executionSymbols + marketData source metadata
-  H->>H: Split CG pairs and LPR pairs
+  H->>H: Split CG, LPR and Grid pairs
   H->>H: Load LPR metadata + initialize legacy basis
   H->>T: Compose shared serialized engine
   T->>T: Conservative evaluator skips LPR-only symbol
