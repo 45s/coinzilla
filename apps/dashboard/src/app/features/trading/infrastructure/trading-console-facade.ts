@@ -44,20 +44,19 @@ export class TradingConsoleFacade {
   readonly submitting = computed(() => this.state().submitting)
   readonly reconciling = computed(() => this.state().reconciling)
   readonly error = computed(() => this.state().error)
-  readonly confirm = computed(() => this.state().confirm)
   readonly side = computed(() => this.state().side)
   readonly orderType = computed(() => this.state().orderType)
   readonly qty = computed(() => this.state().qty)
   readonly price = computed(() => this.state().price)
   readonly effect = computed(() => this.state().effect)
   readonly diagnostics = computed(() => this.state().diagnostics)
-  readonly canReviewOrder = computed(() => {
+  readonly canSubmitOrder = computed(() => {
     this.state()
-    return this.controller.canReviewOrder()
+    return this.controller.canSubmitOrder()
   })
-  readonly orderReviewBlockers = computed(() => {
+  readonly orderSubmissionBlockers = computed(() => {
     this.state()
-    return this.controller.orderReviewBlockers()
+    return this.controller.orderSubmissionBlockers()
   })
 
   selectBroker(value: TradingBroker): void {
@@ -90,14 +89,6 @@ export class TradingConsoleFacade {
 
   setEffect(value: string): void {
     this.controller.setEffect(value)
-  }
-
-  reviewOrder(): void {
-    this.controller.reviewOrder()
-  }
-
-  cancelOrder(): void {
-    this.controller.cancelOrder()
   }
 
   start(): Promise<void> {
