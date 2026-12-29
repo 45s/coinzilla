@@ -64,6 +64,7 @@ describe('YouTubeManagerComponent', () => {
     markDraftReady: ReturnType<typeof vi.fn>;
     cancelDraft: ReturnType<typeof vi.fn>;
     submitDraft: ReturnType<typeof vi.fn>;
+    updatePublishedComment: ReturnType<typeof vi.fn>;
     disconnectAccount: ReturnType<typeof vi.fn>;
   };
   let platform: {
@@ -82,6 +83,7 @@ describe('YouTubeManagerComponent', () => {
       markDraftReady: vi.fn().mockResolvedValue({ draft: readyRecord }),
       cancelDraft: vi.fn().mockResolvedValue({ draft: { ...internalDraft, status: 'cancelled' } }),
       submitDraft: vi.fn().mockResolvedValue({ submission: succeededSubmission }),
+      updatePublishedComment: vi.fn().mockResolvedValue({ comment: { ...internalDraft, body: "updated comment" } }),
       disconnectAccount: vi.fn().mockResolvedValue({ disconnected: true }),
     };
     platform = {
