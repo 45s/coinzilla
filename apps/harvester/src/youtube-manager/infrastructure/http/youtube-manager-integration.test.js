@@ -42,16 +42,22 @@ async function createPersistence() {
     keys: { v1: Buffer.alloc(32, 7) },
     activeKeyVersion: "v1",
   })
-  const sessions = createLocalSessionRepository({ database,
-pairingCode: PAIRING_CODE })
+  const sessions = createLocalSessionRepository({
+    database,
+    pairingCode: PAIRING_CODE,
+  })
   await sessions.initialize()
   const persistence = {
     database,
     sessions,
-    oauthTransactions: createOAuthTransactionRepository({ database,
-cipher }),
-    accounts: createYoutubeAccountRepository({ database,
-cipher }),
+    oauthTransactions: createOAuthTransactionRepository({
+      database,
+      cipher,
+    }),
+    accounts: createYoutubeAccountRepository({
+      database,
+      cipher,
+    }),
     drafts: createCommentDraftRepository({ database }),
     submissions: createCommentSubmissionRepository({ database }),
   }
@@ -197,7 +203,10 @@ revokedToken })
     submissions: persistence.submissions,
     drafts: persistence.drafts,
     googleAccounts: application.googleAccounts,
-    youtubeApi: createYoutubeApiMock({ mutationCount, editCount }),
+    youtubeApi: createYoutubeApiMock({
+      mutationCount,
+      editCount,
+    }),
   })
   return {
     ...persistence,
@@ -396,7 +405,11 @@ test("edits an existing successful comment without inserting a duplicate", async
       paired,
       redirectUri: fixture.redirectUri,
     })
-    const draft = await createReadyDraft({ baseUrl: fixture.baseUrl, paired, account })
+    const draft = await createReadyDraft({
+      baseUrl: fixture.baseUrl,
+      paired,
+      account,
+    })
     await submitOnceAndReplay({
       baseUrl: fixture.baseUrl,
       paired,
@@ -404,9 +417,13 @@ test("edits an existing successful comment without inserting a duplicate", async
       mutationCount: fixture.mutationCount,
     })
     const history = await fetch(`${fixture.baseUrl}/submissions?draftId=${draft.id}`, {
-      headers: { origin: DASHBOARD_ORIGIN, cookie: paired.cookie },
+      headers: {
+        origin: DASHBOARD_ORIGIN,
+        cookie: paired.cookie,
+      },
     })
-    const submission = (await history.json()).submissions[0]
+    const { submissions } = await history.json()
+    const [submission] = submissions
     const updated = await fetch(`${fixture.baseUrl}/comments/${submission.id}`, {
       method: "PATCH",
       headers: mutationHeaders(paired),
