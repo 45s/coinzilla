@@ -95,7 +95,10 @@ export function restoreGridRuntimeOrders({ context, orders } = {}) {
       order: sourceOrder,
     })
     const level = context.levelsInfo.get(order.price)
-    if (!isDuplicateRestoredOrder({ level, order })) {
+    if (!isDuplicateRestoredOrder({
+      level,
+      order,
+    })) {
       level.orders.push(order)
     }
   }

@@ -104,7 +104,12 @@ export function createGridOrderManager({ context } = {}) {
     }
     const key = `${price}_${side}`
     const level = context.levelsInfo.get(price)
-    if (isDuplicateOrder({ context, key, level, side })) {
+    if (isDuplicateOrder({
+      context,
+      key,
+      level,
+      side,
+    })) {
       return undefined
     }
     context.processing.add(key)
@@ -131,7 +136,10 @@ export function createGridOrderManager({ context } = {}) {
         submitted,
       })
     } catch (error) {
-      markUnknownSubmission({ context, error })
+      markUnknownSubmission({
+        context,
+        error,
+      })
       context.logger.error({
         message: "Grid order submission failed",
         symbol: context.settings.symbol,

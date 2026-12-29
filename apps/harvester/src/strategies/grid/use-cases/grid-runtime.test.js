@@ -22,7 +22,7 @@ function fixture({ submitLimitOrder } = {}) {
     isTradingReady: () => true,
     submitLimitOrder: async (order) => {
       if (submitLimitOrder) {
-        return submitLimitOrder(order, submitted)
+        return submitLimitOrder({ order, orders: submitted })
       }
       const placed = {
         ...order,
@@ -83,7 +83,7 @@ test("matches owned fills and submits the paired opposite order", async () => {
 test("retains a filled Grid order and retries its paired replacement after deferred submission", async () => {
   let deferSell = true
   const { runtime, submitted } = fixture({
-    submitLimitOrder: async (order, orders) => {
+    submitLimitOrder: async ({ order, orders }) => {
       if (order.side === "SELL" && deferSell) {
         deferSell = false
         return { deferred: true }

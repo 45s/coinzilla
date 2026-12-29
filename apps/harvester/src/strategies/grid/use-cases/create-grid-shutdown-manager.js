@@ -44,7 +44,10 @@ export function createGridShutdownManager({ context } = {}) {
     }
     await Promise.allSettled([...context.inFlightSubmissions])
     const ownedOrders = getOwnedOrders(context)
-    if (!hasPendingWork({ context, ownedOrders })) {
+    if (!hasPendingWork({
+      context,
+      ownedOrders,
+    })) {
       return {
         stopped: true,
         canceledOrders: 0,

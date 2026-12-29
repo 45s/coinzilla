@@ -241,8 +241,14 @@ export async function executeGridLifecycleScenario({
   if (signal?.aborted) {
     throw new Error("Scenario worker was cancelled")
   }
-  const context = createGridScenarioContext({ definition, signal })
-  const initialBuys = await startGrid({ context, definition })
+  const context = createGridScenarioContext({
+    definition,
+    signal,
+  })
+  const initialBuys = await startGrid({
+    context,
+    definition,
+  })
   const pairedOrders = await executePairedFillCycle({
     context,
     definition,
