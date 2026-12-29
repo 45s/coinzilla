@@ -42,6 +42,7 @@ function fixture({ submitLimitOrder, cancelOwnedOrders } = {}) {
       remainingOrders: [],
       unresolvedOrders: [],
       remainingFillReconciliation: [],
+      unresolvedSubmission: false,
     })),
     logger: { info() {},
     warn() {},

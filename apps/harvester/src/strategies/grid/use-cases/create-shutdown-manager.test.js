@@ -46,6 +46,7 @@ test("clears owned orders and pending reconciliation only after authoritative sh
         remainingOrders: [],
         unresolvedOrders: [],
         remainingFillReconciliation: [],
+        unresolvedSubmission: false,
       }
     },
   })

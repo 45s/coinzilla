@@ -65,6 +65,7 @@ export function createGridRuntime(options = {}) {
     },
     confirmSubmissionReconciled: () => {
       context.submissionUnresolved = false
+      context.unresolvedSubmissionOrder = undefined
     },
   })
 }
