@@ -46,7 +46,6 @@ async function persistAuthorizedAccount({
     const revokeFailure = await revokeUnpersistedRefreshToken({
       googleOAuth,
       refreshToken: tokens.refreshToken,
-      ...(channelProfile ? { channelProfile } : {}),
     })
     throw new YouTubeManagerOAuthError({
       code: "YOUTUBE_SCOPE_NOT_GRANTED",
@@ -71,6 +70,7 @@ async function persistAuthorizedAccount({
       identity,
       scopes: tokens.scope,
       refreshToken: tokens.refreshToken,
+      ...(channelProfile ? { channelProfile } : {}),
     })
     return Object.freeze({
       accountId,
