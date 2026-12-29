@@ -119,7 +119,7 @@ test("restoring the same broker order more than once is idempotent", () => {
 
 test("runtime state requires all ownership-aware ports and rejects malformed restored orders", () => {
   const context = createState()
-  const settings = context.settings
+  const { settings } = context
   assert.throws(
     () => createGridRuntimeState({ settings }),
     /ownership-aware submitLimitOrder port/,
@@ -127,14 +127,24 @@ test("runtime state requires all ownership-aware ports and rejects malformed res
   assert.throws(
     () => restoreGridRuntimeOrders({
       context,
-      orders: [{ brokerOrderId: "bad-side", side: "HOLD", price: 11, quantity: 1 }],
+      orders: [{
+        brokerOrderId: "bad-side",
+        side: "HOLD",
+        price: 11,
+        quantity: 1,
+      }],
     }),
     /does not match the configured grid levels or identity/,
   )
   assert.throws(
     () => restoreGridRuntimeOrders({
       context,
-      orders: [{ brokerOrderId: "bad-quantity", side: "BUY", price: 11, quantity: 0 }],
+      orders: [{
+        brokerOrderId: "bad-quantity",
+        side: "BUY",
+        price: 11,
+        quantity: 0,
+      }],
     }),
     /does not match the configured grid levels or identity/,
   )

@@ -71,7 +71,10 @@ test("Grid submission ownership rejects non-limit order types", () => {
 
 
 test("Grid submission ownership rejects missing, malformed, and foreign ownership", () => {
-  const order = { side: "BUY", type: "LIMIT" }
+  const order = {
+    side: "BUY",
+    type: "LIMIT",
+  }
   assert.throws(
     () => validateGridSubmissionOwnership({
       order,
@@ -109,7 +112,10 @@ test("Grid submission ownership rejects missing, malformed, and foreign ownershi
 
 test("Grid submission ownership accepts a matching SELL and rejects unknown purposes", () => {
   const ownership = validateGridSubmissionOwnership({
-    order: { side: "SELL", type: "LIMIT" },
+    order: {
+      side: "SELL",
+      type: "LIMIT",
+    },
     purpose: "GRID_SELL",
     ownership: {
       strategyId: StrategyId.GRID,
@@ -120,7 +126,10 @@ test("Grid submission ownership accepts a matching SELL and rejects unknown purp
   assert.equal(ownership.purpose, "GRID_SELL")
   assert.throws(
     () => validateGridSubmissionOwnership({
-      order: { side: "BUY", type: "LIMIT" },
+      order: {
+        side: "BUY",
+        type: "LIMIT",
+      },
       purpose: "UNKNOWN",
       ownership: {
         strategyId: StrategyId.GRID,

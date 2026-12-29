@@ -191,19 +191,31 @@ test("classic grid rejects non-finite numeric settings and invalid market metada
     quantityPrecision: 2,
   }
   assert.throws(
-    () => createGridSettings({ ...valid, amount: Number.NaN }),
+    () => createGridSettings({
+      ...valid,
+      amount: Number.NaN,
+    }),
     /amount must be a finite number/,
   )
   assert.throws(
-    () => createGridSettings({ ...valid, symbol: "  " }),
+    () => createGridSettings({
+      ...valid,
+      symbol: "  ",
+    }),
     /symbol must be a non-empty string/,
   )
   assert.throws(
-    () => createGridSettings({ ...valid, makerFee: Number.POSITIVE_INFINITY }),
+    () => createGridSettings({
+      ...valid,
+      makerFee: Number.POSITIVE_INFINITY,
+    }),
     /makerFee and takerFee must be finite numbers/,
   )
   assert.throws(
-    () => createGridSettings({ ...valid, settingsId: "  " }),
+    () => createGridSettings({
+      ...valid,
+      settingsId: "  ",
+    }),
     /settingsId must be a non-empty string/,
   )
 })
@@ -221,19 +233,31 @@ test("classic grid rejects invalid upper bounds, amount, and price precision", (
     quantityPrecision: 2,
   }
   assert.throws(
-    () => createGridSettings({ ...valid, maxRangePrice: 0 }),
+    () => createGridSettings({
+      ...valid,
+      maxRangePrice: 0,
+    }),
     /range prices must be greater than zero/,
   )
   assert.throws(
-    () => createGridSettings({ ...valid, amount: 0 }),
+    () => createGridSettings({
+      ...valid,
+      amount: 0,
+    }),
     /amount must be greater than zero/,
   )
   assert.throws(
-    () => createGridSettings({ ...valid, precision: 101 }),
+    () => createGridSettings({
+      ...valid,
+      precision: 101,
+    }),
     /precision must be an integer from 1 to 100/,
   )
   assert.throws(
-    () => createGridSettings({ ...valid, quantityPrecision: 101 }),
+    () => createGridSettings({
+      ...valid,
+      quantityPrecision: 101,
+    }),
     /quantityPrecision must be an integer from 0 to 100/,
   )
 })

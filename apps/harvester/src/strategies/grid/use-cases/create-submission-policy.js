@@ -1,5 +1,5 @@
 function createShutdownBlocker({ dependencies, order, symbol }) {
-  if (dependencies.isStopping?.() !== true) {
+  if (dependencies?.isStopping?.() !== true) {
     return null
   }
   return {
