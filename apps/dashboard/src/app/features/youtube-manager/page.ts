@@ -43,7 +43,7 @@ function resolveOAuthCallbackFailureMessage(code: string | undefined): string {
 }
 
 function replaceInternalDraftTerminology(message: string): string {
-  return message.replace(/\\bdrafts?\\b/gi, (match) => match.toLowerCase() === 'drafts' ? 'comments' : 'comment');
+  return message.replace(/\bdrafts?\b/gi, (match) => match.toLowerCase() === 'drafts' ? 'comments' : 'comment');
 }
 
 function getErrorMessage(error: unknown, fallback: string): string {
