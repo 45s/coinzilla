@@ -225,7 +225,6 @@ test("classifies unsafe database paths before opening SQLite", async () => {
     () => createYoutubeManagerFeature({
       env: {
         NODE_ENV: "test",
-        YOUTUBE_MANAGER_PAIRING_CODE: PAIRING_CODE,
         YOUTUBE_MANAGER_DATABASE_PATH: path.parse(process.cwd()).root,
       },
     }),
