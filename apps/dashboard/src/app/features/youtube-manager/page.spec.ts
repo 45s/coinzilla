@@ -128,6 +128,59 @@ describe('YouTubeManagerComponent', () => {
     expect(root.querySelectorAll('input, textarea').length, 'Composer fields render.').toBeGreaterThan(0);
   });
 
+  it('renders every connected account with its own comment editor and no account dropdown', () => {
+    const secondAccount: YouTubeAccount = {
+      ...account,
+      id: 'account-2',
+      email: 'second@example.com',
+      displayName: 'Second Channel',
+    };
+    api.listAccounts.mockResolvedValue({ accounts: [account, secondAccount] });
+    fixture.componentInstance.accounts.set([account, secondAccount]);
+    fixture.componentInstance.videoUrl.set('https://youtu.be/abcdefghijk');
+    fixture.detectChanges();
+
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.querySelector('select[name="accountId"]'), 'Account choice must not be hidden in a dropdown.')
+      .toBeNull();
+    expect(root.querySelectorAll('.account-comment-card'), 'Every connected account must have a visible comment card.')
+      .toHaveLength(2);
+    expect(root.querySelector('[data-account-id="account-1"] textarea'), 'The first account needs its own editor.')
+      .not.toBeNull();
+    expect(root.querySelector('[data-account-id="account-2"] textarea'), 'The second account needs an independent editor.')
+      .not.toBeNull();
+  });
+
+  it('prefills only the matching account editor with its previous successful comment', async () => {
+    const secondAccount: YouTubeAccount = {
+      ...account,
+      id: 'account-2',
+      email: 'second@example.com',
+      displayName: 'Second Channel',
+    };
+    fixture.componentInstance.accounts.set([account, secondAccount]);
+    api.listDrafts.mockResolvedValue({ drafts: [internalDraft] });
+    api.listSubmissions.mockResolvedValue({ submissions: [succeededSubmission] });
+
+    await fixture.componentInstance.refreshData();
+    fixture.componentInstance.updateVideoUrl({
+      target: { value: 'https://youtu.be/abcdefghijk' },
+    } as unknown as Event);
+    fixture.detectChanges();
+
+    const root = fixture.nativeElement as HTMLElement;
+    const firstEditor = root.querySelector<HTMLTextAreaElement>('[data-account-id="account-1"] textarea');
+    const secondEditor = root.querySelector<HTMLTextAreaElement>('[data-account-id="account-2"] textarea');
+    expect(firstEditor?.value, 'The matching account must see its previously published text in an editable input.')
+      .toBe('one human-written comment');
+    expect(secondEditor?.value, 'An account without a prior comment must start with an empty input.')
+      .toBe('');
+    expect(root.querySelector('[data-account-id="account-1"] .update-comment-button'),
+      'A known successful comment must expose Update rather than Publish.').not.toBeNull();
+    expect(root.querySelector('[data-account-id="account-2"] .publish-comment-button'),
+      'An account without a previous comment must expose Publish.').not.toBeNull();
+  });
+
   it('publishes one comment through the existing server safeguards from a single click', async () => {
     enterComment();
     api.listSubmissions.mockResolvedValue({ submissions: [succeededSubmission] });
