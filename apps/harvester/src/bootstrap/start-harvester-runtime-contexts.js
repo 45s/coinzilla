@@ -533,6 +533,26 @@ engine }) {
   }
 }
 
+function getUnprocessedFilledGridOrders({ engine, symbol, runtime }) {
+  const restoredOrders = [...runtime.getSnapshot().levels.values()]
+    .flatMap((level) => level.orders)
+  return engine.getOrders().filter((order) => {
+    if (order.market?.symbol !== symbol || order.status !== "FILLED") {
+      return false
+    }
+    const ownership = engine.getOrderOwnership({
+      clientOrderId: order.clientOrderId,
+      brokerOrderId: order.brokerOrderId,
+    })
+    if (ownership?.strategyId !== StrategyId.GRID) {
+      return false
+    }
+    return restoredOrders.some((restored) =>
+      restored.id === order.brokerOrderId ||
+      (order.clientOrderId && restored.clientOrderId === order.clientOrderId))
+  })
+}
+
 async function reconcileRestoredGridOrders({ startup,
 engine }) {
   for (const symbol of startup.gridRuntimes?.keys() ?? []) {
@@ -544,17 +564,20 @@ engine }) {
     if (result?.ok !== true) {
       throw result?.errors?.[0] ?? new Error(`Grid owned-order restoration failed for ${symbol}`)
     }
-    const snapshot = startup.gridRuntimes.get(symbol).getSnapshot()
-    const unresolvedOrders = getGridOwnedOrders({ engine,
-    symbol }).filter((order) =>
-      !order.brokerOrderId || ["PENDING",
-      "UNKNOWN",
-      "CANCEL_PENDING",
-      "CANCEL_UNKNOWN"].includes(order.status))
-    if (unresolvedOrders.length > 0 || snapshot.fillReconciliationPendingCount > 0) {
+    const runtime = startup.gridRuntimes.get(symbol)
+    const snapshot = runtime.getSnapshot()
+    const unresolvedOrders = getGridOwnedOrders({ engine, symbol }).filter((order) =>
+      !order.brokerOrderId || ["PENDING", "UNKNOWN", "CANCEL_PENDING", "CANCEL_UNKNOWN"].includes(order.status))
+    const unprocessedFilledOrders = getUnprocessedFilledGridOrders({
+      engine,
+      symbol,
+      runtime,
+    })
+    if (unresolvedOrders.length > 0 || unprocessedFilledOrders.length > 0 ||
+        snapshot.fillReconciliationPendingCount > 0) {
       throw new Error(`Grid startup reconciliation is incomplete for ${symbol}`)
     }
-    startup.gridRuntimes.get(symbol).confirmSubmissionReconciled()
+    runtime.confirmSubmissionReconciled()
   }
 }
 
