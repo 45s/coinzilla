@@ -422,7 +422,8 @@
       "src/bootstrap/create-harvester-order-event-adapters.test.js",
       "src/trading-console/architecture.test.js",
       "src/trading-console/use-cases/create-futures-trading-console.test.js",
-      "src/trading-console/infrastructure/bitunix-futures-pending-order-reader.test.js"
+      "src/trading-console/infrastructure/bitunix-futures-pending-order-reader.test.js",
+      "src/trading-console/infrastructure/bitunix-futures-trading-console-port.test.js"
     ]
   },
   "scripts": {
