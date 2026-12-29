@@ -117,7 +117,7 @@ export function createOrderSubmitter({
     state.unresolvedOrderClientId = input.clientId
     state.unresolvedOrderSymbol = input.symbol
     try {
-      const result = await port.createFuturesOrder(normalizeOrder(input))
+      const result = await port.submitOrder(normalizeOrder(input))
       const definitelyNotAccepted = result?.mutationOutcome === "REJECTED"
         || (result?.mutationOutcome === "NOT_SENT" && result?.orderOutcome === "NOT_SENT")
       if (definitelyNotAccepted) {
