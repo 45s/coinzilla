@@ -24,7 +24,7 @@ test("creates the YouTube schema in an independent database without trading-hist
     ]) {
       assert.ok(tables.includes(table), `The dedicated YouTube database must contain ${table}.`)
     }
-    for (const tradingTable of ["orders", "fills", "fill_commissions", "schema_migrations"]) {
+    assert.equal(tables.includes("youtube_manager_pairing_state"), false,\n      "The forward migration must remove obsolete pairing state.")\n    for (const tradingTable of ["orders", "fills", "fill_commissions", "schema_migrations"]) {
       assert.equal(tables.includes(tradingTable), false,
         `The YouTube database must not create or depend on trading-history table ${tradingTable}.`)
     }
@@ -43,6 +43,10 @@ test("creates the YouTube schema in an independent database without trading-hist
       {
         version: 3,
         name: "youtube-account-channel-profile",
+      },
+      {
+        version: 4,
+        name: "remove-obsolete-local-pairing-state",
       },
     ])
     const submissionColumns = database.prepare("PRAGMA table_info(comment_submissions)").all()
@@ -101,6 +105,10 @@ test("upgrades an existing version-1 YouTube database without recreating its tab
       {
         version: 3,
         name: "youtube-account-channel-profile",
+      },
+      {
+        version: 4,
+        name: "remove-obsolete-local-pairing-state",
       },
     ])
     const columns = database.prepare("PRAGMA table_info(comment_submissions)").all()
