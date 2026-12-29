@@ -279,18 +279,7 @@ test("renders distinct Conservative shutdown market stages without collapsing th
     },
   ]
 
-  for (const transition of transitions) {
-    transport.write({
-      timestamp: SHUTDOWN_PHASE_TEST_TIMESTAMP,
-      level: transition.stageStatus === "FAILED" ? "warn" : "info",
-      method: transition.stageStatus === "FAILED" ? "warn" : "info",
-      data: {
-        message: "Conservative shutdown stage diagnostic",
-        diagnosticEvent: "CONSERVATIVE_SHUTDOWN_STAGE_TRANSITION",
-        ...transition,
-      },
-    })
-  }
+  writeConservativeStageTransitions(transport, transitions)
 
   const expectedTime = getExpectedShutdownTime()
   assert.deepEqual(
