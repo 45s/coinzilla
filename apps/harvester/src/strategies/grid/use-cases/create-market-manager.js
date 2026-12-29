@@ -18,22 +18,22 @@ placeOrder }) {
     currentPrice: context.currentPrice,
     levelsInfo: context.levelsInfo,
   })
-  const submissions = []
   for (let index = 0; index < candidates.length; index += 1) {
     if (index === RATE_LIMIT_ORDER_INDEX) {
       await context.wait(BATCH_DELAY_MS)
-      if (context.stopped) {
+      if (context.stopped || context.stopping) {
         break
       }
     }
-    submissions.push(placeOrder({
+    await placeOrder({
       side: "BUY",
       price: candidates[index],
-    }))
+    })
   }
-  await Promise.all(submissions)
-  return { started: true,
-  initialBuyLevels: candidates.length }
+  return {
+    started: true,
+    initialBuyLevels: candidates.length,
+  }
 }
 
 function createStartOperation({ context,
