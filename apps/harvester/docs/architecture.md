@@ -61,6 +61,8 @@ The Dashboard's manual Futures Trading Console is an operator-initiated applicat
 
 `bootstrap/create-bitunix-futures-trading-console-adapter.js` owns Bitunix configuration and broker construction, and translates the Bitunix broker API into the generic port. `infrastructure/bitunix-futures-pending-order-reader.js` owns Bitunix offset pagination and its completeness checks. Provider identity is added by the adapter at the workspace boundary. A future Binance or Hyperliquid Futures adapter must implement the same port and register at composition; the application use cases must remain unchanged.
 
+The Dashboard application controller follows the same rule: it consumes generic Futures sizing inputs supplied by the selected capability and never branches on a provider identity or parses provider response fields. Provider-specific balance, market-filter and leverage mapping stays in the corresponding Dashboard infrastructure capability; the decimal sizing calculation itself is provider-neutral.
+
 The shared application contract is exercised with independent fake port implementations. Bitunix pagination is tested at its infrastructure boundary. Live order mutation remains independently disabled unless explicitly configured, and no live or testnet exchange writes are used by these tests.
 
 ## Ownership boundary
