@@ -176,3 +176,81 @@ test("classic grid creates a unique settings identity when one is not supplied",
   assert.notEqual(first.settingsId,
   second.settingsId)
 })
+
+
+test("classic grid rejects non-finite numeric settings and invalid market metadata", () => {
+  const valid = {
+    minRangePrice: 10,
+    maxRangePrice: 14,
+    levels: 4,
+    amount: 80,
+    symbol: "TESTUSDT",
+    makerFee: 0,
+    takerFee: 0.1,
+    precision: 4,
+    quantityPrecision: 2,
+  }
+  assert.throws(
+    () => createGridSettings({ ...valid, amount: Number.NaN }),
+    /amount must be a finite number/,
+  )
+  assert.throws(
+    () => createGridSettings({ ...valid, symbol: "  " }),
+    /symbol must be a non-empty string/,
+  )
+  assert.throws(
+    () => createGridSettings({ ...valid, makerFee: Number.POSITIVE_INFINITY }),
+    /makerFee and takerFee must be finite numbers/,
+  )
+  assert.throws(
+    () => createGridSettings({ ...valid, settingsId: "  " }),
+    /settingsId must be a non-empty string/,
+  )
+})
+
+test("classic grid rejects invalid upper bounds, amount, and price precision", () => {
+  const valid = {
+    minRangePrice: 10,
+    maxRangePrice: 14,
+    levels: 4,
+    amount: 80,
+    symbol: "TESTUSDT",
+    makerFee: 0,
+    takerFee: 0.1,
+    precision: 4,
+    quantityPrecision: 2,
+  }
+  assert.throws(
+    () => createGridSettings({ ...valid, maxRangePrice: 0 }),
+    /range prices must be greater than zero/,
+  )
+  assert.throws(
+    () => createGridSettings({ ...valid, amount: 0 }),
+    /amount must be greater than zero/,
+  )
+  assert.throws(
+    () => createGridSettings({ ...valid, precision: 101 }),
+    /precision must be an integer from 1 to 100/,
+  )
+  assert.throws(
+    () => createGridSettings({ ...valid, quantityPrecision: 101 }),
+    /quantityPrecision must be an integer from 0 to 100/,
+  )
+})
+
+test("classic grid rejects a position size that rounds to zero at exchange precision", () => {
+  assert.throws(
+    () => createGridSettings({
+      minRangePrice: 1000,
+      maxRangePrice: 2000,
+      levels: 1,
+      amount: 0.001,
+      symbol: "TESTUSDT",
+      makerFee: 0,
+      takerFee: 0,
+      precision: 5,
+      quantityPrecision: 0,
+    }),
+    /grid position size must be greater than zero/,
+  )
+})
