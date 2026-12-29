@@ -564,7 +564,8 @@ function createRequestHandler({ dependencies, getServer }) {
  *   markDraftReady?: (input: { ownerId: string, draftId: string }) => unknown,
  *   cancelDraft?: (input: { ownerId: string, draftId: string }) => unknown,
  *   submitComment?: (input: { ownerId: string, draftId: string, submissionKey: string, confirmed: true }) => unknown,
- *   listSubmissionHistory?: (input: { ownerId: string, draftId?: string }) => unknown[],\n   updatePublishedComment?: (input: { ownerId: string, submissionId: string, body: string }) => unknown,
+ *   listSubmissionHistory?: (input: { ownerId: string, draftId?: string }) => unknown[],
+ *   updatePublishedComment?: (input: { ownerId: string, submissionId: string, body: string }) => unknown,
  *   allowedDashboardOrigins?: string[],
  *   logger?: object
  * }} [options]
