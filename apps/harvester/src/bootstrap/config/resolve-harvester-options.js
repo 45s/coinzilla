@@ -33,7 +33,7 @@ function validateExecutionRoute({ route } = {}) {
     throw new TypeError("executionRoutes must contain strategyId and non-empty symbol values")
   }
   const strategyId = normalizeStrategyId({ strategyId: route.strategyId })
-  if (![StrategyId.COIN_GRABBER, StrategyId.LEGACY_POSITION_REDUCER].includes(strategyId)) {
+  if (![StrategyId.COIN_GRABBER, StrategyId.LEGACY_POSITION_REDUCER, StrategyId.GRID].includes(strategyId)) {
     throw new TypeError(`Unsupported execution strategy route: ${route.strategyId}`)
   }
   return {
@@ -58,11 +58,42 @@ function validateExecutionSymbolList({ executionSymbols, routeSymbols } = {}) {
   }
 }
 
+function createExecutionRouteSymbolMap() {
+  const strategyIds = [
+    StrategyId.COIN_GRABBER,
+    StrategyId.LEGACY_POSITION_REDUCER,
+    StrategyId.GRID,
+  ]
+  return new Map(strategyIds.map((strategyId) => [strategyId, []]))
+}
+
+function createExecutionRouteSeenMap() {
+  const strategyIds = [
+    StrategyId.COIN_GRABBER,
+    StrategyId.LEGACY_POSITION_REDUCER,
+    StrategyId.GRID,
+  ]
+  return new Map(strategyIds.map((strategyId) => [strategyId, new Set()]))
+}
+
+function addExecutionRoute({ input, normalizedRoutes, symbolsByStrategy, seenByStrategy }) {
+  const route = validateExecutionRoute({ route: input })
+  const symbols = symbolsByStrategy.get(route.strategyId)
+  const seen = seenByStrategy.get(route.strategyId)
+  if (seen.has(route.symbol)) {
+    throw new TypeError(`Execution routes contain a duplicate ${route.strategyId} market: ${route.symbol}`)
+  }
+  seen.add(route.symbol)
+  symbols.push(route.symbol)
+  normalizedRoutes.push(route)
+}
+
 function resolveExecutionRouteSymbols({ executionRoutes, executionSymbols } = {}) {
   if (executionRoutes === undefined) {
     return {
       conservativeExecutionSymbols: executionSymbols,
       legacyPositionReducerExecutionSymbols: undefined,
+      gridExecutionSymbols: undefined,
       executionSymbols,
       executionRoutes: undefined,
     }
@@ -70,43 +101,35 @@ function resolveExecutionRouteSymbols({ executionRoutes, executionSymbols } = {}
   if (!Array.isArray(executionRoutes)) {
     throw new TypeError("executionRoutes must be an array when supplied")
   }
-  const symbolsByStrategy = new Map([
-    [StrategyId.COIN_GRABBER, []],
-    [StrategyId.LEGACY_POSITION_REDUCER, []],
-  ])
+  const symbolsByStrategy = createExecutionRouteSymbolMap()
+  const seenByStrategy = createExecutionRouteSeenMap()
   const normalizedRoutes = []
-  const seenByStrategy = new Map([
-    [StrategyId.COIN_GRABBER, new Set()],
-    [StrategyId.LEGACY_POSITION_REDUCER, new Set()],
-  ])
   for (const input of executionRoutes) {
-    const route = validateExecutionRoute({ route: input })
-    normalizedRoutes.push(route)
-    const symbols = symbolsByStrategy.get(route.strategyId)
-    const seen = seenByStrategy.get(route.strategyId)
-    if (seen.has(route.symbol)) {
-      const strategyName = route.strategyId === StrategyId.COIN_GRABBER ? "CG" : "LPR"
-      throw new TypeError(`Execution routes contain a duplicate ${strategyName} market: ${route.symbol}`)
-    }
-    seen.add(route.symbol)
-    symbols.push(route.symbol)
+    addExecutionRoute({
+      input,
+      normalizedRoutes,
+      symbolsByStrategy,
+      seenByStrategy,
+    })
   }
   const conservativeExecutionSymbols = symbolsByStrategy.get(StrategyId.COIN_GRABBER)
   const legacyPositionReducerExecutionSymbols = symbolsByStrategy.get(StrategyId.LEGACY_POSITION_REDUCER)
-  if (conservativeExecutionSymbols.length === 0 && legacyPositionReducerExecutionSymbols.length === 0) {
+  const gridExecutionSymbols = symbolsByStrategy.get(StrategyId.GRID)
+  const routeSymbols = [
+    ...new Set([
+      ...conservativeExecutionSymbols,
+      ...legacyPositionReducerExecutionSymbols,
+      ...gridExecutionSymbols,
+    ]),
+  ]
+  if (routeSymbols.length === 0) {
     throw new Error("This provider account has no enabled strategy execution routes")
   }
-  const routeSymbols = [...new Set([
-    ...conservativeExecutionSymbols,
-    ...legacyPositionReducerExecutionSymbols,
-  ])]
-  validateExecutionSymbolList({
-    executionSymbols,
-    routeSymbols,
-  })
+  validateExecutionSymbolList({ executionSymbols, routeSymbols })
   return {
     conservativeExecutionSymbols,
     legacyPositionReducerExecutionSymbols,
+    gridExecutionSymbols,
     executionSymbols: routeSymbols,
     executionRoutes: normalizedRoutes,
   }
@@ -137,6 +160,36 @@ function resolveLegacyPositionReducerPairs({ strategyConfig, tradingMode, execut
     }
     selectedPairs[symbol] = Object.fromEntries(
       Object.entries(pair).filter(([key]) => key !== "tradingEnvironment"),
+    )
+  }
+  return selectedPairs
+}
+
+function resolveGridPairs({ strategyConfig, tradingMode, executionSymbols } = {}) {
+  if (executionSymbols === undefined || executionSymbols.length === 0) {
+    return {}
+  }
+  if (strategyConfig?.enabled !== true) {
+    throw new Error("Grid execution routes require strategies.grid.enabled=true")
+  }
+  if (!strategyConfig.pairs || typeof strategyConfig.pairs !== "object" || Array.isArray(strategyConfig.pairs)) {
+    throw new TypeError("Grid.pairs must be an object")
+  }
+  const selectedPairs = {}
+  for (const symbol of executionSymbols) {
+    const pair = strategyConfig.pairs[symbol]
+    if (!pair || pair.enabled !== true) {
+      throw new Error(`Grid execution route references market ${symbol}, which is not explicitly enabled`)
+    }
+    if (![TRADING_ENVIRONMENTS.TESTNET, TRADING_ENVIRONMENTS.LIVE, TRADING_ENVIRONMENTS.BOTH].includes(pair.tradingEnvironment)) {
+      throw new Error(`Grid market ${symbol} has an unsupported tradingEnvironment`)
+    }
+    if (pair.tradingEnvironment !== TRADING_ENVIRONMENTS.BOTH &&
+        pair.tradingEnvironment !== tradingMode) {
+      throw new Error(`Grid market ${symbol} is not enabled for TRADING_MODE=${tradingMode}`)
+    }
+    selectedPairs[symbol] = Object.fromEntries(
+      Object.entries(pair).filter(([key]) => key !== "tradingEnvironment" && key !== "enabled"),
     )
   }
   return selectedPairs
@@ -215,6 +268,7 @@ function assertConsistentMarketVolatilityConfiguration({
 function resolveConservativeRuntimePairs({
   strategyConfig,
   legacyPositionReducerStrategyConfig,
+  gridStrategyConfig,
   tradingMode,
   executionSymbols,
   executionRoutes,
@@ -223,10 +277,7 @@ function resolveConservativeRuntimePairs({
     strategyConfig,
     legacyPositionReducerStrategyConfig,
   })
-  const routes = resolveExecutionRouteSymbols({
-    executionRoutes,
-    executionSymbols,
-  })
+  const routes = resolveExecutionRouteSymbols({ executionRoutes, executionSymbols })
   const conservativePairs = resolveEffectivePairs({
     strategyConfig,
     tradingMode,
@@ -237,10 +288,18 @@ function resolveConservativeRuntimePairs({
     tradingMode,
     executionSymbols: routes.legacyPositionReducerExecutionSymbols,
   })
-  const marketPairs = {
-    ...conservativePairs,
-  }
+  const gridPairs = resolveGridPairs({
+    strategyConfig: gridStrategyConfig,
+    tradingMode,
+    executionSymbols: routes.gridExecutionSymbols,
+  })
+  const marketPairs = { ...conservativePairs }
   for (const [symbol, pair] of Object.entries(legacyPositionReducerPairs)) {
+    if (!Object.hasOwn(marketPairs, symbol)) {
+      marketPairs[symbol] = pair
+    }
+  }
+  for (const [symbol, pair] of Object.entries(gridPairs)) {
     if (!Object.hasOwn(marketPairs, symbol)) {
       marketPairs[symbol] = pair
     }
@@ -248,6 +307,7 @@ function resolveConservativeRuntimePairs({
   return {
     conservativePairs,
     legacyPositionReducerPairs,
+    gridPairs,
     marketPairs,
     executionSymbols: routes.executionSymbols ?? Object.keys(marketPairs),
     executionRoutes: routes.executionRoutes,
@@ -260,12 +320,19 @@ function createEffectiveAppConfig({
   conservativePairs,
   legacyPositionReducerStrategyConfig,
   legacyPositionReducerPairs,
+  gridStrategyConfig,
+  gridPairs,
 }) {
   const strategies = {
     ...configuredAppConfig.strategies,
     CG_coinGrabber: {
       ...strategyConfig,
       pairs: conservativePairs,
+    },
+    [StrategyId.GRID]: {
+      ...(gridStrategyConfig ?? {}),
+      enabled: Object.keys(gridPairs).length > 0,
+      pairs: gridPairs,
     },
   }
   if (legacyPositionReducerStrategyConfig) {
@@ -363,16 +430,19 @@ function createResolvedHarvesterRuntime({
   })
   const legacyPositionReducerStrategyConfig =
     configuredAppConfig.strategies?.[StrategyId.LEGACY_POSITION_REDUCER]
-  // LPR is an independent trading strategy. Process-restart recovery controls
-  // state restoration only; it never overrides strategy-owned activation/routes.
+  const gridStrategyConfig = configuredAppConfig.strategies?.[StrategyId.GRID]
   const effectiveExecutionRoutes = executionRoutes
   const effectiveExecutionSymbols = executionSymbols
   if (legacyPositionReducerStrategyConfig?.enabled === true && effectiveExecutionRoutes === undefined) {
     throw new Error("Enabled LPR markets require explicit strategy/market execution routes")
   }
+  if (gridStrategyConfig?.enabled === true && effectiveExecutionRoutes === undefined) {
+    throw new Error("Enabled Grid markets require explicit strategy/market execution routes")
+  }
   const resolvedPairs = resolveConservativeRuntimePairs({
     strategyConfig,
     legacyPositionReducerStrategyConfig,
+    gridStrategyConfig,
     tradingMode: runtime.tradingMode,
     executionSymbols: effectiveExecutionSymbols,
     executionRoutes: effectiveExecutionRoutes,
@@ -383,6 +453,8 @@ function createResolvedHarvesterRuntime({
     conservativePairs: resolvedPairs.conservativePairs,
     legacyPositionReducerStrategyConfig,
     legacyPositionReducerPairs: resolvedPairs.legacyPositionReducerPairs,
+    gridStrategyConfig,
+    gridPairs: resolvedPairs.gridPairs,
   })
   const evidence = createConfigurationEvidence({
     appConfig,
@@ -398,18 +470,20 @@ function createResolvedHarvesterRuntime({
   }
 }
 
-function resolveMarketPriceStrategyIds({ marketPairs, conservativePairs, legacyPositionReducerPairs } = {}) {
+function resolveMarketPriceStrategyIds({
+  marketPairs,
+  conservativePairs,
+  legacyPositionReducerPairs,
+  gridPairs,
+} = {}) {
   const strategyIdsBySymbol = {}
   for (const symbol of Object.keys(marketPairs ?? {})) {
-    const isConservativeOwner = Object.hasOwn(conservativePairs ?? {}, symbol)
-    const isLegacyPositionReducerOwner = Object.hasOwn(legacyPositionReducerPairs ?? {}, symbol)
-    if (isConservativeOwner === isLegacyPositionReducerOwner) {
-      strategyIdsBySymbol[symbol] = null
-      continue
-    }
-    strategyIdsBySymbol[symbol] = isConservativeOwner
-      ? StrategyId.COIN_GRABBER
-      : StrategyId.LEGACY_POSITION_REDUCER
+    const owners = [
+      Object.hasOwn(conservativePairs ?? {}, symbol) ? StrategyId.COIN_GRABBER : undefined,
+      Object.hasOwn(legacyPositionReducerPairs ?? {}, symbol) ? StrategyId.LEGACY_POSITION_REDUCER : undefined,
+      Object.hasOwn(gridPairs ?? {}, symbol) ? StrategyId.GRID : undefined,
+    ].filter(Boolean)
+    strategyIdsBySymbol[symbol] = owners.length === 1 ? owners[0] : null
   }
   return Object.freeze(strategyIdsBySymbol)
 }
@@ -427,6 +501,7 @@ function createResolvedHarvesterOptions({ resolved, eventPublisher, logger, exec
     pairs: Object.freeze(resolved.resolvedPairs.marketPairs),
     conservativePairs: Object.freeze(resolved.resolvedPairs.conservativePairs),
     legacyPositionReducerPairs: Object.freeze(resolved.resolvedPairs.legacyPositionReducerPairs),
+    gridPairs: Object.freeze(resolved.resolvedPairs.gridPairs),
     enabledSymbols: Object.freeze(resolved.evidence.enabledSymbols),
     marketSymbols: Object.freeze(Object.keys(resolved.resolvedPairs.marketPairs)),
     executionSymbols: Object.freeze(resolved.resolvedPairs.executionSymbols),
@@ -441,6 +516,7 @@ function createResolvedHarvesterOptions({ resolved, eventPublisher, logger, exec
       marketPairs: resolved.resolvedPairs.marketPairs,
       conservativePairs: resolved.resolvedPairs.conservativePairs,
       legacyPositionReducerPairs: resolved.resolvedPairs.legacyPositionReducerPairs,
+      gridPairs: resolved.resolvedPairs.gridPairs,
     }),
   })
 }
