@@ -113,7 +113,7 @@ function createFakes(overrides = {}) {
     drafts: {
       get: (input) => ({
         id: "draft-id",
-        accountId: "assigned-account",
+        accountId: overrides.draftAccountId ?? "assigned-account",
         videoId: "abcdefghijk",
         body: "old comment",
         status: "ready",
@@ -194,6 +194,18 @@ test("submits only the assigned draft account and records the confirmed result",
     status: "succeeded",
     youtubeCommentId: "comment-id",
   })
+})
+
+test("rejects a published comment whose stored draft is assigned to another account", async () => {
+  const { calls, useCases } = createFakes({ draftAccountId: "different-account" })
+  await assert.rejects(useCases.updatePublishedComment({
+    ownerId: "owner",
+    submissionId: "submission-id",
+    body: "edited comment",
+  }), (error) => error.code === "PUBLISHED_COMMENT_NOT_EDITABLE",
+  "The edit must reject an account mismatch before obtaining credentials or calling YouTube.")
+  assert.deepEqual(calls.token, [], "A mismatched account must never receive an access token for this edit.")
+  assert.deepEqual(calls.update, [], "A mismatched account must never call comments.update or persist an edit.")
 })
 
 test("marks the account for reauthorization when YouTube rejects a published comment edit", async () => {
