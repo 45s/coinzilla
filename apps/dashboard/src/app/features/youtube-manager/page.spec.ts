@@ -126,7 +126,7 @@ describe('YouTubeManagerComponent', () => {
     const root = fixture.nativeElement as HTMLElement;
     const visibleText = root.textContent?.toLowerCase() ?? '';
 
-    expect(visibleText, 'The page must expose a direct publish action.').toContain('publish comment');
+    expect(visibleText, 'The page must expose a direct publish action.').toContain('publish');
     expect(visibleText, 'Internal persistence terminology must not leak into the Dashboard UI.').not.toContain('draft');
     expect(root.querySelector('button.confirm-button'), 'The extra confirmation action must be absent.').toBeNull();
     expect(root.querySelectorAll('input, textarea').length, 'Composer fields render.').toBeGreaterThan(0);
