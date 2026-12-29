@@ -1,3 +1,31 @@
+/**
+ * @typedef {{ ok: boolean, data?: unknown, errors?: Array<{ name?: string, code?: string, message?: string }> }} FuturesPortResult
+ */
+
+/**
+ * Provider-neutral application boundary for the manual Futures Trading Console.
+ *
+ * The adapter owns all provider protocol, response mapping, authentication and pagination.
+ * Pending-order methods return complete bounded snapshots, never provider pages.
+ *
+ * @typedef {Object} FuturesTradingConsolePort
+ * @property {() => Promise<void>} connect
+ * @property {() => Promise<void>} disconnect
+ * @property {boolean} isPrivateSessionReady
+ * @property {() => Promise<FuturesPortResult>} listTradableMarkets
+ * @property {(input: { assetCode: string }) => Promise<FuturesPortResult>} readBalances
+ * @property {() => Promise<FuturesPortResult>} readPositions
+ * @property {() => Promise<FuturesPortResult>} readPendingOrders
+ * @property {() => Promise<FuturesPortResult>} readPendingConditionalOrders
+ * @property {(input: { symbol: string }) => Promise<FuturesPortResult>} readMarketRules
+ * @property {(input: { symbol: string }) => Promise<FuturesPortResult>} readMarketPrices
+ * @property {(input: { symbols: string[] }) => Promise<FuturesPortResult>} readTradingSettings
+ * @property {(handlers: { onObservation: Function, onStatus: Function }) => Promise<FuturesPortResult>} subscribePrivateUpdates
+ * @property {(input: { reconciliationCompleted: boolean }) => Promise<FuturesPortResult>} acknowledgeUserDataReconciliation
+ * @property {(input: { symbol: string, clientOrderId: string }) => Promise<FuturesPortResult>} findOrderByClientId
+ * @property {(input: Record<string, unknown>) => Promise<FuturesPortResult>} submitOrder
+ */
+
 import { createOrderSubmitter } from "./create-futures-order-submitter.js"
 import { resultError, safeMessage, sanitizeResult, TradingConsoleMarketError } from "./trading-console-result-boundary.js"
 
