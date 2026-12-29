@@ -44,6 +44,62 @@ function sendSessionSuccess({ request, response, session, allowedOrigins, issueC
   })
 }
 
+function sendSessionUnavailable({ request, response, allowedOrigins, message, error, operation }) {
+  if (error) {
+    logYoutubeManagerRouteFailure({
+      request,
+      error,
+      operation,
+    })
+  }
+  sendError({
+    request,
+    response,
+    statusCode: 503,
+    code: "SESSION_UNAVAILABLE",
+    message,
+    ...(error ? { reason: resolveYoutubeManagerSafeFailureReason(error) } : {}),
+    headers: corsHeaders({
+      origin: request.headers.origin,
+      allowedOrigins,
+    }),
+  })
+}
+
+async function createAndSendLocalSession({ request, response, createSession, allowedOrigins }) {
+  if (typeof createSession !== "function") {
+    sendSessionUnavailable({
+      request,
+      response,
+      allowedOrigins,
+      message: "The local session could not be created.",
+    })
+    return
+  }
+  try {
+    const issuedSession = await createSession()
+    if (!isValidIssuedSession({ session: issuedSession })) {
+      throw new Error("The local session issuer returned an invalid session.")
+    }
+    sendSessionSuccess({
+      request,
+      response,
+      session: issuedSession,
+      allowedOrigins,
+      issueCookies: true,
+    })
+  } catch (error) {
+    sendSessionUnavailable({
+      request,
+      response,
+      allowedOrigins,
+      message: "The local session could not be created.",
+      error,
+      operation: "create-local-session",
+    })
+  }
+}
+
 export async function handleSessionRequest({ request, response, server, resolveSession, createSession, allowedOrigins }) {
   if (!hasValidLocalRequestContext({
     request,
@@ -63,22 +119,13 @@ export async function handleSessionRequest({ request, response, server, resolveS
   try {
     session = await resolveSession(request)
   } catch (error) {
-    logYoutubeManagerRouteFailure({
-      request,
-      error,
-      operation: "resolve-session",
-    })
-    sendError({
+    sendSessionUnavailable({
       request,
       response,
-      statusCode: 503,
-      code: "SESSION_UNAVAILABLE",
+      allowedOrigins,
       message: "The local session could not be checked.",
-      reason: resolveYoutubeManagerSafeFailureReason(error),
-      headers: corsHeaders({
-        origin: request.headers.origin,
-        allowedOrigins,
-      }),
+      error,
+      operation: "resolve-session",
     })
     return
   }
@@ -92,51 +139,12 @@ export async function handleSessionRequest({ request, response, server, resolveS
     })
     return
   }
-  if (typeof createSession !== "function") {
-    sendError({
-      request,
-      response,
-      statusCode: 503,
-      code: "SESSION_UNAVAILABLE",
-      message: "The local session could not be created.",
-      headers: corsHeaders({
-        origin: request.headers.origin,
-        allowedOrigins,
-      }),
-    })
-    return
-  }
-  try {
-    const issuedSession = await createSession()
-    if (!isValidIssuedSession({ session: issuedSession })) {
-      throw new Error("The local session issuer returned an invalid session.")
-    }
-    sendSessionSuccess({
-      request,
-      response,
-      session: issuedSession,
-      allowedOrigins,
-      issueCookies: true,
-    })
-  } catch (error) {
-    logYoutubeManagerRouteFailure({
-      request,
-      error,
-      operation: "create-local-session",
-    })
-    sendError({
-      request,
-      response,
-      statusCode: 503,
-      code: "SESSION_UNAVAILABLE",
-      message: "The local session could not be created.",
-      reason: resolveYoutubeManagerSafeFailureReason(error),
-      headers: corsHeaders({
-        origin: request.headers.origin,
-        allowedOrigins,
-      }),
-    })
-  }
+  await createAndSendLocalSession({
+    request,
+    response,
+    createSession,
+    allowedOrigins,
+  })
 }
 function sendLogoutFailure({ request, response, error, allowedOrigins } = {}) {
   logYoutubeManagerRouteFailure({
