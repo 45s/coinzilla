@@ -31,15 +31,13 @@ export class TradingComponent implements OnInit {
   readonly submitting = this.console.submitting
   readonly reconciling = this.console.reconciling
   readonly error = this.console.error
-  readonly confirm = this.console.confirm
-  readonly side = this.console.side
   readonly orderType = this.console.orderType
   readonly qty = this.console.qty
   readonly price = this.console.price
   readonly effect = this.console.effect
   readonly diagnostics = this.console.diagnostics
-  readonly canReviewOrder = this.console.canReviewOrder
-  readonly orderReviewBlockers = this.console.orderReviewBlockers
+  readonly canSubmitOrder = this.console.canSubmitOrder
+  readonly orderSubmissionBlockers = this.console.orderSubmissionBlockers
   readonly marketQuery = signal("")
   readonly favoritesOnly = signal(false)
   readonly favoriteSymbols = signal(this.readFavorites())
@@ -92,6 +90,11 @@ export class TradingComponent implements OnInit {
     this.console.setSide(value)
   }
 
+  submitOrder(value: TradingOrderSide): Promise<void> {
+    this.console.setSide(value)
+    return this.console.placeOrder()
+  }
+
   setOrderType(value: string): void {
     this.console.setOrderType(value as TradingOrderType)
   }
@@ -106,14 +109,6 @@ export class TradingComponent implements OnInit {
 
   setEffect(value: string): void {
     this.console.setEffect(value)
-  }
-
-  reviewOrder(): void {
-    this.console.reviewOrder()
-  }
-
-  cancelOrder(): void {
-    this.console.cancelOrder()
   }
 
   refresh(): Promise<void> {

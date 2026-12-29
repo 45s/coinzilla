@@ -91,41 +91,18 @@ describe('TradingComponent', () => {
     expect(root.querySelector('.warning')).toBeNull();
   });
 
-  it('requires operator review and explicit confirmation before submission', async () => {
+  it('does not expose a separate review button or confirmation modal', async () => {
     const fixture = await createFixture();
-    const quantity = fixture.nativeElement.querySelector(
-      'input[inputmode="decimal"]',
-    ) as HTMLInputElement;
-    quantity.value = '1';
-    quantity.dispatchEvent(new Event('input'));
-    const price = fixture.nativeElement.querySelectorAll('input[inputmode="decimal"]')[1] as HTMLInputElement;
-    price.value = '25.50';
-    price.dispatchEvent(new Event('input'));
-    fixture.detectChanges();
-    expect(fixture.componentInstance.canReviewOrder(), 'A reconciled LIVE workspace with exact quantity and limit price must permit order review').toBe(true);
-
-    const review = findButton(fixture.nativeElement as HTMLElement, 'Review live order');
-    review.click();
-    fixture.detectChanges();
-
-    expect((fixture.nativeElement as HTMLElement).textContent, 'Review must reveal the explicit live-order confirmation step')
-      .toContain('Confirm real exchange order?');
-    expect(
-      (fixture.nativeElement as HTMLElement).querySelector('.configuration-panel .confirm'),
-      'The real-order confirmation and PLACE action must stay inside Configuration',
-    ).not.toBeNull();
-    expect(
-      (fixture.nativeElement as HTMLElement).querySelector('.trading-content .confirm'),
-      'The right-hand workspace must not contain the live-order confirmation flow',
-    ).toBeNull();
-    expect(http.match(`${BASE}/orders`), 'Review alone must never dispatch an order').toHaveLength(0);
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.textContent, 'The obsolete Review live order action must be removed.').not.toContain('Review live order');
+    expect(root.querySelector('.confirm'), 'A separate confirmation modal must not interrupt the explicit Buy/Sell action.').toBeNull();
+    expect(findButton(root, 'BUY / LONG'), 'The configured order must be directly submittable with an explicit Buy action.').toBeTruthy();
+    expect(findButton(root, 'SELL / SHORT'), 'The configured order must be directly submittable with an explicit Sell action.').toBeTruthy();
   });
 
-  it('submits one exact-decimal order only after explicit confirmation', async () => {
+  it('submits one exact-decimal order directly from the explicit Buy action', async () => {
     const fixture = await createFixture();
-    const quantity = fixture.nativeElement.querySelector(
-      'input[inputmode="decimal"]',
-    ) as HTMLInputElement;
+    const quantity = fixture.nativeElement.querySelector('input[inputmode="decimal"]') as HTMLInputElement;
     quantity.value = '1.25';
     quantity.dispatchEvent(new Event('input'));
     const price = fixture.nativeElement.querySelectorAll('input[inputmode="decimal"]')[1] as HTMLInputElement;
@@ -133,17 +110,13 @@ describe('TradingComponent', () => {
     price.dispatchEvent(new Event('input'));
     fixture.detectChanges();
 
-    const review = findButton(fixture.nativeElement as HTMLElement, 'Review live order');
-    review.click();
-    fixture.detectChanges();
-
-    const submit = findButton(fixture.nativeElement as HTMLElement, 'PLACE LIVE ORDER');
-    submit.click();
+    findButton(fixture.nativeElement as HTMLElement, 'BUY / LONG').click();
 
     const orderRequest = http.expectOne(`${BASE}/orders`);
-    expect(orderRequest.request.body.qty).toBe('1.25');
-    expect(orderRequest.request.body.symbol).toBe('XAGUSDT');
-    expect(orderRequest.request.body.clientId.length).toBeLessThanOrEqual(32);
+    expect(orderRequest.request.body.side, 'The Buy action must submit BUY rather than merely changing a selected side.').toBe('BUY');
+    expect(orderRequest.request.body.qty, 'The order quantity must preserve its exact decimal string.').toBe('1.25');
+    expect(orderRequest.request.body.symbol, 'The order must use the selected exchange-listed symbol.').toBe('XAGUSDT');
+    expect(orderRequest.request.body.clientId.length, 'Every direct submission must carry a bounded unique client ID.').toBeLessThanOrEqual(32);
     orderRequest.flush({
       ok: true,
       data: { orderId: 'manual-1' },
@@ -159,8 +132,7 @@ describe('TradingComponent', () => {
     await flushApplicationWorkflows();
     fixture.detectChanges();
 
-    expect((fixture.nativeElement as HTMLElement).textContent)
-      .toContain('RECONCILIATION_REQUIRED');
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('RECONCILIATION_REQUIRED');
   });
 
   it('requires private-session reconciliation to clear the order gate', async () => {
@@ -169,7 +141,7 @@ describe('TradingComponent', () => {
       orderMutationState: 'RECONCILIATION_REQUIRED',
     });
 
-    const reconcile = findButton(fixture.nativeElement as HTMLElement, 'Reconcile private session');
+    const reconcile = findButton(fixture.nativeElement as HTMLElement, 'Retry private-session reconciliation');
     reconcile.click();
 
     http.expectOne(`${BASE}/reconcile`).flush({
@@ -218,7 +190,7 @@ describe('TradingComponent', () => {
     await flushApplicationWorkflows();
     fixture.detectChanges();
 
-    findButton(fixture.nativeElement as HTMLElement, 'Reconcile private session').click();
+    findButton(fixture.nativeElement as HTMLElement, 'Retry private-session reconciliation').click();
     const reconciliation = http.expectOne(`${BASE}/reconcile`);
     expect(reconciliation.request.body.symbol).toBe('BTCUSDT');
     reconciliation.flush({ ok: true, data: { reconciled: true } });
@@ -239,9 +211,7 @@ describe('TradingComponent', () => {
     price.value = '25.50';
     price.dispatchEvent(new Event('input'));
     fixture.detectChanges();
-    findButton(fixture.nativeElement as HTMLElement, 'Review live order').click();
-    fixture.detectChanges();
-    findButton(fixture.nativeElement as HTMLElement, 'PLACE LIVE ORDER').click();
+    findButton(fixture.nativeElement as HTMLElement, 'SELL / SHORT').click();
 
     const order = http.expectOne(`${BASE}/orders`);
     expect(order.request.body.symbol).toBe('BTCUSDT');
@@ -326,13 +296,13 @@ describe('TradingComponent', () => {
     expect(Array.from(marketSelect.options).map((option) => option.value), 'Only live catalog symbols may be selectable')
       .toEqual(['XAGUSDT', 'BTCUSDT']);
 
-    expect(selectors.querySelector('.segmented'), 'BUY/SELL controls must be owned by the configuration panel').not.toBeNull();
-    expect(selectors.querySelector('.prepare'), 'Order review must be owned by the configuration panel').not.toBeNull();
+    expect(selectors.querySelector('.order-actions'), 'Direct BUY/SELL submission controls must be owned by the configuration panel').not.toBeNull();
+    expect(selectors.textContent, 'The configuration must not expose a redundant order-review action.').not.toContain('Review live order');
     expect(orderPanel, 'The separate right-hand order-entry panel must be removed entirely').toBeNull();
-    expect(root.querySelector('.trading-content .segmented'), 'No BUY/SELL controls may remain in the right-hand workspace').toBeNull();
+    expect(root.querySelector('.trading-content .order-actions'), 'No BUY/SELL actions may remain in the right-hand workspace').toBeNull();
     expect(root.querySelector('.trading-content .prepare'), 'No order-review action may remain in the right-hand workspace').toBeNull();
     expect(root.querySelector('.trading-content .confirm'), 'No order-confirmation workflow may remain in the right-hand workspace').toBeNull();
-    expect(selectors.querySelector('.confirm'), 'The explicit live-order confirmation must remain in Configuration').toBeNull();
+    expect(selectors.querySelector('.confirm'), 'No separate live-order confirmation modal may remain in Configuration').toBeNull();
   });
 
   it('changes the selected market from the configuration panel and reloads its workspace', async () => {

@@ -78,7 +78,6 @@ export interface TradingConsoleState {
   readonly submitting: boolean
   readonly reconciling: boolean
   readonly error: string | null
-  readonly confirm: boolean
   readonly side: TradingOrderSide
   readonly orderType: TradingOrderType
   readonly qty: string
@@ -98,8 +97,8 @@ export interface TradingConsoleControllerOptions {
 export interface TradingConsoleController {
   getState(): TradingConsoleState
   supportedSelection(): boolean
-  canReviewOrder(): boolean
-  orderReviewBlockers(): readonly string[]
+  canSubmitOrder(): boolean
+  orderSubmissionBlockers(): readonly string[]
   selectBroker(value: TradingBroker): void
   selectMarketType(value: TradingMarketType): void
   selectSymbol(value: string): void
@@ -109,8 +108,6 @@ export interface TradingConsoleController {
   setQuantity(value: string): void
   setPrice(value: string): void
   setEffect(value: string): void
-  reviewOrder(): void
-  cancelOrder(): void
   refresh(): Promise<void>
   reconcile(): Promise<void>
   placeOrder(): Promise<void>
@@ -142,7 +139,6 @@ export function createInitialTradingConsoleState(
     submitting: false,
     reconciling: false,
     error: null,
-    confirm: false,
     side: "BUY",
     orderType: "LIMIT",
     qty: "",
@@ -197,11 +193,11 @@ function hasWorkspaceReadErrors(workspace: TradingConsoleWorkspace | null): bool
   return Array.isArray(errors) && errors.length > 0
 }
 
-function orderReviewBlockers(state: TradingConsoleState, capabilities: TradingConsoleCapabilities): readonly string[] {
+function orderSubmissionBlockers(state: TradingConsoleState, capabilities: TradingConsoleCapabilities): readonly string[] {
   const blockers: string[] = []
   if (!isSupportedSelection(state, capabilities)) return ["This broker and market type are not supported for manual orders."]
   const workspace = state.workspace
-  if (!workspace) blockers.push(state.error ? "Workspace unavailable: " + state.error : "Load the broker workspace before reviewing an order.")
+  if (!workspace) blockers.push(state.error ? "Workspace unavailable: " + state.error : "Load the broker workspace before submitting an order.")
   else {
     if (hasWorkspaceReadErrors(workspace)) blockers.push("Account snapshots are incomplete; refresh and resolve the reported read errors.")
     if (!workspace.connected) blockers.push("Broker connection is not ready.")
@@ -215,8 +211,8 @@ function orderReviewBlockers(state: TradingConsoleState, capabilities: TradingCo
   return blockers
 }
 
-function canReviewOrder(state: TradingConsoleState, capabilities: TradingConsoleCapabilities): boolean {
-  return orderReviewBlockers(state, capabilities).length === 0
+function canSubmitOrder(state: TradingConsoleState, capabilities: TradingConsoleCapabilities): boolean {
+  return orderSubmissionBlockers(state, capabilities).length === 0
 }
 
 function redact(value: unknown): unknown {
@@ -356,7 +352,6 @@ function createWorkspaceRefresh({
       }
       stateManager.update({
         workspace: null,
-        confirm: false,
         error: errorMessage(error),
       })
     } finally {
@@ -407,7 +402,6 @@ function createPrivateSessionReconciler({
     } catch (error) {
       stateManager.update({
         workspace: null,
-        confirm: false,
         error: errorMessage(error),
       })
     } finally {
@@ -462,10 +456,9 @@ function createOrderSubmitter({
     }
     const capability = capabilities.get(selection)
     if (
-      !state.confirm
-      || state.submitting
+      state.submitting
       || !capability
-      || !canReviewOrder(state, capabilities)
+      || !canSubmitOrder(state, capabilities)
     ) {
       return
     }
@@ -483,11 +476,9 @@ function createOrderSubmitter({
           "Order outcome: " + (result.orderOutcome ?? "unknown"),
         ))
       }
-      stateManager.update({ confirm: false })
       await refresh()
     } catch (error) {
       const message = errorMessage(error)
-      stateManager.update({ confirm: false })
       await refresh()
       stateManager.update({ error: message })
     } finally {
@@ -518,15 +509,15 @@ function createSelectionActions({
   }
   return {
     selectBroker(value) {
-      stateManager.update({ broker: value, symbol: "", workspace: null, availableSymbols: [], confirm: false })
+      stateManager.update({ broker: value, symbol: "", workspace: null, availableSymbols: [] })
       refreshIfSupported()
     },
     selectMarketType(value) {
-      stateManager.update({ marketType: value, symbol: "", workspace: null, availableSymbols: [], confirm: false })
+      stateManager.update({ marketType: value, symbol: "", workspace: null, availableSymbols: [] })
       refreshIfSupported()
     },
     selectSymbol(value) {
-      stateManager.update({ symbol: value, workspace: null, confirm: false })
+      stateManager.update({ symbol: value, workspace: null })
       refreshIfSupported()
     },
   }
@@ -575,11 +566,11 @@ export function createTradingConsoleController(
       stateManager.getState(),
       options.capabilities,
     ),
-    canReviewOrder: () => canReviewOrder(
+    canSubmitOrder: () => canSubmitOrder(
       stateManager.getState(),
       options.capabilities,
     ),
-    orderReviewBlockers: () => orderReviewBlockers(stateManager.getState(), options.capabilities),
+    orderSubmissionBlockers: () => orderSubmissionBlockers(stateManager.getState(), options.capabilities),
     ...selection,
     availableSymbols: () => stateManager.getState().availableSymbols,
     setSide: (value: TradingOrderSide) => stateManager.update({ side: value }),
@@ -587,12 +578,6 @@ export function createTradingConsoleController(
     setQuantity: (value: string) => stateManager.update({ qty: value }),
     setPrice: (value: string) => stateManager.update({ price: value }),
     setEffect: (value: string) => stateManager.update({ effect: value }),
-    reviewOrder: () => {
-      if (canReviewOrder(stateManager.getState(), options.capabilities)) {
-        stateManager.update({ confirm: true })
-      }
-    },
-    cancelOrder: () => stateManager.update({ confirm: false }),
     refresh,
     reconcile,
     placeOrder,

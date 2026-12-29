@@ -338,3 +338,31 @@ button:disabled {
 .market-filter-row button.active, .market-favorites button.active { border-color: var(--accent); color: var(--accent); }
 .market-favorites { display: flex; flex-wrap: wrap; gap: 5px; max-height: 112px; overflow: auto; }
 .order-blockers { margin: -5px 0 0; padding: 9px 10px 9px 25px; border: 1px solid #b65c4e66; border-radius: 7px; color: var(--muted); font-size: 10px; line-height: 1.5; }
+
+.order-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.order-actions button {
+  min-height: 42px;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  color: white;
+  cursor: pointer;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.order-actions .buy {
+  border-color: #21845b;
+  background: #21845b;
+}
+
+.order-actions .sell {
+  border-color: #b64b43;
+  background: #b64b43;
+}
