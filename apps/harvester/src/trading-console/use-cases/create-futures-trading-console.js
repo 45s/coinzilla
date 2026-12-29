@@ -15,7 +15,7 @@
  * @property {() => Promise<void>} disconnect
  * @property {boolean} isPrivateSessionReady
  * @property {() => FuturesPortOperation} listTradableMarkets
- * @property {(input: { assetCode: string }) => FuturesPortOperation} readBalances
+ * @property {() => FuturesPortOperation} readBalances
  * @property {() => Promise<FuturesPortResult>} readPositions
  * @property {() => Promise<FuturesPortResult>} readPendingOrders
  * @property {() => Promise<FuturesPortResult>} readPendingConditionalOrders
@@ -34,7 +34,7 @@ import { resultError, safeMessage, sanitizeResult, TradingConsoleMarketError } f
 const SYMBOL_PATTERN = /^[A-Z0-9]{2,30}$/
 const TERMINAL_ORDER_STATUSES = new Set(["FILLED", "CANCELED", "EXPIRED"])
 const REQUIRED_RECONCILIATION_READS = Object.freeze([
-  ["balances", (port) => port.readBalances({ assetCode: "USDT" })],
+  ["balances", (port) => port.readBalances()],
   ["positions", (port) => port.readPositions()],
   ["orders", (port) => port.readPendingOrders()],
   ["tpSlOrders", (port) => port.readPendingConditionalOrders()],
