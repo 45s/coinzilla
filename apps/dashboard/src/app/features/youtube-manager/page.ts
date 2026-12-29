@@ -97,10 +97,6 @@ export class YouTubeManagerComponent {
   readonly selectedAccountId = signal('');
   readonly videoUrl = signal('');
   readonly commentBody = signal('');
-  readonly editingDraftId = signal<string | null>(null);
-  readonly editAccountId = signal('');
-  readonly editVideoUrl = signal('');
-  readonly editBody = signal('');
   readonly loading = signal(false);
   readonly saving = signal(false);
   readonly errorMessage = signal<string | null>(null);
@@ -108,7 +104,7 @@ export class YouTubeManagerComponent {
 
   readonly connectedAccounts = computed(() => connectedAccounts(this.accounts()));
   readonly reauthorizationAccounts = computed(() => accountsRequiringReauthorization(this.accounts()));
-  readonly canCreateDraft = computed(() => canCreateDraft({
+  readonly canPublishComment = computed(() => canCreateDraft({
     accounts: this.accounts(),
     selectedAccountId: this.selectedAccountId(),
     videoUrl: this.videoUrl(),
@@ -157,18 +153,6 @@ export class YouTubeManagerComponent {
 
   updateCommentBody(event: Event): void {
     this.commentBody.set((event.target as HTMLTextAreaElement).value);
-  }
-
-  updateEditAccount(event: Event): void {
-    this.editAccountId.set((event.target as HTMLSelectElement).value);
-  }
-
-  updateEditVideoUrl(event: Event): void {
-    this.editVideoUrl.set((event.target as HTMLInputElement).value);
-  }
-
-  updateEditBody(event: Event): void {
-    this.editBody.set((event.target as HTMLTextAreaElement).value);
   }
 
   async pair(): Promise<void> {
@@ -223,10 +207,6 @@ export class YouTubeManagerComponent {
   }
 
   async disconnectAccount(account: YouTubeAccount): Promise<void> {
-    const confirmed = this.platform.confirm(
-      `Disconnect ${account.email ?? account.displayName ?? 'this YouTube account'}? Its stored refresh credential will be revoked and deleted.`,
-    );
-    if (!confirmed) return;
     this.saving.set(true);
     this.errorMessage.set(null);
     try {
@@ -240,105 +220,31 @@ export class YouTubeManagerComponent {
     }
   }
 
-  async createDraft(): Promise<void> {
-    if (!this.canCreateDraft()) return;
-    this.saving.set(true);
-    this.errorMessage.set(null);
-    try {
-      await this.useCases.createDraft({
-        accountId: this.selectedAccountId(),
-        videoUrl: this.videoUrl(),
-        body: this.commentBody(),
-      }, this.accounts());
-      this.videoUrl.set('');
-      this.commentBody.set('');
-      this.noticeMessage.set('Draft saved and assigned to the selected connected account. Nothing has been posted.');
-      await this.refreshData();
-    } catch (error) {
-      this.errorMessage.set(getErrorMessage(error, 'The comment draft could not be saved.'));
-    } finally {
-      this.saving.set(false);
-    }
-  }
-
-  prepareEdit(draft: CommentDraft): void {
-    this.editingDraftId.set(draft.id);
-    this.editAccountId.set(draft.accountId);
-    this.editVideoUrl.set(`https://www.youtube.com/watch?v=${draft.videoId}`);
-    this.editBody.set(draft.body);
-  }
-
-  stopEditing(): void {
-    this.editingDraftId.set(null);
-  }
-
-  async saveEdit(draft: CommentDraft): Promise<void> {
-    this.saving.set(true);
-    this.errorMessage.set(null);
-    try {
-      await this.useCases.updateDraft(draft, {
-        accountId: this.editAccountId(),
-        videoUrl: this.editVideoUrl(),
-        body: this.editBody(),
-      }, this.accounts(), this.submissions());
-      this.editingDraftId.set(null);
-      this.noticeMessage.set('Draft updated. Review it and prepare it again before submission.');
-      await this.refreshData();
-    } catch (error) {
-      this.errorMessage.set(getErrorMessage(error, 'The draft could not be updated.'));
-    } finally {
-      this.saving.set(false);
-    }
-  }
-
-  async markReady(draft: CommentDraft): Promise<void> {
-    this.saving.set(true);
-    this.errorMessage.set(null);
-    try {
-      await this.useCases.prepareDraft(draft, this.accounts());
-      this.noticeMessage.set('Draft prepared. Submission still requires a separate confirmation.');
-      await this.refreshData();
-    } catch (error) {
-      this.errorMessage.set(getErrorMessage(error, 'The draft could not be prepared.'));
-    } finally {
-      this.saving.set(false);
-    }
-  }
-
-  async cancelDraft(draft: CommentDraft): Promise<void> {
-    const confirmed = this.platform.confirm('Cancel this draft? No YouTube comment will be submitted.');
-    if (!confirmed) return;
-    this.saving.set(true);
-    this.errorMessage.set(null);
-    try {
-      await this.useCases.cancelDraft(draft, this.submissions());
-      this.noticeMessage.set('Draft cancelled.');
-      await this.refreshData();
-    } catch (error) {
-      this.errorMessage.set(getErrorMessage(error, 'The draft could not be cancelled.'));
-    } finally {
-      this.saving.set(false);
-    }
-  }
-
-  async submitComment(draft: CommentDraft): Promise<void> {
-    const account = this.accounts().find((entry) => entry.id === draft.accountId);
-    const confirmed = this.platform.confirm(
-      `Submit this one comment to video ${draft.videoId} using ${account?.email ?? account?.displayName ?? 'the assigned account'}?\n\n${draft.body}\n\nThis action posts a real public YouTube comment and cannot be automatically undone.`,
-    );
-    if (!confirmed) return;
+  async publishComment(): Promise<void> {
+    if (!this.canPublishComment()) return;
     const submissionKey = this.platform.createSubmissionKey();
     if (!submissionKey) {
-      this.errorMessage.set('A secure browser random-number generator is required to confirm a submission.');
+      this.errorMessage.set('A secure browser random-number generator is required to publish a comment.');
       return;
     }
     this.saving.set(true);
     this.errorMessage.set(null);
+    this.noticeMessage.set(null);
+    let createdDraft: CommentDraft | null = null;
+    let submissionRequested = false;
     try {
+      const input = {
+        accountId: this.selectedAccountId(),
+        videoUrl: this.videoUrl(),
+        body: this.commentBody(),
+      };
+      createdDraft = (await this.useCases.createDraft(input, this.accounts())).draft;
+      const readyDraft = (await this.useCases.prepareDraft(createdDraft, this.accounts())).draft;
+      submissionRequested = true;
       const response = await this.useCases.submitDraft({
-        draft,
+        draft: readyDraft,
         accounts: this.accounts(),
-        submissions: this.submissions(),
+        submissions: [],
         confirmed: true,
         submissionKey,
       });
@@ -346,25 +252,56 @@ export class YouTubeManagerComponent {
         ...current.filter((submission) => submission.id !== response.submission.id),
         response.submission,
       ]);
-      if (response.submission.status === 'unknown') {
-        this.noticeMessage.set(response.submission.errorMessage
-          ?? 'The YouTube request outcome is unknown. Do not submit this draft again; inspect its history first.');
-      } else if (response.submission.status === 'succeeded') {
-        this.noticeMessage.set('YouTube confirmed the comment submission.');
-      } else {
-        this.noticeMessage.set([
-          `The comment was not confirmed as posted (${response.submission.errorCode ?? 'request failed'}).`,
-          response.submission.errorMessage,
-        ].filter(Boolean).join(' '));
+      this.clearComposer();
+      await this.refreshData();
+      this.showSubmissionResult(response.submission);
+    } catch (error) {
+      if (createdDraft && !submissionRequested) {
+        try {
+          await this.useCases.cancelDraft(createdDraft, []);
+        } catch {
+          // Keep the original publish failure; refresh below exposes any durable server state.
+        }
       }
       await this.refreshData();
-    } catch (error) {
-      const message = getErrorMessage(error, 'The submission result could not be confirmed. Check history before taking any further action.');
-      await this.refreshData();
-      this.errorMessage.set(message);
+      const persisted = createdDraft
+        ? latestSubmissionForDraft(this.submissions(), createdDraft.id)
+        : null;
+      if (persisted && ['pending', 'unknown', 'succeeded'].includes(persisted.status)) {
+        this.clearComposer();
+        this.showSubmissionResult(persisted);
+      } else {
+        this.errorMessage.set(getErrorMessage(
+          error,
+          'The comment could not be published. Your input has been kept.',
+        ));
+      }
     } finally {
       this.saving.set(false);
     }
+  }
+
+  private clearComposer(): void {
+    this.videoUrl.set('');
+    this.commentBody.set('');
+  }
+
+  private showSubmissionResult(submission: CommentSubmission): void {
+    if (submission.status === 'unknown' || submission.status === 'pending') {
+      this.noticeMessage.set(
+        submission.errorMessage
+          ?? 'The result is not confirmed. Do not publish this comment again; inspect its history.',
+      );
+      return;
+    }
+    if (submission.status === 'succeeded') {
+      this.noticeMessage.set('YouTube confirmed the comment was published.');
+      return;
+    }
+    this.noticeMessage.set([
+      `YouTube did not confirm publication (${submission.errorCode ?? 'request failed'}).`,
+      submission.errorMessage,
+    ].filter(Boolean).join(' '));
   }
 
   async logout(): Promise<void> {
@@ -384,24 +321,8 @@ export class YouTubeManagerComponent {
     }
   }
 
-  latestSubmission(draftId: string): CommentSubmission | null {
-    return latestSubmissionForDraft(this.submissions(), draftId);
-  }
-
-  canSubmitDraft(draft: CommentDraft): boolean {
-    return this.useCases.canSubmitDraft({
-      draft,
-      accounts: this.accounts(),
-      submissions: this.submissions(),
-    }) && !this.saving();
-  }
-
-  canEditDraft(draft: CommentDraft): boolean {
-    return this.useCases.canEditDraft(draft, this.submissions());
-  }
-
-  canCancelDraft(draft: CommentDraft): boolean {
-    return this.useCases.canCancelDraft(draft, this.submissions());
+  videoIdForSubmission(submission: CommentSubmission): string | null {
+    return this.drafts().find((draft) => draft.id === submission.draftId)?.videoId ?? null;
   }
 
   accountLabelForId(accountId: string): string {
