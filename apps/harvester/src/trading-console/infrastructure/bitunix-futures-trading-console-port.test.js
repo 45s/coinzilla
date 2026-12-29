@@ -42,6 +42,8 @@ test("maps the Bitunix broker API to the neutral Futures application port", asyn
   const calls = []
   const broker = createSuccessfulBroker(calls)
   const port = createBitunixFuturesPort({ broker })
+  assert.equal(port.environment, "live",
+    "The Bitunix infrastructure adapter must expose its configured environment through the neutral port.")
   assert.equal(port.isPrivateSessionReady, true,
     "The neutral port must expose private-session readiness without exposing provider status.")
   await port.listTradableMarkets()
