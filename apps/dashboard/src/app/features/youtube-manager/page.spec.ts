@@ -98,7 +98,7 @@ describe('YouTubeManagerComponent', () => {
     }).compileComponents();
     fixture = TestBed.createComponent(YouTubeManagerComponent);
     fixture.detectChanges();
-    await vi.waitFor(() => expect(fixture.componentInstance.pairingState(), 'The local session must initialize before page assertions.').toBe('authenticated'));
+    await vi.waitFor(() => expect(fixture.componentInstance.pairingState(), 'Session initializes before page assertions.').toBe('authenticated'));
     fixture.detectChanges();
   });
 
@@ -122,31 +122,31 @@ describe('YouTubeManagerComponent', () => {
     expect(visibleText, 'The page must expose a direct publish action.').toContain('publish comment');
     expect(visibleText, 'Internal persistence terminology must not leak into the Dashboard UI.').not.toContain('draft');
     expect(root.querySelector('button.confirm-button'), 'The extra confirmation action must be absent.').toBeNull();
-    expect(root.querySelectorAll('input, textarea').length, 'The comment composer must use ordinary editable fields.').toBeGreaterThan(0);
+    expect(root.querySelectorAll('input, textarea').length, 'Composer fields render.').toBeGreaterThan(0);
   });
 
   it('publishes one comment through the existing server safeguards from a single click', async () => {
     enterComment();
     api.listSubmissions.mockResolvedValue({ submissions: [succeededSubmission] });
     const component = fixture.componentInstance;
-    expect(component.canPublishComment(), 'A selected connected account, video URL and comment must enable publishing.').toBe(true);
+    expect(component.canPublishComment(), 'Valid input enables publishing.').toBe(true);
 
     await component.publishComment();
 
-    expect(api.createDraft, 'The Dashboard must create the server-owned submission record from the composer input.').toHaveBeenCalledWith({
+    expect(api.createDraft, 'Create one server-owned record.').toHaveBeenCalledWith({
       accountId: account.id,
       videoUrl: 'https://youtu.be/abcdefghijk',
       body: 'one human-written comment',
     });
-    expect(api.markDraftReady, 'The internal record must be prepared without exposing an intermediate UI step.').toHaveBeenCalledWith(internalDraft.id);
+    expect(api.markDraftReady, 'Prepare the record internally.').toHaveBeenCalledWith(internalDraft.id);
     expect(api.submitDraft, 'The Publish click must submit the prepared record exactly once.').toHaveBeenCalledWith(
       internalDraft.id,
       '00000000-0000-4000-8000-000000000001',
     );
     expect(component.videoUrl(), 'The video URL should clear after a durable submission result is returned.').toBe('');
-    expect(component.commentBody(), 'The comment text should clear after a durable submission result is returned.').toBe('');
+    expect(component.commentBody(), 'Clear comment after durable result.').toBe('');
     expect(component.noticeMessage(), 'A successful publish must provide an inline result.').toContain('confirmed');
-    expect(component.submissions(), 'The returned durable submission must appear in history.').toContainEqual(succeededSubmission);
+    expect(component.submissions(), 'Show durable submission in history.').toContainEqual(succeededSubmission);
   });
 
   it('keeps the composer input when record creation fails', async () => {
@@ -155,9 +155,9 @@ describe('YouTubeManagerComponent', () => {
 
     await fixture.componentInstance.publishComment();
 
-    expect(fixture.componentInstance.videoUrl(), 'A failed pre-submission request must preserve the video URL.').toBe('https://youtu.be/abcdefghijk');
-    expect(fixture.componentInstance.commentBody(), 'A failed pre-submission request must preserve the comment text.').toBe('one human-written comment');
-    expect(fixture.componentInstance.errorMessage(), 'The operator must see the safe request failure inline.').toContain('CSRF validation failed');
+    expect(fixture.componentInstance.videoUrl(), 'Preserve URL before submission.').toBe('https://youtu.be/abcdefghijk');
+    expect(fixture.componentInstance.commentBody(), 'Preserve comment before submission.').toBe('one human-written comment');
+    expect(fixture.componentInstance.errorMessage(), 'Show request failure inline.').toContain('CSRF validation failed');
     expect(api.submitDraft, 'A failed record creation must never reach YouTube submission.').not.toHaveBeenCalled();
   });
 
@@ -167,9 +167,9 @@ describe('YouTubeManagerComponent', () => {
 
     await fixture.componentInstance.publishComment();
 
-    expect(api.cancelDraft, 'A record that failed before submission must be cleaned up where safe.').toHaveBeenCalledWith(internalDraft.id);
+    expect(api.cancelDraft, 'Clean up failed preparation.').toHaveBeenCalledWith(internalDraft.id);
     expect(api.submitDraft, 'Preparation failure must prevent the YouTube mutation.').not.toHaveBeenCalled();
-    expect(fixture.componentInstance.commentBody(), 'The composer must retain the comment after preparation failure.').toBe('one human-written comment');
+    expect(fixture.componentInstance.commentBody(), 'Keep comment after preparation failure.').toBe('one human-written comment');
   });
 
   it('does not retry or leave the composer armed when a submission outcome is unknown', async () => {
@@ -180,10 +180,10 @@ describe('YouTubeManagerComponent', () => {
     await fixture.componentInstance.publishComment();
     await fixture.componentInstance.publishComment();
 
-    expect(api.submitDraft, 'An unknown outcome must not trigger a second submission attempt.').toHaveBeenCalledTimes(1);
-    expect(fixture.componentInstance.commentBody(), 'An already-recorded unknown attempt must clear the composer to prevent accidental duplication.').toBe('');
-    expect(fixture.componentInstance.noticeMessage(), 'The unknown outcome must explain that the comment must not be repeated.').toContain('Do not publish this comment again');
-    expect((fixture.nativeElement as HTMLElement).textContent?.toLowerCase(), 'Internal record terminology must never leak through provider error messages.').not.toContain('draft');
+    expect(api.submitDraft, 'Do not retry unknown outcomes.').toHaveBeenCalledTimes(1);
+    expect(fixture.componentInstance.commentBody(), 'Clear composer for recorded unknown outcome.').toBe('');
+    expect(fixture.componentInstance.noticeMessage(), 'Explain no-retry requirement.').toContain('Do not publish this comment again');
+    expect((fixture.nativeElement as HTMLElement).textContent?.toLowerCase(), 'Hide internal terminology in history.').not.toContain('draft');
   });
 
   it('blocks another publish while the previous request outcome cannot be checked', async () => {
@@ -193,19 +193,19 @@ describe('YouTubeManagerComponent', () => {
 
     await fixture.componentInstance.publishComment();
 
-    expect(fixture.componentInstance.canPublishComment(), 'The composer must remain locked while the server outcome cannot be inspected.').toBe(false);
+    expect(fixture.componentInstance.canPublishComment(), 'Lock composer while outcome is unresolved.').toBe(false);
     await fixture.componentInstance.publishComment();
-    expect(api.submitDraft, 'An unavailable history must never permit a blind second submission.').toHaveBeenCalledTimes(1);
+    expect(api.submitDraft, 'Never retry without history.').toHaveBeenCalledTimes(1);
 
     api.listSubmissions.mockResolvedValue({ submissions: [] });
     await fixture.componentInstance.refreshData();
-    expect(fixture.componentInstance.canPublishComment(), 'A successful history refresh with no recorded attempt must release the composer.').toBe(true);
+    expect(fixture.componentInstance.canPublishComment(), 'Release after authoritative empty history.').toBe(true);
   });
 
   it('disconnects the selected account directly without a browser confirmation dialog', async () => {
     await fixture.componentInstance.disconnectAccount(account);
 
-    expect(api.disconnectAccount, 'The explicit Disconnect click must call the account disconnect use case.').toHaveBeenCalledWith(account.id);
+    expect(api.disconnectAccount, 'Disconnect on explicit click.').toHaveBeenCalledWith(account.id);
   });
 
   it('renders the unpaired state when the local server has no valid session', async () => {
@@ -213,9 +213,9 @@ describe('YouTubeManagerComponent', () => {
     api.getSession.mockRejectedValue(new HttpErrorResponse({ status: 401 }));
     fixture = TestBed.createComponent(YouTubeManagerComponent);
     fixture.detectChanges();
-    await vi.waitFor(() => expect(fixture.componentInstance.pairingState(), 'An expired local session must return the page to pairing.').toBe('unpaired'));
+    await vi.waitFor(() => expect(fixture.componentInstance.pairingState(), 'Return expired sessions to pairing.').toBe('unpaired'));
     fixture.detectChanges();
-    expect((fixture.nativeElement as HTMLElement).textContent, 'The unpaired state must explain how to restore local access.').toContain('Pair this local Dashboard');
+    expect((fixture.nativeElement as HTMLElement).textContent, 'Explain how to restore local access.').toContain('Pair this local Dashboard');
   });
 
   it('preserves typed Google OAuth callback failures after account connection', async () => {
@@ -223,7 +223,7 @@ describe('YouTubeManagerComponent', () => {
     platform.readOAuthCallbackResult.mockReturnValue('authorization_failed:YOUTUBE_SCOPE_NOT_GRANTED');
     fixture = TestBed.createComponent(YouTubeManagerComponent);
     fixture.detectChanges();
-    await vi.waitFor(() => expect(fixture.componentInstance.errorMessage(), 'A denied YouTube scope must remain actionable after the OAuth redirect.').toContain('YouTube comment permission was not granted'));
+    await vi.waitFor(() => expect(fixture.componentInstance.errorMessage(), 'Preserve actionable OAuth failure.').toContain('YouTube comment permission was not granted'));
   });
 
   it('displays safe diagnostics returned by the local service', async () => {
@@ -240,7 +240,7 @@ describe('YouTubeManagerComponent', () => {
 
     await fixture.componentInstance.refreshData();
 
-    expect(fixture.componentInstance.errorMessage(), 'The Dashboard must preserve the service code, message and safe reason.').toBe(
+    expect(fixture.componentInstance.errorMessage(), 'Preserve safe service diagnostics.').toBe(
       'CODE: OAUTH_UNAVAILABLE — Google authorization is temporarily unavailable. REASON: The credential store could not be opened.',
     );
   });
