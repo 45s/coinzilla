@@ -22,7 +22,8 @@ async function prepareCommentForSubmission({ api, draft, accounts }: {
   readonly accounts: readonly YouTubeAccount[]
 }): Promise<CommentDraft> {
   try {
-    if (draft.status !== "draft" || !accounts.some((account) => account.id === draft.accountId && account.status === "connected")) {
+    const assignedAccount = accounts.find((account) => account.id === draft.accountId);
+    if (draft.status !== "draft" || assignedAccount?.status !== "connected") {
       throw new Error("Only a new record assigned to a connected account can be published.")
     }
     const preparedDraft = (await api.markDraftReady(draft.id)).draft
