@@ -283,6 +283,44 @@ allowedOrigins })
   }
 }
 
+function sendCommentEditingUnavailable({ request, response, allowedOrigins }) {
+  sendError({
+    request,
+    response,
+    statusCode: 503,
+    code: "COMMENT_EDITING_UNAVAILABLE",
+    message: "Published comment editing is not configured.",
+    headers: corsHeaders({
+      origin: request.headers.origin,
+      allowedOrigins,
+    }),
+  })
+}
+
+async function readPublishedCommentBody({ request, response, allowedOrigins }) {
+  const body = await readApiJsonBody({
+    request,
+    response,
+    allowedOrigins,
+  })
+  if (!body) {return null}
+  if (Object.keys(body).join(",") !== "body" || typeof body.body !== "string") {
+    sendError({
+      request,
+      response,
+      statusCode: 400,
+      code: "INVALID_COMMENT",
+      message: "A valid comment body is required.",
+      headers: corsHeaders({
+        origin: request.headers.origin,
+        allowedOrigins,
+      }),
+    })
+    return null
+  }
+  return body.body
+}
+
 export async function handlePublishedCommentUpdate({
   request,
   response,
@@ -301,44 +339,16 @@ export async function handlePublishedCommentUpdate({
   })
   if (!session) {return}
   if (typeof updatePublishedComment !== "function") {
-    sendError({
-      request,
-      response,
-      statusCode: 503,
-      code: "COMMENT_EDITING_UNAVAILABLE",
-      message: "Published comment editing is not configured.",
-      headers: corsHeaders({
-        origin: request.headers.origin,
-        allowedOrigins,
-      }),
-    })
+    sendCommentEditingUnavailable({ request, response, allowedOrigins })
     return
   }
-  const body = await readApiJsonBody({
-    request,
-    response,
-    allowedOrigins,
-  })
-  if (!body) {return}
-  if (Object.keys(body).join(",") !== "body" || typeof body.body !== "string") {
-    sendError({
-      request,
-      response,
-      statusCode: 400,
-      code: "INVALID_COMMENT",
-      message: "A valid comment body is required.",
-      headers: corsHeaders({
-        origin: request.headers.origin,
-        allowedOrigins,
-      }),
-    })
-    return
-  }
+  const body = await readPublishedCommentBody({ request, response, allowedOrigins })
+  if (body === null) {return}
   try {
     const comment = await updatePublishedComment({
       ownerId: session.ownerId,
       submissionId,
-      body: body.body,
+      body,
     })
     sendJson({
       request,
