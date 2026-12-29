@@ -18,14 +18,14 @@ test("returns an immutable empty audit for an explicitly empty market scope", as
     dependencies,
     symbols: [],
   })
-  assert.equal(result.ok, true)
+  assert.equal(result.ok, true, "The coverage audit must complete with a structured result")
   assert.deepEqual(result.data, {
     covered: true,
     findings: [],
     symbols: [],
     marketPriceEventIds: {},
   })
-  assert.equal(Object.isFrozen(result.data), true)
+  assert.equal(Object.isFrozen(result.data), true, "The published audit result must be immutable")
 })
 
 test("selects enabled markets by default and preserves metadata-unavailable findings", async () => {
@@ -48,13 +48,13 @@ test("selects enabled markets by default and preserves metadata-unavailable find
   }
   const result = await auditShutdownRecoverySellCoverage({ dependencies })
   assert.equal(result.ok, true)
-  assert.equal(result.data.covered, false)
-  assert.deepEqual(result.data.symbols, ["ADAUSDT"])
-  assert.equal(result.data.findings.length, 1)
-  assert.equal(result.data.findings[0].reason, "MARKET_METADATA_UNAVAILABLE")
-  assert.equal(result.data.findings[0].decisionReasonCode, null)
-  assert.equal(result.data.findings[0].inventoryDisposition, null)
-  assert.deepEqual(result.data.marketPriceEventIds, { ADAUSDT: 42 })
+  assert.equal(result.data.covered, false, "An enabled market without proven recovery coverage must remain uncovered")
+  assert.deepEqual(result.data.symbols, ["ADAUSDT"], "The audit must inspect only the enabled market by default")
+  assert.equal(result.data.findings.length, 1, "The unavailable metadata must produce exactly one market finding")
+  assert.equal(result.data.findings[0].reason, "MARKET_METADATA_UNAVAILABLE", "The finding must identify missing market metadata")
+  assert.equal(result.data.findings[0].decisionReasonCode, null, "No strategy decision code may be invented when metadata is unavailable")
+  assert.equal(result.data.findings[0].inventoryDisposition, null, "No inventory disposition may be invented without market metadata")
+  assert.deepEqual(result.data.marketPriceEventIds, { ADAUSDT: 42 }, "The audit must retain the accepted price event identity")
 })
 
 
