@@ -83,6 +83,12 @@ function requireSettingsId(value) {
 export function validateGridSubmissionOwnership({ order,
 purpose,
 ownership } = {}) {
+  if (order?.type !== "LIMIT") {
+    throw createOwnershipError({
+      code: "HARVESTER_GRID_ORDER_TYPE_INVALID",
+      message: "Grid only submits LIMIT orders",
+    })
+  }
   validateOwnershipShape({ ownership, purpose })
   validateStrategyId(ownership)
   validatePurposeAndSide({ order,
