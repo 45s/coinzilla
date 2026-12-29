@@ -107,6 +107,7 @@ test("submits initial BUY orders sequentially and waits before order 100", async
       submitted.push(order)
       await Promise.resolve()
       active -= 1
+      return { id: `buy-${submitted.length}` }
     },
     processPendingFilledOrders: async () => {},
   })
@@ -116,4 +117,47 @@ test("submits initial BUY orders sequentially and waits before order 100", async
   assert.equal(result.initialBuyLevels, 101)
   assert.equal(submitted.length, 101)
   assert.equal(maximumActive, 1)
+})
+
+
+test("does not mark Grid startup running when an initial BUY submission is unacknowledged", async () => {
+  const context = createContext()
+  context.currentPrice = 12
+  const attempts = []
+  const acceptedOrders = []
+  let rejectFirst = true
+  const manager = createGridMarketManager({
+    context,
+    placeOrder: async (order) => {
+      attempts.push(order)
+      if (rejectFirst) {
+        rejectFirst = false
+        return undefined
+      }
+      const submitted = { ...order, id: `buy-${acceptedOrders.length + 1}` }
+      acceptedOrders.push(submitted)
+      return submitted
+    },
+    processPendingFilledOrders: async () => {},
+  })
+
+  const first = await manager.start()
+  assert.equal(first.started, false)
+  assert.equal(first.deferred, true)
+  assert.equal(first.reason, "initial-order-submission-not-acknowledged")
+  assert.equal(first.initialBuyLevels, 0)
+  assert.equal(context.running, false)
+  assert.deepEqual(attempts, [{ side: "BUY", price: 11 }],
+    "Initial placement must stop at the first unacknowledged order.")
+
+  const retry = await manager.start()
+  assert.equal(retry.started, true)
+  assert.equal(retry.initialBuyLevels, 2)
+  assert.equal(context.running, true)
+  assert.deepEqual(attempts, [
+    { side: "BUY", price: 11 },
+    { side: "BUY", price: 11 },
+    { side: "BUY", price: 10 },
+  ])
+  assert.equal(acceptedOrders.length, 2)
 })
