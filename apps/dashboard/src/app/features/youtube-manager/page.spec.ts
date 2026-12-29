@@ -49,7 +49,7 @@ const unknownSubmission: CommentSubmission = {
   id: 'submission-unknown',
   status: 'unknown',
   youtubeCommentId: null,
-  errorCode: 'youtube_network_outcome_unknown',
+  errorCode: 'YOUTUBE_DRAFT_OUTCOME_UNKNOWN',
   errorMessage: 'The YouTube request outcome is unknown. Do not retry this draft automatically.',
 };
 
