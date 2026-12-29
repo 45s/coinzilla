@@ -121,6 +121,42 @@ function createBroker() {
   }
 }
 
+test("runs the same application workflow against an independent Futures port implementation", async () => {
+  const fixture = createBroker()
+  const alternativePort = {
+    ...fixture.broker,
+    providerIdentity: "alternative-fake",
+    listTradableMarkets: async () => ({
+      ok: true,
+      data: [{ symbol: "ETHUSDT" }],
+    }),
+    readBalances: async () => ({ ok: true, data: [] }),
+  }
+  const console = createFuturesTradingConsole({
+    port: alternativePort,
+    allowLiveOrderMutations: true,
+  })
+  assert.equal(await console.start(), true,
+    "The generic application workflow must start against an independent port implementation.")
+  const workspace = await console.getWorkspace()
+  assert.equal(workspace.data.symbol, "ETHUSDT",
+    "The generic application workflow must use the alternative port's market mapping.")
+  assert.equal((await console.reconcile()).ok, true,
+    "The generic application workflow must reconcile without provider-specific branching.")
+  const result = await console.placeOrder({
+    symbol: "ETHUSDT",
+    side: "BUY",
+    orderType: "MARKET",
+    tradeSide: "OPEN",
+    qty: "1",
+    clientId: "alternative-provider",
+    reduceOnly: false,
+  })
+  assert.equal(result.ok, true,
+    "The generic application workflow must submit through the alternative port.")
+  await console.close()
+})
+
 test("starts private session, reconciles account resources, and exposes reads", async () => {
   const fixture = createBroker()
   const console = createFuturesTradingConsole({
