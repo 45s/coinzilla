@@ -24,11 +24,13 @@ const SUBMISSION_FAILURE_MESSAGES = Object.freeze({
   quota_exceeded: "YouTube API quota or rate limits prevented this submission. Wait for the applicable quota window.",
   comments_disabled: "Comments are disabled for this video.",
   youtube_request_rejected: "YouTube rejected the comment. Check the video and comment requirements.",
-  youtube_forbidden: "YouTube denied permission to publish this comment. Reconnect the assigned account and verify its permissions.",
+  youtube_forbidden: "YouTube denied permission for this comment operation. Reconnect the assigned account and verify its permissions.",
   youtube_network_outcome_unknown: "The YouTube request outcome is unknown. YouTube may have accepted the comment; do not retry this draft automatically.",
   youtube_outcome_unknown: "YouTube did not confirm whether the comment was accepted. Do not retry this draft automatically.",
   youtube_response_invalid: "YouTube returned an invalid response. The comment outcome cannot be confirmed; do not retry automatically.",
   youtube_response_incomplete: "YouTube returned an incomplete success response. The comment outcome cannot be confirmed; do not retry automatically.",
+  youtube_update_network_outcome_unknown: "YouTube may have updated the existing comment, but did not confirm the result. Retrying targets the same comment and cannot create a duplicate.",
+  youtube_update_response_incomplete: "YouTube returned an incomplete update response. Verify the existing comment before taking another action.",
 })
 
 function resolveSubmissionFailureMessage(error) {
@@ -147,6 +149,7 @@ async function updatePublishedComment({ submissions, drafts, googleAccounts, you
   if (!draft || draft.accountId !== submission.accountId) {
     throw new CommentSubmissionUseCaseError({
       code: "PUBLISHED_COMMENT_NOT_EDITABLE",
+      operation: "update-published-comment",
       message: "The published YouTube comment does not belong to this account.",
     })
   }
