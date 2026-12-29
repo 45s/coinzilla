@@ -126,7 +126,10 @@ test("redacts credential-shaped error fields before emitting structured shutdown
   await runStage({
     stage: "BROKER_RECONCILIATION",
     symbol: "ADAUSDT",
-    operation: async () => ({ ok: false, errors: [failure] }),
+    operation: async () => ({
+      ok: false,
+      errors: [failure],
+    }),
     stageDiagnostics,
   })
 
