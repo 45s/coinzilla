@@ -66,7 +66,7 @@ function getExpectedShutdownTime() {
   })
 }
 
-function writeConservativeStageTransitions(transport, transitions) {
+function writeConservativeStageTransitions({ transport, transitions }) {
   for (const transition of transitions) {
     transport.write({
       timestamp: SHUTDOWN_PHASE_TEST_TIMESTAMP,
@@ -195,7 +195,12 @@ test("suppresses only a genuinely identical consecutive shutdown phase transitio
   output.destroy()
 })
 
-async function writeShutdownFileRecords({ directory, logger, output, entry }) {
+async function writeShutdownFileRecords({
+      directory,
+      logger,
+      output,
+      entry,
+    }) {
   const logging = await configureHarvesterLogging({
     logger,
     directory,
@@ -255,7 +260,10 @@ test("preserves full shutdown diagnostics in DEBUG and TRACE files while keeping
     if (logging) {
       await logging.close()
     }
-    await rm(directory, { recursive: true, force: true })
+    await rm(directory, {
+      recursive: true,
+      force: true,
+    })
     output.destroy()
   }
 })
@@ -288,7 +296,7 @@ test("renders distinct Conservative shutdown market stages without collapsing th
     },
   ]
 
-  writeConservativeStageTransitions(transport, transitions)
+  writeConservativeStageTransitions({ transport, transitions })
 
   const expectedTime = getExpectedShutdownTime()
   assert.deepEqual(
