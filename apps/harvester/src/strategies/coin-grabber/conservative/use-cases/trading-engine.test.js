@@ -7981,7 +7981,7 @@ test("clears a recovered replacement intent only after canonical history confirm
   const harness = await createHarness({
     initialBook: false,
     initialState: {
-      orderRegistry: new OrderRegistry({ orders: [ownedOrder] }),
+      orderRegistry: createOwnedOrderRegistry({ orders: [ownedOrder] }),
       pausedMarkets: new Set(["DOGEUSDT"]),
       recoveryManagedPausedMarkets: new Set(["DOGEUSDT"]),
       recoveryManagedCancellationClientOrderIds: new Set(["recovered-sell-cancel"]),
@@ -8115,7 +8115,7 @@ test("paginates complete REST fill history beyond Binance's 1000-trade page limi
   const harness = await createHarness({
     initialBook: false,
     initialState: {
-      orderRegistry: new OrderRegistry({
+      orderRegistry: createOwnedOrderRegistry({
         orders: [ownedOrder],
       }),
     },
@@ -8224,7 +8224,7 @@ test("processes recovery-time user-data cancellation facts without broker cancel
   const harness = await createHarness({
     initialBook: false,
     initialState: {
-      orderRegistry: new OrderRegistry({ orders: [createRecoveredStreamCancellationOrder({ status: "UNKNOWN" })] }),
+      orderRegistry: createOwnedOrderRegistry({ orders: [createRecoveredStreamCancellationOrder({ status: "UNKNOWN" })] }),
       pausedMarkets: new Set(["DOGEUSDT"]),
       recoveryManagedPausedMarkets: new Set(["DOGEUSDT"]),
       recoveryManagedCancellationClientOrderIds: new Set(["recovered-stream-cancel"]),
@@ -8293,7 +8293,7 @@ test("keeps a recovery pause until every same-market cancel/replace order is can
   const harness = await createHarness({
     initialBook: false,
     initialState: {
-      orderRegistry: new OrderRegistry({ orders: ownedOrders }),
+      orderRegistry: createOwnedOrderRegistry({ orders: ownedOrders }),
       pausedMarkets: new Set(["DOGEUSDT"]),
       recoveryManagedPausedMarkets: new Set(["DOGEUSDT"]),
       recoveryManagedCancellationClientOrderIds: new Set(ownedOrders.map((order) => order.clientOrderId)),
@@ -8395,7 +8395,7 @@ async function createJournalParityHarness({ ownedOrder, historyOrder, exchangeFi
   const harness = await createHarness({
     initialBook: false,
     initialState: {
-      orderRegistry: new OrderRegistry({
+      orderRegistry: createOwnedOrderRegistry({
         orders: [ownedOrder],
       }),
       journalFills: [journalFill],
@@ -9109,7 +9109,7 @@ async function createRecoveryModeBuyFillHarness({ fixture }) {
     initialRecoveryLedger: fixture.initialRecoveryLedger,
     accountingApplied: true,
     initialState: {
-      orderRegistry: new OrderRegistry({
+      orderRegistry: createOwnedOrderRegistry({
         orders: [fixture.recoverySellOrder, fixture.standingBuyOrder],
       }),
     },
@@ -9310,7 +9310,7 @@ async function createMalformedRestEnvelopeFixture({
   const harness = await createHarness({
     initialBook: false,
     initialState: {
-      orderRegistry: new OrderRegistry({ orders: [ownedOrder] }),
+      orderRegistry: createOwnedOrderRegistry({ orders: [ownedOrder] }),
     },
   })
 
