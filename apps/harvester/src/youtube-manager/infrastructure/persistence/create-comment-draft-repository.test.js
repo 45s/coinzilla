@@ -196,7 +196,10 @@ test("updates the stored body only for an owner-scoped successful YouTube commen
     })
     const timestamp = new Date().toISOString()
     database.prepare(
-      "INSERT INTO comment_submissions (id, owner_id, draft_id, account_id, submission_key, attempt_number, status, youtube_comment_id, created_at, completed_at) VALUES (?, ?, ?, ?, ?, ?, 'succeeded', ?, ?, ?)",
+      `INSERT INTO comment_submissions (
+        id, owner_id, draft_id, account_id, submission_key, attempt_number,
+        status, youtube_comment_id, created_at, completed_at
+      ) VALUES (?, ?, ?, ?, ?, ?, 'succeeded', ?, ?, ?)`,
     ).run("submission-published", "owner-a", draft.id, accountId, "published-comment-key-01", 1, "youtube-comment-1", timestamp, timestamp)
 
     const updated = drafts.updatePublishedComment({
