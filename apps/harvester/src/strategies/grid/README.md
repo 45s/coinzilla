@@ -10,7 +10,7 @@ strategy identity and does not reuse or modify Coin Grabber Aggressive logic.
   precision resolved from Harvester's token specification registry.
 - Places initial BUY orders strictly below the first observed price, highest
   first, after the ten-second runtime warm-up.
-- Preserves Farmzilla's rate-limit wait before submitting the 100th initial BUY.
+- Submits initial BUY orders sequentially and preserves Farmzilla's ten-second wait before submitting the 100th initial BUY.
 - On an exact grid-level price transition, submits the previous empty BUY level
   only when the current level has no SELL order.
 - A matching owned FILLED order creates the paired order at the adjacent level.
