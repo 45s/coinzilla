@@ -6,10 +6,22 @@ import { createLocalSessionRepository } from "./create-local-session-repository.
 import { YOUTUBE_MANAGER_RELATIONAL_MIGRATIONS } from "./youtube-manager-migrations.js"
 
 const EXPECTED_MIGRATIONS = Object.freeze([
-  { version: 1, name: "harvester-youtube-manager" },
-  { version: 2, name: "youtube-submission-error-explanations" },
-  { version: 3, name: "youtube-account-channel-profile" },
-  { version: 4, name: "remove-obsolete-local-pairing-state" },
+  {
+    version: 1,
+    name: "harvester-youtube-manager",
+  },
+  {
+    version: 2,
+    name: "youtube-submission-error-explanations",
+  },
+  {
+    version: 3,
+    name: "youtube-account-channel-profile",
+  },
+  {
+    version: 4,
+    name: "remove-obsolete-local-pairing-state",
+  },
 ])
 
 async function createYoutubeDatabase() {
