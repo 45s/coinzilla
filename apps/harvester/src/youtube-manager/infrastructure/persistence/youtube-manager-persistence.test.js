@@ -40,9 +40,15 @@ test("creates the YouTube schema in an independent database without trading-hist
         version: 2,
         name: "youtube-submission-error-explanations",
       },
+      {
+        version: 3,
+        name: "youtube-account-channel-profile",
+      },
     ])
     const submissionColumns = database.prepare("PRAGMA table_info(comment_submissions)").all()
       .map((column) => column.name)
+    const accountColumns = database.prepare("PRAGMA table_info(youtube_accounts)").all().map((column) => column.name)
+    for (const column of ["youtube_channel_id", "channel_title", "avatar_url"]) assert.ok(accountColumns.includes(column), `The account schema must include ${column}.`)
     assert.ok(submissionColumns.includes("error_message"),
       "The YouTube-owned schema must persist safe submission explanations.");
   } finally {
@@ -83,6 +89,8 @@ test("upgrades an existing version-1 YouTube database without recreating its tab
     const columns = database.prepare("PRAGMA table_info(comment_submissions)").all()
       .map((column) => column.name)
     assert.ok(columns.includes("error_message"))
+    const accountColumns = database.prepare("PRAGMA table_info(youtube_accounts)").all().map((column) => column.name)
+    for (const column of ["youtube_channel_id", "channel_title", "avatar_url"]) assert.ok(accountColumns.includes(column), `The additive migration must add ${column} without dropping existing accounts.`)
   } finally {
     await database.close()
   }
