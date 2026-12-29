@@ -74,7 +74,11 @@ function createShutdownStageConsolePresentation({ timestamp, data } = {}) {
   const symbol = typeof data.symbol === "string"
     ? data.symbol.trim().toUpperCase()
     : ""
-  if (!isValidShutdownStageIdentity({ stage, status, symbol })) {
+  if (!isValidShutdownStageIdentity({
+    stage,
+    status,
+    symbol,
+  })) {
     return null
   }
   const date = new Date(timestamp)
