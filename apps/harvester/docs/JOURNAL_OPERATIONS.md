@@ -602,3 +602,16 @@ The Harvester must refuse trading activation when an account blocker is already 
 Market-scoped blockers apply only to their symbol. The ADR-0008 Recovery Seller SELL exception is limited to its documented market-level strategy pause and is subordinate to any account-scoped blocker.
 
 External open orders remain unowned and untouched. `externalOrdersPolicy: IGNORE` permits scoped continuation; `BLOCK` prevents trading only on the affected market. An audit `readiness: BLOCKED` classification is not itself a global safety STOP.
+
+## Conservative shutdown Recovery SELL filter evidence
+
+When shutdown recovery cannot produce a replacement SELL, the coverage finding and the per-market `CONSERVATIVE_SHUTDOWN_MARKET_SAFETY_UNPROVEN` diagnostic must preserve:
+
+- The Conservative strategy decision `reasonCode` and human-readable `reason`.
+- The complete bounded `inventoryDisposition`, including its filter `reason`, evaluated quantity/price/notional, and applicable minimum/maximum exchange constraints.
+- The Position's active quantity, `keepQuantity`, sellable quantity, outstanding recovery amount, and active/committed Recovery SELL quantities.
+- Canonical order ownership evidence separately from external/unowned orders and other-strategy orders.
+
+`SELL_EXCHANGE_FILTER_REJECTED` is only a category. It is not an actionable root cause unless the underlying disposition and evaluated filter values are present. Distinguish `MIN_NOTIONAL`, `MIN_QUANTITY`, `QUANTITY_INCREMENT`, `MAX_PRICE`, and quantity/notional caps; do not retry or relax a valid exchange filter merely to complete shutdown.
+
+An LPR or unowned SELL never satisfies Conservative recovery coverage. External orders remain untouched and are handled by the configured per-market `externalOrdersPolicy`; `IGNORE` must not be silently treated as `BLOCK`. Conversely, an explicit `BLOCK` policy remains a same-symbol admission/replacement blocker. None of these diagnostic improvements changes the fail-closed shutdown proof or authorizes `STOPPED` without authoritative order, recovery and Journal evidence.
