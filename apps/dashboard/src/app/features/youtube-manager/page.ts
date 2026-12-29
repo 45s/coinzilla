@@ -299,7 +299,9 @@ export class YouTubeManagerComponent {
     }
     this.noticeMessage.set([
       `YouTube did not confirm publication (${submission.errorCode ?? 'request failed'}).`,
-      submission.errorMessage,
+      submission.errorMessage
+        ? replaceInternalDraftTerminology(submission.errorMessage)
+        : null,
     ].filter(Boolean).join(' '));
   }
 
