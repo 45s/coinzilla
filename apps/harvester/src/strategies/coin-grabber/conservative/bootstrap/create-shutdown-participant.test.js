@@ -1641,6 +1641,9 @@ function createUnsafeMarketDebugEngine() {
   })
 }
 
+function assertRecoveryFilterEvidence({ diagnostic } = {}) {
+  assertRecoveryFilterEvidence({ diagnostic })
+}
 test("emits operator-visible market blocker evidence when a market remains unsafe", async () => {
   const records = {
     debug: [],
