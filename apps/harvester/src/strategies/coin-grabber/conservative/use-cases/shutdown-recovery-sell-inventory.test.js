@@ -96,7 +96,10 @@ test("does not treat a failed ownership lookup as proof that a SELL is unowned",
     market: { symbol: "LINKUSDT" },
   }
   assert.throws(
-    () => isConservativeOwnedSell({ state, order }),
+    () => isConservativeOwnedSell({
+      state,
+      order,
+    }),
     (error) => error.code === "RECOVERY_SELL_OWNERSHIP_LOOKUP_FAILED" && error.cause === cause,
     "An ownership lookup failure must remain an explicit unknown state, never be converted into an unowned SELL",
   )
