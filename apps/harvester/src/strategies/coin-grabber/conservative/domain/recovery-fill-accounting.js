@@ -46,7 +46,10 @@ function assertPositiveFillAmounts({ market, fill } = {}) {
   }) <= 0) {
     throw new RangeError("Fill base quantity must be greater than zero")
   }
-  return { quantity, quoteQuantity }
+  return {
+    quantity,
+    quoteQuantity,
+  }
 }
 
 function calculateNetBaseQuantityDelta({ fill, quantity, baseCommission } = {}) {
