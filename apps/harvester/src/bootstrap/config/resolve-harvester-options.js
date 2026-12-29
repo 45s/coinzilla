@@ -3,7 +3,8 @@ import { publishLifecycleEvent } from "../../application/events/publish-lifecycl
 import { mapConfigValidatedData } from "../../application/events/lifecycle-event-dtos.js"
 import { resolveRuntimeConfig } from "../../infrastructure/config/app-config.js"
 import { selectConservativePairsForTradingMode } from "../../strategies/coin-grabber/conservative/index.js"
-import { StrategyId, normalizeStrategyId } from "../../shared/domain/strategy-ids.js"
+import { StrategyId,
+normalizeStrategyId } from "../../shared/domain/strategy-ids.js"
 import { TRADING_ENVIRONMENTS } from "../../domain/trading-environment.js"
 import { EXTERNAL_ORDERS_POLICIES } from "../../domain/external-orders-policy.js"
 import {
@@ -34,7 +35,9 @@ function validateExecutionRoute({ route } = {}) {
     throw new TypeError("executionRoutes must contain strategyId and non-empty symbol values")
   }
   const strategyId = normalizeStrategyId({ strategyId: route.strategyId })
-  if (![StrategyId.COIN_GRABBER, StrategyId.LEGACY_POSITION_REDUCER, StrategyId.GRID].includes(strategyId)) {
+  if (![StrategyId.COIN_GRABBER,
+  StrategyId.LEGACY_POSITION_REDUCER,
+  StrategyId.GRID].includes(strategyId)) {
     throw new TypeError(`Unsupported execution strategy route: ${route.strategyId}`)
   }
   return {
@@ -43,7 +46,8 @@ function validateExecutionRoute({ route } = {}) {
   }
 }
 
-function validateExecutionSymbolList({ executionSymbols, routeSymbols } = {}) {
+function validateExecutionSymbolList({ executionSymbols,
+routeSymbols } = {}) {
   if (executionSymbols === undefined) {
     return
   }
@@ -65,7 +69,8 @@ function createExecutionRouteSymbolMap() {
     StrategyId.LEGACY_POSITION_REDUCER,
     StrategyId.GRID,
   ]
-  return new Map(strategyIds.map((strategyId) => [strategyId, []]))
+  return new Map(strategyIds.map((strategyId) => [strategyId,
+  []]))
 }
 
 function createExecutionRouteSeenMap() {
@@ -74,10 +79,14 @@ function createExecutionRouteSeenMap() {
     StrategyId.LEGACY_POSITION_REDUCER,
     StrategyId.GRID,
   ]
-  return new Map(strategyIds.map((strategyId) => [strategyId, new Set()]))
+  return new Map(strategyIds.map((strategyId) => [strategyId,
+  new Set()]))
 }
 
-function addExecutionRoute({ input, normalizedRoutes, symbolsByStrategy, seenByStrategy }) {
+function addExecutionRoute({ input,
+normalizedRoutes,
+symbolsByStrategy,
+seenByStrategy }) {
   const route = validateExecutionRoute({ route: input })
   const symbols = symbolsByStrategy.get(route.strategyId)
   const seen = seenByStrategy.get(route.strategyId)
@@ -89,7 +98,8 @@ function addExecutionRoute({ input, normalizedRoutes, symbolsByStrategy, seenByS
   normalizedRoutes.push(route)
 }
 
-function resolveExecutionRouteSymbols({ executionRoutes, executionSymbols } = {}) {
+function resolveExecutionRouteSymbols({ executionRoutes,
+executionSymbols } = {}) {
   if (executionRoutes === undefined) {
     return {
       conservativeExecutionSymbols: executionSymbols,
@@ -126,7 +136,8 @@ function resolveExecutionRouteSymbols({ executionRoutes, executionSymbols } = {}
   if (routeSymbols.length === 0) {
     throw new Error("This provider account has no enabled strategy execution routes")
   }
-  validateExecutionSymbolList({ executionSymbols, routeSymbols })
+  validateExecutionSymbolList({ executionSymbols,
+  routeSymbols })
   return {
     conservativeExecutionSymbols,
     legacyPositionReducerExecutionSymbols,
@@ -136,7 +147,9 @@ function resolveExecutionRouteSymbols({ executionRoutes, executionSymbols } = {}
   }
 }
 
-function resolveLegacyPositionReducerPairs({ strategyConfig, tradingMode, executionSymbols } = {}) {
+function resolveLegacyPositionReducerPairs({ strategyConfig,
+tradingMode,
+executionSymbols } = {}) {
   if (executionSymbols === undefined || executionSymbols.length === 0) {
     return {}
   }
@@ -152,7 +165,9 @@ function resolveLegacyPositionReducerPairs({ strategyConfig, tradingMode, execut
     if (!pair || pair.enabled !== true) {
       throw new Error(`LPR execution route references market ${symbol}, which is not explicitly enabled`)
     }
-    if (![TRADING_ENVIRONMENTS.TESTNET, TRADING_ENVIRONMENTS.LIVE, TRADING_ENVIRONMENTS.BOTH].includes(pair.tradingEnvironment)) {
+    if (![TRADING_ENVIRONMENTS.TESTNET,
+    TRADING_ENVIRONMENTS.LIVE,
+    TRADING_ENVIRONMENTS.BOTH].includes(pair.tradingEnvironment)) {
       throw new Error(`LPR market ${symbol} has an unsupported tradingEnvironment`)
     }
     if (pair.tradingEnvironment !== TRADING_ENVIRONMENTS.BOTH &&
@@ -166,7 +181,9 @@ function resolveLegacyPositionReducerPairs({ strategyConfig, tradingMode, execut
   return selectedPairs
 }
 
-function resolveGridPairs({ strategyConfig, tradingMode, executionSymbols } = {}) {
+function resolveGridPairs({ strategyConfig,
+tradingMode,
+executionSymbols } = {}) {
   if (executionSymbols === undefined || executionSymbols.length === 0) {
     if (strategyConfig?.enabled === true) {
       throw new Error("Enabled Grid markets require explicit strategy/market execution routes")
@@ -185,7 +202,9 @@ function resolveGridPairs({ strategyConfig, tradingMode, executionSymbols } = {}
     if (!pair || pair.enabled !== true) {
       throw new Error(`Grid execution route references market ${symbol}, which is not explicitly enabled`)
     }
-    if (![TRADING_ENVIRONMENTS.TESTNET, TRADING_ENVIRONMENTS.LIVE, TRADING_ENVIRONMENTS.BOTH].includes(pair.tradingEnvironment)) {
+    if (![TRADING_ENVIRONMENTS.TESTNET,
+    TRADING_ENVIRONMENTS.LIVE,
+    TRADING_ENVIRONMENTS.BOTH].includes(pair.tradingEnvironment)) {
       throw new Error(`Grid market ${symbol} has an unsupported tradingEnvironment`)
     }
     if (pair.tradingEnvironment !== TRADING_ENVIRONMENTS.BOTH &&
@@ -205,7 +224,8 @@ function resolveGridPairs({ strategyConfig, tradingMode, executionSymbols } = {}
   return selectedPairs
 }
 
-function selectExecutionPairs({ pairs, executionSymbols }) {
+function selectExecutionPairs({ pairs,
+executionSymbols }) {
   if (executionSymbols === undefined) {
     return pairs
   }
@@ -220,12 +240,14 @@ function selectExecutionPairs({ pairs, executionSymbols }) {
     if (typeof symbol !== "string" || !symbol.trim()) {
       throw new TypeError("executionSymbols must contain non-empty market symbols")
     }
-    if (!Object.hasOwn(pairs, symbol)) {
+    if (!Object.hasOwn(pairs,
+    symbol)) {
       throw new TypeError(
         `Execution route references market ${symbol}, which is not enabled for the selected environment`,
       )
     }
-    if (Object.hasOwn(selectedPairs, symbol)) {
+    if (Object.hasOwn(selectedPairs,
+    symbol)) {
       throw new TypeError(`Execution symbols contain duplicate market ${symbol}`)
     }
     selectedPairs[symbol] = pairs[symbol]
@@ -233,7 +255,9 @@ function selectExecutionPairs({ pairs, executionSymbols }) {
   return selectedPairs
 }
 
-function resolveEffectivePairs({ strategyConfig, tradingMode, executionSymbols }) {
+function resolveEffectivePairs({ strategyConfig,
+tradingMode,
+executionSymbols }) {
   if (executionSymbols === undefined && Object.keys(strategyConfig.pairs ?? {}).length === 0) {
     throw new Error("Conservative trading requires at least one enabled pair")
   }
@@ -251,7 +275,8 @@ function resolveEffectivePairs({ strategyConfig, tradingMode, executionSymbols }
   return pairs
 }
 
-function hasMarketVolatilityConfigurationConflict({ conservativePair, legacyPositionReducerPair } = {}) {
+function hasMarketVolatilityConfigurationConflict({ conservativePair,
+legacyPositionReducerPair } = {}) {
   return conservativePair?.enabled === true &&
     legacyPositionReducerPair?.enabled === true &&
     typeof conservativePair.enableVolatilityProtection === "boolean" &&
@@ -265,7 +290,8 @@ function assertConsistentMarketVolatilityConfiguration({
 } = {}) {
   const conservativePairs = strategyConfig?.pairs ?? {}
   const legacyPositionReducerPairs = legacyPositionReducerStrategyConfig?.pairs ?? {}
-  for (const [symbol, conservativePair] of Object.entries(conservativePairs)) {
+  for (const [symbol,
+  conservativePair] of Object.entries(conservativePairs)) {
     if (hasMarketVolatilityConfigurationConflict({
       conservativePair,
       legacyPositionReducerPair: legacyPositionReducerPairs[symbol],
@@ -287,7 +313,8 @@ function resolveConservativeRuntimePairs({
     strategyConfig,
     legacyPositionReducerStrategyConfig,
   })
-  const routes = resolveExecutionRouteSymbols({ executionRoutes, executionSymbols })
+  const routes = resolveExecutionRouteSymbols({ executionRoutes,
+  executionSymbols })
   const conservativePairs = resolveEffectivePairs({
     strategyConfig,
     tradingMode,
@@ -304,13 +331,17 @@ function resolveConservativeRuntimePairs({
     executionSymbols: routes.gridExecutionSymbols,
   })
   const marketPairs = { ...conservativePairs }
-  for (const [symbol, pair] of Object.entries(legacyPositionReducerPairs)) {
-    if (!Object.hasOwn(marketPairs, symbol)) {
+  for (const [symbol,
+  pair] of Object.entries(legacyPositionReducerPairs)) {
+    if (!Object.hasOwn(marketPairs,
+    symbol)) {
       marketPairs[symbol] = pair
     }
   }
-  for (const [symbol, pair] of Object.entries(gridPairs)) {
-    if (!Object.hasOwn(marketPairs, symbol)) {
+  for (const [symbol,
+  pair] of Object.entries(gridPairs)) {
+    if (!Object.hasOwn(marketPairs,
+    symbol)) {
       marketPairs[symbol] = pair
     }
   }
@@ -358,7 +389,9 @@ function createEffectiveAppConfig({
   }
 }
 
-function createConfigurationEvidence({ appConfig, tradingMode, tradingEnabled }) {
+function createConfigurationEvidence({ appConfig,
+tradingMode,
+tradingEnabled }) {
   const effectiveConfiguration = createEffectiveHarvesterConfigurationFingerprint({
     strategies: appConfig.strategies,
   })
@@ -383,7 +416,8 @@ function createConfigurationEvidence({ appConfig, tradingMode, tradingEnabled })
   }
 }
 
-function publishValidatedConfiguration({ eventPublisher, validatedConfigurationData }) {
+function publishValidatedConfiguration({ eventPublisher,
+validatedConfigurationData }) {
   publishLifecycleEvent({
     eventPublisher,
     eventName: HARVESTER_EVENT_NAMES.CONFIG_VALIDATED,
@@ -391,7 +425,11 @@ function publishValidatedConfiguration({ eventPublisher, validatedConfigurationD
   })
 }
 
-function logValidatedConfiguration({ logger, environment, brokerName, tradingMode, enabledSymbols }) {
+function logValidatedConfiguration({ logger,
+environment,
+brokerName,
+tradingMode,
+enabledSymbols }) {
   const log = {
     message: "App configuration validated",
     environment,
@@ -489,16 +527,23 @@ function resolveMarketPriceStrategyIds({
   const strategyIdsBySymbol = {}
   for (const symbol of Object.keys(marketPairs ?? {})) {
     const owners = [
-      Object.hasOwn(conservativePairs ?? {}, symbol) ? StrategyId.COIN_GRABBER : undefined,
-      Object.hasOwn(legacyPositionReducerPairs ?? {}, symbol) ? StrategyId.LEGACY_POSITION_REDUCER : undefined,
-      Object.hasOwn(gridPairs ?? {}, symbol) ? StrategyId.GRID : undefined,
+      Object.hasOwn(conservativePairs ?? {},
+      symbol) ? StrategyId.COIN_GRABBER : undefined,
+      Object.hasOwn(legacyPositionReducerPairs ?? {},
+      symbol) ? StrategyId.LEGACY_POSITION_REDUCER : undefined,
+      Object.hasOwn(gridPairs ?? {},
+      symbol) ? StrategyId.GRID : undefined,
     ].filter(Boolean)
     strategyIdsBySymbol[symbol] = owners.length === 1 ? owners[0] : null
   }
   return Object.freeze(strategyIdsBySymbol)
 }
 
-function createResolvedHarvesterOptions({ resolved, eventPublisher, logger, executionRoutes, env } = {}) {
+function createResolvedHarvesterOptions({ resolved,
+eventPublisher,
+logger,
+executionRoutes,
+env } = {}) {
   publishConfigurationEvidence({
     eventPublisher,
     logger,

@@ -2,16 +2,21 @@
  * Pure calculations ported from Farmzilla Grid helpers.
  * Keep this strategy independent from Coin Grabber, including Aggressive.
  */
-function roundToPrecision({ value, precision }) {
+function roundToPrecision({ value,
+precision }) {
   const shiftedValue = Number(`${value}e+${precision}`)
   return Number(`${Math.round(shiftedValue)}e-${precision}`)
 }
 
-function validateReplacementInput({ executedOrder, settings }) {
+function validateReplacementInput({ executedOrder,
+settings }) {
   if (!executedOrder || !settings || !(settings.levelsInfo instanceof Map)) {
     throw new TypeError("Executed order and valid grid settings are required")
   }
-  const { side, commission, price, quantity } = executedOrder
+  const { side,
+  commission,
+  price,
+  quantity } = executedOrder
   if (side !== "BUY" && side !== "SELL") {
     throw new TypeError("Executed order side must be BUY or SELL")
   }
@@ -28,10 +33,16 @@ function validateReplacementInput({ executedOrder, settings }) {
   if (!levelInfo) {
     throw new RangeError(`Executed price ${price} is not a configured grid level`)
   }
-  return { side, commission: commission ?? 0, price, quantity, levelInfo }
+  return { side,
+  commission: commission ?? 0,
+  price,
+  quantity,
+  levelInfo }
 }
 
-function calculateNetQuantity({ quantity, commission, sizePrecision }) {
+function calculateNetQuantity({ quantity,
+commission,
+sizePrecision }) {
   const adjustedQuantity = Number((quantity - commission).toFixed(sizePrecision))
   if (!Number.isFinite(adjustedQuantity) || adjustedQuantity <= 0) {
     throw new RangeError("Executed quantity after commission must be greater than zero")
@@ -50,7 +61,8 @@ function calculateReplacementPrice({
   executedOrder,
   logger,
 }) {
-  const { buyPrice, sellPrice } = levelInfo
+  const { buyPrice,
+  sellPrice } = levelInfo
   if (commission === 0) {
     return side === "BUY" ? sellPrice : buyPrice
   }
@@ -65,7 +77,8 @@ function calculateReplacementPrice({
     value: (price * quantity) / adjustedQuantity,
     precision,
   })
-  return Math.max(sellPrice, breakEvenPrice)
+  return Math.max(sellPrice,
+  breakEvenPrice)
 }
 
 /** Farmzilla parity: opposite side at the paired level; deduct base commission. */
@@ -74,7 +87,8 @@ export function calculateGridReplacementOrder({
   settings,
   logger = { warn() {} },
 } = {}) {
-  const validated = validateReplacementInput({ executedOrder, settings })
+  const validated = validateReplacementInput({ executedOrder,
+  settings })
   const adjustedQuantity = calculateNetQuantity({
     quantity: validated.quantity,
     commission: validated.commission,
@@ -95,7 +109,8 @@ export function calculateGridReplacementOrder({
 }
 
 /** Return configured BUY levels strictly below current price, highest first. */
-export function findGridBuyPriceLevels({ currentPrice, levelsInfo } = {}) {
+export function findGridBuyPriceLevels({ currentPrice,
+levelsInfo } = {}) {
   if (!(levelsInfo instanceof Map)) {
     throw new TypeError("levelsInfo must be a Map")
   }

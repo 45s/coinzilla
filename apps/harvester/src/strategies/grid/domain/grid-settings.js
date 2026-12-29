@@ -4,7 +4,8 @@ import { randomUUID } from "node:crypto"
  * Farmzilla-compatible Grid settings and level construction.
  * This module contains no broker, persistence, environment, or exchange access.
  */
-function precise({ value, precision }) {
+function precise({ value,
+precision }) {
   return Number(value.toPrecision(precision))
 }
 
@@ -17,14 +18,18 @@ function validateNumericSettings(settings) {
     precision: settings.precision,
     sizePrecision: settings.sizePrecision,
   }
-  for (const [field, value] of Object.entries(numericFields)) {
+  for (const [field,
+  value] of Object.entries(numericFields)) {
     if (!Number.isFinite(value)) {
       throw new TypeError(`${field} must be a finite number`)
     }
   }
 }
 
-function validateGridRange({ minRangePrice, maxRangePrice, levels, amount }) {
+function validateGridRange({ minRangePrice,
+maxRangePrice,
+levels,
+amount }) {
   if (minRangePrice <= 0 || maxRangePrice <= 0) {
     throw new RangeError("grid range prices must be greater than zero")
   }
@@ -39,7 +44,8 @@ function validateGridRange({ minRangePrice, maxRangePrice, levels, amount }) {
   }
 }
 
-function validatePrecision({ precision, sizePrecision }) {
+function validatePrecision({ precision,
+sizePrecision }) {
   if (!Number.isInteger(precision) || precision < 1 || precision > 100) {
     throw new RangeError("precision must be an integer from 1 to 100")
   }
@@ -48,7 +54,9 @@ function validatePrecision({ precision, sizePrecision }) {
   }
 }
 
-function validateMarketSettings({ symbol, makerFee, takerFee }) {
+function validateMarketSettings({ symbol,
+makerFee,
+takerFee }) {
   if (typeof symbol !== "string" || !symbol.trim()) {
     throw new TypeError("symbol must be a non-empty string")
   }
@@ -65,7 +73,12 @@ function resolveSettingsId(settingsId) {
   return resolvedSettingsId
 }
 
-function calculateGridDimensions({ minRangePrice, maxRangePrice, levels, amount, precision, sizePrecision }) {
+function calculateGridDimensions({ minRangePrice,
+maxRangePrice,
+levels,
+amount,
+precision,
+sizePrecision }) {
   const interval = precise({
     value: (maxRangePrice - minRangePrice) / levels,
     precision,
@@ -82,10 +95,14 @@ function calculateGridDimensions({ minRangePrice, maxRangePrice, levels, amount,
   if (!Number.isFinite(positionSize) || positionSize <= 0) {
     throw new RangeError("grid position size must be greater than zero")
   }
-  return { interval, positionSize }
+  return { interval,
+  positionSize }
 }
 
-function createLevelsInfo({ minRangePrice, interval, levels, precision }) {
+function createLevelsInfo({ minRangePrice,
+interval,
+levels,
+precision }) {
   const levelsInfo = new Map()
   const getPrice = (index) => precise({
     value: minRangePrice + interval * index,
@@ -93,7 +110,8 @@ function createLevelsInfo({ minRangePrice, interval, levels, precision }) {
   })
   for (let index = 0; index < levels; index += 1) {
     const price = getPrice(index)
-    levelsInfo.set(price, {
+    levelsInfo.set(price,
+    {
       orders: [],
       buyPrice: index === 0 ? -1 : getPrice(index - 1),
       sellPrice: getPrice(index + 1),
