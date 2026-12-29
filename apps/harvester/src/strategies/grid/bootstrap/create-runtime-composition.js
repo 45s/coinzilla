@@ -14,11 +14,12 @@ function isGridTerminalOrder(order) {
   ].includes(order?.status)
 }
 
-function createGridSettingsId({ symbol, pair }) {
+function createGridSettingsId({ symbol, pair, tradingMode }) {
   const fingerprint = [
     symbol,
     pair.broker,
     pair.tradingEnvironment,
+    tradingMode,
     pair.minRangePrice,
     pair.maxRangePrice,
     pair.levels,
@@ -26,6 +27,7 @@ function createGridSettingsId({ symbol, pair }) {
     pair.makerFee,
     pair.takerFee,
     pair.precision,
+    pair.pricePrecision,
     pair.quantityPrecision,
   ].join("|")
   const digest = createHash("sha256")
@@ -354,6 +356,7 @@ function createGridRuntimeForMarket({ startup, resources, engine, symbol, pair }
     settingsId: createGridSettingsId({
       symbol,
       pair,
+      tradingMode: startup.tradingMode,
     }),
   })
   startup.gridSettingsIds.set(symbol, settings.settingsId)
