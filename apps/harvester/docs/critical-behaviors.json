@@ -15,6 +15,7 @@
     "src/application/operator/readiness-report-primitives.js",
     "src/application/providers/",
     "src/application/providers/account-runtime-registry.js",
+    "src/bootstrap/",
     "src/bootstrap/account/",
     "src/bootstrap/config/resolve-harvester-options.js",
     "src/bootstrap/harvester-trading-engine-composition.js",
@@ -38,10 +39,14 @@
     "src/domain/portfolio/",
     "src/index.js",
     "src/infrastructure/brokers/",
+    "src/infrastructure/config/load-app-config.js",
+    "src/infrastructure/config/token-specifications.js",
+    "src/infrastructure/config/write-token-specifications-atomically.js",
     "src/infrastructure/http/trading-history-api-auxiliary-routes.js",
     "src/infrastructure/http/trading-history-api-failure-logging.js",
     "src/infrastructure/http/trading-history-api-http.js",
     "src/infrastructure/http/trading-history-api-ledger-routes.js",
+    "src/infrastructure/http/trading-history-api-server.js",
     "src/infrastructure/http/trading-history-api.js",
     "src/infrastructure/process-lock/",
     "src/infrastructure/process/",
@@ -57,7 +62,9 @@
     "src/ledger/infrastructure/logging/",
     "src/ledger/infrastructure/resolve-required-ledger-stores.js",
     "src/ledger/use-cases/",
+    "src/operational-state/application/durable-fact-identity.js",
     "src/operational-state/application/restore-state.js",
+    "src/operational-state/domain/",
     "src/operational-state/infrastructure/",
     "src/operational-state/infrastructure/project-harvester.js",
     "src/operational-state/use-cases/",
@@ -68,6 +75,7 @@
     "src/shared/domain/",
     "src/shared/domain/orders/strategy-submission-ownership.js",
     "src/shared/domain/strategy-ids.js",
+    "src/shared/infrastructure/",
     "src/strategies/coin-grabber/aggressive/",
     "src/strategies/coin-grabber/aggressive/domain/grid-buy-plan.js",
     "src/strategies/coin-grabber/aggressive/domain/grid-runtime-state.js",
@@ -87,6 +95,7 @@
     "src/strategies/legacy-position-reducer/domain/",
     "src/strategies/legacy-position-reducer/use-cases/create-stop-workflow.js",
     "src/strategies/legacy-position-reducer/use-cases/resolve-stop.js",
+    "src/strategies/spot-grid/infrastructure/validate-config.js",
     "src/use-cases/",
     "src/use-cases/audit-recovered-account-state.js",
     "src/use-cases/collect-owned-order-snapshots.js",
@@ -100,15 +109,7 @@
     "src/use-cases/resolve-offline-user-data-account-blockers.js",
     "src/use-cases/resolve-user-data-account-blockers.helpers.js",
     "src/use-cases/resolve-user-data-account-blockers.js",
-    "src/use-cases/synchronize-account-history/",
-    "src/bootstrap/",
-    "src/infrastructure/http/trading-history-api-server.js",
-    "src/shared/infrastructure/",
-    "src/operational-state/domain/",
-    "src/operational-state/application/durable-fact-identity.js",
-    "src/infrastructure/config/load-app-config.js",
-    "src/infrastructure/config/token-specifications.js",
-    "src/infrastructure/config/write-token-specifications-atomically.js"
+    "src/use-cases/synchronize-account-history/"
   ],
   "behaviors": [
     {
@@ -7710,7 +7711,8 @@
         "src/bootstrap/create-harvester-strategy-config-validators.js",
         "src/strategies/coin-grabber/aggressive/infrastructure/validate-config.js",
         "src/strategies/coin-grabber/conservative/infrastructure/validate-config.js",
-        "src/strategies/legacy-position-reducer/infrastructure/validate-config.js"
+        "src/strategies/legacy-position-reducer/infrastructure/validate-config.js",
+        "src/strategies/spot-grid/infrastructure/validate-config.js"
       ],
       "integrationRequired": false,
       "tests": [
@@ -7723,6 +7725,11 @@
           "path": "src/infrastructure/config/app-config.test.js",
           "name": "rejects non-boolean per-pair volatility protection values",
           "kind": "failure"
+        },
+        {
+          "path": "src/infrastructure/config/app-config.test.js",
+          "name": "registers Classic Spot Grid but keeps it disabled with no configured markets",
+          "kind": "normal"
         }
       ],
       "runtimeStatus": "active",
@@ -7730,7 +7737,8 @@
       "invariants": [
         "The generic application configuration boundary validates only application-wide structure and delegates each strategy schema to its owning strategy validator.",
         "Each strategy validator owns its settings, pair constraints, and strategy-specific configuration errors.",
-        "Missing strategy validators, malformed strategy configuration, and unsupported values fail before runtime composition."
+        "Missing strategy validators, malformed strategy configuration, and unsupported values fail before runtime composition.",
+        "Classic Spot Grid is registered as a distinct strategy but remains disabled with no configured markets until its execution route, durable restoration, and production-flow acceptance are complete."
       ]
     },
     {
@@ -7928,6 +7936,105 @@
       }
     },
     {
+      "path": "src/application/events/lifecycle-event-dtos/account-audit-events.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/application/events/lifecycle-event-dtos/execution-evidence-events.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/application/events/lifecycle-event-dtos/market-evidence-events.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/application/events/lifecycle-event-dtos/order-lifecycle-events.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/application/events/lifecycle-event-dtos/recovery-cycle-events.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/application/events/lifecycle-event-dtos/runtime-lifecycle-events.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/application/events/lifecycle-event-dtos/strategy-decision-event.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/application/events/lifecycle-event-dtos/strategy-decision-primitives.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/application/events/lifecycle-event-dtos/strategy-recovery-evidence.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/application/events/lifecycle-event-dtos/validation-primitives.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/application/operator/create-account-readiness-checks.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
       "path": "src/application/operator/create-harvester-readiness-report.js",
       "baseline": {
         "lines": 96.82,
@@ -7946,6 +8053,60 @@
       }
     },
     {
+      "path": "src/application/operator/create-market-readiness-report.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/application/operator/create-market-stream-checks.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/application/operator/create-market-volatility-checks.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/application/operator/create-process-readiness-checks.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/application/operator/create-readiness-report-summary.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/application/operator/create-runtime-readiness-checks.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
       "path": "src/application/operator/create-strategy-health-report.js",
       "baselineStatus": "new",
       "minimum": {
@@ -7957,6 +8118,15 @@
         "lines": 95.52,
         "branches": 87.02,
         "functions": 97.22
+      }
+    },
+    {
+      "path": "src/application/operator/readiness-report-primitives.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
       }
     },
     {
@@ -7987,6 +8157,33 @@
       }
     },
     {
+      "path": "src/bootstrap/account/account-assets.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/bootstrap/account/audit-persistence.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/bootstrap/account/commission-baseline.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
       "path": "src/bootstrap/account/create-account-snapshot-manager.js",
       "baseline": {
         "lines": 83.47,
@@ -8005,7 +8202,168 @@
       }
     },
     {
+      "path": "src/bootstrap/account/open-order-audit.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/bootstrap/account/open-order-classification.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/bootstrap/account/snapshot.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
       "path": "src/bootstrap/config/resolve-harvester-options.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/bootstrap/create-harvester-journal-replay-adapters.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/bootstrap/create-harvester-order-event-adapters.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/bootstrap/create-harvester-order-event-context.js",
+      "baseline": {
+        "lines": 95.77,
+        "branches": 60.87,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 95,
+        "branches": 60,
+        "functions": 95
+      },
+      "baselineRevision": "66f201dc9b0b24edb2630341bd527723a67e707a",
+      "baselineSource": "Measured from the exact PR #2107 Test Coverage run 48178630470, Harvester job 147875501085; floors follow the repository's five-point measured-baseline policy."
+    },
+    {
+      "path": "src/bootstrap/create-harvester-portfolio-context.js",
+      "baseline": {
+        "lines": 96.48,
+        "branches": 92.59,
+        "functions": 95.45
+      },
+      "minimum": {
+        "lines": 95,
+        "branches": 90,
+        "functions": 95
+      }
+    },
+    {
+      "path": "src/bootstrap/create-harvester-strategy-config-validators.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/bootstrap/create-harvester-strategy-fact-validators.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/bootstrap/create-harvester-strategy-submission-ownership-validator.js",
+      "baseline": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      },
+      "minimum": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      },
+      "latestObserved": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      }
+    },
+    {
+      "path": "src/bootstrap/create-harvester-trading-engine.js",
+      "baseline": {
+        "lines": 100,
+        "branches": 100,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 95,
+        "branches": 95,
+        "functions": 95
+      },
+      "baselineRevision": "66f201dc9b0b24edb2630341bd527723a67e707a",
+      "baselineSource": "Measured from the exact PR #2107 Test Coverage run 48178630470, Harvester job 147875501085; floors follow the repository's five-point measured-baseline policy."
+    },
+    {
+      "path": "src/bootstrap/create-latest-transition-evaluator.js",
+      "baseline": {
+        "lines": 100,
+        "branches": 100,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 95,
+        "branches": 95,
+        "functions": 95
+      },
+      "baselineRevision": "66f201dc9b0b24edb2630341bd527723a67e707a",
+      "baselineSource": "Measured exact-head PR #2107 Test Coverage run 48178630470, Harvester job 147875501085; the constrained-dust completion regression covers recursive evaluator re-entry."
+    },
+    {
+      "path": "src/bootstrap/create-strategy-portfolio-capabilities-factory.js",
+      "baseline": {
+        "lines": 93.22,
+        "branches": 83.33,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 90,
+        "branches": 80,
+        "functions": 95
+      }
+    },
+    {
+      "path": "src/bootstrap/harvester-runtime-setup.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,
@@ -8050,6 +8408,51 @@
       }
     },
     {
+      "path": "src/bootstrap/notifications/subscribe-harvester-telegram-notifications.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/bootstrap/operational-state/callbacks.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/bootstrap/operational-state/create-projectors.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/bootstrap/operational-state/prepare-process-store.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/bootstrap/operational-state/startup.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
       "path": "src/bootstrap/process-startup-resources.js",
       "baselineStatus": "new",
       "minimum": {
@@ -8074,6 +8477,33 @@
         "lines": 100,
         "branches": 100,
         "functions": 100
+      }
+    },
+    {
+      "path": "src/bootstrap/providers/provider-account-routing.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/bootstrap/providers/provider-account-runtime-lifecycle.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/bootstrap/providers/provider-types.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
       }
     },
     {
@@ -8351,6 +8781,15 @@
       }
     },
     {
+      "path": "src/bootstrap/shutdown/lifecycle/prove-strategy-safety-owned-order-sweep.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
       "path": "src/bootstrap/shutdown/lifecycle/prove-strategy-safety.js",
       "baseline": {
         "lines": 84,
@@ -8478,6 +8917,64 @@
       }
     },
     {
+      "path": "src/bootstrap/shutdown/strategy-shutdown-diagnostics.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/bootstrap/shutdown/strategy-shutdown-participant-errors.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/bootstrap/shutdown/strategy-shutdown-participant-wait.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/bootstrap/shutdown/strategy-shutdown-participants.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/bootstrap/start-harvester-local-api.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/bootstrap/start-harvester-runtime-contexts.js",
+      "baseline": {
+        "lines": 99.12,
+        "branches": 93.02,
+        "functions": 96.88
+      },
+      "minimum": {
+        "lines": 95,
+        "branches": 90,
+        "functions": 95
+      }
+    },
+    {
       "path": "src/bootstrap/start-harvester.js",
       "baseline": {
         "lines": 90,
@@ -8505,7 +9002,106 @@
       }
     },
     {
+      "path": "src/bootstrap/start-harvester/service-startup.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/bootstrap/start-harvester/shutdown-lifecycle.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
       "path": "src/bootstrap/startup/create-harvester-startup-context.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/bootstrap/subscriptions/market-data-health.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/bootstrap/subscriptions/market-data-logging.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/bootstrap/subscriptions/market-data-routing-error.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/bootstrap/subscriptions/market-data-routing.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/bootstrap/subscriptions/market-data-source-identity.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/bootstrap/subscriptions/market-data-subscriptions.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/bootstrap/subscriptions/market-price-initial-seeding.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/bootstrap/subscriptions/market-price-intake.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/bootstrap/subscriptions/strategy-evaluation.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,
@@ -8529,6 +9125,33 @@
         "lines": 90.96,
         "branches": 79.91,
         "functions": 92.86
+      }
+    },
+    {
+      "path": "src/bootstrap/synchronize-configured-market-specifications.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/bootstrap/trading-history/create-trading-history-scenario-runner-host.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/bootstrap/trading-history/start-trading-history-api.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
       }
     },
     {
@@ -8619,6 +9242,24 @@
         "lines": 92.59,
         "branches": 89.7,
         "functions": 96.97
+      }
+    },
+    {
+      "path": "src/bootstrap/user-data/handle-failed-user-data-order-event.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/bootstrap/user-data/handle-post-fill-strategy-evaluation-failure.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
       }
     },
     {
@@ -8856,133 +9497,7 @@
       }
     },
     {
-      "path": "src/journal/application/project-harvester-journal-recovery.js",
-      "baseline": {
-        "lines": 88.64,
-        "branches": 74.09,
-        "functions": 100
-      },
-      "minimum": {
-        "lines": 85,
-        "branches": 70,
-        "functions": 95
-      },
-      "latestObserved": {
-        "lines": 88.68,
-        "branches": 74.17,
-        "functions": 100
-      }
-    },
-    {
-      "path": "src/operational-state/infrastructure/create-file-store.js",
-      "baseline": {
-        "lines": 96.07,
-        "branches": 89.34,
-        "functions": 98.08
-      },
-      "minimum": {
-        "lines": 95,
-        "branches": 85,
-        "functions": 95
-      },
-      "latestObserved": {
-        "lines": 95.1,
-        "branches": 87.86,
-        "functions": 98.25
-      }
-    },
-    {
-      "path": "src/operational-state/infrastructure/fact-validation.js",
-      "baseline": {
-        "lines": 97.4,
-        "branches": 85.71,
-        "functions": 100
-      },
-      "minimum": {
-        "lines": 95,
-        "branches": 85,
-        "functions": 95
-      },
-      "latestObserved": {
-        "lines": 98.1,
-        "branches": 85.71,
-        "functions": 100
-      }
-    },
-    {
-      "path": "src/operational-state/infrastructure/helpers/fact-schema.js",
-      "baseline": {
-        "lines": 100,
-        "branches": 100,
-        "functions": 100
-      },
-      "minimum": {
-        "lines": 95,
-        "branches": 95,
-        "functions": 95
-      },
-      "latestObserved": {
-        "lines": 100,
-        "branches": 100,
-        "functions": 100
-      }
-    },
-    {
-      "path": "src/operational-state/infrastructure/helpers/validate-account-facts.js",
-      "baseline": {
-        "lines": 87.06,
-        "branches": 79.17,
-        "functions": 100
-      },
-      "minimum": {
-        "lines": 85,
-        "branches": 75,
-        "functions": 95
-      },
-      "latestObserved": {
-        "lines": 87.06,
-        "branches": 79.17,
-        "functions": 100
-      }
-    },
-    {
-      "path": "src/operational-state/infrastructure/helpers/validate-lifecycle-facts.js",
-      "baseline": {
-        "lines": 86.72,
-        "branches": 82.8,
-        "functions": 100
-      },
-      "minimum": {
-        "lines": 85,
-        "branches": 80,
-        "functions": 95
-      },
-      "latestObserved": {
-        "lines": 86.72,
-        "branches": 82.8,
-        "functions": 100
-      }
-    },
-    {
-      "path": "src/operational-state/infrastructure/helpers/validate-order-facts.js",
-      "baseline": {
-        "lines": 100,
-        "branches": 100,
-        "functions": 100
-      },
-      "minimum": {
-        "lines": 95,
-        "branches": 95,
-        "functions": 95
-      },
-      "latestObserved": {
-        "lines": 100,
-        "branches": 100,
-        "functions": 100
-      }
-    },
-    {
-      "path": "src/operational-state/infrastructure/integrity-error.js",
+      "path": "src/infrastructure/config/load-app-config.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,
@@ -8991,57 +9506,75 @@
       }
     },
     {
-      "path": "src/operational-state/infrastructure/project-harvester.js",
-      "baseline": {
-        "lines": 81.97,
-        "branches": 76.39,
-        "functions": 82.05
-      },
+      "path": "src/infrastructure/config/token-specifications.js",
+      "baselineStatus": "new",
       "minimum": {
         "lines": 80,
-        "branches": 75,
+        "branches": 80,
         "functions": 80
-      },
-      "latestObserved": {
-        "lines": 81.97,
-        "branches": 76.39,
-        "functions": 82.05
       }
     },
     {
-      "path": "src/operational-state/infrastructure/record-validation.js",
-      "baseline": {
-        "lines": 99.21,
-        "branches": 96.59,
-        "functions": 100
-      },
+      "path": "src/infrastructure/config/write-token-specifications-atomically.js",
+      "baselineStatus": "new",
       "minimum": {
-        "lines": 95,
-        "branches": 95,
-        "functions": 95
-      },
-      "latestObserved": {
-        "lines": 99.21,
-        "branches": 96.59,
-        "functions": 100
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
       }
     },
     {
-      "path": "src/operational-state/infrastructure/resolve-directory.js",
-      "baseline": {
-        "lines": 100,
-        "branches": 100,
-        "functions": 100
-      },
+      "path": "src/infrastructure/http/trading-history-api-auxiliary-routes.js",
+      "baselineStatus": "new",
       "minimum": {
-        "lines": 95,
-        "branches": 95,
-        "functions": 95
-      },
-      "latestObserved": {
-        "lines": 100,
-        "branches": 100,
-        "functions": 100
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/infrastructure/http/trading-history-api-failure-logging.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/infrastructure/http/trading-history-api-http.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/infrastructure/http/trading-history-api-ledger-routes.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/infrastructure/http/trading-history-api-server.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/infrastructure/http/trading-history-api.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
       }
     },
     {
@@ -9117,6 +9650,42 @@
       }
     },
     {
+      "path": "src/infrastructure/process/harvester-shutdown-cleanup.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/infrastructure/process/harvester-shutdown-events.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/infrastructure/process/process-resource-cleanup.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/infrastructure/process/shutdown-step-execution.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
       "path": "src/infrastructure/security/local-operator-identity.js",
       "baseline": {
         "lines": 85.37,
@@ -9132,6 +9701,141 @@
         "lines": 85.37,
         "branches": 50,
         "functions": 100
+      }
+    },
+    {
+      "path": "src/journal/application/index.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/journal/application/journal-projection-error.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/journal/application/project-harvester-journal-recovery.js",
+      "baseline": {
+        "lines": 88.64,
+        "branches": 74.09,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 85,
+        "branches": 70,
+        "functions": 95
+      },
+      "latestObserved": {
+        "lines": 88.68,
+        "branches": 74.17,
+        "functions": 100
+      }
+    },
+    {
+      "path": "src/journal/application/projection/account-snapshot-events.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/journal/application/projection/event-contracts.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/journal/application/projection/fill-events.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/journal/application/projection/open-order-snapshot-events.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/journal/application/projection/order-lifecycle-events.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/journal/application/projection/projection-primitives.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/journal/application/projection/session-lifecycle.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/journal/application/projection/strategy-safety-events.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/journal/application/restore-order-state.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/journal/application/restore-state.js",
+      "baseline": {
+        "lines": 82.33,
+        "branches": 74.25,
+        "functions": 93.88
+      },
+      "minimum": {
+        "lines": 80,
+        "branches": 70,
+        "functions": 90
+      },
+      "latestObserved": {
+        "lines": 89.49,
+        "branches": 77.23,
+        "functions": 98.33
       }
     },
     {
@@ -9297,6 +10001,330 @@
       }
     },
     {
+      "path": "src/operational-state/application/durable-fact-identity.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/operational-state/application/restore-state.js",
+      "baseline": {
+        "lines": 92.21,
+        "branches": 73.68,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 90,
+        "branches": 70,
+        "functions": 95
+      },
+      "latestObserved": {
+        "lines": 100,
+        "branches": 100,
+        "functions": 100
+      }
+    },
+    {
+      "path": "src/operational-state/domain/durable-fact-identity.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/operational-state/infrastructure/canonical.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/operational-state/infrastructure/create-file-store.js",
+      "baseline": {
+        "lines": 96.07,
+        "branches": 89.34,
+        "functions": 98.08
+      },
+      "minimum": {
+        "lines": 95,
+        "branches": 85,
+        "functions": 95
+      },
+      "latestObserved": {
+        "lines": 95.1,
+        "branches": 87.86,
+        "functions": 98.25
+      }
+    },
+    {
+      "path": "src/operational-state/infrastructure/fact-validation.js",
+      "baseline": {
+        "lines": 97.4,
+        "branches": 85.71,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 95,
+        "branches": 85,
+        "functions": 95
+      },
+      "latestObserved": {
+        "lines": 98.1,
+        "branches": 85.71,
+        "functions": 100
+      }
+    },
+    {
+      "path": "src/operational-state/infrastructure/file-store-append.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/operational-state/infrastructure/file-store-context.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/operational-state/infrastructure/file-store-initialization.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/operational-state/infrastructure/file-store-shared.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/operational-state/infrastructure/helpers/decimal-validation.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/operational-state/infrastructure/helpers/fact-schema.js",
+      "baseline": {
+        "lines": 100,
+        "branches": 100,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 95,
+        "branches": 95,
+        "functions": 95
+      },
+      "latestObserved": {
+        "lines": 100,
+        "branches": 100,
+        "functions": 100
+      }
+    },
+    {
+      "path": "src/operational-state/infrastructure/helpers/validate-account-facts.js",
+      "baseline": {
+        "lines": 87.06,
+        "branches": 79.17,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 85,
+        "branches": 75,
+        "functions": 95
+      },
+      "latestObserved": {
+        "lines": 87.06,
+        "branches": 79.17,
+        "functions": 100
+      }
+    },
+    {
+      "path": "src/operational-state/infrastructure/helpers/validate-execution-facts.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/operational-state/infrastructure/helpers/validate-lifecycle-facts.js",
+      "baseline": {
+        "lines": 86.72,
+        "branches": 82.8,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 85,
+        "branches": 80,
+        "functions": 95
+      },
+      "latestObserved": {
+        "lines": 86.72,
+        "branches": 82.8,
+        "functions": 100
+      }
+    },
+    {
+      "path": "src/operational-state/infrastructure/helpers/validate-order-facts.js",
+      "baseline": {
+        "lines": 100,
+        "branches": 100,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 95,
+        "branches": 95,
+        "functions": 95
+      },
+      "latestObserved": {
+        "lines": 100,
+        "branches": 100,
+        "functions": 100
+      }
+    },
+    {
+      "path": "src/operational-state/infrastructure/integrity-error.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/operational-state/infrastructure/map-fact.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/operational-state/infrastructure/project-harvester-facts.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/operational-state/infrastructure/project-harvester-session-records.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/operational-state/infrastructure/project-harvester.js",
+      "baseline": {
+        "lines": 81.97,
+        "branches": 76.39,
+        "functions": 82.05
+      },
+      "minimum": {
+        "lines": 80,
+        "branches": 75,
+        "functions": 80
+      },
+      "latestObserved": {
+        "lines": 81.97,
+        "branches": 76.39,
+        "functions": 82.05
+      }
+    },
+    {
+      "path": "src/operational-state/infrastructure/record-validation.js",
+      "baseline": {
+        "lines": 99.21,
+        "branches": 96.59,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 95,
+        "branches": 95,
+        "functions": 95
+      },
+      "latestObserved": {
+        "lines": 99.21,
+        "branches": 96.59,
+        "functions": 100
+      }
+    },
+    {
+      "path": "src/operational-state/infrastructure/resolve-directory.js",
+      "baseline": {
+        "lines": 100,
+        "branches": 100,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 95,
+        "branches": 95,
+        "functions": 95
+      },
+      "latestObserved": {
+        "lines": 100,
+        "branches": 100,
+        "functions": 100
+      }
+    },
+    {
+      "path": "src/operational-state/use-cases/initialize-cli.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/operational-state/use-cases/initialize-store.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/operational-state/use-cases/reconcile-candidate.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
       "path": "src/persistence/infrastructure/history-sync-cursor-repository.js",
       "baseline": {
         "lines": 92.05,
@@ -9399,43 +10427,7 @@
       "baselineSource": "Initial measured per-module coverage from PR #2107 Harvester coverage run 48169196659, job 147842477889."
     },
     {
-      "path": "src/journal/application/restore-state.js",
-      "baseline": {
-        "lines": 82.33,
-        "branches": 74.25,
-        "functions": 93.88
-      },
-      "minimum": {
-        "lines": 80,
-        "branches": 70,
-        "functions": 90
-      },
-      "latestObserved": {
-        "lines": 89.49,
-        "branches": 77.23,
-        "functions": 98.33
-      }
-    },
-    {
-      "path": "src/operational-state/application/restore-state.js",
-      "baseline": {
-        "lines": 92.21,
-        "branches": 73.68,
-        "functions": 100
-      },
-      "minimum": {
-        "lines": 90,
-        "branches": 70,
-        "functions": 95
-      },
-      "latestObserved": {
-        "lines": 100,
-        "branches": 100,
-        "functions": 100
-      }
-    },
-    {
-      "path": "src/bootstrap/create-harvester-journal-replay-adapters.js",
+      "path": "src/shared/application/recovery-sell-cancellation-application.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,
@@ -9444,7 +10436,7 @@
       }
     },
     {
-      "path": "src/bootstrap/operational-state/create-projectors.js",
+      "path": "src/shared/application/recovery-sell-cancellation-command.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,
@@ -9453,7 +10445,7 @@
       }
     },
     {
-      "path": "src/bootstrap/create-harvester-order-event-adapters.js",
+      "path": "src/shared/application/recovery-sell-canonical-order.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,
@@ -9462,35 +10454,7 @@
       }
     },
     {
-      "path": "src/bootstrap/create-harvester-order-event-context.js",
-      "baseline": {
-        "lines": 95.77,
-        "branches": 60.87,
-        "functions": 100
-      },
-      "minimum": {
-        "lines": 95,
-        "branches": 60,
-        "functions": 95
-      },
-      "baselineRevision": "66f201dc9b0b24edb2630341bd527723a67e707a",
-      "baselineSource": "Measured from the exact PR #2107 Test Coverage run 48178630470, Harvester job 147875501085; floors follow the repository's five-point measured-baseline policy."
-    },
-    {
-      "path": "src/bootstrap/create-harvester-portfolio-context.js",
-      "baseline": {
-        "lines": 96.48,
-        "branches": 92.59,
-        "functions": 95.45
-      },
-      "minimum": {
-        "lines": 95,
-        "branches": 90,
-        "functions": 95
-      }
-    },
-    {
-      "path": "src/bootstrap/create-harvester-strategy-config-validators.js",
+      "path": "src/shared/application/recovery-sell-stale-order-reconciliation.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,
@@ -9499,7 +10463,7 @@
       }
     },
     {
-      "path": "src/bootstrap/create-harvester-strategy-fact-validators.js",
+      "path": "src/shared/domain/broker-identifiers.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,
@@ -9508,77 +10472,12 @@
       }
     },
     {
-      "path": "src/bootstrap/create-harvester-strategy-submission-ownership-validator.js",
-      "baseline": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
-      },
+      "path": "src/shared/domain/durable-fact-decimal-validation.js",
+      "baselineStatus": "new",
       "minimum": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
-      },
-      "latestObserved": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
-      }
-    },
-    {
-      "path": "src/bootstrap/create-harvester-trading-engine.js",
-      "baseline": {
-        "lines": 100,
-        "branches": 100,
-        "functions": 100
-      },
-      "minimum": {
-        "lines": 95,
-        "branches": 95,
-        "functions": 95
-      },
-      "baselineRevision": "66f201dc9b0b24edb2630341bd527723a67e707a",
-      "baselineSource": "Measured from the exact PR #2107 Test Coverage run 48178630470, Harvester job 147875501085; floors follow the repository's five-point measured-baseline policy."
-    },
-    {
-      "path": "src/bootstrap/create-latest-transition-evaluator.js",
-      "baseline": {
-        "lines": 100,
-        "branches": 100,
-        "functions": 100
-      },
-      "minimum": {
-        "lines": 95,
-        "branches": 95,
-        "functions": 95
-      },
-      "baselineRevision": "66f201dc9b0b24edb2630341bd527723a67e707a",
-      "baselineSource": "Measured exact-head PR #2107 Test Coverage run 48178630470, Harvester job 147875501085; the constrained-dust completion regression covers recursive evaluator re-entry."
-    },
-    {
-      "path": "src/bootstrap/create-strategy-portfolio-capabilities-factory.js",
-      "baseline": {
-        "lines": 93.22,
-        "branches": 83.33,
-        "functions": 100
-      },
-      "minimum": {
-        "lines": 90,
+        "lines": 80,
         "branches": 80,
-        "functions": 95
-      }
-    },
-    {
-      "path": "src/bootstrap/start-harvester-runtime-contexts.js",
-      "baseline": {
-        "lines": 99.12,
-        "branches": 93.02,
-        "functions": 96.88
-      },
-      "minimum": {
-        "lines": 95,
-        "branches": 90,
-        "functions": 95
+        "functions": 80
       }
     },
     {
@@ -9648,6 +10547,15 @@
         "lines": 100,
         "branches": 100,
         "functions": 100
+      }
+    },
+    {
+      "path": "src/shared/infrastructure/sha256.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
       }
     },
     {
@@ -9974,6 +10882,15 @@
       }
     },
     {
+      "path": "src/strategies/coin-grabber/aggressive/use-cases/resolve-journal-strategy.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
       "path": "src/strategies/coin-grabber/aggressive/use-cases/submit-grid-buy-plans.js",
       "baseline": {
         "lines": 96.1,
@@ -10046,7 +10963,88 @@
       }
     },
     {
+      "path": "src/strategies/coin-grabber/conservative/bootstrap/shutdown/journal-flush.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/coin-grabber/conservative/bootstrap/shutdown/market-safety.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/coin-grabber/conservative/bootstrap/shutdown/recovery-sell-coverage.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/coin-grabber/conservative/bootstrap/shutdown/recovery-sell-reconciliation.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/coin-grabber/conservative/bootstrap/shutdown/shutdown-limits.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/coin-grabber/conservative/bootstrap/shutdown/stage-execution.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/coin-grabber/conservative/bootstrap/shutdown/user-data-drain.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
       "path": "src/strategies/coin-grabber/conservative/domain/assert-terminal-recovery-sell-order.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/coin-grabber/conservative/domain/evaluate-buy-decision.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/coin-grabber/conservative/domain/evaluate-sell-decision.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,
@@ -10155,6 +11153,24 @@
         "lines": 100,
         "branches": 100,
         "functions": 100
+      }
+    },
+    {
+      "path": "src/strategies/coin-grabber/conservative/domain/strategy-context.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/coin-grabber/conservative/domain/strategy-decision-reasons.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
       }
     },
     {
@@ -10539,6 +11555,24 @@
       }
     },
     {
+      "path": "src/strategies/coin-grabber/conservative/use-cases/create-order-submission-lifecycle-failure-handlers.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/coin-grabber/conservative/use-cases/create-order-submission-lifecycle-intent-handlers.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
       "path": "src/strategies/coin-grabber/conservative/use-cases/create-order-submission-lifecycle.js",
       "baseline": {
         "lines": 94.13,
@@ -10552,6 +11586,51 @@
       },
       "baselineRevision": "66f201dc9b0b24edb2630341bd527723a67e707a",
       "baselineSource": "Measured from the exact PR #2107 Test Coverage run 48178630470, Harvester job 147875501085; floors follow the repository's five-point measured-baseline policy."
+    },
+    {
+      "path": "src/strategies/coin-grabber/conservative/use-cases/create-owned-buy-cancellation-durability.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/coin-grabber/conservative/use-cases/create-owned-buy-cancellation-durable-outcomes.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/coin-grabber/conservative/use-cases/create-owned-buy-cancellation-fill-reconciliation.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/coin-grabber/conservative/use-cases/create-owned-buy-cancellation-reconciliation.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/coin-grabber/conservative/use-cases/create-owned-buy-cancellation-response-reconciliation.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
     },
     {
       "path": "src/strategies/coin-grabber/conservative/use-cases/create-owned-buy-cancellation-workflow.js",
@@ -10740,6 +11819,15 @@
       "baselineSource": "Measured from the exact PR #2107 Test Coverage run 48178630470, Harvester job 147875501085; floors follow the repository's five-point measured-baseline policy."
     },
     {
+      "path": "src/strategies/coin-grabber/conservative/use-cases/durable-intent-publication-error.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
       "path": "src/strategies/coin-grabber/conservative/use-cases/errors/strategy-safety-pause-incomplete-error.js",
       "baselineStatus": "new",
       "minimum": {
@@ -10773,6 +11861,33 @@
       }
     },
     {
+      "path": "src/strategies/coin-grabber/conservative/use-cases/owned-buy-cancellation-errors.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/coin-grabber/conservative/use-cases/owned-buy-cancellation-reason.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/coin-grabber/conservative/use-cases/project-journal-recovery-cycles.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
       "path": "src/strategies/coin-grabber/conservative/use-cases/record-recovery-cycle-completed.js",
       "baselineStatus": "new",
       "minimum": {
@@ -10792,6 +11907,24 @@
     },
     {
       "path": "src/strategies/coin-grabber/conservative/use-cases/restore-journal-state.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/coin-grabber/conservative/use-cases/shutdown-safety-diagnostics.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/coin-grabber/conservative/use-cases/shutdown-safety-order-evidence.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,
@@ -10902,6 +12035,33 @@
       },
       "baselineRevision": "387a5f0293fd1cd35c5d2b4f306e63404bd05b5c",
       "baselineSource": "Initial measured module coverage from PR #2105 implementation head 387a5f0293fd1cd35c5d2b4f306e63404bd05b5c (Test Coverage workflow run 48437302092, Harvester job 148779494376); these modules did not have a measured develop-source baseline."
+    },
+    {
+      "path": "src/strategies/legacy-position-reducer/domain/buy-decision-cycle.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/legacy-position-reducer/domain/buy-decision-input.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/legacy-position-reducer/domain/buy-decision-planning.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
     },
     {
       "path": "src/strategies/legacy-position-reducer/domain/calculate-profitability.js",
@@ -11287,6 +12447,15 @@
       }
     },
     {
+      "path": "src/strategies/legacy-position-reducer/infrastructure/validate-strategy-facts.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
       "path": "src/strategies/legacy-position-reducer/use-cases/buy-fill-accounting.js",
       "baseline": {
         "lines": 92,
@@ -11305,6 +12474,15 @@
       },
       "baselineRevision": "a87b932915848b576281916426aba94ce8737af3",
       "baselineSource": "Measured on the exact PR #2119 implementation head in Test Coverage workflow run 48723102577, Harvester job 149774148616. These extracted modules have no develop-source predecessor; floors follow the existing measured-baseline policy."
+    },
+    {
+      "path": "src/strategies/legacy-position-reducer/use-cases/cancel-active-sell.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
     },
     {
       "path": "src/strategies/legacy-position-reducer/use-cases/create-accounting-workflow.js",
@@ -11579,6 +12757,15 @@
       }
     },
     {
+      "path": "src/strategies/legacy-position-reducer/use-cases/handle-terminal-partial-buy.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
       "path": "src/strategies/legacy-position-reducer/use-cases/helpers/buy-execution-calculations.js",
       "baseline": {
         "lines": 100,
@@ -11784,6 +12971,33 @@
       "baselineSource": "Measured on the exact PR #2119 implementation head in Test Coverage workflow run 48723102577, Harvester job 149774148616. These extracted modules have no develop-source predecessor; floors follow the existing measured-baseline policy."
     },
     {
+      "path": "src/strategies/legacy-position-reducer/use-cases/sell-target-preview.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/legacy-position-reducer/use-cases/submission-execution.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/legacy-position-reducer/use-cases/submission-reservation.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
       "path": "src/strategies/legacy-position-reducer/use-cases/terminal-mixed-sell-accounting.js",
       "baseline": {
         "lines": 83.2,
@@ -11876,6 +13090,15 @@
         "lines": 100,
         "branches": 100,
         "functions": 100
+      }
+    },
+    {
+      "path": "src/strategies/spot-grid/infrastructure/validate-config.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
       }
     },
     {
@@ -12054,6 +13277,60 @@
       }
     },
     {
+      "path": "src/use-cases/execute-strategy-decision/broker-order-placement.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/use-cases/execute-strategy-decision/broker-submission-outcomes.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/use-cases/execute-strategy-decision/execution-context.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/use-cases/execute-strategy-decision/submission-deferral.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/use-cases/execute-strategy-decision/submission-intent.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/use-cases/execute-strategy-decision/submission-outcome.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
       "path": "src/use-cases/fetch-account-trade-history.js",
       "baseline": {
         "lines": 90,
@@ -12069,15 +13346,6 @@
         "lines": 90,
         "branches": 81.82,
         "functions": 90.91
-      }
-    },
-    {
-      "path": "src/operational-state/use-cases/initialize-store.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
       }
     },
     {
@@ -12136,15 +13404,6 @@
     },
     {
       "path": "src/use-cases/publish-strategy-decision.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/operational-state/use-cases/reconcile-candidate.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,
@@ -12533,1248 +13792,6 @@
         "lines": 100,
         "branches": 100,
         "functions": 100
-      }
-    },
-    {
-      "path": "src/application/events/lifecycle-event-dtos/validation-primitives.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/application/events/lifecycle-event-dtos/runtime-lifecycle-events.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/application/events/lifecycle-event-dtos/strategy-decision-event.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/application/events/lifecycle-event-dtos/strategy-decision-primitives.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/application/events/lifecycle-event-dtos/strategy-recovery-evidence.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/application/events/lifecycle-event-dtos/order-lifecycle-events.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/application/events/lifecycle-event-dtos/execution-evidence-events.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/application/events/lifecycle-event-dtos/recovery-cycle-events.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/application/events/lifecycle-event-dtos/account-audit-events.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/application/events/lifecycle-event-dtos/market-evidence-events.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/application/operator/create-account-readiness-checks.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/application/operator/create-process-readiness-checks.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/application/operator/create-market-stream-checks.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/application/operator/create-market-volatility-checks.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/application/operator/create-market-readiness-report.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/application/operator/create-readiness-report-summary.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/application/operator/create-runtime-readiness-checks.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/application/operator/readiness-report-primitives.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/journal/application/projection/projection-primitives.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/journal/application/projection/event-contracts.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/journal/application/projection/session-lifecycle.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/journal/application/projection/account-snapshot-events.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/journal/application/projection/open-order-snapshot-events.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/journal/application/projection/order-lifecycle-events.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/journal/application/projection/fill-events.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/strategies/coin-grabber/conservative/use-cases/project-journal-recovery-cycles.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/journal/application/projection/strategy-safety-events.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/strategies/coin-grabber/conservative/bootstrap/shutdown/stage-execution.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/strategies/coin-grabber/conservative/bootstrap/shutdown/user-data-drain.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/strategies/coin-grabber/conservative/bootstrap/shutdown/journal-flush.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/strategies/coin-grabber/conservative/bootstrap/shutdown/recovery-sell-reconciliation.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/strategies/coin-grabber/conservative/bootstrap/shutdown/recovery-sell-coverage.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/strategies/coin-grabber/conservative/bootstrap/shutdown/market-safety.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/strategies/coin-grabber/conservative/bootstrap/shutdown/shutdown-limits.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/bootstrap/account/audit-persistence.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/bootstrap/account/snapshot.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/bootstrap/account/commission-baseline.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/bootstrap/account/open-order-classification.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/bootstrap/account/open-order-audit.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/use-cases/execute-strategy-decision/execution-context.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/use-cases/execute-strategy-decision/submission-outcome.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/use-cases/execute-strategy-decision/submission-deferral.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/use-cases/execute-strategy-decision/submission-intent.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/use-cases/execute-strategy-decision/broker-submission-outcomes.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/use-cases/execute-strategy-decision/broker-order-placement.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/bootstrap/account/account-assets.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/operational-state/infrastructure/map-fact.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/bootstrap/subscriptions/market-data-health.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/bootstrap/subscriptions/market-price-intake.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/bootstrap/subscriptions/market-data-subscriptions.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/bootstrap/subscriptions/market-price-initial-seeding.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/bootstrap/subscriptions/market-data-routing.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/bootstrap/shutdown/strategy-shutdown-diagnostics.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/bootstrap/shutdown/strategy-shutdown-participants.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/infrastructure/process/shutdown-step-execution.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/strategies/coin-grabber/conservative/domain/strategy-context.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/strategies/coin-grabber/conservative/domain/evaluate-sell-decision.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/strategies/coin-grabber/conservative/domain/evaluate-buy-decision.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/strategies/coin-grabber/conservative/domain/strategy-decision-reasons.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/bootstrap/shutdown/strategy-shutdown-participant-errors.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/bootstrap/shutdown/strategy-shutdown-participant-wait.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/strategies/coin-grabber/conservative/use-cases/shutdown-safety-order-evidence.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/strategies/coin-grabber/conservative/use-cases/shutdown-safety-diagnostics.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/strategies/legacy-position-reducer/domain/buy-decision-input.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/strategies/legacy-position-reducer/domain/buy-decision-cycle.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/strategies/legacy-position-reducer/domain/buy-decision-planning.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/infrastructure/http/trading-history-api.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/infrastructure/http/trading-history-api-http.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/infrastructure/http/trading-history-api-failure-logging.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/infrastructure/http/trading-history-api-ledger-routes.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/infrastructure/http/trading-history-api-auxiliary-routes.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/bootstrap/subscriptions/market-data-source-identity.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/bootstrap/subscriptions/strategy-evaluation.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/bootstrap/subscriptions/market-data-logging.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/shared/application/recovery-sell-canonical-order.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/shared/application/recovery-sell-stale-order-reconciliation.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/shared/application/recovery-sell-cancellation-command.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/shared/application/recovery-sell-cancellation-application.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/operational-state/infrastructure/project-harvester-facts.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/operational-state/infrastructure/project-harvester-session-records.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/infrastructure/process/harvester-shutdown-cleanup.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/infrastructure/process/harvester-shutdown-events.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/strategies/legacy-position-reducer/use-cases/submission-reservation.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/strategies/legacy-position-reducer/use-cases/submission-execution.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/journal/application/journal-projection-error.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/bootstrap/subscriptions/market-data-routing-error.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/operational-state/infrastructure/file-store-append.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/operational-state/infrastructure/file-store-context.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/operational-state/infrastructure/file-store-initialization.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/operational-state/infrastructure/file-store-shared.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/infrastructure/process/process-resource-cleanup.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/journal/application/index.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/journal/application/restore-order-state.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/operational-state/infrastructure/helpers/decimal-validation.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/operational-state/infrastructure/helpers/validate-execution-facts.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/operational-state/infrastructure/canonical.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/operational-state/use-cases/initialize-cli.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/strategies/legacy-position-reducer/infrastructure/validate-strategy-facts.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/strategies/coin-grabber/aggressive/use-cases/resolve-journal-strategy.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/shared/domain/durable-fact-decimal-validation.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/shared/infrastructure/sha256.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/operational-state/domain/durable-fact-identity.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/bootstrap/operational-state/callbacks.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/bootstrap/operational-state/startup.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/bootstrap/operational-state/prepare-process-store.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/bootstrap/start-harvester/service-startup.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/bootstrap/notifications/subscribe-harvester-telegram-notifications.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/strategies/coin-grabber/conservative/use-cases/durable-intent-publication-error.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/strategies/coin-grabber/conservative/use-cases/create-order-submission-lifecycle-intent-handlers.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/strategies/coin-grabber/conservative/use-cases/create-order-submission-lifecycle-failure-handlers.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/strategies/coin-grabber/conservative/use-cases/create-owned-buy-cancellation-durability.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/strategies/coin-grabber/conservative/use-cases/create-owned-buy-cancellation-reconciliation.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/strategies/coin-grabber/conservative/use-cases/owned-buy-cancellation-reason.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/strategies/coin-grabber/conservative/use-cases/owned-buy-cancellation-errors.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/bootstrap/trading-history/create-trading-history-scenario-runner-host.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/bootstrap/trading-history/start-trading-history-api.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/strategies/coin-grabber/conservative/use-cases/create-owned-buy-cancellation-fill-reconciliation.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/strategies/coin-grabber/conservative/use-cases/create-owned-buy-cancellation-durable-outcomes.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/strategies/coin-grabber/conservative/use-cases/create-owned-buy-cancellation-response-reconciliation.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/bootstrap/start-harvester-local-api.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/infrastructure/http/trading-history-api-server.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/bootstrap/shutdown/lifecycle/prove-strategy-safety-owned-order-sweep.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/bootstrap/start-harvester/shutdown-lifecycle.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/bootstrap/harvester-runtime-setup.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/operational-state/application/durable-fact-identity.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/bootstrap/user-data/handle-failed-user-data-order-event.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/bootstrap/user-data/handle-post-fill-strategy-evaluation-failure.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/bootstrap/synchronize-configured-market-specifications.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/infrastructure/config/load-app-config.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/infrastructure/config/token-specifications.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/infrastructure/config/write-token-specifications-atomically.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/bootstrap/providers/provider-types.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/shared/domain/broker-identifiers.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/bootstrap/providers/provider-account-routing.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/bootstrap/providers/provider-account-runtime-lifecycle.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/strategies/legacy-position-reducer/use-cases/cancel-active-sell.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/strategies/legacy-position-reducer/use-cases/sell-target-preview.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/strategies/legacy-position-reducer/use-cases/handle-terminal-partial-buy.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
       }
     }
   ],
