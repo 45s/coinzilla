@@ -127,6 +127,7 @@ describe('YouTubeManagerComponent', () => {
 
   it('publishes one comment through the existing server safeguards from a single click', async () => {
     enterComment();
+    api.listSubmissions.mockResolvedValue({ submissions: [succeededSubmission] });
     const component = fixture.componentInstance;
     expect(component.canPublishComment(), 'A selected connected account, video URL and comment must enable publishing.').toBe(true);
 
