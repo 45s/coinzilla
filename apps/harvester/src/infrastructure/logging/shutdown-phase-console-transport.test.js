@@ -66,6 +66,25 @@ function getExpectedShutdownTime() {
   })
 }
 
+function writeConservativeStageTransitions(transport, transitions) {
+  for (const transition of transitions) {
+    transport.write({
+      timestamp: SHUTDOWN_PHASE_TEST_TIMESTAMP,
+      level: transition.stageStatus === "FAILED" ? "warn" : "info",
+      method: "system",
+      data: {
+        message: `Conservative shutdown ${transition.shutdownStage} ${transition.stageStatus} for ${transition.symbol}`,
+        diagnosticEvent: "CONSERVATIVE_SHUTDOWN_STAGE_TRANSITION",
+        shutdownStage: transition.shutdownStage,
+        stageStatus: transition.stageStatus,
+        symbol: transition.symbol,
+        ...(transition.failureCode ? { failureCode: transition.failureCode } : {}),
+        ...(transition.failureReason ? { failureReason: transition.failureReason } : {}),
+      },
+    })
+  }
+}
+
 test("renders STARTED, COMPLETED, and FAILED shutdown phases in the exact concise terminal format", () => {
   const output = new PassThrough()
   let written = ""
@@ -176,6 +195,32 @@ test("suppresses only a genuinely identical consecutive shutdown phase transitio
   output.destroy()
 })
 
+async function writeShutdownFileRecords({ directory, logger, output, entry }) {
+  const logging = await configureHarvesterLogging({
+    logger,
+    directory,
+    output,
+    processIdentity: {
+      startedAt: SHUTDOWN_PHASE_TEST_TIMESTAMP,
+      runtimeSessionId: "runtime-session-1",
+    },
+  })
+  logger.transports.get("console").write({
+    ...entry,
+    level: "info",
+  })
+  await logger.transports.get("harvester-debug-file").write(entry)
+  await logger.transports.get("harvester-trace-file").write({
+    ...entry,
+    level: "trace",
+  })
+  const debugRecord = JSON.parse((await readFile(logging.sessionPaths.debug, "utf8")).trim())
+  const traceRecord = JSON.parse((await readFile(logging.sessionPaths.trace, "utf8")).trim())
+  assert.deepEqual(debugRecord.data, entry.data)
+  assert.deepEqual(traceRecord.data, entry.data)
+  return logging
+}
+
 test("preserves full shutdown diagnostics in DEBUG and TRACE files while keeping the console line concise", async () => {
   const directory = await mkdtemp(path.join(os.tmpdir(), "harvester-shutdown-logs-"))
   const logger = createLogger()
@@ -183,7 +228,6 @@ test("preserves full shutdown diagnostics in DEBUG and TRACE files while keeping
   let written = ""
   output.on("data", (chunk) => { written += chunk.toString() })
   let logging
-
   const entry = {
     timestamp: SHUTDOWN_PHASE_TEST_TIMESTAMP,
     level: "debug",
@@ -200,56 +244,21 @@ test("preserves full shutdown diagnostics in DEBUG and TRACE files while keeping
   }
 
   try {
-    logging = await configureHarvesterLogging({
-      logger,
-      directory,
-      output,
-      processIdentity: {
-        startedAt: SHUTDOWN_PHASE_TEST_TIMESTAMP,
-        runtimeSessionId: "runtime-session-1",
-      },
-    })
-    logger.transports.get("console").write({
-      ...entry,
-      level: "info",
-    })
-    await logger.transports.get("harvester-debug-file").write(entry)
-    await logger.transports.get("harvester-trace-file").write({
-      ...entry,
-      level: "trace",
-    })
-
+    logging = await writeShutdownFileRecords({ directory, logger, output, entry })
     const expectedTime = getExpectedShutdownTime()
     assert.equal(
       written.trimEnd(),
       `${expectedTime} shutdown phase BROKER_DISCONNECT FAILED`,
       "The ordinary terminal must show only the concise failed phase identity and status.",
     )
-
-    const debugRecord = JSON.parse((await readFile(logging.sessionPaths.debug, "utf8")).trim())
-    const traceRecord = JSON.parse((await readFile(logging.sessionPaths.trace, "utf8")).trim())
-    assert.deepEqual(
-      debugRecord.data,
-      entry.data,
-      "The DEBUG session record must preserve phase, status, correlation, timing, and safe failure diagnostics unchanged.",
-    )
-    assert.deepEqual(
-      traceRecord.data,
-      entry.data,
-      "The TRACE session record must preserve the complete original shutdown diagnostic context unchanged.",
-    )
   } finally {
     if (logging) {
       await logging.close()
     }
-    await rm(directory, {
-      recursive: true,
-      force: true,
-    })
+    await rm(directory, { recursive: true, force: true })
     output.destroy()
   }
 })
-
 
 test("renders distinct Conservative shutdown market stages without collapsing them as duplicates", () => {
   const output = new PassThrough()
