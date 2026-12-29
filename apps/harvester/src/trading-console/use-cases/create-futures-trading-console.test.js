@@ -136,7 +136,10 @@ test("runs the same application workflow against an independent Futures port imp
         "The generic Futures application must request a complete balance snapshot without prescribing a collateral asset.")
       return {
         ok: true,
-        data: [{ asset: { code: "USDC" }, free: { amount: "100" } }],
+        data: [{
+          asset: { code: "USDC" },
+          free: { amount: "100" },
+        }],
       }
     },
   }
@@ -713,7 +716,10 @@ function configureMultiMarketBroker({ fixture, marketReads }) {
   }
   fixture.broker.readPendingOrders = async () => {
     marketReads.push(["orders"])
-    return { ok: true, data: [] }
+    return {
+      ok: true,
+      data: [],
+    }
   }
   fixture.broker.readPendingConditionalOrders = async () => {
     marketReads.push(["tpSlOrders"])

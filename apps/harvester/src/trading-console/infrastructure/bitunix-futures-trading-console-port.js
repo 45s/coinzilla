@@ -4,7 +4,9 @@ import {
 } from "./bitunix-futures-pending-order-reader.js"
 
 function normalizeProviderResult(result) {
-  if (result?.ok === true || !Array.isArray(result?.errors)) return result
+  if (result?.ok === true || !Array.isArray(result?.errors)) {
+    return result
+  }
   return {
     ...result,
     errors: result.errors.map(error => ({

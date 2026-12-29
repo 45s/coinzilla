@@ -4,7 +4,7 @@ import { createBitunixFuturesPort } from "./bitunix-futures-trading-console-port
 
 test("maps the Bitunix broker API to the neutral Futures application port", async () => {
   const calls = []
-  const successful = (operation) => async (input) => {
+  const successful = operation => async input => {
     calls.push([operation, input])
     return { ok: true, data: [] }
   }
@@ -15,7 +15,10 @@ test("maps the Bitunix broker API to the neutral Futures application port", asyn
     getExchangeMarkets: successful("markets"),
     getBalances: successful("balances"),
     getFuturesPositions: successful("positions"),
-    getFuturesPendingOrders: async () => ({ ok: true, data: { orders: [], total: 0 } }),
+    getFuturesPendingOrders: async () => ({
+      ok: true,
+      data: { orders: [], total: 0 },
+    }),
     getFuturesPendingTpSlOrders: async () => ({ ok: true, data: [] }),
     getSymbolFilters: successful("rules"),
     getPrices: successful("prices"),
@@ -56,7 +59,10 @@ test("translates provider-specific failures into a stable neutral port error", a
       async getFuturesPositions() {
         return {
           ok: false,
-          errors: [{ code: "BITUNIX_PRIVATE_POSITION_READ_FAILED", message: "Position read failed." }],
+          errors: [{
+            code: "BITUNIX_PRIVATE_POSITION_READ_FAILED",
+            message: "Position read failed.",
+          }],
         }
       },
     },

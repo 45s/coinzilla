@@ -72,7 +72,6 @@ function resolveConfiguration({ env }) {
   }
 }
 
-
 export function createBitunixFuturesTradingConsoleAdapter({
   env = process.env,
   logger,
@@ -84,7 +83,9 @@ export function createBitunixFuturesTradingConsoleAdapter({
   } catch (error) {
     return createUnavailable(`Bitunix Futures trading console configuration is invalid: ${safeMessage(error?.message)}`)
   }
-  if (!configuration.config) return createUnavailable(configuration.reason)
+  if (!configuration.config) {
+    return createUnavailable(configuration.reason)
+  }
   try {
     const broker = brokerFactory({ config: configuration.config, logger })
     const port = createBitunixFuturesPort({ broker })
@@ -96,8 +97,13 @@ export function createBitunixFuturesTradingConsoleAdapter({
       ...console,
       getWorkspace: async input => {
         const result = await console.getWorkspace(input)
-        if (result?.ok !== true) return result
-        return { ...result, data: { ...result.data, provider: "bitunix" } }
+        if (result?.ok !== true) {
+          return result
+        }
+        return {
+          ...result,
+          data: { ...result.data, provider: "bitunix" },
+        }
       },
     })
   } catch (error) {

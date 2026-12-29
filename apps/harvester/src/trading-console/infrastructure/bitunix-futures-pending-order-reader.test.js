@@ -12,9 +12,12 @@ test("reads every pending order page and advances by the received item count", a
       async getFuturesPendingOrders({ limit, skip }) {
         offsets.push(skip)
         const orders = skip === 0
-          ? Array.from({ length: limit }, (_, index) => ({ id: String(index) }))
+          ? [...Array(limit).keys()].map(index => ({ id: String(index) }))
           : [{ id: "100" }]
-        return { ok: true, data: { orders, total: 101 } }
+        return {
+          ok: true,
+          data: { orders, total: 101 },
+        }
       },
     },
   })
@@ -28,7 +31,10 @@ test("fails closed when pending-order pagination ends before the reported total"
   const result = await readBitunixPendingOrders({
     broker: {
       async getFuturesPendingOrders() {
-        return { ok: true, data: { orders: [], total: 1 } }
+        return {
+          ok: true,
+          data: { orders: [], total: 1 },
+        }
       },
     },
   })
@@ -42,12 +48,10 @@ test("reads all pending conditional-order pages until a short page", async () =>
     broker: {
       async getFuturesPendingTpSlOrders({ limit, skip }) {
         offsets.push(skip)
-        return {
-          ok: true,
-          data: skip === 0
-            ? Array.from({ length: limit }, (_, index) => ({ id: String(index) }))
-            : [{ id: "100" }],
-        }
+        const data = skip === 0
+          ? [...Array(limit).keys()].map(index => ({ id: String(index) }))
+          : [{ id: "100" }]
+        return { ok: true, data }
       },
     },
   })
