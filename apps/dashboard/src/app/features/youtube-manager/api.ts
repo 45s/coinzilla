@@ -28,7 +28,6 @@ export const YOUTUBE_MANAGER_API_BASE_URL = new InjectionToken<string>(
 );
 
 interface SessionResponse { readonly authenticated: boolean; }
-interface PairingResponse { readonly authenticated: true; readonly csrfToken: string; }
 interface AccountsResponse { readonly accounts: readonly YouTubeAccount[]; }
 interface DraftsResponse { readonly drafts: readonly CommentDraft[]; }
 interface SubmissionsResponse { readonly submissions: readonly CommentSubmission[]; }
@@ -46,14 +45,6 @@ export class YouTubeManagerApi implements YouTubeManagerApiPort {
     return firstValueFrom(this.http.get<SessionResponse>(`${this.baseUrl}/session`, {
       withCredentials: true,
     }));
-  }
-
-  pair(pairingCode: string): Promise<PairingResponse> {
-    return firstValueFrom(this.http.post<PairingResponse>(
-      `${this.baseUrl}/pairing`,
-      { pairingCode },
-      { withCredentials: true },
-    ));
   }
 
   logout(): Promise<{ readonly authenticated: false }> {
@@ -139,7 +130,7 @@ export class YouTubeManagerApi implements YouTubeManagerApiPort {
 
   private csrfHeaders(): HttpHeaders {
     const token = this.readCookie('youtube_manager_csrf');
-    if (!token) throw new Error('The YouTube Manager session is missing its CSRF token. Pair the Dashboard again.');
+    if (!token) throw new Error('The YouTube Manager session is missing its CSRF token. Reload the local Dashboard.');
     return new HttpHeaders({ 'X-CSRF-Token': token });
   }
 
