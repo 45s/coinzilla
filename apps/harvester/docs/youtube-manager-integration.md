@@ -25,7 +25,7 @@ The Dashboard preserves the page hostname for YouTube API requests so strict sam
 Configure the following values in Harvester's local `.env.development` (never commit real secrets):
 
 - `YOUTUBE_MANAGER_PAIRING_CODE`: required to pair the local Dashboard; 32–512 characters. It is a one-time deployment-managed secret.
-- `YOUTUBE_MANAGER_CREDENTIAL_KEYS` and `YOUTUBE_MANAGER_ACTIVE_CREDENTIAL_KEY_VERSION`: configure together. The JSON object maps key versions to 32-byte base64url-encoded keys (43 characters each). Generate a key with `node -e "console.log(require('node:crypto').randomBytes(32).toString('base64url'))"`.
+- `YOUTUBE_MANAGER_CREDENTIAL_KEYS` and `YOUTUBE_MANAGER_ACTIVE_CREDENTIAL_KEY_VERSION`: optional together. Leave both unset or blank to disable Google OAuth credential encryption. When enabling Google OAuth, set both: the JSON object maps key versions to 32-byte base64url-encoded keys (43 characters each), and the active version must name one of those keys. Generate a key with `node -e "console.log(require('node:crypto').randomBytes(32).toString('base64url'))"`. A partially configured pair is rejected.
 - `YOUTUBE_MANAGER_GOOGLE_CLIENT_ID` and `YOUTUBE_MANAGER_GOOGLE_CLIENT_SECRET`: required to connect Google accounts. Google OAuth is enabled only when both values and the credential key ring are configured.
 - `YOUTUBE_MANAGER_GOOGLE_REDIRECT_URI`: optional when using the default port; otherwise it must exactly match the local callback URL registered with the Google OAuth client, for example `http://127.0.0.1:4201/api/v1/youtube-manager/oauth/callback`.
 - `YOUTUBE_MANAGER_DASHBOARD_ORIGINS`: optional comma-separated exact loopback origins. Defaults cover `http://127.0.0.1:4200`, `http://localhost:4200` and `http://[::1]:4200`.

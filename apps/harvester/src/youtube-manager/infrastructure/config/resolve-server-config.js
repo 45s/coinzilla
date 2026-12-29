@@ -54,12 +54,23 @@ value })) {
 }
 
 function resolveCredentialKeyRing(env) {
-  const rawKeys = env.YOUTUBE_MANAGER_CREDENTIAL_KEYS
-  const activeKeyVersion = env.YOUTUBE_MANAGER_ACTIVE_CREDENTIAL_KEY_VERSION
-  if (rawKeys === undefined && activeKeyVersion === undefined) {return null}
-  if (typeof rawKeys !== "string" || typeof activeKeyVersion !== "string" || activeKeyVersion.trim() === "") {
-    throw new TypeError("Credential key ring and active key version must be configured together.")
+  const configuredKeys = env.YOUTUBE_MANAGER_CREDENTIAL_KEYS
+  const configuredActiveKeyVersion = env.YOUTUBE_MANAGER_ACTIVE_CREDENTIAL_KEY_VERSION
+  const keysUnset = configuredKeys === undefined
+    || (typeof configuredKeys === "string" && configuredKeys.trim() === "")
+  const activeKeyVersionUnset = configuredActiveKeyVersion === undefined
+    || (typeof configuredActiveKeyVersion === "string" && configuredActiveKeyVersion.trim() === "")
+  if (keysUnset && activeKeyVersionUnset) {return null}
+  if (keysUnset || activeKeyVersionUnset) {
+    throw new TypeError(
+      "Set YOUTUBE_MANAGER_CREDENTIAL_KEYS and YOUTUBE_MANAGER_ACTIVE_CREDENTIAL_KEY_VERSION together, or leave both blank to disable Google OAuth.",
+    )
   }
+  if (typeof configuredKeys !== "string" || typeof configuredActiveKeyVersion !== "string") {
+    throw new TypeError("YouTube Manager credential key settings must be strings.")
+  }
+  const rawKeys = configuredKeys.trim()
+  const activeKeyVersion = configuredActiveKeyVersion.trim()
   const keys = parseCredentialKeys({ rawKeys })
   if (!Object.hasOwn(keys, activeKeyVersion)) {
     throw new TypeError("YOUTUBE_MANAGER_ACTIVE_CREDENTIAL_KEY_VERSION must name a configured key.")
