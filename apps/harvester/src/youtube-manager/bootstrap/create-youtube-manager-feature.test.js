@@ -10,7 +10,6 @@ import { createYoutubeManagerFeature } from "./create-youtube-manager-feature.js
 import { YoutubeManagerInitializationError } from "../application/errors/youtube-manager-initialization-error.js"
 
 const DASHBOARD_ORIGIN = "http://127.0.0.1:4200"
-const PAIRING_CODE = "feature-test-pairing-code-with-more-than-32-characters"
 
 function createFeatureEnvironment({ databasePath } = {}) {
   const credentialKey = Buffer.alloc(32, 7).toString("base64url")
@@ -18,7 +17,6 @@ function createFeatureEnvironment({ databasePath } = {}) {
     HARVESTER_API_PORT: "4201",
     NODE_ENV: "test",
     YOUTUBE_MANAGER_DATABASE_PATH: databasePath,
-    YOUTUBE_MANAGER_PAIRING_CODE: PAIRING_CODE,
     YOUTUBE_MANAGER_CREDENTIAL_KEYS: JSON.stringify({ v1: credentialKey }),
     YOUTUBE_MANAGER_ACTIVE_CREDENTIAL_KEY_VERSION: "v1",
     YOUTUBE_MANAGER_GOOGLE_CLIENT_ID: "test-client-id",
@@ -50,31 +48,25 @@ async function withFeatureServer({ feature, run } = {}) {
   }
 }
 
-async function pairFeatureSession({ baseUrl } = {}) {
-  const pairingResponse = await fetch(`${baseUrl}/pairing`, {
-    method: "POST",
+async function createFeatureSession({ baseUrl } = {}) {
+  const sessionResponse = await fetch(`${baseUrl}/session`, {
     headers: {
       origin: DASHBOARD_ORIGIN,
       "sec-fetch-site": "same-site",
       "sec-fetch-mode": "cors",
-      "content-type": "application/json",
     },
-    body: JSON.stringify({ pairingCode: PAIRING_CODE }),
   })
-  assert.equal(pairingResponse.status, 200)
-  const pairing = await pairingResponse.json()
-  assert.equal(typeof pairing.csrfToken, "string")
-  const setCookies = pairingResponse.headers.getSetCookie?.()
-    ?? [pairingResponse.headers.get("set-cookie") ?? ""]
-  const cookie = setCookies.map((value) => value.split(";")[0]).join("; ")
+  assert.equal(sessionResponse.status, 200)
+  const session = await sessionResponse.json()
+  assert.equal(session.authenticated, true)
+  assert.equal(typeof session.csrfToken, 'string')
+  const setCookies = sessionResponse.headers.getSetCookie?.()
+    ?? [sessionResponse.headers.get("set-cookie") ?? ""]
+  const cookie = setCookies.map((value) => value.split(';')[0]).join('; ')
   assert.match(cookie, /youtube_manager_session=/)
   assert.match(cookie, /youtube_manager_csrf=/)
-  return {
-    cookie,
-    csrfToken: pairing.csrfToken,
-  }
+  return { cookie, csrfToken: session.csrfToken }
 }
-
 async function assertAuthenticatedFeatureReads({ baseUrl, headers } = {}) {
   const sessionResponse = await fetch(`${baseUrl}/session`, {
     headers,
@@ -124,10 +116,10 @@ async function assertOAuthAndSessionRevocation({ baseUrl, headers, csrfToken } =
   const revokedSessionResponse = await fetch(`${baseUrl}/session`, {
     headers,
   })
-  assert.equal(revokedSessionResponse.status, 401)
+  assert.equal(revokedSessionResponse.status, 200, 'A local browser can establish a fresh session after logout.')
 }
 
-test("composes paired OAuth and owner-scoped YouTube services on an independent SQLite database", async (t) => {
+test("composes OAuth and owner-scoped YouTube services without pairing on an independent SQLite database", async (t) => {
   const directory = await mkdtemp(path.join(os.tmpdir(), "harvester-youtube-feature-"))
   const feature = {
     current: null,
@@ -148,7 +140,7 @@ test("composes paired OAuth and owner-scoped YouTube services on an independent 
   await withFeatureServer({
     feature: feature.current,
     run: async ({ baseUrl }) => {
-      const { cookie, csrfToken } = await pairFeatureSession({ baseUrl })
+      const { cookie, csrfToken } = await createFeatureSession({ baseUrl })
       const headers = {
         origin: DASHBOARD_ORIGIN,
         "sec-fetch-site": "same-site",
