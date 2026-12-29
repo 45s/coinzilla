@@ -30,7 +30,7 @@ context = {} } = {}) {
   })
 }
 
-function validateOwnershipShape(ownership, purpose) {
+function validateOwnershipShape({ ownership, purpose }) {
   if (ownership === null || typeof ownership !== "object" || Array.isArray(ownership)) {
     throw createOwnershipError({
       code: "HARVESTER_GRID_SUBMISSION_OWNERSHIP_REQUIRED",
@@ -83,8 +83,7 @@ function requireSettingsId(value) {
 export function validateGridSubmissionOwnership({ order,
 purpose,
 ownership } = {}) {
-  validateOwnershipShape(ownership,
-  purpose)
+  validateOwnershipShape({ ownership, purpose })
   validateStrategyId(ownership)
   validatePurposeAndSide({ order,
   purpose,
