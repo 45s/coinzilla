@@ -98,14 +98,6 @@ export class YouTubeManagerApi implements YouTubeManagerApiPort {
     ));
   }
 
-  updateDraft(draftId: string, input: { readonly accountId: string; readonly videoUrl: string; readonly body: string }): Promise<DraftResponse> {
-    return firstValueFrom(this.http.patch<DraftResponse>(
-      `${this.baseUrl}/drafts/${encodeURIComponent(draftId)}`,
-      input,
-      { withCredentials: true, headers: this.csrfHeaders() },
-    ));
-  }
-
   markDraftReady(draftId: string): Promise<DraftResponse> {
     return firstValueFrom(this.http.post<DraftResponse>(
       `${this.baseUrl}/drafts/${encodeURIComponent(draftId)}/ready`,
