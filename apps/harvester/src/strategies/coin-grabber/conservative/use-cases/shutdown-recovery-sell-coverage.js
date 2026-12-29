@@ -279,7 +279,9 @@ function getShutdownRecoverySellPlan({ dependencies, symbol, inventory } = {}) {
     })
     return {
       plannedSell: decision.actions.find((action) => action.side === "SELL"),
-      inventoryDisposition: decision.inventoryDisposition?.status ?? null,
+      inventoryDisposition: decision.inventoryDisposition ?? null,
+      decisionReasonCode: decision.reasonCode ?? null,
+      decisionReason: decision.reason ?? null,
     }
   } catch (error) {
     return { reason: "RECOVERY_SELL_PLAN_UNAVAILABLE",
@@ -292,6 +294,8 @@ function createShutdownRecoverySellFailure({
   plannedSell,
   reason,
   inventoryDisposition,
+  decisionReasonCode,
+  decisionReason,
 }) {
   return {
     covered: false,
@@ -306,6 +310,8 @@ function createShutdownRecoverySellFailure({
     ...(inventoryDisposition === undefined
       ? {}
       : { inventoryDisposition }),
+    ...(decisionReasonCode ? { decisionReasonCode } : {}),
+    ...(decisionReason ? { decisionReason } : {}),
   }
 }
 
@@ -365,6 +371,8 @@ function compareShutdownRecoverySell({ inventory, plannedSell, state } = {}) {
       common,
       reason: "RECOVERY_SELL_UNAVAILABLE",
       inventoryDisposition: inventory.inventoryDisposition ?? null,
+      decisionReasonCode: inventory.decisionReasonCode,
+      decisionReason: inventory.decisionReason,
     })
   }
   if (activeSells.length !== 1) {
@@ -480,6 +488,8 @@ export function assessShutdownRecoverySellCoverage({ dependencies, symbol } = {}
     inventory: {
       ...inventory,
       inventoryDisposition: plan.inventoryDisposition,
+      decisionReasonCode: plan.decisionReasonCode,
+      decisionReason: plan.decisionReason,
     },
     plannedSell: plan.plannedSell,
     state: dependencies.state,
