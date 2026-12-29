@@ -4,7 +4,77 @@ import type {
   TradingConsoleCapabilities,
   TradingConsoleCapability,
   TradingConsoleSelection,
+  TradingConsoleSizingContext,
+  TradingConsoleSizingInput,
 } from "../application/trading-console-controller"
+
+function asRecord(value: unknown): Record<string, unknown> | null {
+  return typeof value === "object" && value !== null && !Array.isArray(value)
+    ? value as Record<string, unknown>
+    : null
+}
+
+function readResultData(context: TradingConsoleSizingContext, key: string): unknown {
+  const result = asRecord(context.workspace.data[key])
+  return result?.["ok"] === true ? result["data"] : null
+}
+
+function readAvailableUsdtBalance(context: TradingConsoleSizingContext): string | null {
+  const balances = readResultData(context, "balances")
+  if (!Array.isArray(balances)) return null
+  for (const value of balances) {
+    const balance = asRecord(value)
+    const free = asRecord(balance?.["free"])
+    const asset = asRecord(free?.["asset"])
+    if (asset?.["code"] === "USDT" && typeof free?.["amount"] === "string") {
+      return free["amount"]
+    }
+  }
+  return null
+}
+
+function readSizingSettings(context: TradingConsoleSizingContext): Record<string, unknown> | null {
+  const settings = readResultData(context, "tradingSettings")
+  if (!Array.isArray(settings)) return null
+  return settings.map(asRecord).find((item) => item?.["symbol"] === context.symbol) ?? null
+}
+
+function getSizingInput(context: TradingConsoleSizingContext): TradingConsoleSizingInput | null {
+  const filters = asRecord(readResultData(context, "symbolFilters"))
+  const prices = asRecord(readResultData(context, "prices"))
+  const settings = readSizingSettings(context)
+  const availableBalance = readAvailableUsdtBalance(context)
+  const leverage = context.side === "BUY"
+    ? settings?.["longLeverage"] ?? settings?.["leverage"]
+    : settings?.["shortLeverage"] ?? settings?.["leverage"]
+  const price = context.orderType === "LIMIT" && context.limitPrice.trim().length > 0
+    ? context.limitPrice.trim()
+    : typeof prices?.["markPrice"] === "string" ? prices["markPrice"]
+      : typeof prices?.["price"] === "string" ? prices["price"] : ""
+  const quantityPrecision = filters?.["basePrecision"]
+  const minimumQuantity = filters?.["minTradeVolume"]
+  const maximumQuantity = context.orderType === "LIMIT"
+    ? filters?.["maxLimitOrderVolume"]
+    : filters?.["maxMarketOrderVolume"]
+  if (
+    availableBalance === null
+    || typeof leverage !== "number"
+    || leverage <= 0
+    || typeof quantityPrecision !== "number"
+    || typeof minimumQuantity !== "string"
+    || !price
+  ) {
+    return null
+  }
+  return {
+    availableBalance,
+    leverage,
+    price,
+    quantityPrecision,
+    minimumQuantity,
+    ...(typeof maximumQuantity === "string" ? { maximumQuantity } : {}),
+  }
+}
 
 @Injectable({ providedIn: "root" })
 export class BitunixFuturesTradingCapability implements TradingConsoleCapabilities {
@@ -22,6 +92,7 @@ export class BitunixFuturesTradingCapability implements TradingConsoleCapabiliti
     return {
       tradeSide: "OPEN",
       reduceOnly: false,
+      getSizingInput,
     }
   }
 }
