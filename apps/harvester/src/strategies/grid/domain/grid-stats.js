@@ -1,4 +1,4 @@
-function fix(value, precision = 4) {
+function fix({ value, precision = 4 }) {
   return Number(value.toFixed(precision))
 }
 
@@ -24,27 +24,33 @@ export class GridStats {
     sell } = this.volume
     const totalSpend = buy - sell
     const seconds = this.runningTimeInSeconds
-    const hours = fix(seconds / 3600)
-    const minutes = fix((seconds - hours * 3600) / 60)
+    const hours = fix({ value: seconds / 3600 })
+    const minutes = fix({ value: (seconds - hours * 3600) / 60 })
     let runningTime
     if (!minutes && !hours) { runningTime = `${seconds} secs` }
     else if (!hours) { runningTime = `${minutes} mins` }
     else { runningTime = `${hours} h and ${minutes} mins` }
     return {
       runningTime,
-      totalSpend: fix(totalSpend,
-      2),
+      totalSpend: fix({
+        value: totalSpend,
+        precision: 2,
+      }),
       executedOrders: { ...this.executedOrders },
       volume: Object.fromEntries(Object.entries(this.volume).map(([key,
       value]) => [key,
-      fix(value,
-      2)])),
-      assetAmount: fix(this.assetAmount),
-      averagePrice: this.assetAmount ? fix(totalSpend / this.assetAmount) : 0,
-      averageLevelProfit: this.gridProfit ? fix(this.gridProfit / this.executedOrders.sell) : 0,
-      gridProfit: fix(this.gridProfit),
-      profit: fix(sell - buy,
-      2),
+      fix({
+        value,
+        precision: 2,
+      })])),
+      assetAmount: fix({ value: this.assetAmount }),
+      averagePrice: this.assetAmount ? fix({ value: totalSpend / this.assetAmount }) : 0,
+      averageLevelProfit: this.gridProfit ? fix({ value: this.gridProfit / this.executedOrders.sell }) : 0,
+      gridProfit: fix({ value: this.gridProfit }),
+      profit: fix({
+        value: sell - buy,
+        precision: 2,
+      }),
     }
   }
 

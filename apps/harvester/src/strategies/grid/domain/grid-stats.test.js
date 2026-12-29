@@ -16,10 +16,14 @@ test("classic grid stats track filled volume, inventory, profit and order counts
   {
     runningTime: "0 secs",
     totalSpend: -2,
-    executedOrders: { buy: 1,
-    sell: 1 },
-    volume: { buy: 20,
-    sell: 22 },
+    executedOrders: {
+      buy: 1,
+      sell: 1,
+    },
+    volume: {
+      buy: 20,
+      sell: 22,
+    },
     assetAmount: 0,
     averagePrice: 0,
     averageLevelProfit: 2,
@@ -33,8 +37,14 @@ test("classic grid stats expose valid zero-valued snapshots before the first fil
   assert.deepEqual(stats.value, {
     runningTime: "0 secs",
     totalSpend: 0,
-    executedOrders: { buy: 0, sell: 0 },
-    volume: { buy: 0, sell: 0 },
+    executedOrders: {
+      buy: 0,
+      sell: 0,
+    },
+    volume: {
+      buy: 0,
+      sell: 0,
+    },
     assetAmount: 0,
     averagePrice: 0,
     averageLevelProfit: 0,
