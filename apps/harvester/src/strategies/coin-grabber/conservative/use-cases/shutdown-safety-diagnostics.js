@@ -8,6 +8,11 @@ import {
 
 const RECOVERY_COVERAGE_DIAGNOSTIC_FIELDS = Object.freeze([
   "reason",
+  "decisionReasonCode",
+  "decisionReason",
+  "errorCode",
+  "errorMessage",
+  "errorContext",
   "activeQuantity",
   "keepQuantity",
   "sellableQuantity",
