@@ -134,7 +134,10 @@ test("does not mark Grid startup running when an initial BUY submission is unack
         rejectFirst = false
         return undefined
       }
-      const submitted = { ...order, id: `buy-${acceptedOrders.length + 1}` }
+      const submitted = {
+        ...order,
+        id: `buy-${acceptedOrders.length + 1}`,
+      }
       acceptedOrders.push(submitted)
       return submitted
     },
@@ -147,8 +150,10 @@ test("does not mark Grid startup running when an initial BUY submission is unack
   assert.equal(first.reason, "initial-order-submission-not-acknowledged")
   assert.equal(first.initialBuyLevels, 0)
   assert.equal(context.running, false)
-  assert.deepEqual(attempts, [{ side: "BUY", price: 11 }],
-    "Initial placement must stop at the first unacknowledged order.")
+  assert.deepEqual(attempts, [{
+    side: "BUY",
+    price: 11,
+  }], "Initial placement must stop at the first unacknowledged order.")
 
   const retry = await manager.start()
   assert.equal(retry.started, true)
