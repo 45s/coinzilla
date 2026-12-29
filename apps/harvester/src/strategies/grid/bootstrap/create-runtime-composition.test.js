@@ -38,6 +38,7 @@ function createScenarioStartup() {
     gridRuntimes: new Map(),
     logger: createScenarioLogger(),
     tradingEnabled: true,
+    tradingMode: TRADING_ENVIRONMENTS.TESTNET,
     now: () => clock.now,
   }
 }
