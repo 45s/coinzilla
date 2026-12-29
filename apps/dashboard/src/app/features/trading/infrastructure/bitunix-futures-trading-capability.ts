@@ -6,6 +6,8 @@ import type {
   TradingConsoleSelection,
   TradingConsoleSizingContext,
   TradingConsoleSizingInput,
+  TradingConsoleWorkspace,
+  FuturesTradingSettingsView,
 } from "../application/trading-console-controller"
 
 function asRecord(value: unknown): Record<string, unknown> | null {
@@ -37,6 +39,20 @@ function readSizingSettings(context: TradingConsoleSizingContext): Record<string
   const settings = readResultData(context, "tradingSettings")
   if (!Array.isArray(settings)) return null
   return settings.map(asRecord).find((item) => item?.["symbol"] === context.symbol) ?? null
+}
+
+function getFuturesSettings(workspace: TradingConsoleWorkspace, symbol: string): FuturesTradingSettingsView | null {
+  const result = asRecord(workspace.data["tradingSettings"])
+  const settings = result?.["ok"] === true ? result["data"] : null
+  if (!Array.isArray(settings)) return null
+  const row = settings.map(asRecord).find((item) => item?.["symbol"] === symbol)
+  if (!row) return null
+  return {
+    ...(typeof row["leverage"] === "number" ? { leverage: row["leverage"] } : {}),
+    ...(typeof row["longLeverage"] === "number" ? { longLeverage: row["longLeverage"] } : {}),
+    ...(typeof row["shortLeverage"] === "number" ? { shortLeverage: row["shortLeverage"] } : {}),
+    ...(typeof row["marginMode"] === "string" ? { marginMode: row["marginMode"] } : {}),
+  }
 }
 
 function getSizingInput(context: TradingConsoleSizingContext): TradingConsoleSizingInput | null {
@@ -93,6 +109,7 @@ export class BitunixFuturesTradingCapability implements TradingConsoleCapabiliti
       tradeSide: "OPEN",
       reduceOnly: false,
       getSizingInput,
+      getFuturesSettings,
     }
   }
 }
