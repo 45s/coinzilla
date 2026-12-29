@@ -5,6 +5,13 @@ import { initializeYoutubeManagerPersistence } from "./initialize-youtube-manage
 import { createLocalSessionRepository } from "./create-local-session-repository.js"
 import { YOUTUBE_MANAGER_RELATIONAL_MIGRATIONS } from "./youtube-manager-migrations.js"
 
+const EXPECTED_MIGRATIONS = Object.freeze([
+  { version: 1, name: "harvester-youtube-manager" },
+  { version: 2, name: "youtube-submission-error-explanations" },
+  { version: 3, name: "youtube-account-channel-profile" },
+  { version: 4, name: "remove-obsolete-local-pairing-state" },
+])
+
 async function createYoutubeDatabase() {
   const database = createSqliteDatabase({ filename: ":memory:" })
   await database.connect()
@@ -34,24 +41,7 @@ test("creates the YouTube schema in an independent database without trading-hist
     const migrations = database.prepare(
       "SELECT version, name FROM youtube_manager_schema_migrations ORDER BY version",
     ).all().map((row) => ({ ...row }))
-    assert.deepEqual(migrations, [
-      {
-        version: 1,
-        name: "harvester-youtube-manager",
-      },
-      {
-        version: 2,
-        name: "youtube-submission-error-explanations",
-      },
-      {
-        version: 3,
-        name: "youtube-account-channel-profile",
-      },
-      {
-        version: 4,
-        name: "remove-obsolete-local-pairing-state",
-      },
-    ])
+    assert.deepEqual(migrations, EXPECTED_MIGRATIONS)
     const submissionColumns = database.prepare("PRAGMA table_info(comment_submissions)").all()
       .map((column) => column.name)
     const accountColumns = database.prepare("PRAGMA table_info(youtube_accounts)").all().map((column) => column.name)
@@ -100,24 +90,7 @@ test("upgrades an existing version-1 YouTube database without recreating its tab
     const migrations = database.prepare(
       "SELECT version, name FROM youtube_manager_schema_migrations ORDER BY version",
     ).all().map((row) => ({ ...row }))
-    assert.deepEqual(migrations, [
-      {
-        version: 1,
-        name: "harvester-youtube-manager",
-      },
-      {
-        version: 2,
-        name: "youtube-submission-error-explanations",
-      },
-      {
-        version: 3,
-        name: "youtube-account-channel-profile",
-      },
-      {
-        version: 4,
-        name: "remove-obsolete-local-pairing-state",
-      },
-    ])
+    assert.deepEqual(migrations, EXPECTED_MIGRATIONS)
     assert.equal(database.prepare("SELECT name FROM sqlite_master WHERE type = ? AND name = ?").get("table", "youtube_manager_pairing_state"), undefined,
       "The migration must remove the obsolete pairing-state table.")
     const columns = database.prepare("PRAGMA table_info(comment_submissions)").all()
