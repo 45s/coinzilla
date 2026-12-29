@@ -489,6 +489,8 @@ function assessShutdownRecoverySellCoverage({ dependencies, symbol } = {}) {
     inventory: {
       ...inventory,
       inventoryDisposition: plan.inventoryDisposition,
+      decisionReasonCode: plan.decisionReasonCode,
+      decisionReason: plan.decisionReason,
     },
     plannedSell: plan.plannedSell,
     state: dependencies.state,
