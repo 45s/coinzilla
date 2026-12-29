@@ -96,9 +96,9 @@ function getShutdownRecoveryReplacementNotSubmittedFailure({ replacement, symbol
     context: {
       symbol,
       operation: "submit-recovery-sell-replacement",
-      decisionAction: decision?.action ?? null,
-      decisionReasonCode: decision?.reasonCode ?? null,
-      decisionReason: decision?.reason ?? null,
+      decisionAction: typeof decision?.action === "string" ? decision.action : null,
+      decisionReasonCode: typeof decision?.reasonCode === "string" ? decision.reasonCode : null,
+      decisionReason: typeof decision?.reason === "string" ? decision.reason : null,
       inventoryDispositionJson: decision?.inventoryDisposition === undefined
         ? null
         : JSON.stringify(decision.inventoryDisposition),
