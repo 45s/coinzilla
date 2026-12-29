@@ -7919,6 +7919,7 @@
         "src/strategies/grid/use-cases/create-grid-order-event-adapter.js",
         "src/strategies/grid/use-cases/grid-runtime.js",
         "src/strategies/grid/bootstrap/create-shutdown-participant.js",
+        "src/strategies/grid/bootstrap/create-grid-runtime-composition.js",
         "src/bootstrap/providers/resolve-execution-symbols-by-provider.js",
         "src/bootstrap/providers/resolve-market-data-symbols-by-provider.js",
         "src/bootstrap/start-harvester-runtime-contexts.js",
@@ -8006,6 +8007,21 @@
         {
           "path": "src/strategies/grid/use-cases/grid-runtime.test.js",
           "name": "defers a terminal Grid fill until canonical quantity evidence is available",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/grid/bootstrap/create-grid-runtime-composition.test.js",
+          "name": "restores owned Grid orders into configured levels and reconciles by strategy",
+          "kind": "integration"
+        },
+        {
+          "path": "src/strategies/grid/bootstrap/create-grid-runtime-composition.test.js",
+          "name": "refuses to restore orders created under a different Grid settings fingerprint",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/grid/bootstrap/create-grid-runtime-composition.test.js",
+          "name": "fails startup when the neutral engine cannot reconcile restored Grid orders",
           "kind": "failure"
         }
       ],

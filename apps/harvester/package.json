@@ -30,6 +30,7 @@
       "src/strategies/grid/use-cases/create-grid-submission-policy.test.js",
       "src/strategies/grid/use-cases/grid-runtime.test.js",
       "src/strategies/grid/bootstrap/create-shutdown-participant.test.js",
+      "src/strategies/grid/bootstrap/create-grid-runtime-composition.test.js",
       "test/architecture/strategy-use-case-ownership.test.js",
       "test/architecture/layer-dependency-direction.test.js",
       "test/architecture/ledger-ownership.test.js",
