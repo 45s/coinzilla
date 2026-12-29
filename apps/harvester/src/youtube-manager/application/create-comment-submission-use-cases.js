@@ -182,6 +182,12 @@ export function createCommentSubmissionUseCases({ submissions, drafts, googleAcc
       input,
     }),
     listHistory: (input) => submissions.list(input),
-    updatePublishedComment: (input) => updatePublishedComment({ submissions, drafts, googleAccounts, youtubeApi, input }),
+    updatePublishedComment: (input) => updatePublishedComment({
+      submissions,
+      drafts,
+      googleAccounts,
+      youtubeApi,
+      input,
+    }),
   })
 }
