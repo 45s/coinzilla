@@ -140,3 +140,57 @@ export function parseYouTubeVideoId(input: string): string | null {
         : null
   return candidate && VIDEO_ID_PATTERN.test(candidate) ? candidate : null
 }
+
+export function latestSubmissionForAccountVideo(input: {
+  readonly accountId: string
+  readonly videoId: string
+  readonly drafts: readonly CommentDraft[]
+  readonly submissions: readonly CommentSubmission[]
+}): CommentSubmission | null {
+  const draftIds = new Set(input.drafts
+    .filter((draft) => draft.accountId === input.accountId && draft.videoId === input.videoId)
+    .map((draft) => draft.id))
+  return input.submissions
+    .filter((submission) => submission.accountId === input.accountId && draftIds.has(submission.draftId))
+    .sort((left, right) => right.createdAt.localeCompare(left.createdAt)
+      || right.attemptNumber - left.attemptNumber)[0] ?? null
+}
+
+export function canPublishAccountComment(input: {
+  readonly accountId: string
+  readonly videoId: string
+  readonly body: string
+  readonly accounts: readonly YouTubeAccount[]
+  readonly drafts: readonly CommentDraft[]
+  readonly submissions: readonly CommentSubmission[]
+  readonly blockedAccountVideos?: readonly string[]
+}): boolean {
+  const key = `${input.accountId}:${input.videoId}`
+  if (!input.accountId || !input.videoId || !input.body.trim()
+    || input.body.trim().length > 10_000
+    || input.blockedAccountVideos?.includes(key)) return false
+  if (!input.accounts.some((account) => account.id === input.accountId && account.status === "connected")) {
+    return false
+  }
+  const latest = latestSubmissionForAccountVideo(input)
+  return !latest || latest.status === "failed"
+}
+
+export function reconcileUnresolvedAccountVideos(input: {
+  readonly keys: readonly string[]
+  readonly drafts: readonly CommentDraft[]
+  readonly submissions: readonly CommentSubmission[]
+}): readonly string[] {
+  return input.keys.filter((key) => {
+    const separator = key.lastIndexOf(":")
+    const accountId = key.slice(0, separator)
+    const videoId = key.slice(separator + 1)
+    const latest = latestSubmissionForAccountVideo({
+      accountId,
+      videoId,
+      drafts: input.drafts,
+      submissions: input.submissions,
+    })
+    return Boolean(latest && latest.status !== "failed")
+  })
+}
