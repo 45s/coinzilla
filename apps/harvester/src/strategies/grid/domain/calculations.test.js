@@ -1,7 +1,7 @@
 import test from "node:test"
 import assert from "node:assert/strict"
 import { calculateGridReplacementOrder,
-findGridBuyPriceLevels } from "./grid-calculations.js"
+findGridBuyPriceLevels } from "./calculations.js"
 
 function createSettings() {
   return { precision: 4,

@@ -1,6 +1,6 @@
 import test from "node:test"
 import assert from "node:assert/strict"
-import { GridStats } from "./grid-stats.js"
+import { GridStats } from "./stats.js"
 
 test("classic grid stats track filled volume, inventory, profit and order counts", () => {
   const stats = new GridStats({ now: () => 12_000 })

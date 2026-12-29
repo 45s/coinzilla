@@ -3,7 +3,7 @@ import test from "node:test"
 import { BROKER_IDS } from "../../../shared/domain/broker-identifiers.js"
 import { TRADING_ENVIRONMENTS } from "../../../domain/trading-environment.js"
 import { StrategyId } from "../../../shared/domain/strategy-ids.js"
-import { createGridRuntimeComposition } from "./create-grid-runtime-composition.js"
+import { createGridRuntimeComposition } from "./create-runtime-composition.js"
 
 const GRID_PAIR = Object.freeze({
   enabled: true,

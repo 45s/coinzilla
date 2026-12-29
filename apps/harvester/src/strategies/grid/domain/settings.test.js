@@ -1,6 +1,6 @@
 import test from "node:test"
 import assert from "node:assert/strict"
-import { createGridSettings } from "./grid-settings.js"
+import { createGridSettings } from "./settings.js"
 
 test("classic grid constructs Farmzilla-compatible levels and per-level position size", () => {
   const settings = createGridSettings({
