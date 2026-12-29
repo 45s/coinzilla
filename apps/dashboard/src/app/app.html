@@ -149,8 +149,8 @@
           <app-trading-history [resource]="resource" />
         }
       }
-      <footer class="page-footer" [class.page-footer-github]="activePage() === 'github-prs'">
-        @if (activePage() !== 'github-prs') { <span>Coinzilla Dashboard</span> }
+      @if (activePage() !== 'youtube-manager') {
+        <footer class="page-footer" [class.page-footer-github]="activePage() === 'github-prs'">
         @if (activePage() === 'overview') {
           <span>Live runtime, market and Portfolio snapshots · Read only</span>
         } @else if (activePage() === 'operator') {
@@ -169,14 +169,13 @@
           <span>Broker execution history · Harvester-owned accounting · Read only</span>
         } @else if (activePage() === 'scenario-runner') {
           <span>Isolated simulation only · no live trading</span>
-        } @else if (activePage() === 'youtube-manager') {
-          <span>All connected accounts · Independent comments · No bulk posting</span>
         } @else if (activePage() === 'github-prs') {
           <span>Public GitHub pull requests · Local-only labels · No GitHub mutations</span>
         } @else {
           <span>Read-only persisted Harvester records</span>
         }
-      </footer>
+        </footer>
+      }
     </section>
   </main>
 </div>

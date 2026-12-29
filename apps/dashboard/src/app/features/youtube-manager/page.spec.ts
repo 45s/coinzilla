@@ -129,6 +129,21 @@ describe('YouTubeManagerComponent', () => {
     expect(root.querySelectorAll('input, textarea').length, 'Composer fields render.').toBeGreaterThan(0);
   });
 
+  it('places the video URL field in the page header and removes comment activity', () => {
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.querySelector('.page-actions #youtube-video-url'),
+      'The header input must be the primary place to select a YouTube video.').not.toBeNull();
+    expect(root.querySelector('.history-panel'),
+      'The separate Comment activity block must not be rendered.').toBeNull();
+    expect(root.textContent, 'The removed activity heading must not remain in the page.')
+      .not.toContain('Comment activity');
+    expect(
+      Array.from(root.querySelectorAll('button')).some((button) =>
+        ['Refresh', 'Disconnect Dashboard'].includes(button.textContent?.trim() ?? '')),
+      'Session controls must be replaced by the video URL input.',
+    ).toBe(false);
+  });
+
   it('renders every connected account with its own comment editor and no account dropdown', () => {
     const secondAccount: YouTubeAccount = {
       ...account,

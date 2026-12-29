@@ -52,6 +52,12 @@
   justify-content: flex-end;
 }
 
+.page-video-target {
+  width: min(420px, 42vw);
+  gap: 5px;
+  padding: 0;
+}
+
 .panel,
 .state-panel {
   min-width: 0;
@@ -418,6 +424,10 @@ button:focus-visible {
 
   .page-actions {
     justify-content: flex-start;
+  }
+
+  .page-video-target {
+    width: 100%;
   }
 
   .account-grid,

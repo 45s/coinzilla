@@ -3,13 +3,22 @@
     <div>
       <div class="eyebrow">YOUTUBE / ACCOUNT WORKSPACE</div>
       <h1>YouTube Manager</h1>
-      <p>Paste one video link and manage a separate comment for every connected account.</p>
+      <p>Manage a separate comment for every connected account.</p>
     </div>
     @if (pairingState() === 'authenticated') {
       <div class="page-actions">
-        <span class="status-tag connected">LOCAL SESSION ACTIVE</span>
-        <button type="button" class="quiet-button" [disabled]="loading() || saving()" (click)="refreshData()">Refresh</button>
-        <button type="button" class="quiet-button" [disabled]="saving()" (click)="logout()">Disconnect Dashboard</button>
+        <div class="video-target page-video-target">
+          <label for="youtube-video-url">YouTube video URL</label>
+          <input
+            id="youtube-video-url"
+            name="videoUrl"
+            type="url"
+            [value]="videoUrl()"
+            (input)="updateVideoUrl($event)"
+            placeholder="Paste a YouTube video link…"
+            [disabled]="saving()"
+          />
+        </div>
       </div>
     }
   </header>
@@ -65,24 +74,11 @@
       <div class="panel-heading">
         <div>
           <h2>Video comments by account</h2>
-          <p>Paste one video URL. Every connected account has its own independent comment editor.</p>
+          <p>Every connected account has its own independent comment editor.</p>
         </div>
         <button type="button" class="primary-button" [disabled]="saving()" (click)="connectGoogle()">
           {{ saving() ? 'Opening Google…' : 'Connect Google account' }}
         </button>
-      </div>
-
-      <div class="video-target">
-        <label for="youtube-video-url">YouTube video URL</label>
-        <input
-          id="youtube-video-url"
-          name="videoUrl"
-          type="url"
-          [value]="videoUrl()"
-          (input)="updateVideoUrl($event)"
-          placeholder="Paste a YouTube video link…"
-          [disabled]="saving()"
-        />
       </div>
 
       @if (loading() && accounts().length === 0) {
@@ -166,37 +162,5 @@
       }
     </section>
 
-    <section class="panel history-panel">
-      <div class="panel-heading">
-        <div>
-          <h2>Comment activity</h2>
-          <p>Results and unresolved outcomes for individual publish requests.</p>
-        </div>
-        <span class="record-count">{{ submissions().length }} attempts</span>
-      </div>
-      @if (submissions().length === 0) {
-        <div class="empty-state">No comments have been submitted yet.</div>
-      } @else {
-        <div class="history-list">
-          @for (submission of submissions(); track submission.id) {
-            <article class="history-row">
-              <div>
-                <strong>{{ accountLabelForId(submission.accountId) }}</strong>
-                <span>
-                  @if (videoIdForSubmission(submission); as videoId) {
-                    Video {{ videoId }} ·
-                  }
-                  {{ submission.createdAt | date:'medium' }}
-                </span>
-                @if (submission.youtubeCommentId) { <small>YouTube comment ID: {{ submission.youtubeCommentId }}</small> }
-                @if (submissionErrorCode(submission); as errorCode) { <small>{{ errorCode }}</small> }
-                @if (submissionErrorMessage(submission); as errorMessage) { <small>{{ errorMessage }}</small> }
-              </div>
-              <span class="status-tag" [class.connected]="submission.status === 'succeeded'" [class.warning]="submission.status === 'unknown' || submission.status === 'pending'" [class.failed]="submission.status === 'failed'">{{ submission.status.toUpperCase() }}</span>
-            </article>
-          }
-        </div>
-      }
-    </section>
   }
 </section>
