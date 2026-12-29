@@ -5,7 +5,7 @@ import {
   accountLabel,
   accountsRequiringReauthorization,
   canCancelDraft,
-  canCreateDraft,
+  canPublishComment,
   canEditDraft,
   canSubmitDraft,
   connectedAccounts,
@@ -61,18 +61,18 @@ describe("YouTube Manager domain rules", () => {
     expect(accountLabel(connected)).toBe("owner@example.com")
   })
 
-  it("allows draft creation only with a connected assignment and bounded non-empty content", () => {
+  it("allows publishing only with a connected account and bounded non-empty content", () => {
     const input = {
       accounts: [connected, needsReauthorization],
       selectedAccountId: "account-1",
       videoUrl: "https://youtu.be/abcdefghijk",
       body: "comment",
     }
-    expect(canCreateDraft(input)).toBe(true)
-    expect(canCreateDraft({ ...input, selectedAccountId: "account-2" })).toBe(false)
-    expect(canCreateDraft({ ...input, videoUrl: " " })).toBe(false)
-    expect(canCreateDraft({ ...input, body: " ".repeat(3) })).toBe(false)
-    expect(canCreateDraft({ ...input, body: "x".repeat(10_001) })).toBe(false)
+    expect(canPublishComment(input)).toBe(true)
+    expect(canPublishComment({ ...input, selectedAccountId: "account-2" })).toBe(false)
+    expect(canPublishComment({ ...input, videoUrl: " " })).toBe(false)
+    expect(canPublishComment({ ...input, body: " ".repeat(3) })).toBe(false)
+    expect(canPublishComment({ ...input, body: "x".repeat(10_001) })).toBe(false)
     expect(validateDraftInput({ accountId: " account-1 ", videoUrl: " https://youtu.be/abcdefghijk ", body: " comment " }, [connected]))
       .toEqual({ accountId: "account-1", videoUrl: "https://youtu.be/abcdefghijk", body: "comment" })
     expect(() => validateDraftInput({ accountId: "account-2", videoUrl: "https://youtu.be/abcdefghijk", body: "comment" }, [needsReauthorization]))
