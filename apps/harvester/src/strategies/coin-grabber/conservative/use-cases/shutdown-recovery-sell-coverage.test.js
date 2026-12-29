@@ -48,12 +48,21 @@ function createCoverageDependencies({
   },
   activeOrders = [],
   marketPrice = { price: "10" },
-  metadata = { market: { id: "market-ada", symbol: "ADAUSDT" } },
+  metadata = {
+    market: {
+      id: "market-ada",
+      symbol: "ADAUSDT",
+    },
+  },
   getOwnership = () => undefined,
   getActiveOrders = () => activeOrders,
   strategyPolicy = {
     evaluate: () => ({
-      actions: [{ side: "SELL", quantity: "9", price: "12" }],
+      actions: [{
+        side: "SELL",
+        quantity: "9",
+        price: "12",
+      }],
     }),
   },
   isMarketPriceFresh = () => true,
