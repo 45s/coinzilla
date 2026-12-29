@@ -213,8 +213,7 @@ function createNoRecoveryRequiredAssessment({ inventory, symbol, pairs } = {}) {
 
 export { shutdownRecoveryError }
 
-function createShutdownRecoveryAssessmentFromInventory({ dependencies, symbol, inventory } = {}) {
-  const { pairs } = dependencies
+function createShutdownRecoveryTerminalAssessment({ inventory, symbol, pairs } = {}) {
   if (inventory.errorReason) {
     return {
       covered: false,
@@ -249,6 +248,10 @@ function createShutdownRecoveryAssessmentFromInventory({ dependencies, symbol, i
         reason: "RECOVERY_SELL_UNNECESSARY",
       }
   }
+  return null
+}
+
+function createShutdownRecoverySellPlanAssessment({ dependencies, symbol, inventory } = {}) {
   const plan = getShutdownRecoverySellPlan({
     dependencies,
     symbol,
@@ -275,6 +278,19 @@ function createShutdownRecoveryAssessmentFromInventory({ dependencies, symbol, i
     },
     plannedSell: plan.plannedSell,
     state: dependencies.state,
+  })
+}
+
+function createShutdownRecoveryAssessmentFromInventory({ dependencies, symbol, inventory } = {}) {
+  const terminalAssessment = createShutdownRecoveryTerminalAssessment({
+    inventory,
+    symbol,
+    pairs: dependencies.pairs,
+  })
+  return terminalAssessment ?? createShutdownRecoverySellPlanAssessment({
+    dependencies,
+    symbol,
+    inventory,
   })
 }
 
@@ -368,39 +384,13 @@ function getShutdownRecoveryCancellationInputs({ dependencies, symbol } = {}) {
   }
 }
 
-export async function cancelStaleShutdownRecoverySells({ dependencies, symbol, assessment } = {}) {
-  const { cancelAndReconcileRecoverySells } = dependencies
-  const inputs = getShutdownRecoveryCancellationInputs({
-    dependencies,
-    symbol,
-  })
-  if (!inputs.ok) {
-    return inputs
-  }
-  const { metadata, activeSells } = inputs
-  if (activeSells.length === 0) {
-    return {
-      ok: true,
-      assessment,
-      canceledStaleSell: false,
-    }
-  }
-  const cancellationScope = getConservativeRecoverySellCancellationScope({
-    state: dependencies.state,
-    activeSells,
-    symbol,
-  })
-  if (!cancellationScope.ok) {
-    return toResult({
-      error: cancellationScope.error,
-    })
-  }
+async function performShutdownRecoverySellCancellation({ dependencies, symbol, metadata, scope } = {}) {
   let cancellation
   try {
-    cancellation = await cancelAndReconcileRecoverySells({
+    cancellation = await dependencies.cancelAndReconcileRecoverySells({
       symbol,
       marketId: metadata.market.id,
-      ...cancellationScope.scope,
+      ...scope,
     })
   } catch (cause) {
     return {
@@ -438,4 +428,38 @@ export async function cancelStaleShutdownRecoverySells({ dependencies, symbol, a
     }),
     canceledStaleSell: true,
   }
+}
+
+export async function cancelStaleShutdownRecoverySells({ dependencies, symbol, assessment } = {}) {
+  const inputs = getShutdownRecoveryCancellationInputs({
+    dependencies,
+    symbol,
+  })
+  if (!inputs.ok) {
+    return inputs
+  }
+  const { metadata, activeSells } = inputs
+  if (activeSells.length === 0) {
+    return {
+      ok: true,
+      assessment,
+      canceledStaleSell: false,
+    }
+  }
+  const cancellationScope = getConservativeRecoverySellCancellationScope({
+    state: dependencies.state,
+    activeSells,
+    symbol,
+  })
+  if (!cancellationScope.ok) {
+    return toResult({
+      error: cancellationScope.error,
+    })
+  }
+  return performShutdownRecoverySellCancellation({
+    dependencies,
+    symbol,
+    metadata,
+    scope: cancellationScope.scope,
+  })
 }
