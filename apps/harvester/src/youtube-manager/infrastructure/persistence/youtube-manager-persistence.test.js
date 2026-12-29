@@ -81,7 +81,7 @@ test("upgrades an existing version-1 YouTube database without recreating its tab
     const existingAccount = database.prepare(
       "SELECT id, email, avatar_url AS avatarUrl FROM youtube_accounts WHERE id = ?",
     ).get("existing-account")
-    assert.deepEqual(existingAccount, {
+    assert.deepEqual({ ...existingAccount }, {
       id: "existing-account",
       email: "existing@example.com",
       avatarUrl: null,
