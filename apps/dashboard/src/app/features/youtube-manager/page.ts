@@ -211,6 +211,10 @@ export class YouTubeManagerComponent {
     }
   }
 
+  hasInactiveAccounts(): boolean {
+    return this.accounts().some((account) => account.status !== 'connected');
+  }
+
   existingPublishedComment(accountId: string): ReturnType<typeof publishedCommentForAccount> {
     const videoId = parseYouTubeVideoId(this.videoUrl());
     if (!videoId) return null;
