@@ -550,3 +550,37 @@ nodeTest("preserves strategy rejection and exchange-filter evidence in shutdown 
     inventoryDisposition,
   }, "The operator diagnostic must retain the exact decision and filter evidence for the affected market.")
 })
+
+
+nodeTest("preserves structured Conservative decision evidence on a failed replacement", async () => {
+  const inventoryDisposition = Object.freeze({
+    status: "EXCHANGE_CONSTRAINED_DUST",
+    reason: "MIN_NOTIONAL",
+    evaluatedQuantity: "0.25",
+    evaluatedPrice: "12",
+    evaluatedNotional: "3",
+    minimumNotional: "5",
+  })
+  const harness = createRecoveryReconciliationHarness({
+    evaluateLatestTransition: async () => ({
+      ok: true,
+      data: {
+        submittedOrders: [],
+        decision: {
+          action: "NO_ACTION",
+          reasonCode: "SELL_EXCHANGE_FILTER_REJECTED",
+          reason: "REASON: SELL notional 3 at price 12 is below minimum 5.",
+          inventoryDisposition,
+        },
+      },
+    }),
+  })
+  const result = await harness.workflow.reconcileRecoverySellsForShutdown({
+    symbols: ["LINKUSDT"],
+  })
+  assert.equal(result.ok, false, "A replacement without a submitted SELL must remain a failed shutdown reconciliation")
+  assert.equal(result.errors[0].context.symbol, "LINKUSDT", "The typed failure must identify the affected market")
+  assert.equal(result.errors[0].context.decisionReasonCode, "SELL_EXCHANGE_FILTER_REJECTED", "The exact strategy decision code must remain machine-readable")
+  assert.deepEqual(result.errors[0].context.inventoryDisposition, inventoryDisposition, "The complete exchange filter disposition must remain structured on the failure")
+  assert.equal(result.errors[0].context.decisionReason, "REASON: SELL notional 3 at price 12 is below minimum 5.", "The actionable strategy explanation must remain available without parsing the error message")
+})
