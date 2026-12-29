@@ -35,7 +35,12 @@ test("session inspection rejects requests without a trusted local Dashboard orig
 test("fails closed when asynchronous session storage is unavailable", async () => {
   await withServer({
     run: async (port) => {
-      const response = await fetch(`http://127.0.0.1:${port}/api/v1/youtube-manager/session`, { headers: { origin: "http://127.0.0.1:4200", "sec-fetch-site": "same-site" } })
+      const response = await fetch(`http://127.0.0.1:${port}/api/v1/youtube-manager/session`, {
+        headers: {
+          origin: "http://127.0.0.1:4200",
+          "sec-fetch-site": "same-site",
+        },
+      })
       assert.equal(response.status, 503, "Session storage failures must not be treated as unauthenticated or authenticated.")
       assert.deepEqual(await response.json(), {
         error: {
