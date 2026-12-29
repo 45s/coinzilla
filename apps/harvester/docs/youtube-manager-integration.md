@@ -38,12 +38,10 @@ YouTube is optional. Its configuration, key, OAuth, migration or API failures mu
 
 All YouTube-owned initialization, readiness and request failures are classified inside `src/youtube-manager/`; the Trading History HTTP layer only delegates requests to the feature adapter. Do not add YouTube configuration parsing, database setup, error classification or error-message construction to Trading History bootstrap or routes.
 
-- Missing pairing configuration returns `YOUTUBE_MANAGER_PAIRING_CODE_NOT_CONFIGURED` with the exact environment variable and required length.
-- Invalid pairing configuration returns `YOUTUBE_MANAGER_PAIRING_CODE_INVALID`.
 - Startup failures use owner-specific stable codes: `YOUTUBE_MANAGER_CONFIGURATION_INVALID`, `YOUTUBE_MANAGER_DATABASE_OPEN_FAILED`, `YOUTUBE_MANAGER_DATABASE_MIGRATION_FAILED`, `YOUTUBE_MANAGER_SESSION_STORAGE_INITIALIZATION_FAILED`, `YOUTUBE_MANAGER_CREDENTIAL_STORAGE_INITIALIZATION_FAILED`, `YOUTUBE_MANAGER_APPLICATION_INITIALIZATION_FAILED`, and `YOUTUBE_MANAGER_INITIALIZATION_CLEANUP_FAILED`.
 - The unavailable API response is HTTP 503 with `error.code`, `error.message`, and a safe, actionable `error.reason`. The Dashboard displays both the message and reason; HTTP status 0 remains a separate listener/network failure.
 - Structured Harvester logs retain the concrete error name, stable code, stage, safe reason and redacted cause-chain summary. The typed error retains the original cause in memory; raw Error objects/stacks are never serialized to logs. Logging failure must never interrupt Harvester startup.
-- Never return stack traces, OAuth client secrets, pairing/session/CSRF codes, encryption keys, refresh tokens, or absolute database paths to the browser. Redact paths and credential-like assignments from diagnostic reasons.
+- Never return stack traces, OAuth client secrets, session/CSRF codes, encryption keys, refresh tokens, or absolute database paths to the browser. Redact paths and credential-like assignments from diagnostic reasons.
 - Runtime request failures are logged at the YouTube HTTP boundary and must not be silently converted into success or empty data.
 
 The error types and availability mapper live under `src/youtube-manager/application/errors/`; optional initialization composition lives under `src/youtube-manager/bootstrap/`; the HTTP route adapter and response mapping live under `src/youtube-manager/infrastructure/http/`. Keep those responsibilities in this bounded context.
@@ -90,7 +88,7 @@ Harvester owns the YouTube schema and migrations. The YouTube feature creates it
 
 ## Failure diagnostics and submission explanations
 
-YouTube Manager owns its initialization, OAuth, comment submission, persistence and HTTP failure types. Application and adapter errors preserve their native causes and safe operation context. The local API returns a stable error code, concise message and sanitized `reason` that includes the actionable underlying cause where it is safe to expose. The Dashboard displays the code, message and reason together so the operator can correlate the UI error with the Harvester log. Structured Harvester logs retain redacted error/cause summaries; credentials, tokens, pairing secrets, PKCE material and absolute filesystem paths are never returned to the Dashboard.
+YouTube Manager owns its initialization, OAuth, comment submission, persistence and HTTP failure types. Application and adapter errors preserve their native causes and safe operation context. The local API returns a stable error code, concise message and sanitized `reason` that includes the actionable underlying cause where it is safe to expose. The Dashboard displays the code, message and reason together so the operator can correlate the UI error with the Harvester log. Structured Harvester logs retain redacted error/cause summaries; credentials, tokens, session bootstrap secrets, PKCE material and absolute filesystem paths are never returned to the Dashboard.
 
 A comment submission is a durable result rather than a transient HTTP error once the attempt has been recorded. Its history row includes `errorCode` and `errorMessage`. The Dashboard shows the explanation next to the attempt. Unknown outcomes explicitly warn that YouTube may have accepted the comment and that the draft must not be retried automatically.
 
@@ -101,7 +99,6 @@ OAuth callback success and failure both return to the exact allowlisted Dashboar
 | Route | Methods | Required boundary |
 | --- | --- | --- |
 | `/api/v1/youtube-manager/health/live`, `/api/v1/youtube-manager/health/ready` | GET, HEAD | local readiness |
-| `/api/v1/youtube-manager/pairing` | POST | exact loopback context and one-time code |
 | `/api/v1/youtube-manager/session` | GET, DELETE | paired session; DELETE also requires CSRF |
 | `/api/v1/youtube-manager/oauth/authorize` | POST | paired session and CSRF |
 | `/api/v1/youtube-manager/oauth/callback` | GET | one-time OAuth state and PKCE |
@@ -116,7 +113,7 @@ OAuth callback success and failure both return to the exact allowlisted Dashboar
 ## Verification map
 
 - Harvester composition and optional API lifecycle: `src/infrastructure/http/start-trading-history-api.test.js`, `src/infrastructure/http/youtube-manager-api-mount.test.js`.
-- Local pairing, session hashing and revocation: `src/youtube-manager/infrastructure/persistence/create-local-session-repository.test.js`.
+- Local session creation, owner persistence, hashing and revocation: `src/youtube-manager/infrastructure/persistence/create-local-session-repository.local-access.test.js`.
 - OAuth, owner isolation, encryption, draft/submission idempotency and UNKNOWN behavior: colocated tests under `src/youtube-manager/`.
 - Shared database migration isolation: `packages/db/src/infrastructure/sqlite/migration-runner.test.js` and `src/youtube-manager/infrastructure/persistence/youtube-manager-persistence.test.js`.
 - Dashboard API and availability gating: `apps/dashboard/src/app/features/youtube-manager/api.spec.ts`, `apps/dashboard/src/app/app-navigation.spec.ts` and `apps/dashboard/src/app/app.spec.ts`.
