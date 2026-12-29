@@ -148,8 +148,10 @@ describe('YouTubeManagerComponent', () => {
       .toHaveLength(2);
     expect(root.querySelector('[data-account-id="account-1"] textarea'), 'The first account needs its own editor.')
       .not.toBeNull();
-    expect(root.querySelector('[data-account-id="account-2"] textarea'), 'The second account needs an independent editor.')
-      .not.toBeNull();
+    expect(
+      root.querySelector('[data-account-id="account-2"] textarea'),
+      'The second account needs an independent editor.',
+    ).not.toBeNull();
   });
 
   it('prefills only the matching account editor with its previous successful comment', async () => {
