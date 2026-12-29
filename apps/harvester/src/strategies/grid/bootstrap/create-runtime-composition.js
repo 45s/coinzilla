@@ -1,8 +1,8 @@
 import { createHash } from "node:crypto"
 import { StrategyId } from "../../../shared/domain/strategy-ids.js"
 import { createStrategyLogger } from "../../../application/logging/create-strategy-logger.js"
-import { createGridSettings } from "../domain/grid-settings.js"
-import { createGridRuntime } from "../use-cases/grid-runtime.js"
+import { createGridSettings } from "../domain/settings.js"
+import { createGridRuntime } from "../use-cases/runtime.js"
 
 function isGridTerminalOrder(order) {
   return ["FILLED",
