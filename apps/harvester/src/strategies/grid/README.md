@@ -5,8 +5,9 @@ strategy identity and does not reuse or modify Coin Grabber Aggressive logic.
 
 ## Ported behavior
 
-- Builds linear price levels and fixed per-level position size using Farmzilla's
-  significant-digit precision semantics.
+- Builds linear price levels using Farmzilla's significant-digit price semantics.
+  Initial and replacement quantities use the exchange's exact decimal quantity
+  precision resolved from Harvester's token specification registry.
 - Places initial BUY orders strictly below the first observed price, highest
   first, after the ten-second runtime warm-up.
 - Preserves Farmzilla's rate-limit wait before submitting the 100th initial BUY.

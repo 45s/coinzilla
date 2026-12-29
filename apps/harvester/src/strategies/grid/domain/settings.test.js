@@ -2,7 +2,7 @@ import test from "node:test"
 import assert from "node:assert/strict"
 import { createGridSettings } from "./settings.js"
 
-test("classic grid constructs Farmzilla-compatible levels and per-level position size", () => {
+test("classic grid constructs Farmzilla-compatible levels and exchange-precision-sized orders", () => {
   const settings = createGridSettings({
     minRangePrice: 10,
     maxRangePrice: 14,
@@ -19,8 +19,8 @@ test("classic grid constructs Farmzilla-compatible levels and per-level position
   1,
   "grid interval is range divided by configured level count")
   assert.equal(settings.positionSize,
-  1.5,
-  "Farmzilla rounds position size to significant digits")
+  1.54,
+  "the initial order quantity is rounded to the market quantity precision")
   assert.deepEqual(Array.from(settings.levelsInfo.keys()),
   [10,
   11,

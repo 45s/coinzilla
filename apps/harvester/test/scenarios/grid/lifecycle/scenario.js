@@ -31,12 +31,12 @@ export const gridLifecycleScenario = defineScenario({
     pairedSell: {
       side: "SELL",
       price: 16,
-      quantity: 1.09,
+      quantity: 1.1,
     },
     pairedBuy: {
       side: "BUY",
       price: 14,
-      quantity: 1.08,
+      quantity: 1.09,
     },
     submittedOrderCount: 5,
     shutdown: {
