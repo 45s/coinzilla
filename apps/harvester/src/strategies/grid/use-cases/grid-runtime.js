@@ -1,4 +1,4 @@
-import { createGridRuntimeState } from "./grid-runtime-state.js"
+import { createGridRuntimeState, restoreGridRuntimeOrders } from "./grid-runtime-state.js"
 import { createGridOrderManager } from "./create-grid-order-manager.js"
 import { createGridFillManager } from "./create-grid-fill-manager.js"
 import { createGridMarketManager } from "./create-grid-market-manager.js"
@@ -41,5 +41,6 @@ export function createGridRuntime(options = {}) {
     observePrice: marketManager.observePrice,
     observeOrder: fillManager.observeOrder,
     getSnapshot: () => createGridSnapshot(context),
+    restoreOwnedOrders: (orders) => restoreGridRuntimeOrders({ context, orders }),
   })
 }

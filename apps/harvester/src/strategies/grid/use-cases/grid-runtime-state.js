@@ -49,3 +49,34 @@ export function createGridRuntimeState(options = {}) {
     startPromise: undefined,
   }
 }
+
+export function restoreGridRuntimeOrders({ context, orders } = {}) {
+  if (!Array.isArray(orders)) {
+    throw new TypeError("Restored Grid orders must be an array")
+  }
+  for (const order of orders) {
+    const price = Number(order.price?.amount ?? order.price)
+    const level = context.levelsInfo.get(price)
+    const id = order.brokerOrderId ?? order.id ?? order.clientOrderId
+    if (!level || !id || !["BUY", "SELL"].includes(order.side)) {
+      throw new Error("A restored Grid order does not match the configured grid levels or identity")
+    }
+    const existing = level.orders.find((item) =>
+      String(item.id) === String(id) ||
+      (order.clientOrderId && item.clientOrderId === order.clientOrderId))
+    if (existing) {
+      continue
+    }
+    level.orders.push({
+      settingsId: context.settings.settingsId,
+      type: order.type ?? "LIMIT",
+      side: order.side,
+      symbol: context.settings.symbol,
+      quantity: Number(order.quantity?.amount ?? order.quantity),
+      price,
+      id,
+      clientOrderId: order.clientOrderId,
+    })
+  }
+  return { restoredOrders: orders.length }
+}

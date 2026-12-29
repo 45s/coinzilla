@@ -80,7 +80,8 @@ fill }) {
 function findOwnedLevel({ context,
 orderKey }) {
   return [...context.levelsInfo.values()].find((level) =>
-    level.orders.some((order) => String(order.id) === orderKey))
+    level.orders.some((order) => String(order.id) === orderKey ||
+      (clientOrderId && order.clientOrderId === clientOrderId)))
 }
 
 function clearFillState({ context,

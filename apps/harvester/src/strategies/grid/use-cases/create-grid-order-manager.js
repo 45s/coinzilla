@@ -1,7 +1,7 @@
 import { StrategyId } from "../../../shared/domain/strategy-ids.js"
 
 function getOrderIdentity(order) {
-  return order?.orderId ?? order?.id ?? order?.brokerOrderId
+  return order?.brokerOrderId ?? order?.orderId ?? order?.id ?? order?.clientOrderId
 }
 
 function validateOrderRequest({ context,
