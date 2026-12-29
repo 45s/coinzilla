@@ -93,7 +93,8 @@ function choosePreservedPosition({ positions, symbol } = {}) {
   return selected
 }
 
-async function beginCompositeHistoryReconciliation({ positionRepositories, cursorRepositories, orderRepository, input } = {}) {
+async function beginCompositeHistoryReconciliation({ positionStores, cursorStores, orderRepository, input } = {}) {
+  const positionRepositories = positionStores.map((store) => store.repository)
   const updatedAt = input.updatedAt ?? new Date().toISOString()
   const scope = createReconciliationScope(input)
   const pendingOrders = await orderRepository.listPendingOrders(scope)
@@ -109,7 +110,7 @@ async function beginCompositeHistoryReconciliation({ positionRepositories, curso
     symbol: input.symbol,
   })
   await writeToAllStores({
-    stores: positionRepositories,
+    stores: positionStores,
     operation: "beginRebuild",
     input: {
       scope,
@@ -119,7 +120,7 @@ async function beginCompositeHistoryReconciliation({ positionRepositories, curso
     },
   })
   return writeToAllStores({
-    stores: cursorRepositories,
+    stores: cursorStores,
     operation: "beginHistoryReconciliation",
     input: {
       ...input,
@@ -128,12 +129,12 @@ async function beginCompositeHistoryReconciliation({ positionRepositories, curso
   })
 }
 
-async function markCompositeHistoryReconciled({ positionRepositories, cursorRepositories, input } = {}) {
+async function markCompositeHistoryReconciled({ positionStores, cursorStores, input } = {}) {
   const version = input.version ?? 1
   const updatedAt = input.updatedAt ?? new Date().toISOString()
   const scope = createReconciliationScope(input)
   await writeToAllStores({
-    stores: positionRepositories,
+    stores: positionStores,
     operation: "completeRebuild",
     input: {
       scope,
@@ -147,7 +148,7 @@ async function markCompositeHistoryReconciled({ positionRepositories, cursorRepo
     },
   })
   return writeToAllStores({
-    stores: cursorRepositories,
+    stores: cursorStores,
     operation: "markHistoryReconciled",
     input: {
       ...input,
@@ -158,12 +159,15 @@ async function markCompositeHistoryReconciled({ positionRepositories, cursorRepo
 }
 
 function createCompositeCursorRepository({ stores, orderRepository } = {}) {
-  const cursorRepositories = stores.map((store) => store.cursorRepository)
   const cursorStores = stores.map((store) => ({
     name: store.name,
     repository: store.cursorRepository,
   }))
-  const positionRepositories = stores.map((store) => store.positionRepository)
+  const cursorRepositories = cursorStores.map((store) => store.repository)
+  const positionStores = stores.map((store) => ({
+    name: store.name,
+    repository: store.positionRepository,
+  }))
   return Object.freeze({
     get: (input) => readCompositeCursor({
       cursorRepositories,
@@ -180,14 +184,14 @@ function createCompositeCursorRepository({ stores, orderRepository } = {}) {
       input,
     }),
     beginHistoryReconciliation: (input) => beginCompositeHistoryReconciliation({
-      positionRepositories,
-      cursorRepositories,
+      positionStores,
+      cursorStores,
       orderRepository,
       input,
     }),
     markHistoryReconciled: (input) => markCompositeHistoryReconciled({
-      positionRepositories,
-      cursorRepositories,
+      positionStores,
+      cursorStores,
       input,
     }),
   })
