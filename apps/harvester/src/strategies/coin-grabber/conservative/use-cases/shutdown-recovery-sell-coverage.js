@@ -229,13 +229,6 @@ function createShutdownRecoveryTerminalAssessment({ inventory, symbol, pairs } =
       pairs,
     })
   }
-  if (!inventory.metadata?.market) {
-    return {
-      covered: false,
-      symbol,
-      reason: "MARKET_METADATA_UNAVAILABLE",
-    }
-  }
   if (!inventory.requiresSell) {
     return inventory.activeSells.length === 0
       ? {
