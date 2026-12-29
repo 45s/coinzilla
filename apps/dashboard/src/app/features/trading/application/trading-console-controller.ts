@@ -129,6 +129,7 @@ export interface TradingConsoleControllerOptions {
 export interface TradingConsoleController {
   getState(): TradingConsoleState
   supportedSelection(): boolean
+  supportsBalanceSizing(): boolean
   canSubmitOrder(): boolean
   orderSubmissionBlockers(): readonly string[]
   selectBroker(value: TradingBroker): void
@@ -718,6 +719,13 @@ export function createTradingConsoleController(
       stateManager.getState(),
       options.capabilities,
     ),
+    supportsBalanceSizing: () => {
+      const currentState = stateManager.getState()
+      return options.capabilities.get({
+        broker: currentState.broker,
+        marketType: currentState.marketType,
+      })?.getSizingInput !== undefined
+    },
     canSubmitOrder: () => canSubmitOrder(
       stateManager.getState(),
       options.capabilities,
