@@ -86,7 +86,7 @@ test("retains a filled Grid order and retries its paired replacement after defer
     submitLimitOrder: async (order, orders) => {
       if (order.side === "SELL" && deferSell) {
         deferSell = false
-        return undefined
+        return { deferred: true }
       }
       const placed = {
         ...order,
@@ -106,8 +106,14 @@ test("retains a filled Grid order and retries its paired replacement after defer
       side: "BUY",
       orderId: buy.id,
       price: 11,
-      quantity: 1,
-      commission: 0,
+      executedQuantity: { amount: "1" },
+    },
+    fill: {
+      id: "fill-1",
+      market: { baseAsset: { id: "BASE" } },
+      quantity: { amount: "1" },
+      commissions: [],
+      commissionStatus: "COMPLETE",
     },
   })
   assert.equal(result.deferred, true)
