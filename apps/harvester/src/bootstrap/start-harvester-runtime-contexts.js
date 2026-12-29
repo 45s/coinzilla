@@ -337,8 +337,10 @@ function createGridSubmissionPort({ engine, settings }) {
       const unknownOutcome = error.outcomeUnknown === true ||
         /UNKNOWN|UNCONFIRMED/.test(error.code ?? "")
       if (unknownOutcome) {
-        error.outcomeUnknown = true
-        throw error
+        const unknownError = new Error(error.message, { cause: error })
+        unknownError.code = error.code
+        unknownError.outcomeUnknown = true
+        throw unknownError
       }
       return { rejected: true, error }
     }
