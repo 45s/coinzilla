@@ -2986,8 +2986,14 @@ test("passes non-canonical terminal order objects through reconciliation without
     market,
     side: "BUY",
     status: "CANCELED",
-    originalQuantity: new Quantity({ amount: "1", asset: baseAsset }),
-    executedQuantity: new Quantity({ amount: "0", asset: baseAsset }),
+    originalQuantity: new Quantity({
+      amount: "1",
+      asset: baseAsset,
+    }),
+    executedQuantity: new Quantity({
+      amount: "0",
+      asset: baseAsset,
+    }),
   }
   const { workflow } = makeWorkflow()
 
