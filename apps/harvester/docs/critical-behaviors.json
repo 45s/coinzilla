@@ -8049,6 +8049,36 @@
           "path": "src/strategies/grid/domain/stats.test.js",
           "name": "classic grid stats expose valid zero-valued snapshots before the first fill",
           "kind": "failure"
+        },
+        {
+          "path": "src/strategies/grid/use-cases/create-fill-manager.test.js",
+          "name": "applies a canonical owned fill and submits its paired Grid order",
+          "kind": "normal"
+        },
+        {
+          "path": "src/strategies/grid/use-cases/create-market-manager.test.js",
+          "name": "submits the previous empty BUY level on an exact price transition",
+          "kind": "normal"
+        },
+        {
+          "path": "src/strategies/grid/use-cases/create-order-manager.test.js",
+          "name": "submits and records one owned Grid BUY per price level",
+          "kind": "normal"
+        },
+        {
+          "path": "src/strategies/grid/use-cases/create-shutdown-manager.test.js",
+          "name": "clears owned orders and pending reconciliation only after authoritative shutdown proof",
+          "kind": "normal"
+        },
+        {
+          "path": "src/strategies/grid/use-cases/runtime-state.test.js",
+          "name": "creates isolated runtime state and restores broker-owned orders to their configured levels",
+          "kind": "normal"
+        },
+        {
+          "path": "src/strategies/grid/use-cases/runtime-state.test.js",
+          "name": "fails closed when a restored order has no matching level or broker identity",
+          "kind": "failure"
         }
       ],
       "runtimeStatus": "active",

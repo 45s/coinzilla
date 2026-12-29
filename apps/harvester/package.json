@@ -432,7 +432,12 @@
       "src/strategies/legacy-position-reducer/infrastructure/validate-strategy-facts.test.js",
       "src/bootstrap/create-harvester-order-event-adapters.test.js",
       "src/strategies/grid/use-cases/create-order-event-adapter.test.js",
-      "test/infrastructure/config/load-app-config.test.js"
+      "test/infrastructure/config/load-app-config.test.js",
+      "src/strategies/grid/use-cases/create-fill-manager.test.js",
+      "src/strategies/grid/use-cases/create-market-manager.test.js",
+      "src/strategies/grid/use-cases/create-order-manager.test.js",
+      "src/strategies/grid/use-cases/create-shutdown-manager.test.js",
+      "src/strategies/grid/use-cases/runtime-state.test.js"
     ]
   },
   "scripts": {

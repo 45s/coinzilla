@@ -58,13 +58,16 @@ test("fails closed when a restored order has no matching level or broker identit
       quantity: 1,
     }],
   }), /does not match the configured grid levels or identity/)
-  assert.throws(() => restoreGridRuntimeOrders({
-    context,
+  const unresolvedContext = createState()
+  const unresolved = restoreGridRuntimeOrders({
+    context: unresolvedContext,
     orders: [{
       id: "unowned",
       side: "BUY",
       price: 11,
       quantity: 1,
     }],
-  }), /does not match the configured grid levels or identity/)
+  })
+  assert.equal(unresolved.restoredOrders, 1)
+  assert.equal(unresolvedContext.submissionUnresolved, true)
 })
