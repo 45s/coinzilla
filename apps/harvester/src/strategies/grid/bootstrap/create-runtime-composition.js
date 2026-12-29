@@ -168,16 +168,18 @@ async function cancelActiveGridOrders({ engine, symbol }) {
 }
 
 function findReconciledGridSubmission({ engine, symbol, unresolvedSubmissionOrder }) {
+  const { clientOrderId, brokerOrderId } = unresolvedSubmissionOrder ?? {}
+  if (!clientOrderId && !brokerOrderId) {
+    return undefined
+  }
   return getAllGridOwnedOrders({
     engine,
     symbol,
-  }).find((order) => {
-    if (unresolvedSubmissionOrder?.clientOrderId) {
-      return order.clientOrderId === unresolvedSubmissionOrder.clientOrderId
-    }
-    return order.side === unresolvedSubmissionOrder?.side &&
-      Number(order.price?.amount ?? order.price) === unresolvedSubmissionOrder?.price
-  })
+  }).find((order) => (
+    clientOrderId && order.clientOrderId === clientOrderId
+  ) || (
+    brokerOrderId && order.brokerOrderId === brokerOrderId
+  ))
 }
 
 function getGridCancellationErrors({ failedCancellations, remainingOrders, reconciliation }) {
