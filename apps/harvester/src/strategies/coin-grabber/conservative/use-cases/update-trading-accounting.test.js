@@ -846,6 +846,8 @@ test("keeps the ADA trace accounting and realized P&L stable across duplicate de
   })
 
   assert.equal(position.baseQuantity.amount, "0.1")
+  assert.equal(position.totalBaseQuantity.amount, "0.1")
+  assert.equal(recoveryLedger.netBaseQuantity, "0.1")
   assert.equal(position.spent.amount, "6.16")
   assert.equal(position.quoteNetCashFlow.amount, "0.05754")
   assert.equal(recoveryLedger.buyCost, "6.16")
