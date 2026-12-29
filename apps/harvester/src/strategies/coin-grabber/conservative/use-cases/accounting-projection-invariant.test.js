@@ -240,6 +240,20 @@ test("rejects RecoveryLedger totals that have no canonical fill evidence", () =>
 })
 
 
+function hasConservativePositionSummary(error) {
+  return error.context.marketPositionSummaries.some(
+    (item) => item.strategyId === StrategyId.COIN_GRABBER,
+  )
+}
+
+function assertBaseInventoryMismatch(error) {
+  assert.equal(error.code, CONSERVATIVE_ACCOUNTING_ERROR_CODES.BASE_QUANTITY_MISMATCH)
+  assert.equal(error.context.positionTotalBaseQuantity, "50")
+  assert.equal(error.context.recoveryLedgerNetBaseQuantity, "99")
+  assert.ok(hasConservativePositionSummary(error))
+  return true
+}
+
 test("rejects base inventory divergence even when canonical fills and cost basis match", () => {
   const fill = createFill()
   const portfolio = applyPortfolioFill({ fill })
@@ -254,15 +268,12 @@ test("rejects base inventory divergence even when canonical fills and cost basis
   })
 
   assert.throws(
-    () => assertConservativeAccountingProjection({ portfolio, recoveryLedger,
- marketId: market.id }),
-    (error) => {
-      assert.equal(error.code, CONSERVATIVE_ACCOUNTING_ERROR_CODES.BASE_QUANTITY_MISMATCH)
-      assert.equal(error.context.positionTotalBaseQuantity, "50")
-      assert.equal(error.context.recoveryLedgerNetBaseQuantity, "99")
-      assert.ok(error.context.marketPositionSummaries.some((item) => item.strategyId === StrategyId.COIN_GRABBER))
-      return true
-    },
+    () => assertConservativeAccountingProjection({
+      portfolio,
+      recoveryLedger,
+      marketId: market.id,
+    }),
+    assertBaseInventoryMismatch,
   )
 })
 
@@ -282,10 +293,10 @@ test("keeps another strategy's same-market Position outside the Conservative pro
  asset: quoteAsset }),
     commissionStatus: "COMPLETE",
   })
-  const portfolio = portfolioWithConservativeFill.applyFill({
+  const { portfolio } = portfolioWithConservativeFill.applyFill({
     fill: legacyFill,
     strategyId: StrategyId.LEGACY_POSITION_REDUCER,
-  }).portfolio
+  })
   const recoveryLedger = applyLedgerFill({ fill: conservativeFill })
 
   assert.doesNotThrow(() =>
