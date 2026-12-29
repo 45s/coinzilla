@@ -204,7 +204,6 @@ test("wraps invalid YouTube configuration in an owner-specific custom error", as
     () => createYoutubeManagerFeature({
       env: {
         NODE_ENV: "test",
-        YOUTUBE_MANAGER_PAIRING_CODE: PAIRING_CODE,
         YOUTUBE_MANAGER_CREDENTIAL_KEYS: "{invalid-json",
         YOUTUBE_MANAGER_ACTIVE_CREDENTIAL_KEY_VERSION: "v1",
       },
