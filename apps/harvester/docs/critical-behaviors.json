@@ -7324,6 +7324,11 @@
           "path": "src/strategies/coin-grabber/conservative/use-cases/create-shutdown-recovery-workflow.test.js",
           "name": "projects typed recovery ownership failures into per-market shutdown diagnostics",
           "kind": "failure"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/use-cases/create-shutdown-recovery-workflow.test.js",
+          "name": "does not cancel or replace when Recovery SELL ownership cannot be verified",
+          "kind": "failure"
         }
       ],
       "runtimeStatus": "active",
