@@ -8091,6 +8091,16 @@
           "path": "src/strategies/grid/use-cases/runtime-state.test.js",
           "name": "fails closed when a restored order has no matching level or broker identity",
           "kind": "failure"
+        },
+        {
+          "path": "src/strategies/grid/use-cases/create-order-manager.test.js",
+          "name": "does not treat a client order id as a broker submission acknowledgement",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/grid/bootstrap/create-runtime-composition.test.js",
+          "name": "reconciles Grid-owned orders and canonical fills before shutdown completes",
+          "kind": "normal"
         }
       ],
       "runtimeStatus": "active",

@@ -52,6 +52,9 @@ function createScenarioEngine({ orders, positionId, reconciliationResult, reconc
   return {
     getOrders: () => orders,
     getOrderOwnership: ({ clientOrderId }) => ownershipByClientId.get(clientOrderId),
+    setOrderOwnership: ({ clientOrderId, ownership }) => {
+      ownershipByClientId.set(clientOrderId, ownership)
+    },
     reconcileOwnedOrders: async (input) => {
       reconciliations.push(input)
       return reconciliationResult ?? { ok: true }
@@ -225,6 +228,44 @@ test("includes token-derived quantity precision in the stable Grid settings iden
     alternateStartup.gridSettingsIds.get("BTCUSDT"),
     standard.startup.gridSettingsIds.get("BTCUSDT"),
     "A changed exchange quantity precision must not restore orders created with another precision.",
+  )
+})
+
+test("reconciles Grid-owned orders and canonical fills before shutdown completes", async () => {
+  const order = {
+    market: { symbol: "BTCUSDT" },
+    brokerOrderId: "grid-buy-1",
+    clientOrderId: "grid-client-1",
+    status: "NEW",
+    side: "BUY",
+    type: "LIMIT",
+    price: 11,
+    quantity: 1,
+  }
+  const fixture = createFixture({
+    orders: [order],
+  })
+  const { composition, startup, engine, reconciliations } = fixture
+  engine.setOrderOwnership({
+    clientOrderId: order.clientOrderId,
+    ownership: {
+      strategyId: StrategyId.GRID,
+      positionId: startup.gridSettingsIds.get("BTCUSDT"),
+      purpose: "GRID_BUY",
+    },
+  })
+
+  composition.restoreOwnedOrders()
+  await composition.reconcileRestoredOrders()
+  const result = await startup.gridRuntimes.get("BTCUSDT").stop()
+
+  assert.equal(result.stopped, true)
+  assert.equal(result.canceledOrders, 1)
+  assert.equal(order.status, "CANCELED")
+  assert.equal(
+    reconciliations.filter((input) => input.activeOnly === false).length,
+    3,
+    "startup, pre-cancel and post-cancel reconciliation include terminal fills",
   )
 })
 
