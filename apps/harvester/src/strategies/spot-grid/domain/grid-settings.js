@@ -3,7 +3,7 @@
  * This module contains no broker, persistence, environment, or exchange access.
  */
 function precise(value, precision) {
-  return Number(value.toFixed(precision))
+  return Number(value.toPrecision(precision))
 }
 
 export function createClassicSpotGridSettings({
@@ -26,14 +26,14 @@ export function createClassicSpotGridSettings({
   if (!Number.isInteger(levels) || levels < 1) throw new RangeError("levels must be a positive integer")
   if (amount <= 0) throw new RangeError("amount must be greater than zero")
   if (!Number.isInteger(precision) || precision < 1 || precision > 100) throw new RangeError("precision must be an integer from 1 to 100")
-  if (!Number.isInteger(sizePrecision) || sizePrecision < 0 || sizePrecision > 100) throw new RangeError("sizePrecision must be an integer from 0 to 100")
+  if (!Number.isInteger(sizePrecision) || sizePrecision < 1 || sizePrecision > 100) throw new RangeError("sizePrecision must be an integer from 1 to 100")
   if (typeof symbol !== "string" || !symbol.trim()) throw new TypeError("symbol must be a non-empty string")
   if (!Number.isFinite(makerFee) || !Number.isFinite(takerFee)) throw new TypeError("makerFee and takerFee must be finite numbers")
 
   const interval = precise((maxRangePrice - minRangePrice) / levels, precision)
   const orderQuoteAmountPerLevel = amount / levels
   const lastBuyPrice = maxRangePrice - interval
-  const positionSize = Number((orderQuoteAmountPerLevel / lastBuyPrice).toFixed(sizePrecision))
+  const positionSize = precise(orderQuoteAmountPerLevel / lastBuyPrice, sizePrecision)
   const levelsInfo = new Map()
   const getPrice = (index) => precise(minRangePrice + interval * index, precision)
 

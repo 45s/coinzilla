@@ -9,7 +9,7 @@ test("classic grid constructs Farmzilla-compatible levels and per-level position
     settingsId: "fixture-settings",
   })
   assert.equal(settings.interval, 1, "grid interval is range divided by configured level count")
-  assert.equal(settings.positionSize, 1.54, "per-level quantity uses quote amount divided by last BUY level")
+  assert.equal(settings.positionSize, 1.5, "Farmzilla rounds position size to significant digits")
   assert.deepEqual(Array.from(settings.levelsInfo.keys()), [10, 11, 12, 13],
     "grid levels start at minimum and stop one interval below maximum")
   assert.deepEqual(settings.levelsInfo.get(10), { orders: [], buyPrice: -1, sellPrice: 11 },
@@ -30,11 +30,20 @@ test("classic grid rejects invalid range and non-positive level count", () => {
 })
 
 
-test("classic grid rounds price levels to configured decimal places", () => {
+test("classic grid preserves Farmzilla significant-digit precision", () => {
   const settings = createClassicSpotGridSettings({
     minRangePrice: 0.406, maxRangePrice: 0.41, levels: 4, amount: 80,
     symbol: "TESTUSDT", makerFee: 0, takerFee: 0.1, precision: 4, sizePrecision: 2,
   })
   assert.deepEqual(Array.from(settings.levelsInfo.keys()), [0.406, 0.407, 0.408, 0.409])
   assert.equal(settings.interval, 0.001)
+  assert.equal(settings.positionSize, Number((20 / 0.409).toPrecision(2)))
+})
+
+
+test("classic grid rejects zero significant-digit precision", () => {
+  assert.throws(() => createClassicSpotGridSettings({
+    minRangePrice: 10, maxRangePrice: 14, levels: 4, amount: 80,
+    symbol: "TESTUSDT", makerFee: 0, takerFee: 0.1, precision: 4, sizePrecision: 0,
+  }), /sizePrecision must be an integer from 1 to 100/)
 })

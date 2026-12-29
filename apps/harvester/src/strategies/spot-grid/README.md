@@ -6,8 +6,8 @@ or changed.
 
 ## Ported algorithm
 
-- Linear price levels, rounded interval, per-level quote allocation, and fixed
-  position size derived from the highest BUY level.
+- Linear price levels and fixed position size use Farmzilla's significant-digit
+  precision semantics; quote allocation is divided evenly across levels.
 - Initial BUY levels strictly below the first observed market price, highest
   first; activation waits for the user-data subscription warm-up.
 - Price transitions submit the previous empty BUY level only when the current
@@ -30,16 +30,17 @@ orders, and return an explicit proof object with ok=true, reconciled=true,
 remainingOrders=[], and unresolvedOrders=[]. Shutdown fails closed otherwise.
 
 Pass the constructed runtime as the classicSpotGridRuntime option to
-startHarvester. Bootstrap forwards only matching market-price events and
-post-engine execution reports, derives executed base commission from the
-canonical Fill, and installs the grid shutdown participant. The strategy remains
-disabled in appConfig; this explicit runtime injection is not an activation flag.
+startHarvester only when explicitly authorized. Passing this runtime activates
+the strategy. Bootstrap forwards matching market-price events and post-engine
+execution reports, derives executed base commission from the canonical Fill,
+and installs the grid shutdown participant. The default appConfig remains
+disabled and has no grid market routes.
 
-This is the strategy's domain/runtime implementation, not a completed
-application integration. It is deliberately not enabled or registered as an
-execution route yet. Market-price and owned execution-report routing,
-configuration validation, persistence/recovery, and a shutdown participant
-must be integrated and tested before the feature can be enabled.
+The runtime and event/shutdown hooks are present, but the production execution
+route, configuration-owned pair selection, durable restoration of grid levels
+and owned orders, and DSR production-flow acceptance are not complete. Do not
+pass a runtime to startHarvester or enable exchange activity until those gates
+are implemented and verified.
 
 Farmzilla's MongoDB settings persistence, hardcoded sample market, direct
 Binance WebSocket wiring, and environment-variable feature toggle are replaced

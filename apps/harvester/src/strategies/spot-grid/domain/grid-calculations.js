@@ -3,8 +3,7 @@
  * Keep this strategy independent from Coin Grabber, including Aggressive.
  */
 function roundToPrecision(value, precision) {
-  const factor = 10 ** precision
-  return Math.round(value * factor) / factor
+  return Number(Math.round(value + `e+${precision}`) + `e-${precision}`)
 }
 
 /** Return configured BUY levels strictly below current price, highest first. */

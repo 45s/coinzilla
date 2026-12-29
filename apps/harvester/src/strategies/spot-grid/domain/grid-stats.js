@@ -1,4 +1,4 @@
-function fix(value, precision = 0) {
+function fix(value, precision = 4) {
   return Number(value.toFixed(precision))
 }
 

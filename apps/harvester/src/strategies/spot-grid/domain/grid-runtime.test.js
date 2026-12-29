@@ -115,3 +115,31 @@ test("unresolved submission outcome blocks shutdown until owned-order reconcilia
   assert.equal(reconciliationInput.unresolvedSubmission, true)
   assert.equal(runtime.getSnapshot().submissionUnresolved, false)
 })
+
+
+test("aggregates unique partial fills and base commissions before paired replacement", async () => {
+  const { runtime, submitted } = fixture()
+  await runtime.observePrice({ currentPrice: 12 })
+  await runtime.start()
+  const buy = submitted[0]
+  const fill = (id, quantity, commission) => ({
+    id,
+    market: { baseAsset: { id: "BASE" } },
+    quantity: { amount: String(quantity) },
+    price: { amount: "11" },
+    commissions: [{ amount: { asset: { id: "BASE" }, amount: String(commission) } }],
+    commissionStatus: "COMPLETE",
+  })
+  const partial = {
+    symbol: "TESTUSDT", status: "PARTIALLY_FILLED", side: "BUY", orderId: buy.id, price: 11,
+  }
+  await runtime.observeOrder({ executedOrder: partial, fill: fill("trade-1", 0.4, 0.004) })
+  await runtime.observeOrder({ executedOrder: partial, fill: fill("trade-1", 0.4, 0.004) })
+  const result = await runtime.observeOrder({
+    executedOrder: { ...partial, status: "FILLED" },
+    fill: fill("trade-2", 0.6, 0.006),
+  })
+  assert.equal(result.matched, true)
+  assert.deepEqual([submitted.at(-1).side, submitted.at(-1).price, submitted.at(-1).quantity], ["SELL", 12, 0.99])
+  assert.equal(runtime.getSnapshot().stats.executedOrders.buy, 1)
+})
