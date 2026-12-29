@@ -1,12 +1,12 @@
 import { SystemCustomError } from "@coinzilla/utils"
 
 export class CommentSubmissionUseCaseError extends SystemCustomError {
-  constructor({ code, message, cause }) {
+  constructor({ code, message, cause, operation = "submit-comment" }) {
     super(message, {
       code,
       context: {
         component: "youtube-manager",
-        operation: "submit-comment",
+        operation,
       },
       ...(cause === undefined ? {} : { cause }),
     })
@@ -122,14 +122,15 @@ async function confirmAndSubmit({ submissions, googleAccounts, youtubeApi, input
 }
 
 /**
- * A single human confirmation creates one durable pending row before the
- * external mutation. Ambiguous outcomes remain unknown and are never retried.
+ * A single Publish action creates one durable pending row before insertion.
+ * Ambiguous outcomes remain unknown and are never automatically retried.
  */
 async function updatePublishedComment({ submissions, drafts, googleAccounts, youtubeApi, input }) {
   const { ownerId, submissionId, body } = input
   if (typeof body !== "string" || body.trim() === "" || body.trim().length > 10_000) {
     throw new CommentSubmissionUseCaseError({
       code: "INVALID_COMMENT",
+      operation: "update-published-comment",
       message: "A comment must contain 1–10,000 non-whitespace characters.",
     })
   }
@@ -138,6 +139,7 @@ async function updatePublishedComment({ submissions, drafts, googleAccounts, you
     || typeof submission.youtubeCommentId !== "string" || submission.youtubeCommentId === "") {
     throw new CommentSubmissionUseCaseError({
       code: "PUBLISHED_COMMENT_NOT_EDITABLE",
+      operation: "update-published-comment",
       message: "Only a previously successful YouTube comment can be edited.",
     })
   }
