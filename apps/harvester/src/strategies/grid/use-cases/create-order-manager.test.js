@@ -110,11 +110,11 @@ test("rejects invalid order sides and prices outside configured levels", async (
 })
 
 test("does not submit when runtime is stopped, unresolved, or not trading-ready", async () => {
-  for (const override of [
-    { stopped: true },
-    { stopping: true },
-    { submissionUnresolved: true },
-    { isTradingReady: () => false },
+  for (const blockedState of [
+    "stopped",
+    "stopping",
+    "submissionUnresolved",
+    "notTradingReady",
   ]) {
     let submissions = 0
     const context = createContext({
@@ -122,8 +122,12 @@ test("does not submit when runtime is stopped, unresolved, or not trading-ready"
         submissions += 1
         return { id: "unused-order" }
       },
-      ...override,
     })
+    if (blockedState === "notTradingReady") {
+      context.isTradingReady = () => false
+    } else {
+      context[blockedState] = true
+    }
     const manager = createGridOrderManager({ context })
 
     const result = await manager.placeOrder({
@@ -164,7 +168,7 @@ test("defers an existing BUY while its fill reconciliation is pending", async ()
       side: "BUY",
       price: 11,
     })
-  context.pendingFilledOrders.add("buy-11")
+  context.pendingFilledOrders.set("buy-11", true)
 
   const result = await manager.placeOrder({
       side: "BUY",
