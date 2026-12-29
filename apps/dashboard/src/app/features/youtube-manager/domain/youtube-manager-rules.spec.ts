@@ -8,6 +8,7 @@ import {
   canSubmitDraft,
   connectedAccounts,
   latestSubmissionForDraft,
+  publishedCommentForAccount,
   statusLabel,
   validateDraftInput,
   validatePairingCode,
