@@ -131,7 +131,9 @@ function updatePublishedComment({ database, ownerId, draftId, submissionId, body
   validateOwner({ ownerId })
   const commentBody = validateBody({ body })
   const submission = database.prepare(
-    "SELECT id FROM comment_submissions WHERE id = ? AND draft_id = ? AND owner_id = ? AND status = 'succeeded' AND youtube_comment_id IS NOT NULL",
+    `SELECT id FROM comment_submissions
+     WHERE id = ? AND draft_id = ? AND owner_id = ?
+       AND status = 'succeeded' AND youtube_comment_id IS NOT NULL`,
   ).get(submissionId, draftId, ownerId)
   if (!submission) {
     throw new CommentDraftError({
