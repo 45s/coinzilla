@@ -256,7 +256,10 @@ test("does not cancel a Recovery SELL when its canonical Position ownership cann
         ownershipReads += 1
         return ownershipReads === 1
           ? conservativeRecoveryOwnership
-          : { ...conservativeRecoveryOwnership, positionId: undefined }
+          : {
+            ...conservativeRecoveryOwnership,
+            positionId: undefined,
+          }
       },
     }),
     symbol: "ADAUSDT",
