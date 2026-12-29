@@ -7224,6 +7224,21 @@
           "path": "src/strategies/coin-grabber/conservative/use-cases/complete-filled-recovery-sell.test.js",
           "name": "completes a reconciled Conservative recovery SELL cycle and publishes its lifecycle event",
           "kind": "integration"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/use-cases/create-shutdown-recovery-workflow.test.js",
+          "name": "preserves the complete exchange-filter inventory disposition in shutdown coverage findings",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/use-cases/create-shutdown-recovery-workflow.test.js",
+          "name": "preserves strategy rejection and exchange-filter evidence in shutdown safety diagnostics",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/bootstrap/create-shutdown-participant.test.js",
+          "name": "emits operator-visible market blocker evidence when a market remains unsafe",
+          "kind": "failure"
         }
       ],
       "runtimeStatus": "active",
