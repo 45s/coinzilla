@@ -7926,7 +7926,7 @@
         "src/bootstrap/start-harvester/shutdown-lifecycle.js",
         "src/strategies/grid/index.js"
       ],
-      "integrationRequired": false,
+      "integrationRequired": true,
       "tests": [
         {
           "path": "src/strategies/grid/domain/grid-calculations.test.js",
@@ -7986,6 +7986,16 @@
         {
           "path": "src/bootstrap/providers/resolve-market-data-symbols-by-provider.test.js",
           "name": "subscribes to enabled Grid-only markets through the shared market-data route",
+          "kind": "normal"
+        },
+        {
+          "path": "test/scenarios/grid/lifecycle/execution.test.js",
+          "name": "GRID-LIFECYCLE-001 executes the production Grid runtime through HSR",
+          "kind": "integration"
+        },
+        {
+          "path": "test/scenarios/shared/scenario-runner-strategy-registrations.test.js",
+          "name": "publishes Grid with its executable lifecycle scenario",
           "kind": "normal"
         }
       ],
