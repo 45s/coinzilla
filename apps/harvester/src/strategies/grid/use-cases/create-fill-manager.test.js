@@ -230,3 +230,60 @@ test("ignores non-owned, stopped, mismatched-symbol and incomplete execution eve
     fill: null,
   }), undefined)
 })
+
+
+test("does not submit duplicate paired orders when the same canonical fill is delivered concurrently", async () => {
+  const context = createContext()
+  const ownedOrder = {
+    id: "buy-concurrent-fill",
+    side: "BUY",
+    price: 11,
+  }
+  context.levelsInfo.get(11).orders.push(ownedOrder)
+  let releaseSubmission
+  const submissionGate = new Promise((resolve) => {
+    releaseSubmission = resolve
+  })
+  const submitted = []
+  const manager = createGridFillManager({
+    context,
+    placeOrder: async (order) => {
+      submitted.push(order)
+      await submissionGate
+      return { id: "sell-concurrent-fill" }
+    },
+  })
+  const executedOrder = {
+    symbol: "TESTUSDT",
+    status: "FILLED",
+    side: "BUY",
+    orderId: ownedOrder.id,
+    executedQuantity: { amount: "1" },
+  }
+  const fill = {
+    id: "same-canonical-fill",
+    market: { baseAsset: { id: "BASE" } },
+    quantity: { amount: "1" },
+    commissions: [],
+    commissionStatus: "COMPLETE",
+  }
+
+  const firstObservation = manager.observeOrder({ executedOrder, fill })
+  const secondObservation = manager.observeOrder({ executedOrder, fill })
+  await Promise.resolve()
+  const submissionsWhileFirstWasPending = submitted.length
+  releaseSubmission()
+  const [firstResult, secondResult] = await Promise.all([
+    firstObservation,
+    secondObservation,
+  ])
+
+  assert.equal(submissionsWhileFirstWasPending, 1,
+    "A duplicate canonical fill must not submit a second paired order while the first acknowledgement is pending.")
+  assert.equal(firstResult.matched, true,
+    "The first owned fill must complete after its paired order is acknowledged.")
+  assert.equal(secondResult.deferred, true,
+    "A concurrent duplicate fill must be deferred behind the in-flight paired-order submission.")
+  assert.deepEqual(context.levelsInfo.get(11).orders, [],
+    "The filled source order must be retired only after one paired replacement is acknowledged.")
+})
