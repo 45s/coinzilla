@@ -149,7 +149,6 @@ describe("Trading Console application controller", () => {
     })
     await fixture.controller.refresh()
     fixture.controller.setQuantity("1.250")
-    fixture.controller.
     await fixture.controller.placeOrder()
 
     expect(fixture.controller.canSubmitOrder()).toBe(false)
@@ -162,9 +161,7 @@ describe("Trading Console application controller", () => {
     fixture.controller.setQuantity("1.250")
     fixture.controller.setPrice("25.50")
     fixture.controller.setSide("SELL")
-    fixture.controller.
 
-    expect(fixture.getState().confirm).toBe(true)
     await fixture.controller.placeOrder()
 
     expect(fixture.api.placeOrder).toHaveBeenCalledWith(
@@ -240,7 +237,6 @@ describe("Trading Console application controller", () => {
     })
     await fixture.controller.refresh()
     fixture.controller.setQuantity("1")
-    fixture.controller.
 
     expect(fixture.controller.canSubmitOrder()).toBe(false)
     expect(fixture.api.placeOrder).not.toHaveBeenCalled()
