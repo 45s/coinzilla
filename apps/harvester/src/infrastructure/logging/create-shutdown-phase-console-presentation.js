@@ -28,9 +28,11 @@ function normalizeShutdownStageDetail({ value, maxLength = 48 } = {}) {
 }
 
 function isValidShutdownStageIdentity({ stage, status, symbol } = {}) {
-  return SHUTDOWN_PHASE_PATTERN.test(stage)
+  return typeof stage === "string"
+    && SHUTDOWN_PHASE_PATTERN.test(stage)
     && stage.length <= 64
     && SHUTDOWN_STAGE_STATUSES.has(status)
+    && typeof symbol === "string"
     && /^[A-Z0-9_*.-]{1,40}$/.test(symbol)
 }
 
@@ -60,7 +62,7 @@ function createShutdownStageDetails(data) {
 }
 
 function createShutdownStageConsolePresentation({ timestamp, data } = {}) {
-  if (data.diagnosticEvent !== "CONSERVATIVE_SHUTDOWN_STAGE_TRANSITION") {
+  if (!data || data.diagnosticEvent !== "CONSERVATIVE_SHUTDOWN_STAGE_TRANSITION") {
     return null
   }
   const stage = typeof data.shutdownStage === "string"
@@ -102,7 +104,10 @@ export function createShutdownPhaseConsolePresentation({ timestamp, data } = {})
     return null
   }
 
-  const stagePresentation = createShutdownStageConsolePresentation({ timestamp, data })
+  const stagePresentation = createShutdownStageConsolePresentation({
+    timestamp,
+    data,
+  })
   if (stagePresentation) {
     return stagePresentation
   }
