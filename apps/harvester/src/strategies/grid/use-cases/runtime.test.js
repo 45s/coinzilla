@@ -13,7 +13,7 @@ function fixture({ submitLimitOrder } = {}) {
     makerFee: 0,
     takerFee: 0.1,
     precision: 4,
-    sizePrecision: 2,
+    quantityPrecision: 2,
     settingsId: "grid-test",
   })
   const submitted = []
@@ -178,7 +178,7 @@ test("requires an ownership-aware submission port", () => {
   makerFee: 0,
   takerFee: 0.1,
   precision: 4,
-  sizePrecision: 2 })
+  quantityPrecision: 2 })
   assert.throws(() => createGridRuntime({ settings }),
   /ownership-aware submitLimitOrder/)
 })
@@ -194,7 +194,7 @@ test("waits for user-data readiness warm-up before initial placement", async () 
   makerFee: 0,
   takerFee: 0.1,
   precision: 4,
-  sizePrecision: 2 })
+  quantityPrecision: 2 })
   const submitted = []
   const runtime = createGridRuntime({
     settings,
@@ -264,7 +264,7 @@ test("unresolved submission outcome blocks shutdown until owned-order reconcilia
   makerFee: 0,
   takerFee: 0.1,
   precision: 4,
-  sizePrecision: 2 })
+  quantityPrecision: 2 })
   let reconciliationInput
   const runtime = createGridRuntime({
     settings,
@@ -365,7 +365,7 @@ test("runtime does not latch running before readiness and a market price are ava
   makerFee: 0,
   takerFee: 0.1,
   precision: 4,
-  sizePrecision: 2 })
+  quantityPrecision: 2 })
   const submitted = []
   const runtime = createGridRuntime({
     settings,
@@ -442,7 +442,7 @@ test("initial placement preserves Farmzilla's single wait before the 100th BUY",
     makerFee: 0,
     takerFee: 0.1,
     precision: 4,
-    sizePrecision: 2,
+    quantityPrecision: 2,
   })
   const submitted = []
   const waits = []
@@ -478,7 +478,7 @@ test("runtime requires an authoritative readiness port", () => {
   makerFee: 0,
   takerFee: 0.1,
   precision: 4,
-  sizePrecision: 2 })
+  quantityPrecision: 2 })
   assert.throws(() => createGridRuntime({
     settings,
     submitLimitOrder: async () => ({ id: "order-1" }),
@@ -518,7 +518,7 @@ test("runtime fails shutdown closed when cancellation cannot prove reconciliatio
   makerFee: 0,
   takerFee: 0.1,
   precision: 4,
-  sizePrecision: 2 })
+  quantityPrecision: 2 })
   const runtime = createGridRuntime({
     settings,
     now: () => 20_000,
