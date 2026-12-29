@@ -2,6 +2,8 @@ import assert from "node:assert/strict"
 import nodeTest from "node:test"
 
 import {
+  getConservativeRecoverySellCancellationScope,
+  getShutdownRecoveryMetadata,
   isConservativeOwnedSell,
   isShutdownRecoveryInputUnavailable,
   shutdownRecoveryError,
@@ -69,4 +71,31 @@ test("creates a stable shutdown recovery error identity", () => {
   assert.equal(error.name, "Error")
   assert.equal(error.code, "SHUTDOWN_RECOVERY_COVERAGE_UNAVAILABLE")
   assert.equal(error.message, "Recovery coverage could not be proven.")
+})
+
+test("fails closed when metadata or order-ownership lookups throw", () => {
+  assert.equal(getShutdownRecoveryMetadata({
+    dependencies: {
+      getCurrentMarketMetadata: () => {
+        throw new Error("metadata unavailable")
+      },
+    },
+    symbol: "ADAUSDT",
+  }), undefined)
+  const state = {
+    registry: {
+      getOwnership: () => {
+        throw new Error("ownership unavailable")
+      },
+    },
+  }
+  const order = { side: "SELL", clientOrderId: "unverified-sell" }
+  assert.equal(isConservativeOwnedSell({ state, order }), false)
+  const scope = getConservativeRecoverySellCancellationScope({
+    state,
+    activeSells: [order],
+    symbol: "ADAUSDT",
+  })
+  assert.equal(scope.ok, false)
+  assert.equal(scope.error.code, "RECOVERY_SELL_CANCELLATION_SCOPE_UNVERIFIED")
 })
