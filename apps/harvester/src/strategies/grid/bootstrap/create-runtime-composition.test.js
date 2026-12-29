@@ -525,3 +525,127 @@ test("fails closed when a Grid-owned order cancellation is rejected", async () =
     "A failed cancellation must leave Grid shutdown fail-closed.",
   )
 })
+
+test("keeps definite Grid submission rejection recoverable without marking its outcome unknown", async () => {
+  const fixture = createFixture()
+  fixture.startup.clock.now = 31_000
+  fixture.engine.submitStrategyDecision = async () => ({
+    ok: false,
+    errors: [new Error("definite broker rejection")],
+  })
+
+  const runtime = fixture.startup.gridRuntimes.get("BTCUSDT")
+  await runtime.observePrice({ currentPrice: 11 })
+
+  assert.equal(runtime.getSnapshot().submissionUnresolved, false)
+  assert.equal(runtime.getSnapshot().levels.get(10).orders.length, 0)
+})
+
+test("preserves a deferred Grid submission without treating it as an acknowledgement", async () => {
+  const fixture = createFixture()
+  fixture.startup.clock.now = 31_000
+  fixture.engine.submitStrategyDecision = async () => ({
+    ok: true,
+    data: { deferred: true },
+  })
+
+  const runtime = fixture.startup.gridRuntimes.get("BTCUSDT")
+  await runtime.observePrice({ currentPrice: 11 })
+
+  assert.equal(runtime.getSnapshot().submissionUnresolved, false)
+  assert.equal(runtime.getSnapshot().levels.get(10).orders.length, 0)
+})
+
+test("marks a successful engine response without an acknowledged order as unresolved", async () => {
+  const fixture = createFixture()
+  fixture.startup.clock.now = 31_000
+  fixture.engine.submitStrategyDecision = async () => ({
+    ok: true,
+    data: { submittedOrders: [] },
+  })
+
+  const runtime = fixture.startup.gridRuntimes.get("BTCUSDT")
+  await runtime.observePrice({ currentPrice: 11 })
+
+  assert.equal(runtime.getSnapshot().submissionUnresolved, true)
+})
+
+test("does not cancel a Grid-owned order without a broker order id", async () => {
+  const order = {
+    market: { symbol: "BTCUSDT" },
+    clientOrderId: "grid-client-without-broker-id",
+    status: "NEW",
+    side: "BUY",
+    type: "LIMIT",
+    price: 11,
+    quantity: 1,
+  }
+  const fixture = createFixture({ orders: [order] })
+  fixture.engine.getOrderOwnership = () => ({ strategyId: StrategyId.GRID })
+  fixture.composition.restoreOwnedOrders()
+  await fixture.composition.reconcileRestoredOrders()
+
+  await assert.rejects(
+    fixture.startup.gridRuntimes.get("BTCUSDT").stop(),
+    /Grid shutdown left owned orders active/,
+  )
+})
+
+test("fails closed when a Grid-owned order cancellation throws", async () => {
+  const order = {
+    market: { symbol: "BTCUSDT" },
+    brokerOrderId: "grid-cancel-throws",
+    clientOrderId: "grid-client-cancel-throws",
+    status: "NEW",
+    side: "BUY",
+    type: "LIMIT",
+    price: 11,
+    quantity: 1,
+  }
+  const fixture = createFixture({ orders: [order] })
+  fixture.engine.getOrderOwnership = () => ({ strategyId: StrategyId.GRID })
+  fixture.engine.cancelOwnedOrder = async () => {
+    throw new Error("Grid cancellation transport failed")
+  }
+  fixture.composition.restoreOwnedOrders()
+  await fixture.composition.reconcileRestoredOrders()
+
+  await assert.rejects(
+    fixture.startup.gridRuntimes.get("BTCUSDT").stop(),
+    /Grid cancellation transport failed|Grid-owned order cancellation was not acknowledged|Grid shutdown left owned orders active/,
+  )
+})
+
+test("confirms an unknown Grid submission only after its exact broker and client identity is terminal", async () => {
+  const order = {
+    market: { symbol: "BTCUSDT" },
+    brokerOrderId: "confirmed-broker-order",
+    clientOrderId: "confirmed-client-order",
+    side: "BUY",
+    type: "LIMIT",
+    status: "CANCELED",
+    quantity: { amount: "1" },
+    price: { amount: "10" },
+  }
+  const fixture = createFixture({ orders: [order] })
+  fixture.engine.getOrderOwnership = () => ({ strategyId: StrategyId.GRID })
+  fixture.startup.clock.now = 31_000
+  const unknown = Object.assign(new Error("Broker outcome unknown"), {
+    outcomeUnknown: true,
+    clientOrderId: "confirmed-client-order",
+    brokerOrderId: "confirmed-broker-order",
+  })
+  fixture.engine.submitStrategyDecision = async () => ({
+    ok: false,
+    errors: [unknown],
+  })
+
+  const runtime = fixture.startup.gridRuntimes.get("BTCUSDT")
+  await runtime.observePrice({ currentPrice: 11 })
+  assert.equal(runtime.getSnapshot().submissionUnresolved, true)
+
+  const stopped = await runtime.stop()
+
+  assert.equal(stopped.stopped, true)
+  assert.equal(runtime.getSnapshot().submissionUnresolved, false)
+})
