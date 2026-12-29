@@ -317,7 +317,10 @@ export function createYoutubeDataApi({ fetchImpl = fetch } = {}) {
     throw new TypeError("fetchImpl must be a function.")
   }
   return Object.freeze({
-    fetchMyChannelProfile: (input) => fetchMyChannelProfile({ ...input, fetchImpl }),
+    fetchMyChannelProfile: (input) => fetchMyChannelProfile({
+      ...input,
+      fetchImpl,
+    }),
     insertTopLevelComment: (input) => insertTopLevelComment({
       ...input,
       fetchImpl,
