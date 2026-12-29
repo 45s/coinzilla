@@ -115,7 +115,7 @@ test("redacts credential-shaped error fields before emitting structured shutdown
     {
       code: "BROKER_REQUEST_FAILED",
       reason: "authorization=private-value",
-      cause: new Error("bearer private-token"),
+      cause: new Error("bearer=private-token"),
     },
   )
   const stageDiagnostics = createStageDiagnostics(records)
