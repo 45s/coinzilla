@@ -152,6 +152,18 @@ describe("YouTube Manager use cases", () => {
     expect(api.submitDraft, "An uncertain result must not trigger an automatic second attempt.").toHaveBeenCalledOnce()
   })
 
+  it("updates the exact existing successful comment without creating a new submission", async () => {
+    const api = createApi()
+    const useCases = createYouTubeManagerUseCases(api)
+    await useCases.updatePublishedComment("submission-1", "edited comment")
+    expect(api.updatePublishedComment, "The selected prior submission is the only update target.")
+      .toHaveBeenCalledWith("submission-1", "edited comment")
+    expect(api.createDraft, "Editing must never create a replacement comment.")
+      .not.toHaveBeenCalled()
+    expect(api.submitDraft, "Editing must never submit a duplicate comment.")
+      .not.toHaveBeenCalled()
+  })
+
   it("delegates disconnect and logout without importing browser or Angular APIs", async () => {
     const api = createApi()
     const useCases = createYouTubeManagerUseCases(api)
