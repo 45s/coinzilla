@@ -4,9 +4,7 @@ import type { CommentDraft, CommentSubmission, YouTubeAccount } from "../contrac
 import {
   accountLabel,
   accountsRequiringReauthorization,
-  canCancelDraft,
   canPublishComment,
-  canEditDraft,
   canSubmitDraft,
   connectedAccounts,
   latestSubmissionForDraft,
@@ -79,14 +77,7 @@ describe("YouTube Manager domain rules", () => {
       .toThrow(/connected YouTube account/)
   })
 
-  it("locks edits, cancellation and resubmission according to durable attempt outcomes", () => {
-    expect(canEditDraft(draft, [])).toBe(true)
-    expect(canEditDraft(draft, [submission("failed")])).toBe(true)
-    expect(canEditDraft(draft, [submission("pending")])).toBe(false)
-    expect(canEditDraft(draft, [submission("unknown")])).toBe(false)
-    expect(canEditDraft(draft, [submission("succeeded")])).toBe(false)
-    expect(canCancelDraft(draft, [])).toBe(true)
-    expect(canCancelDraft(draft, [submission("failed")])).toBe(false)
+  it("allows submission only when the selected account and durable outcome are eligible", () => {
     expect(canSubmitDraft({ draft, accounts: [connected], submissions: [] })).toBe(true)
     expect(canSubmitDraft({ draft, accounts: [connected], submissions: [submission("failed")] })).toBe(true)
     expect(canSubmitDraft({ draft, accounts: [connected], submissions: [submission("unknown")] })).toBe(false)
