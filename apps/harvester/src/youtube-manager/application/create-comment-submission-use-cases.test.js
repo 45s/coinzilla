@@ -79,7 +79,9 @@ function createYoutubeApiFake({ calls, overrides }) {
   return {
     async updateTopLevelComment(input) {
       calls.update.push(input)
-      if (overrides.updateApiError) throw overrides.updateApiError
+      if (overrides.updateApiError) {
+        throw overrides.updateApiError
+      }
       return { commentId: input.commentId }
     },
     async insertTopLevelComment(input) {
@@ -315,7 +317,10 @@ test("edits only an existing successful comment using its persisted YouTube ID",
     body: "edited comment body",
   })
   assert.deepEqual(result, { id: "draft-id", body: "edited comment body" })
-  assert.deepEqual(calls.token, [{ ownerId: "owner", accountId: "assigned-account" }])
+  assert.deepEqual(calls.token, [{
+    ownerId: "owner",
+    accountId: "assigned-account",
+  }])
   assert.deepEqual(calls.update, [
     {
       accessToken: "ephemeral-access-token",
