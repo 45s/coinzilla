@@ -333,11 +333,24 @@ function createGridSubmissionPort({ engine, settings }) {
       marketMetadata,
     })
     if (result?.ok !== true) {
-      throw result?.errors?.[0] ?? new Error("Grid order submission was not acknowledged")
+      const error = result?.errors?.[0] ?? new Error("Grid order submission was not acknowledged")
+      const unknownOutcome = error.outcomeUnknown === true ||
+        /UNKNOWN|UNCONFIRMED/.test(error.code ?? "")
+      if (unknownOutcome) {
+        error.outcomeUnknown = true
+        throw error
+      }
+      return { rejected: true, error }
+    }
+    if (result.data?.deferred === true) {
+      return { deferred: true }
     }
     const submittedOrder = result.data?.submittedOrders?.[0]
     if (!submittedOrder) {
-      throw new Error(result.data?.explanation ?? "Grid order submission was deferred without an acknowledged order")
+      return {
+        rejected: true,
+        error: new Error(result.data?.explanation ?? "Grid order submission returned no acknowledged order"),
+      }
     }
     return submittedOrder
   }
