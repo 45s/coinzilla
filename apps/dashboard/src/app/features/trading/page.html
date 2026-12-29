@@ -3,11 +3,11 @@
     <div>
       <div class="eyebrow">MANUAL EXECUTION / OPERATOR WORKSPACE</div>
       <h1>Trading</h1>
-      <p>Broker diagnostics and individually confirmed order placement.</p>
+      <p>Broker diagnostics and direct, individually initiated Buy / Sell execution.</p>
     </div>
     <div class="heading-actions">
       <button type="button" (click)="refresh()" [disabled]="loading() || !supportedSelection()">{{loading() ? 'Refreshing…' : 'Refresh account'}}</button>
-      <button type="button" (click)="reconcile()" [disabled]="reconciling() || !workspace()?.connected || !supportedSelection()">{{reconciling() ? 'Reconciling…' : 'Reconcile private session'}}</button>
+      <button type="button" (click)="reconcile()" [disabled]="reconciling() || !workspace()?.connected || !supportedSelection()" [hidden]="workspace()?.userDataReady && workspace()?.orderMutationState === 'READY'">{{reconciling() ? 'Reconciling…' : 'Retry private-session reconciliation'}}</button>
     </div>
   </header>
   <div class="dashboard-grid">
@@ -76,28 +76,17 @@
             </select>
           </label>
         }
-        <span>Configure the exact position before reviewing the order.</span>
-        <div class="segmented" aria-label="Order side">
-          <button type="button" [class.selected]="side() === 'BUY'" (click)="setSide('BUY')">BUY / LONG</button>
-          <button type="button" [class.selected]="side() === 'SELL'" (click)="setSide('SELL')">SELL / SHORT</button>
+        <span>Configure the exact market, order type, quantity and limit price, then submit directly.</span>
+        <div class="order-actions" aria-label="Submit live order">
+          <button type="button" class="buy" (click)="submitOrder('BUY')" [disabled]="!canSubmitOrder() || submitting()">{{submitting() ? 'Submitting…' : 'BUY / LONG'}}</button>
+          <button type="button" class="sell" (click)="submitOrder('SELL')" [disabled]="!canSubmitOrder() || submitting()">{{submitting() ? 'Submitting…' : 'SELL / SHORT'}}</button>
         </div>
-        <button class="prepare" type="button" (click)="reviewOrder()" [disabled]="!canReviewOrder()">Review live order</button>
-        @if (orderReviewBlockers().length) {
-          <ul class="order-blockers" aria-label="Why order review is unavailable">
-            @for (blocker of orderReviewBlockers(); track blocker) { <li>{{blocker}}</li> }
+        @if (orderSubmissionBlockers().length) {
+          <ul class="order-blockers" aria-label="Why order submission is unavailable">
+            @for (blocker of orderSubmissionBlockers(); track blocker) { <li>{{blocker}}</li> }
           </ul>
         }
-        @if (confirm()) {
-          <div class="confirm">
-            <strong>Confirm real exchange order?</strong>
-            <p>{{side()}} {{orderType()}} {{symbol()}} · {{qty()}} contracts{{orderType() === 'LIMIT' ? ' @ ' + price() + ' USDT' : ''}}. This submits a real LIVE order.</p>
-            <div>
-              <button type="button" (click)="cancelOrder()">Cancel</button>
-              <button type="button" class="danger" (click)="placeOrder()" [disabled]="submitting()">{{submitting() ? 'Submitting…' : 'PLACE LIVE ORDER'}}</button>
-            </div>
-          </div>
-        }
-        <p class="hint">Requires the backend live-mutation setting and a reconciled private user-data session. After every Harvester start, review balances, positions, pending orders and TP/SL snapshots, then explicitly reconcile before the first order. Unknown order outcomes remain blocked until canonical exchange status is terminal.</p>
+        <p class="hint">BUY / LONG and SELL / SHORT submit the configured LIVE order immediately. Backend authorization, exchange filters, account snapshots and private-session reconciliation remain mandatory. Unknown outcomes stay blocked until canonical exchange status is terminal.</p>
       </div>
     </aside>
     <main class="trading-content">

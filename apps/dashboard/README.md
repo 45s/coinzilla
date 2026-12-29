@@ -131,7 +131,7 @@ The dashboard is a separate client application. Persisted trading-history and th
 
 ## Trading console
 
-The Trading configuration workspace searches the verified backend-provided exchange market catalog case-insensitively. Favorite symbols are browser-local display preferences; stale favorites remain unavailable unless present in the current verified catalog. A disabled Review live order action lists the outstanding workspace, account snapshot, connection, private-session reconciliation, server-side live-mutation, market-selection and input gates. BUY/SELL only selects order side; review and a separate explicit confirmation remain mandatory before a real order request. Dashboard never calls an exchange directly.
+The Trading configuration workspace searches the verified backend-provided exchange market catalog case-insensitively. Favorite symbols are browser-local display preferences; stale favorites remain unavailable unless present in the current verified catalog. The explicit BUY / LONG and SELL / SHORT actions submit the configured order directly; there is no intermediate Review Live Order button or confirmation modal. Both actions remain disabled while workspace/account snapshots, connection, private-session reconciliation, server-side live-mutation opt-in, market selection or order inputs are not ready. After Harvester startup, use the separate Reconcile private session action before the first order; that operator safety barrier is not evidence of invalid API credentials. Dashboard never calls an exchange directly.
 
 ## Local operator workspace
 
