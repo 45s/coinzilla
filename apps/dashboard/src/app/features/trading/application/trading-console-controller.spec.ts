@@ -163,6 +163,13 @@ describe("Trading Console application controller", () => {
     expect(fixture.getState().diagnostics[0]).toContain('"status": "SUCCESS"')
   })
 
+  it("exposes Futures sizing only through the selected neutral capability", () => {
+    const fixture = createFixture()
+    expect(fixture.controller.supportsBalanceSizing()).toBe(true)
+    fixture.controller.selectBroker("binance")
+    expect(fixture.controller.supportsBalanceSizing()).toBe(false)
+  })
+
   it("does not dispatch requests for unsupported broker or market selections", async () => {
     const fixture = createFixture()
     fixture.controller.selectBroker("binance")
