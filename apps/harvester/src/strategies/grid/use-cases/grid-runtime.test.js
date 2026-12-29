@@ -500,6 +500,41 @@ test("commission-pending partial fills defer replacement until the missing fill 
   assert.equal(submitted.length, 2)
 })
 
+test("defers a terminal Grid fill until canonical quantity evidence is available", async () => {
+  const { runtime, submitted } = fixture()
+  await runtime.observePrice({ currentPrice: 12 })
+  await runtime.start()
+  const buy = submitted[0]
+  const executedOrder = {
+    symbol: "TESTUSDT",
+    status: "FILLED",
+    side: "BUY",
+    orderId: buy.id,
+    clientOrderId: buy.clientOrderId,
+  }
+  const deferred = await runtime.observeOrder({ executedOrder })
+  assert.equal(deferred.deferred, true)
+  assert.equal(runtime.getSnapshot().fillReconciliationPendingCount, 1)
+  assert.equal(submitted.length, 2)
+
+  const reconciled = await runtime.observeOrder({
+    executedOrder: {
+      ...executedOrder,
+      executedQuantity: { amount: "1" },
+    },
+    fill: {
+      id: "grid-quantity-evidence",
+      market: { baseAsset: { id: "BASE" } },
+      quantity: { amount: "1" },
+      commissions: [],
+      commissionStatus: "COMPLETE",
+    },
+  })
+  assert.equal(reconciled.matched, true)
+  assert.equal(runtime.getSnapshot().fillReconciliationPendingCount, 0)
+  assert.equal(submitted.at(-1).side, "SELL")
+})
+
 test("replayed canonical commission evidence completes a pending Grid replacement", async () => {
   const {
     runtime,

@@ -8002,6 +8002,11 @@
           "path": "src/strategies/grid/use-cases/create-grid-order-event-adapter.test.js",
           "name": "applies canonical execution fills to the matching Grid runtime",
           "kind": "normal"
+        },
+        {
+          "path": "src/strategies/grid/use-cases/grid-runtime.test.js",
+          "name": "defers a terminal Grid fill until canonical quantity evidence is available",
+          "kind": "failure"
         }
       ],
       "runtimeStatus": "active",

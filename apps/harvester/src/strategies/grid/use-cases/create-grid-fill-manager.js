@@ -218,9 +218,12 @@ executedOrder }) {
   const accumulated = context.accumulatedFills.get(orderKey)
   const reportedQuantity = Number(executedOrder.executedQuantity?.amount ?? executedOrder.executedQuantity)
   const observedQuantity = accumulated?.quantity ?? 0
-  const missingQuantity = Number.isFinite(reportedQuantity) && reportedQuantity > 0 &&
+  const hasReportedQuantity = Number.isFinite(reportedQuantity) && reportedQuantity > 0
+  const hasObservedQuantity = observedQuantity > 0
+  const missingQuantity = hasReportedQuantity &&
     observedQuantity + 1e-12 < reportedQuantity
-  if (context.pendingFillIdsByOrder.has(orderKey) || missingQuantity) {
+  const missingQuantityEvidence = !hasReportedQuantity && !hasObservedQuantity
+  if (context.pendingFillIdsByOrder.has(orderKey) || missingQuantity || missingQuantityEvidence) {
     context.pendingFillReconciliation.add(orderKey)
   } else if (accumulated !== undefined || Number.isFinite(reportedQuantity)) {
     context.pendingFillReconciliation.delete(orderKey)
