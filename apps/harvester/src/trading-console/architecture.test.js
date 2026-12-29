@@ -24,7 +24,7 @@ test("Trading Console application use cases contain no provider implementation v
   const violations = []
   for (const path of files) {
     const source = await readFile(path, "utf8")
-    if (PROVIDER_COUPLING.test(source)) {
+    if (PROVIDER_COUPLING.test(source) || /environment\s*:\s*["\'](?:live|testnet)["\']/.test(source)) {
       violations.push(path.replace(useCasesDirectory, ""))
     }
   }
