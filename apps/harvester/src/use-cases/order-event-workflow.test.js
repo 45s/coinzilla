@@ -726,6 +726,7 @@ test("publishes registered provider provenance when an incoming order update omi
   })
   const registry = new OrderRegistry({
     orders: [registeredOrder],
+    ownerships: [createConservativeOrderOwnership({ order: registeredOrder })],
   })
   const {
     workflow,
@@ -1003,11 +1004,16 @@ test("reconciles recovery SELL coverage after a BUY fill received during shutdow
     brokerOrderId: "broker-recovery-sell",
     clientOrderId: "h-dogeusdt-recovery-sell",
   })
+  const registry = createLifecycleRegistry({
+    currentOrder: order,
+    ownership: createConservativeOrderOwnership({ order }),
+  })
   const {
     workflow,
     state,
     calls
   } = makeWorkflow({
+    registry,
     terminalFills: [fill],
     isStopping: () => true,
     activeOrders: [activeRecoverySell],
@@ -1149,7 +1155,11 @@ test("reports a stale cancellation after FILLED as an informational ignored even
 test("enriches a provider-less exchange fill from its already registered canonical order", async () => {
   const order = makeOrder()
   const rawFill = makeFill({ includeProviderProvenance: false })
-  const { workflow, calls } = makeWorkflow()
+  const registry = createLifecycleRegistry({
+    currentOrder: order,
+    ownership: createConservativeOrderOwnership({ order }),
+  })
+  const { workflow, calls } = makeWorkflow({ registry })
   const result = await workflow.processUserDataEventTransition({
     event: {
       eventType: "executionReport",
@@ -1192,7 +1202,10 @@ test("uses the registry-enriched provider identity when an exchange update omits
     executedQuantity: "0",
     brokerOrderId: null,
   })
-  const { registry } = OrderRegistry.empty().registerPending({ order: pendingOrder })
+  const { registry } = OrderRegistry.empty().registerPending({
+    order: pendingOrder,
+    ownership: createConservativeOrderOwnership({ order: pendingOrder }),
+  })
   const eventOrder = makeOrder({ includeProviderProvenance: false })
   const fill = makeFill({ includeProviderProvenance: false })
   const { workflow, calls } = makeWorkflow({ registry })
