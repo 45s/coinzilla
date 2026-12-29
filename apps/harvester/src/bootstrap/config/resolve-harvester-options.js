@@ -181,7 +181,11 @@ executionSymbols } = {}) {
   return selectedPairs
 }
 
-function validateGridExecutionPair({ pair, symbol, tradingMode }) {
+function validateGridExecutionPair({
+      pair,
+      symbol,
+      tradingMode,
+    }) {
   if (!pair || pair.enabled !== true) {
     throw new Error(`Grid execution route references market ${symbol}, which is not explicitly enabled`)
   }

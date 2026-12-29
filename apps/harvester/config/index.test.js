@@ -27,7 +27,7 @@ test("defaults every configured strategy pair to the Binance broker", () => {
 
 
 test("provides disabled TESTNET Grid presets for BTC and ETH without enabling trading", () => {
-  const grid = appConfig.strategies.grid
+  const { grid } = appConfig.strategies
   assert.equal(grid.enabled, false,
     "Grid presets must not activate order placement as a side effect of adding sample pairs.")
   assert.deepEqual(Object.keys(grid.pairs).sort(), ["BTCUSDT", "ETHUSDT"],

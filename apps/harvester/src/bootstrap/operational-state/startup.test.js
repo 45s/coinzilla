@@ -103,9 +103,15 @@ test("does not publish startup readiness twice when a status callback wins the a
     eventPublisher,
     brokerName: "binance",
     eventNames: HARVESTER_EVENT_NAMES,
-    mapUserDataReadinessChangedData: (data) => ({ ok: true, data }),
+    mapUserDataReadinessChangedData: (data) => ({
+      ok: true,
+      data,
+    }),
     publishLifecycleEvent: ({ eventPublisher: publisher, eventName, dataResult }) => {
-      publisher.publish({ name: eventName, data: dataResult.data })
+      publisher.publish({
+        name: eventName,
+        data: dataResult.data,
+      })
     },
   })
 
