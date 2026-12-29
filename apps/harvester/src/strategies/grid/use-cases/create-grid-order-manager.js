@@ -72,14 +72,22 @@ submitted }) {
   return submitted
 }
 
-function isDuplicateOrder({ context, key, level, side }) {
+function isDuplicateOrder({
+      context,
+      key,
+      level,
+      side,
+    }) {
   const hasExistingSideOrder = level.orders.some((order) => order.side === side)
   const hasPendingSameSideOrder = context.processing.has(key) || hasExistingSideOrder
   return (side === "BUY" && hasPendingSameSideOrder) ||
     (context.restoring && hasPendingSameSideOrder)
 }
 
-function markUnknownSubmission({ context, error }) {
+function markUnknownSubmission({
+        context,
+        error,
+      }) {
   if (error?.outcomeUnknown === true || /UNKNOWN|UNCONFIRMED/.test(error?.code ?? "")) {
     context.submissionUnresolved = true
   }

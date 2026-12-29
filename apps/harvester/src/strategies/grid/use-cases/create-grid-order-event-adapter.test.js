@@ -25,7 +25,10 @@ test("applies canonical execution fills to the matching Grid runtime", async () 
   const order = createOwnedOrder()
   const fill = { id: "fill-1" }
 
-  const result = await adapter.applyExecutionFill({ order, fill })
+  const result = await adapter.applyExecutionFill({
+    order,
+    fill,
+  })
 
   assert.equal(adapter.requiresProviderProvenance, true)
   assert.equal(result.ok, true)

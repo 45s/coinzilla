@@ -5,7 +5,10 @@ function getOwnedOrders(context) {
     .flatMap((level) => level.orders)
 }
 
-function hasPendingWork({ context, ownedOrders }) {
+function hasPendingWork({
+      context,
+      ownedOrders,
+    }) {
   return ownedOrders.length > 0 ||
     context.submissionUnresolved ||
     context.pendingFilledOrders.size > 0 ||

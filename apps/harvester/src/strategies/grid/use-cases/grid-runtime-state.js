@@ -76,7 +76,10 @@ function createRestoredGridOrder({ context, order }) {
   }
 }
 
-function isDuplicateRestoredOrder({ level, order }) {
+function isDuplicateRestoredOrder({
+      level,
+      order,
+    }) {
   return level.orders.some((item) =>
     String(item.id) === String(order.id) ||
     (order.clientOrderId && item.clientOrderId === order.clientOrderId))
