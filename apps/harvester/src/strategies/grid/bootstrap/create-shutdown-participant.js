@@ -29,19 +29,16 @@ runtimes } = {}) {
   }
   const getSafetySnapshot = () => {
     const snapshots = gridRuntimes.map((item) => item.getSnapshot())
-    const activeOrderCount = snapshots.reduce((total,
-    snapshot) =>
-      total + [...snapshot.levels.values()].reduce((count,
-      level) =>
-        count + level.orders.length,
-        0),
-        0)
+    let activeOrderCount = 0
+    let fillReconciliationPendingCount = 0
+    for (const snapshot of snapshots) {
+      fillReconciliationPendingCount += snapshot.fillReconciliationPendingCount ?? 0
+      for (const level of snapshot.levels.values()) {
+        activeOrderCount += level.orders.length
+      }
+    }
     const submissionUnresolved = snapshots.some((snapshot) =>
       snapshot.submissionUnresolved === true)
-    const fillReconciliationPendingCount = snapshots.reduce((total,
-    snapshot) =>
-      total + (snapshot.fillReconciliationPendingCount ?? 0),
-      0)
     const stopped = snapshots.every((snapshot) => snapshot.stopped === true)
     return Object.freeze({
       strategyId: StrategyId.GRID,
