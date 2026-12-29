@@ -236,3 +236,55 @@ test("rejects RecoveryLedger totals that have no canonical fill evidence", () =>
     },
   )
 })
+
+
+test("rejects base inventory divergence even when canonical fills and cost basis match", () => {
+  const fill = createFill()
+  const portfolio = applyPortfolioFill({ fill })
+  const matchingLedger = applyLedgerFill({ fill })
+  const recoveryLedger = new RecoveryLedger({
+    market,
+    buyCost: matchingLedger.buyCost,
+    netSellProceeds: matchingLedger.netSellProceeds,
+    netBaseQuantity: "99",
+    appliedFillIds: matchingLedger.appliedFillIds,
+    appliedFillFingerprints: matchingLedger.appliedFillFingerprints,
+  })
+
+  assert.throws(
+    () => assertConservativeAccountingProjection({ portfolio, recoveryLedger, marketId: market.id }),
+    (error) => {
+      assert.equal(error.code, CONSERVATIVE_ACCOUNTING_ERROR_CODES.BASE_QUANTITY_MISMATCH)
+      assert.equal(error.context.positionTotalBaseQuantity, "50")
+      assert.equal(error.context.recoveryLedgerNetBaseQuantity, "99")
+      assert.ok(error.context.marketPositionSummaries.some((item) => item.strategyId === StrategyId.COIN_GRABBER))
+      return true
+    },
+  )
+})
+
+test("keeps another strategy's same-market Position outside the Conservative projection", () => {
+  const conservativeFill = createFill({ tradeId: "conservative-owned-fill" })
+  const portfolioWithConservativeFill = applyPortfolioFill({ fill: conservativeFill })
+  const legacyFill = new Fill({
+    tradeId: "legacy-owned-fill",
+    brokerOrderId: "legacy-owned-order",
+    market,
+    side: "BUY",
+    price: new Money({ amount: "0.1232", asset: quoteAsset }),
+    quantity: new Quantity({ amount: "100", asset: baseAsset }),
+    quoteQuantity: new Money({ amount: "12.32", asset: quoteAsset }),
+    commissionStatus: "COMPLETE",
+  })
+  const portfolio = portfolioWithConservativeFill.applyFill({
+    fill: legacyFill,
+    strategyId: StrategyId.LEGACY_POSITION_REDUCER,
+  }).portfolio
+  const recoveryLedger = applyLedgerFill({ fill: conservativeFill })
+
+  assert.doesNotThrow(() => assertConservativeAccountingProjection({
+    portfolio,
+    recoveryLedger,
+    marketId: market.id,
+  }))
+})
