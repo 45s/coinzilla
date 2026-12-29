@@ -1,5 +1,6 @@
 import { calculateClassicSpotGridReplacementOrder, findClassicSpotGridBuyPriceLevels } from "./grid-calculations.js"
 import { StrategyId } from "../../../shared/domain/strategy-ids.js"
+import { ClassicSpotGridStats } from "./grid-stats.js"
 
 const START_DELAY_MS = 10_000
 const BATCH_SIZE = 100
@@ -19,7 +20,7 @@ export function createClassicSpotGridRuntime({
 
   const levelsInfo = settings.levelsInfo
   const processing = new Set()
-  const stats = { startedAt: now(), executedOrders: { buy: 0, sell: 0 }, volume: { buy: 0, sell: 0 }, assetAmount: 0, gridProfit: 0 }
+  const stats = new ClassicSpotGridStats({ now })
   let currentPrice = 0
   let running = false
   let stopped = false
@@ -71,7 +72,7 @@ export function createClassicSpotGridRuntime({
     }
     currentPrice = nextPrice
     if (!running) {
-      if (now() - stats.startedAt >= START_DELAY_MS && isTradingReady({ symbol: settings.symbol, strategyId: StrategyId.CLASSIC_SPOT_GRID })) await start()
+      if (stats.runningTimeInSeconds * 1000 >= START_DELAY_MS && isTradingReady({ symbol: settings.symbol, strategyId: StrategyId.CLASSIC_SPOT_GRID })) await start()
       return
     }
     const level = levelsInfo.get(nextPrice)
@@ -95,11 +96,12 @@ export function createClassicSpotGridRuntime({
       logger,
     })
     await placeOrder(replacement)
-    const sideKey = executedOrder.side.toLowerCase()
-    stats.volume[sideKey] += Number(executedOrder.price) * Number(executedOrder.quantity)
-    stats.assetAmount += Number(executedOrder.quantity) * (executedOrder.side === "BUY" ? 1 : -1)
-    stats.executedOrders[sideKey] += 1
-    if (executedOrder.side === "SELL") stats.gridProfit += settings.interval * Number(executedOrder.quantity)
+    stats.update({
+      side: executedOrder.side,
+      price: Number(executedOrder.price),
+      quantity: Number(executedOrder.quantity),
+      interval: settings.interval,
+    })
     return { matched: true, replacement }
   }
 
@@ -114,7 +116,7 @@ export function createClassicSpotGridRuntime({
     getSnapshot: () => Object.freeze({
       symbol: settings.symbol, currentPrice, running, stopped,
       levels: new Map([...levelsInfo].map(([price, level]) => [price, { buyPrice: level.buyPrice, sellPrice: level.sellPrice, orders: level.orders.map((order) => ({ ...order })) }])),
-      stats: { ...stats, executedOrders: { ...stats.executedOrders }, volume: { ...stats.volume }, profit: stats.volume.sell - stats.volume.buy },
+      stats: stats.value,
     }),
   })
 }
