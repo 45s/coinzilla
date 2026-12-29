@@ -103,7 +103,7 @@ export class YouTubeManagerComponent {
   readonly commentBodies = signal<Readonly<Record<string, string>>>({});
   readonly loading = signal(false);
   readonly saving = signal(false);
-  readonly unresolvedSubmissionRecordId = signal<string | null>(null);
+  readonly unresolvedAccountVideos = signal<readonly string[]>([]);
   readonly errorMessage = signal<string | null>(null);
   readonly noticeMessage = signal<string | null>(null);
 
@@ -143,6 +143,7 @@ export class YouTubeManagerComponent {
 
   updateVideoUrl(event: Event): void {
     this.videoUrl.set((event.target as HTMLInputElement).value);
+    this.commentBodies.set({});
   }
 
   updateCommentBody(accountId: string, event: Event): void {
@@ -175,7 +176,7 @@ export class YouTubeManagerComponent {
       this.accounts.set(data.accounts);
       this.drafts.set(data.drafts);
       this.submissions.set(data.submissions);
-      this.commentBodies.set({});
+      this.reconcileUnresolvedAccountVideos(data.drafts, data.submissions);
       return true;
     } catch (error) {
       this.errorMessage.set(getErrorMessage(error, 'YouTube Manager data could not be loaded.'));
@@ -215,6 +216,34 @@ export class YouTubeManagerComponent {
     return this.accounts().some((account) => account.status !== 'connected');
   }
 
+  private accountVideoKey(accountId: string, videoId: string): string {
+    return `${accountId}:${videoId}`;
+  }
+
+  private addUnresolvedAccountVideo(accountId: string, videoId: string): void {
+    const key = this.accountVideoKey(accountId, videoId);
+    this.unresolvedAccountVideos.update((current) => current.includes(key) ? current : [...current, key]);
+  }
+
+  private reconcileUnresolvedAccountVideos(
+    drafts: readonly CommentDraft[],
+    submissions: readonly CommentSubmission[],
+  ): void {
+    this.unresolvedAccountVideos.update((keys) => keys.filter((key) => {
+      const separator = key.lastIndexOf(':');
+      const accountId = key.slice(0, separator);
+      const videoId = key.slice(separator + 1);
+      const relatedDraftIds = new Set(drafts
+        .filter((draft) => draft.accountId === accountId && draft.videoId === videoId)
+        .map((draft) => draft.id));
+      const latest = submissions
+        .filter((submission) => submission.accountId === accountId && relatedDraftIds.has(submission.draftId))
+        .sort((left, right) => right.createdAt.localeCompare(left.createdAt)
+          || right.attemptNumber - left.attemptNumber)[0];
+      return Boolean(latest && latest.status !== 'failed');
+    }));
+  }
+
   existingPublishedComment(accountId: string): ReturnType<typeof publishedCommentForAccount> {
     const videoId = parseYouTubeVideoId(this.videoUrl());
     if (!videoId) return null;
@@ -233,7 +262,7 @@ export class YouTubeManagerComponent {
 
   canPublishForAccount(accountId: string): boolean {
     const videoId = parseYouTubeVideoId(this.videoUrl());
-    if (!videoId || this.saving() || this.unresolvedSubmissionRecordId() !== null) return false;
+    if (!videoId || this.saving() || this.unresolvedAccountVideos().includes(this.accountVideoKey(accountId, videoId))) return false;
     if (!canPublishCommentInput({
       accounts: this.accounts(),
       selectedAccountId: accountId,
@@ -277,11 +306,15 @@ export class YouTubeManagerComponent {
         submissionKey,
       });
       if (!result.ok) {
-        this.unresolvedSubmissionRecordId.set(result.submissionRecordId);
+        const videoId = parseYouTubeVideoId(this.videoUrl());
+        if (videoId) this.addUnresolvedAccountVideo(accountId, videoId);
         const historyLoaded = await this.refreshData();
         const persisted = latestSubmissionForDraft(this.submissions(), result.submissionRecordId);
         if (persisted && ['pending', 'unknown', 'succeeded'].includes(persisted.status)) {
           this.errorMessage.set(null);
+          this.noticeMessage.set(persisted.status === 'succeeded'
+            ? 'YouTube confirmed the comment was published.'
+            : 'The result is not confirmed. Do not publish this comment again until its status is resolved.');
         } else if (!historyLoaded) {
           this.noticeMessage.set('Publish response interrupted; refresh comment activity before publishing again.');
         } else {
@@ -296,6 +329,10 @@ export class YouTubeManagerComponent {
         ...current.filter((submission) => submission.id !== result.submission.id),
         result.submission,
       ]);
+      if (result.submission.status === 'unknown' || result.submission.status === 'pending') {
+        const videoId = parseYouTubeVideoId(this.videoUrl());
+        if (videoId) this.addUnresolvedAccountVideo(accountId, videoId);
+      }
       await this.refreshData();
       this.showSubmissionResult(result.submission);
     } catch (error) {
