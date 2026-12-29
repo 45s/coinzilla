@@ -1,4 +1,5 @@
 import { StrategyId } from "../../../../shared/domain/strategy-ids.js"
+import { toResult } from "@coinzilla/utils"
 import { createMarketVolatilityProtectionEligibility } from "../../../../domain/market/create-market-volatility-protection-eligibility.js"
 import { EXTERNAL_ORDERS_POLICIES } from "../../../../domain/external-orders-policy.js"
 import { createPauseHandler } from "./create-strategy-safety-pause-workflow.js"
@@ -189,6 +190,33 @@ error })}
     dependencies: context.dependencies,
     state: context.state,
   })
+
+  context.cancelOwnedOrder = async ({ order, strategyId, reason } = {}) => {
+    if (!order?.clientOrderId || !order?.brokerOrderId || !order?.market?.id) {
+      return toResult({ error: new TypeError("Owned-order cancellation requires a canonical order identity") })
+    }
+    const registeredOrder = context.state.registry.getOrder({
+      clientOrderId: order.clientOrderId,
+      brokerOrderId: order.brokerOrderId,
+    })
+    const ownership = context.state.registry.getOwnership({
+      clientOrderId: order.clientOrderId,
+      brokerOrderId: order.brokerOrderId,
+      marketId: order.market.id,
+    })
+    const identityMatches = registeredOrder?.clientOrderId === order.clientOrderId &&
+      registeredOrder?.brokerOrderId === order.brokerOrderId &&
+      registeredOrder?.market?.id === order.market.id
+    if (!identityMatches || ownership?.strategyId !== strategyId) {
+      return toResult({ error: new Error("Order is not registered as owned by the requested strategy") })
+    }
+    return context.runTransition({
+      task: () => context.cancelOrderWithOperationalState({
+        order: registeredOrder,
+        reason,
+      }),
+    })
+  }
 }
 
 function createLegacyPositionReducerStopAdmissionCallbacks({ dependencies } = {}) {
