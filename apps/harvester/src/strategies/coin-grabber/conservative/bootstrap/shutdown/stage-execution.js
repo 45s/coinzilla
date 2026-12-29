@@ -111,7 +111,7 @@ function getStageOperationTiming({ stageDiagnostics,
 function summarizeStageErrorText(value) {
   return String(value ?? "")
     .replace(
-      /(api.?key|secret|access.?token|password|signature|authorization|cookie|credential|bearer)\\s*[:=]\\s*([^\\s,;]+)/gi,
+      /(api.?key|secret|access.?token|password|signature|authorization|cookie|credential|bearer)\s*[:=]\s*([^\s,;]+)/gi,
       "$1=[REDACTED]",
     )
     .slice(0, 240)
