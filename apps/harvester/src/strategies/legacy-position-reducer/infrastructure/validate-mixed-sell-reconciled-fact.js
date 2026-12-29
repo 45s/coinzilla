@@ -94,7 +94,9 @@ function validateIdentity({ canonicalData, factId, factType }) {
 }
 
 function isZeroFillTerminalReconciliation({ canonicalData }) {
-  return canonicalData.accountingApplied === false &&
+  return Array.isArray(canonicalData.appliedFillIds) &&
+    canonicalData.appliedFillIds.length === 0 &&
+    canonicalData.accountingApplied === false &&
     ["CANCELED", "REJECTED", "EXPIRED"].includes(canonicalData.terminalStatus)
 }
 
