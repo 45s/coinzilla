@@ -583,10 +583,7 @@ test("does not cancel a Grid-owned order without a broker order id", async () =>
   const fixture = createFixture({ orders: [order] })
   fixture.engine.getOrderOwnership = () => ({
     strategyId: StrategyId.GRID,
-    positionId: fixture.startup.gridSettingsIds.get("BTCUSDT"),
   })
-  fixture.composition.restoreOwnedOrders()
-  await fixture.composition.reconcileRestoredOrders()
 
   await assert.rejects(
     fixture.startup.gridRuntimes.get("BTCUSDT").stop(),
