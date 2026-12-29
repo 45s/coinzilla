@@ -224,11 +224,11 @@ async function submitFilledOrderReplacement({
   }
 }
 
-function finalizeSubmittedFilledOrder({ context, ownedLevel, orderKey, clientOrderId, executedOrder, quantity, result }) {
+function finalizeSubmittedFilledOrder({ context, ownedLevel, ownedOrder, orderKey, clientOrderId, executedOrder, quantity, result }) {
   finalizeFilledOrder({
     context,
     ownedLevel,
-    ownedOrder: findOwnedOrder({ level: ownedLevel, orderKey, clientOrderId }),
+    ownedOrder,
     orderKey,
     clientOrderId,
     executedOrder,
@@ -291,6 +291,7 @@ async function processFilledOrder({
   return finalizeSubmittedFilledOrder({
     context,
     ownedLevel,
+    ownedOrder,
     orderKey,
     clientOrderId,
     executedOrder,
