@@ -44,8 +44,6 @@ export class TradingConsoleFacade {
   readonly submitting = computed(() => this.state().submitting)
   readonly reconciling = computed(() => this.state().reconciling)
   readonly error = computed(() => this.state().error)
-  readonly confirm = computed(() => this.state().confirm)
-  readonly side = computed(() => this.state().side)
   readonly orderType = computed(() => this.state().orderType)
   readonly qty = computed(() => this.state().qty)
   readonly price = computed(() => this.state().price)
@@ -72,10 +70,6 @@ export class TradingConsoleFacade {
     this.controller.selectSymbol(value)
   }
 
-  setSide(value: TradingOrderSide): void {
-    this.controller.setSide(value)
-  }
-
   setOrderType(value: TradingOrderType): void {
     this.controller.setOrderType(value)
   }
@@ -92,14 +86,6 @@ export class TradingConsoleFacade {
     this.controller.setEffect(value)
   }
 
-  reviewOrder(): void {
-    this.controller.reviewOrder()
-  }
-
-  cancelOrder(): void {
-    this.controller.cancelOrder()
-  }
-
   start(): Promise<void> {
     return this.controller.refresh()
   }
@@ -112,8 +98,8 @@ export class TradingConsoleFacade {
     return this.controller.reconcile()
   }
 
-  placeOrder(): Promise<void> {
-    return this.controller.placeOrder()
+  placeOrder(side: TradingOrderSide): Promise<void> {
+    return this.controller.placeOrder(side)
   }
 
   json(value: unknown): string {
