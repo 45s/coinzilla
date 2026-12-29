@@ -115,9 +115,8 @@ describe('YouTubeManagerComponent', () => {
 
   function enterComment(): void {
     const component = fixture.componentInstance;
-    component.updateSelectedAccount({ target: { value: account.id } } as unknown as Event);
     component.updateVideoUrl({ target: { value: 'https://youtu.be/abcdefghijk' } } as unknown as Event);
-    component.updateCommentBody({ target: { value: 'one human-written comment' } } as unknown as Event);
+    component.updateCommentBody(account.id, { target: { value: 'one human-written comment' } } as unknown as Event);
   }
 
   it('renders a direct publish composer with no draft workflow or confirmation dialog', () => {
@@ -187,9 +186,9 @@ describe('YouTubeManagerComponent', () => {
     enterComment();
     api.listSubmissions.mockResolvedValue({ submissions: [succeededSubmission] });
     const component = fixture.componentInstance;
-    expect(component.canPublishComment(), 'Valid input enables publishing.').toBe(true);
+    expect(component.canPublishForAccount(account.id), 'Valid input enables publishing for its connected account.').toBe(true);
 
-    await component.publishComment();
+    await component.publishComment(account.id);
 
     expect(api.createDraft, 'Create one server-owned record.').toHaveBeenCalledWith({
       accountId: account.id,
@@ -201,8 +200,8 @@ describe('YouTubeManagerComponent', () => {
       internalDraft.id,
       '00000000-0000-4000-8000-000000000001',
     );
-    expect(component.videoUrl(), 'The video URL should clear after a durable submission result is returned.').toBe('');
-    expect(component.commentBody(), 'Clear comment after durable result.').toBe('');
+    expect(component.videoUrl(), 'Keep the video selected while preparing comments for other accounts.').toBe('https://youtu.be/abcdefghijk');
+    expect(component.commentBodyForAccount(account.id), 'Keep the account-specific comment visible after publishing.').toBe('one human-written comment');
     expect(component.noticeMessage(), 'A successful publish must provide an inline result.').toContain('confirmed');
     expect(component.submissions(), 'Show durable submission in history.').toContainEqual(succeededSubmission);
   });
@@ -211,11 +210,11 @@ describe('YouTubeManagerComponent', () => {
     enterComment();
     api.createDraft.mockRejectedValue(new Error('CSRF validation failed.'));
 
-    await fixture.componentInstance.publishComment();
+    await fixture.componentInstance.publishComment(account.id);
 
     expect(fixture.componentInstance.videoUrl(), 'Preserve URL before submission.')
       .toBe('https://youtu.be/abcdefghijk');
-    expect(fixture.componentInstance.commentBody(), 'Preserve comment before submission.')
+    expect(fixture.componentInstance.commentBodyForAccount(account.id), 'Preserve comment before submission.')
       .toBe('one human-written comment');
     expect(fixture.componentInstance.errorMessage(), 'Show request failure inline.')
       .toContain('CSRF validation failed');
@@ -230,7 +229,7 @@ describe('YouTubeManagerComponent', () => {
 
     expect(api.cancelDraft, 'Clean up failed preparation.').toHaveBeenCalledWith(internalDraft.id);
     expect(api.submitDraft, 'Preparation failure must prevent the YouTube mutation.').not.toHaveBeenCalled();
-    expect(fixture.componentInstance.commentBody(), 'Keep comment after preparation failure.')
+    expect(fixture.componentInstance.commentBodyForAccount(account.id), 'Keep comment after preparation failure.')
       .toBe('one human-written comment');
   });
 
@@ -243,7 +242,7 @@ describe('YouTubeManagerComponent', () => {
     await fixture.componentInstance.publishComment();
 
     expect(api.submitDraft, 'Do not retry unknown outcomes.').toHaveBeenCalledTimes(1);
-    expect(fixture.componentInstance.commentBody(), 'Clear composer for recorded unknown outcome.').toBe('');
+    expect(fixture.componentInstance.commentBodyForAccount(account.id), 'Keep the text visible while the account outcome is unresolved.').toBe('one human-written comment');
     expect(fixture.componentInstance.noticeMessage(), 'Explain no-retry requirement.')
       .toContain('Do not publish this comment again');
     expect(
@@ -259,13 +258,13 @@ describe('YouTubeManagerComponent', () => {
 
     await fixture.componentInstance.publishComment();
 
-    expect(fixture.componentInstance.canPublishComment(), 'Lock composer while outcome is unresolved.').toBe(false);
+    expect(fixture.componentInstance.canPublishForAccount(account.id), 'Lock only the affected account while outcome is unresolved.').toBe(false);
     await fixture.componentInstance.publishComment();
     expect(api.submitDraft, 'Never retry without history.').toHaveBeenCalledTimes(1);
 
     api.listSubmissions.mockResolvedValue({ submissions: [] });
     await fixture.componentInstance.refreshData();
-    expect(fixture.componentInstance.canPublishComment(), 'Release after authoritative empty history.').toBe(true);
+    expect(fixture.componentInstance.canPublishForAccount(account.id), 'Release after authoritative empty history.').toBe(true);
   });
 
   it('disconnects the selected account directly without a browser confirmation dialog', async () => {
