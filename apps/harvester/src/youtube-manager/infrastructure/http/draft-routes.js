@@ -344,7 +344,10 @@ export async function handlePublishedCommentUpdate({
       request,
       response,
       statusCode: 200,
-      headers: corsHeaders({ origin: request.headers.origin, allowedOrigins }),
+      headers: corsHeaders({
+        origin: request.headers.origin,
+        allowedOrigins,
+      }),
       body: { comment },
     })
   } catch (error) {
