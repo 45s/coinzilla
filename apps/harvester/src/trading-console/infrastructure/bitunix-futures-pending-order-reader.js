@@ -111,7 +111,7 @@ async function readPagesUntilShort({ fetchPage, readItems }) {
         data: items,
       }
     }
-    skip += pageResult.items.length
+    skip += pageItems.length
   }
   return invalidPage("Reconciliation exceeded its bounded page limit.")
 }
