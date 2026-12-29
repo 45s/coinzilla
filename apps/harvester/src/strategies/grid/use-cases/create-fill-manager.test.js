@@ -88,3 +88,40 @@ test("applies a canonical owned fill and submits its paired Grid order", async (
   ])
   assert.deepEqual(context.levelsInfo.get(11).orders, [])
 })
+
+
+test("retains an owned filled order when paired replacement submission is rejected", async () => {
+  const context = createContext()
+  const ownedOrder = {
+    id: "buy-rejected-replacement",
+    side: "BUY",
+    price: 11,
+  }
+  context.levelsInfo.get(11).orders.push(ownedOrder)
+  const manager = createGridFillManager({
+    context,
+    placeOrder: async () => ({
+      rejected: true,
+      reason: "operator-gate-closed",
+    }),
+  })
+  const result = await manager.observeOrder({
+    executedOrder: {
+      symbol: "TESTUSDT",
+      status: "FILLED",
+      side: "BUY",
+      orderId: ownedOrder.id,
+      executedQuantity: { amount: "1" },
+    },
+    fill: {
+      id: "fill-rejected-replacement",
+      market: { baseAsset: { id: "BASE" } },
+      quantity: { amount: "1" },
+      commissions: [],
+      commissionStatus: "COMPLETE",
+    },
+  })
+  assert.equal(result.matched, true)
+  assert.equal(result.deferred, true)
+  assert.equal(context.levelsInfo.get(11).orders[0], ownedOrder)
+})
