@@ -950,3 +950,111 @@ nodeTest("uses the Conservative market configuration when LPR-specific pairs are
   assert.equal(refreshCalls[0].pairConfig, fixture.context.pairs.ADAUSDT,
     "Filter refresh must fall back to the Conservative market configuration.")
 })
+
+nodeTest("validates owned-order identity and strategy ownership before cancellation", async () => {
+  const registeredOrder = {
+    clientOrderId: "owned-client",
+    brokerOrderId: "owned-broker",
+    market: { id: "market-1" },
+  }
+  const state = {
+    registry: {
+      getOrder: () => registeredOrder,
+      getOwnership: () => ({ strategyId: StrategyId.COIN_GRABBER }),
+    },
+  }
+  const transitionCalls = []
+  const context = {
+    dependencies: {
+      broker: {
+        getOrder: async () => ({ ok: true }),
+        getFills: async () => ({ ok: true, data: [] }),
+        cancelOrder: async () => ({ ok: true }),
+      },
+      eventPublisher: { publish: () => ({ ok: true }) },
+      logger: {},
+    },
+    state,
+    pause: async () => ({ ok: true }),
+    runTransition: async ({ task }) => task(),
+    cancelOrderWithOperationalState: async (input) => {
+      transitionCalls.push(input)
+      return { ok: true }
+    },
+  }
+  createConservativeEngineCancellationContext({ context })
+
+  const missingIdentity = await context.cancelOwnedOrder({
+    order: { market: { id: "market-1" } },
+    strategyId: StrategyId.COIN_GRABBER,
+  })
+  assert.equal(missingIdentity.ok, false)
+
+  const foreignOwner = await context.cancelOwnedOrder({
+    order: {
+      clientOrderId: "owned-client",
+      brokerOrderId: "owned-broker",
+      market: { id: "market-1" },
+    },
+    strategyId: StrategyId.LEGACY_POSITION_REDUCER,
+  })
+  assert.equal(foreignOwner.ok, false)
+
+  const canceled = await context.cancelOwnedOrder({
+    order: registeredOrder,
+    strategyId: StrategyId.COIN_GRABBER,
+    reason: "TEST_CANCELLATION",
+  })
+  assert.equal(canceled.ok, true)
+  assert.deepEqual(transitionCalls, [{
+    order: registeredOrder,
+    reason: "TEST_CANCELLATION",
+  }])
+})
+
+nodeTest("rejects owned-order cancellation when registry identity or market provenance differs", async () => {
+  const registeredOrder = {
+    clientOrderId: "registered-client",
+    brokerOrderId: "registered-broker",
+    market: { id: "market-1" },
+  }
+  const context = {
+    dependencies: {
+      broker: {
+        getOrder: async () => ({ ok: true }),
+        getFills: async () => ({ ok: true, data: [] }),
+        cancelOrder: async () => ({ ok: true }),
+      },
+      eventPublisher: { publish: () => ({ ok: true }) },
+      logger: {},
+    },
+    state: {
+      registry: {
+        getOrder: () => registeredOrder,
+        getOwnership: () => ({ strategyId: StrategyId.COIN_GRABBER }),
+      },
+    },
+    pause: async () => ({ ok: true }),
+    runTransition: async ({ task }) => task(),
+    cancelOrderWithOperationalState: async () => ({ ok: true }),
+  }
+  createConservativeEngineCancellationContext({ context })
+
+  const mismatchedBrokerIdentity = await context.cancelOwnedOrder({
+    order: {
+      ...registeredOrder,
+      brokerOrderId: "different-broker",
+    },
+    strategyId: StrategyId.COIN_GRABBER,
+  })
+  assert.equal(mismatchedBrokerIdentity.ok, false)
+
+  const mismatchedMarket = await context.cancelOwnedOrder({
+    order: {
+      ...registeredOrder,
+      market: { id: "market-2" },
+    },
+    strategyId: StrategyId.COIN_GRABBER,
+  })
+  assert.equal(mismatchedMarket.ok, false)
+})
