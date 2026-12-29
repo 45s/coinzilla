@@ -1,7 +1,5 @@
 import type { CommentDraft, CommentSubmission, YouTubeAccount } from "../contracts"
 import {
-  canCancelDraft,
-  canEditDraft,
   canSubmitDraft,
   validateDraftInput,
   validatePairingCode,
@@ -54,7 +52,6 @@ export interface YouTubeManagerApiPort {
   disconnectAccount(accountId: string): Promise<unknown>
   listDrafts(): Promise<{ readonly drafts: readonly CommentDraft[] }>
   createDraft(input: DraftInput): Promise<{ readonly draft: CommentDraft }>
-  updateDraft(draftId: string, input: DraftInput): Promise<{ readonly draft: CommentDraft }>
   markDraftReady(draftId: string): Promise<{ readonly draft: CommentDraft }>
   cancelDraft(draftId: string): Promise<{ readonly draft: CommentDraft }>
   submitDraft(draftId: string, submissionKey: string): Promise<{ readonly submission: CommentSubmission }>
@@ -94,10 +91,6 @@ export function createYouTubeManagerUseCases(api: YouTubeManagerApiPort) {
       return api.disconnectAccount(accountId)
     },
 
-    createDraft(input: DraftInput, accounts: readonly YouTubeAccount[]) {
-      return api.createDraft(validateDraftInput(input, accounts))
-    },
-
     async publishComment({ input, accounts, submissionKey }: {
       readonly input: DraftInput
       readonly accounts: readonly YouTubeAccount[]
@@ -125,48 +118,9 @@ export function createYouTubeManagerUseCases(api: YouTubeManagerApiPort) {
       }
     },
 
-    updateDraft(draft: CommentDraft, input: DraftInput, accounts: readonly YouTubeAccount[], submissions: readonly CommentSubmission[]) {
-      if (!canEditDraft(draft, submissions)) throw new Error("This draft can no longer be edited.")
-      return api.updateDraft(draft.id, validateDraftInput(input, accounts))
-    },
-
-    prepareDraft(draft: CommentDraft, accounts: readonly YouTubeAccount[]) {
-      if (draft.status !== "draft" || !accounts.some((account) => account.id === draft.accountId && account.status === "connected")) {
-        throw new Error("Only a draft assigned to a connected account can be prepared.")
-      }
-      return api.markDraftReady(draft.id)
-    },
-
-    cancelDraft(draft: CommentDraft, submissions: readonly CommentSubmission[]) {
-      if (!canCancelDraft(draft, submissions)) throw new Error("This draft can no longer be cancelled.")
-      return api.cancelDraft(draft.id)
-    },
-
-    submitDraft(input: {
-      readonly draft: CommentDraft
-      readonly accounts: readonly YouTubeAccount[]
-      readonly submissions: readonly CommentSubmission[]
-      readonly confirmed: boolean
-      readonly submissionKey: string
-    }) {
-      if (!input.confirmed) throw new Error("An explicit confirmation is required for each public comment.")
-      if (!input.submissionKey || input.submissionKey.length > 128) throw new Error("A unique confirmation key is required.")
-      if (!canSubmitDraft({
-        draft: input.draft,
-        accounts: input.accounts,
-        submissions: input.submissions,
-      })) {
-        throw new Error("This draft is not eligible for another submission.")
-      }
-      return api.submitDraft(input.draft.id, input.submissionKey)
-    },
-
     logout() {
       return api.logout()
     },
 
-    canEditDraft,
-    canCancelDraft,
-    canSubmitDraft,
   })
 }
