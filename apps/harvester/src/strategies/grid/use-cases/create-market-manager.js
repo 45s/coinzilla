@@ -1,4 +1,4 @@
-import { findGridBuyPriceLevels } from "../domain/grid-calculations.js"
+import { findGridBuyPriceLevels } from "../domain/calculations.js"
 import { StrategyId } from "../../../shared/domain/strategy-ids.js"
 
 const START_DELAY_MS = 10_000

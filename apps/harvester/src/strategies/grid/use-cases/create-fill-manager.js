@@ -1,4 +1,4 @@
-import { calculateGridReplacementOrder } from "../domain/grid-calculations.js"
+import { calculateGridReplacementOrder } from "../domain/calculations.js"
 import { StrategyId } from "../../../shared/domain/strategy-ids.js"
 
 function addPendingCommission({ context,
