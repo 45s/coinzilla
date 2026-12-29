@@ -339,10 +339,18 @@ export async function handlePublishedCommentUpdate({
   })
   if (!session) {return}
   if (typeof updatePublishedComment !== "function") {
-    sendCommentEditingUnavailable({ request, response, allowedOrigins })
+    sendCommentEditingUnavailable({
+      request,
+      response,
+      allowedOrigins,
+    })
     return
   }
-  const body = await readPublishedCommentBody({ request, response, allowedOrigins })
+  const body = await readPublishedCommentBody({
+    request,
+    response,
+    allowedOrigins,
+  })
   if (body === null) {return}
   try {
     const comment = await updatePublishedComment({
