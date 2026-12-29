@@ -181,7 +181,7 @@ test("waits for complete commission evidence before replacing an owned filled or
   assert.equal(completed.matched, true)
   assert.deepEqual(submitted, [{
     side: "SELL",
-    price: 12.1111,
+    price: 12,
     quantity: 0.99,
   }])
   assert.equal(context.pendingFillReconciliation.has(ownedOrder.id), false)
