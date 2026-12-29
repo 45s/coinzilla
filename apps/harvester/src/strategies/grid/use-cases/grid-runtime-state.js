@@ -7,8 +7,11 @@ export function createGridRuntimeState(options = {}) {
     cancelOwnedOrders,
     isTradingReady,
     now = Date.now,
-    wait = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds)),
-    logger = { info() {}, warn() {}, error() {} },
+    wait = (milliseconds) => new Promise((resolve) => setTimeout(resolve,
+    milliseconds)),
+    logger = { info() {},
+    warn() {},
+    error() {} },
   } = options
   if (!(settings?.levelsInfo instanceof Map)) {
     throw new TypeError("Grid settings are required")

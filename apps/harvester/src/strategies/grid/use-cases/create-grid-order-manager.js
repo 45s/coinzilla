@@ -4,7 +4,9 @@ function getOrderIdentity(order) {
   return order?.orderId ?? order?.id ?? order?.brokerOrderId
 }
 
-function validateOrderRequest({ context, side, price }) {
+function validateOrderRequest({ context,
+side,
+price }) {
   if (context.stopped || price === -1 || !Number.isFinite(price) || price <= 0) {
     return false
   }
@@ -23,7 +25,8 @@ function validateOrderRequest({ context, side, price }) {
   return true
 }
 
-async function submitOrder({ context, order }) {
+async function submitOrder({ context,
+order }) {
   const submission = Promise.resolve().then(() => context.submitLimitOrder({
     strategyId: StrategyId.GRID,
     symbol: context.settings.symbol,
@@ -37,7 +40,12 @@ async function submitOrder({ context, order }) {
   }
 }
 
-function recordSubmittedOrder({ context, level, side, price, quantity, submitted }) {
+function recordSubmittedOrder({ context,
+level,
+side,
+price,
+quantity,
+submitted }) {
   const orderId = getOrderIdentity(submitted)
   if (orderId === undefined || orderId === null) {
     throw new TypeError("Submission port must return a broker order identity")
@@ -63,8 +71,12 @@ function recordSubmittedOrder({ context, level, side, price, quantity, submitted
 }
 
 export function createGridOrderManager({ context } = {}) {
-  async function placeOrder({ side, price, quantity = context.settings.positionSize } = {}) {
-    if (!validateOrderRequest({ context, side, price })) {
+  async function placeOrder({ side,
+  price,
+  quantity = context.settings.positionSize } = {}) {
+    if (!validateOrderRequest({ context,
+    side,
+    price })) {
       return undefined
     }
     const key = `${price}_${side}`

@@ -14,7 +14,8 @@ export function createGridShutdownManager({ context } = {}) {
       context.pendingFilledOrders.size > 0 ||
       context.pendingFillReconciliation.size > 0
     if (!hasPendingWork) {
-      return { stopped: true, canceledOrders: 0 }
+      return { stopped: true,
+      canceledOrders: 0 }
     }
     const result = await context.cancelOwnedOrders({
       strategyId: StrategyId.GRID,
@@ -42,7 +43,8 @@ export function createGridShutdownManager({ context } = {}) {
     for (const level of context.levelsInfo.values()) {
       level.orders = []
     }
-    return { stopped: true, canceledOrders: ownedOrders.length }
+    return { stopped: true,
+    canceledOrders: ownedOrders.length }
   }
   return Object.freeze({ stop })
 }

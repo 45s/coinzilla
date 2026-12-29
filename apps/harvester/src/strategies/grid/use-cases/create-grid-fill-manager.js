@@ -1,14 +1,19 @@
 import { calculateGridReplacementOrder } from "../domain/grid-calculations.js"
 import { StrategyId } from "../../../shared/domain/strategy-ids.js"
 
-function addPendingCommission({ context, orderKey, fill }) {
+function addPendingCommission({ context,
+orderKey,
+fill }) {
   const pendingIds = context.pendingFillIdsByOrder.get(orderKey) ?? new Set()
   pendingIds.add(fill.id)
-  context.pendingFillIdsByOrder.set(orderKey, pendingIds)
+  context.pendingFillIdsByOrder.set(orderKey,
+  pendingIds)
   context.pendingFillReconciliation.add(orderKey)
 }
 
-function removePendingCommission({ context, orderKey, fillId }) {
+function removePendingCommission({ context,
+orderKey,
+fillId }) {
   const pendingIds = context.pendingFillIdsByOrder.get(orderKey)
   if (!pendingIds?.has(fillId)) {
     return
@@ -21,7 +26,8 @@ function removePendingCommission({ context, orderKey, fillId }) {
 
 function sumBaseCommission(fill) {
   const baseAssetId = fill.market?.baseAsset?.id
-  return (fill.commissions ?? []).reduce((total, commission) => {
+  return (fill.commissions ?? []).reduce((total,
+  commission) => {
     if (commission?.amount?.asset?.id !== baseAssetId) {
       return total
     }
@@ -30,19 +36,26 @@ function sumBaseCommission(fill) {
       throw new TypeError("Grid requires valid base-asset commission amounts")
     }
     return total + amount
-  }, 0)
+  },
+  0)
 }
 
-function accumulateFill({ context, orderId, fill }) {
+function accumulateFill({ context,
+orderId,
+fill }) {
   if (!fill || typeof fill !== "object" || !fill.id) {
     return
   }
   const orderKey = String(orderId)
   if (fill.commissionStatus !== undefined && fill.commissionStatus !== "COMPLETE") {
-    addPendingCommission({ context, orderKey, fill })
+    addPendingCommission({ context,
+    orderKey,
+    fill })
     return
   }
-  removePendingCommission({ context, orderKey, fillId: fill.id })
+  removePendingCommission({ context,
+  orderKey,
+  fillId: fill.id })
   const seenFillIds = context.seenFillIds.get(orderKey) ?? new Set()
   if (seenFillIds.has(fill.id)) {
     return
@@ -58,16 +71,20 @@ function accumulateFill({ context, orderId, fill }) {
   accumulated.quantity += quantity
   accumulated.commission += sumBaseCommission(fill)
   seenFillIds.add(fill.id)
-  context.seenFillIds.set(orderKey, seenFillIds)
-  context.accumulatedFills.set(orderKey, accumulated)
+  context.seenFillIds.set(orderKey,
+  seenFillIds)
+  context.accumulatedFills.set(orderKey,
+  accumulated)
 }
 
-function findOwnedLevel({ context, orderKey }) {
+function findOwnedLevel({ context,
+orderKey }) {
   return [...context.levelsInfo.values()].find((level) =>
     level.orders.some((order) => String(order.id) === orderKey))
 }
 
-function clearFillState({ context, orderKey }) {
+function clearFillState({ context,
+orderKey }) {
   context.pendingFilledOrders.delete(orderKey)
   context.pendingFillReconciliation.delete(orderKey)
   context.pendingFillIdsByOrder.delete(orderKey)
@@ -75,28 +92,38 @@ function clearFillState({ context, orderKey }) {
   context.seenFillIds.delete(orderKey)
 }
 
-function deferFilledOrder({ context, orderKey }) {
+function deferFilledOrder({ context,
+orderKey }) {
   if (context.pendingFillReconciliation.has(orderKey)) {
-    return { matched: true, deferred: true, reason: "fill-commission-reconciliation" }
+    return { matched: true,
+    deferred: true,
+    reason: "fill-commission-reconciliation" }
   }
   if (!context.isTradingReady({
     symbol: context.settings.symbol,
     strategyId: StrategyId.GRID,
   })) {
-    return { matched: true, deferred: true }
+    return { matched: true,
+    deferred: true }
   }
   return undefined
 }
 
-async function processFilledOrder({ context, orderKey, executedOrder, placeOrder }) {
-  const deferred = deferFilledOrder({ context, orderKey })
+async function processFilledOrder({ context,
+orderKey,
+executedOrder,
+placeOrder }) {
+  const deferred = deferFilledOrder({ context,
+  orderKey })
   if (deferred) {
     return deferred
   }
-  const ownedLevel = findOwnedLevel({ context, orderKey })
+  const ownedLevel = findOwnedLevel({ context,
+  orderKey })
   const ownedOrder = ownedLevel?.orders.find((order) => String(order.id) === orderKey)
   if (!ownedLevel || !ownedOrder) {
-    clearFillState({ context, orderKey })
+    clearFillState({ context,
+    orderKey })
     return undefined
   }
   const accumulated = context.accumulatedFills.get(orderKey)
@@ -116,7 +143,8 @@ async function processFilledOrder({ context, orderKey, executedOrder, placeOrder
     logger: context.logger,
   })
   ownedLevel.orders = ownedLevel.orders.filter((order) => String(order.id) !== orderKey)
-  clearFillState({ context, orderKey })
+  clearFillState({ context,
+  orderKey })
   await placeOrder(replacement)
   context.stats.update({
     side: executedOrder.side,
@@ -124,22 +152,30 @@ async function processFilledOrder({ context, orderKey, executedOrder, placeOrder
     quantity,
     interval: context.settings.interval,
   })
-  return { matched: true, replacement }
+  return { matched: true,
+  replacement }
 }
 
-async function processPendingFilledOrders({ context, placeOrder }) {
+async function processPendingFilledOrders({ context,
+placeOrder }) {
   if (!context.isTradingReady({
     symbol: context.settings.symbol,
     strategyId: StrategyId.GRID,
   })) {
     return
   }
-  for (const [orderKey, executedOrder] of context.pendingFilledOrders) {
-    await processFilledOrder({ context, orderKey, executedOrder, placeOrder })
+  for (const [orderKey,
+  executedOrder] of context.pendingFilledOrders) {
+    await processFilledOrder({ context,
+    orderKey,
+    executedOrder,
+    placeOrder })
   }
 }
 
-function markFillReconciliationState({ context, orderKey, executedOrder }) {
+function markFillReconciliationState({ context,
+orderKey,
+executedOrder }) {
   const accumulated = context.accumulatedFills.get(orderKey)
   const reportedQuantity = Number(executedOrder.executedQuantity?.amount ?? executedOrder.executedQuantity)
   const observedQuantity = accumulated?.quantity ?? 0
@@ -152,8 +188,10 @@ function markFillReconciliationState({ context, orderKey, executedOrder }) {
   }
 }
 
-export function createGridFillManager({ context, placeOrder } = {}) {
-  async function observeOrder({ executedOrder, fill } = {}) {
+export function createGridFillManager({ context,
+placeOrder } = {}) {
+  async function observeOrder({ executedOrder,
+  fill } = {}) {
     if (context.stopped || !executedOrder ||
         executedOrder.symbol !== context.settings.symbol) {
       return
@@ -163,19 +201,29 @@ export function createGridFillManager({ context, placeOrder } = {}) {
       return
     }
     const orderKey = String(orderId)
-    if (!findOwnedLevel({ context, orderKey })) {
+    if (!findOwnedLevel({ context,
+    orderKey })) {
       return
     }
-    accumulateFill({ context, orderId, fill })
-    markFillReconciliationState({ context, orderKey, executedOrder })
+    accumulateFill({ context,
+    orderId,
+    fill })
+    markFillReconciliationState({ context,
+    orderKey,
+    executedOrder })
     if (executedOrder.status !== "FILLED") {
       return
     }
-    context.pendingFilledOrders.set(orderKey, executedOrder)
-    return processFilledOrder({ context, orderKey, executedOrder, placeOrder })
+    context.pendingFilledOrders.set(orderKey,
+    executedOrder)
+    return processFilledOrder({ context,
+    orderKey,
+    executedOrder,
+    placeOrder })
   }
   return Object.freeze({
     observeOrder,
-    processPendingFilledOrders: () => processPendingFilledOrders({ context, placeOrder }),
+    processPendingFilledOrders: () => processPendingFilledOrders({ context,
+    placeOrder }),
   })
 }

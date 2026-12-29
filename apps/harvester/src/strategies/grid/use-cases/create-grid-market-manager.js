@@ -12,7 +12,8 @@ function isMarketReady(context) {
   })
 }
 
-async function startInitialOrders({ context, placeOrder }) {
+async function startInitialOrders({ context,
+placeOrder }) {
   const candidates = findGridBuyPriceLevels({
     currentPrice: context.currentPrice,
     levelsInfo: context.levelsInfo,
@@ -31,29 +32,37 @@ async function startInitialOrders({ context, placeOrder }) {
     }))
   }
   await Promise.all(submissions)
-  return { started: true, initialBuyLevels: candidates.length }
+  return { started: true,
+  initialBuyLevels: candidates.length }
 }
 
-function createStartOperation({ context, placeOrder }) {
+function createStartOperation({ context,
+placeOrder }) {
   return async function start() {
     if (context.stopped) {
       throw new Error("Grid runtime is stopped")
     }
     if (!isMarketReady(context)) {
-      return { started: false, deferred: true, reason: "trading-not-ready" }
+      return { started: false,
+      deferred: true,
+      reason: "trading-not-ready" }
     }
     if (!Number.isFinite(context.currentPrice) || context.currentPrice <= 0) {
-      return { started: false, deferred: true, reason: "market-price-unavailable" }
+      return { started: false,
+      deferred: true,
+      reason: "market-price-unavailable" }
     }
     if (context.running) {
-      return { started: true, alreadyRunning: true }
+      return { started: true,
+      alreadyRunning: true }
     }
     if (context.startPromise) {
       return context.startPromise
     }
     context.startPromise = (async () => {
       context.running = true
-      return startInitialOrders({ context, placeOrder })
+      return startInitialOrders({ context,
+      placeOrder })
     })()
     try {
       return await context.startPromise
@@ -66,7 +75,10 @@ function createStartOperation({ context, placeOrder }) {
   }
 }
 
-function createPriceObserver({ context, placeOrder, processPendingFilledOrders, start }) {
+function createPriceObserver({ context,
+placeOrder,
+processPendingFilledOrders,
+start }) {
   return async function observePrice({ currentPrice } = {}) {
     if (context.stopped || !Number.isFinite(currentPrice) ||
         currentPrice <= 0 || currentPrice === context.currentPrice ||
@@ -103,13 +115,17 @@ function createPriceObserver({ context, placeOrder, processPendingFilledOrders, 
   }
 }
 
-export function createGridMarketManager({ context, placeOrder, processPendingFilledOrders } = {}) {
-  const start = createStartOperation({ context, placeOrder })
+export function createGridMarketManager({ context,
+placeOrder,
+processPendingFilledOrders } = {}) {
+  const start = createStartOperation({ context,
+  placeOrder })
   const observePrice = createPriceObserver({
     context,
     placeOrder,
     processPendingFilledOrders,
     start,
   })
-  return Object.freeze({ start, observePrice })
+  return Object.freeze({ start,
+  observePrice })
 }

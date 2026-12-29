@@ -5,7 +5,9 @@ import { createGridMarketManager } from "./create-grid-market-manager.js"
 import { createGridShutdownManager } from "./create-grid-shutdown-manager.js"
 
 function createGridSnapshot(context) {
-  const levels = new Map([...context.levelsInfo].map(([price, level]) => [price, {
+  const levels = new Map([...context.levelsInfo].map(([price,
+  level]) => [price,
+  {
     buyPrice: level.buyPrice,
     sellPrice: level.sellPrice,
     orders: level.orders.map((order) => ({ ...order })),
@@ -25,7 +27,8 @@ function createGridSnapshot(context) {
 export function createGridRuntime(options = {}) {
   const context = createGridRuntimeState(options)
   const { placeOrder } = createGridOrderManager({ context })
-  const fillManager = createGridFillManager({ context, placeOrder })
+  const fillManager = createGridFillManager({ context,
+  placeOrder })
   const marketManager = createGridMarketManager({
     context,
     placeOrder,
