@@ -277,3 +277,18 @@ test("commission-pending partial fills require replay of the missing fill before
   assert.deepEqual([submitted.at(-1).side, submitted.at(-1).price, submitted.at(-1).quantity], ["SELL", 12, 0.99])
   assert.equal(runtime.getSnapshot().fillReconciliationPendingCount, 0)
 })
+
+
+test("does not submit a new BUY below a level that already has an active SELL", async () => {
+  const { runtime, submitted } = fixture()
+  await runtime.observePrice({ currentPrice: 12 })
+  await runtime.start()
+  const buy = submitted[0]
+  await runtime.observeOrder({
+    executedOrder: { symbol: "TESTUSDT", status: "FILLED", side: "BUY", orderId: buy.id, price: 11, quantity: 1, commission: 0 },
+  })
+  assert.equal(submitted.at(-1).side, "SELL")
+  assert.equal(submitted.at(-1).price, 12)
+  await runtime.observePrice({ currentPrice: 13 })
+  assert.equal(submitted.length, 3)
+})

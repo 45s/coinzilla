@@ -68,3 +68,13 @@ test("classic grid rejects invalid executed quantities and commissions", () => {
     settings,
   }), /commission must be non-negative/)
 })
+
+
+test("SELL fill creates a BUY at the paired previous level", () => {
+  const settings = createSettings()
+  const replacement = calculateClassicSpotGridReplacementOrder({
+    executedOrder: { side: "SELL", price: 11, quantity: 2, commission: 0.01, orderId: "sell-1" },
+    settings,
+  })
+  assert.deepEqual(replacement, { side: "BUY", price: 10, quantity: 1.99 })
+})
