@@ -262,7 +262,8 @@ export class YouTubeManagerComponent {
 
   canPublishForAccount(accountId: string): boolean {
     const videoId = parseYouTubeVideoId(this.videoUrl());
-    if (!videoId || this.saving() || this.unresolvedAccountVideos().includes(this.accountVideoKey(accountId, videoId))) return false;
+    if (!videoId || this.saving()) return false;
+    if (this.unresolvedAccountVideos().includes(this.accountVideoKey(accountId, videoId))) return false;
     if (!canPublishCommentInput({
       accounts: this.accounts(),
       selectedAccountId: accountId,
@@ -360,7 +361,10 @@ export class YouTubeManagerComponent {
         draft.id === result.comment.id ? result.comment : draft));
       this.noticeMessage.set(`Updated the existing comment for ${this.accountLabelForId(accountId)}.`);
     } catch (error) {
-      this.errorMessage.set(getErrorMessage(error, 'The existing YouTube comment could not be updated. Your input has been kept.'));
+      this.errorMessage.set(getErrorMessage(
+        error,
+        'The existing YouTube comment could not be updated. Your input has been kept.',
+      ));
     } finally {
       this.saving.set(false);
     }
