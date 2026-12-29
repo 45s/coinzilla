@@ -20,6 +20,8 @@
   },
   "config": {
     "targetedTestFiles": [
+      "src/infrastructure/config/app-config.test.js",
+      "src/shared/domain/strategy-ids.test.js",
       "test/architecture/strategy-use-case-ownership.test.js",
       "test/architecture/layer-dependency-direction.test.js",
       "test/architecture/ledger-ownership.test.js",
