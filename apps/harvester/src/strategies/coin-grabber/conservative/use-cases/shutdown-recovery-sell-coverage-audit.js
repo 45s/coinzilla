@@ -1,7 +1,10 @@
 import { toResult } from "@coinzilla/utils"
 import { assessShutdownRecoverySellCoverage } from "./shutdown-recovery-sell-coverage.js"
 
-function createShutdownRecoveryCoverageFinding({ symbol, assessment } = {}) {
+function createShutdownRecoveryCoverageFinding({
+  symbol,
+  assessment,
+} = {}) {
   return Object.freeze({
     symbol,
     reason: assessment.reason ?? "RECOVERY_SELL_COVERAGE_INVALID",
@@ -31,7 +34,10 @@ function collectShutdownRecoveryCoverageFindings({
       symbol,
     })
     if (!assessment.covered) {
-      findings.push(createShutdownRecoveryCoverageFinding({ symbol, assessment }))
+      findings.push(createShutdownRecoveryCoverageFinding({
+        symbol,
+        assessment,
+      }))
     }
   }
   return Object.freeze(findings)
@@ -47,7 +53,10 @@ export async function auditShutdownRecoverySellCoverage({
     : Object.entries(pairs).filter(([, pairConfig]) => pairConfig.enabled === true).map(([symbol]) => symbol)
   return runTransition({
     task: async () => {
-      const findings = collectShutdownRecoveryCoverageFindings({ dependencies, symbols })
+      const findings = collectShutdownRecoveryCoverageFindings({
+        dependencies,
+        symbols,
+      })
       const marketPriceEventIds = Object.freeze(Object.fromEntries(symbols.map((symbol) => [
         symbol,
         dependencies.state?.marketPriceEventIds?.get(symbol) ?? null,
