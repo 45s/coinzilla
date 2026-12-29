@@ -16,11 +16,11 @@
  * @property {boolean} isPrivateSessionReady
  * @property {() => FuturesPortOperation} listTradableMarkets
  * @property {() => FuturesPortOperation} readBalances
- * @property {() => Promise<FuturesPortResult>} readPositions
- * @property {() => Promise<FuturesPortResult>} readPendingOrders
- * @property {() => Promise<FuturesPortResult>} readPendingConditionalOrders
+ * @property {() => FuturesPortOperation} readPositions
+ * @property {() => FuturesPortOperation} readPendingOrders
+ * @property {() => FuturesPortOperation} readPendingConditionalOrders
  * @property {(input: { symbol: string }) => FuturesPortOperation} readMarketRules
- * @property {(input: { symbol: string }) => Promise<FuturesPortResult>} readMarketPrices
+ * @property {(input: { symbol: string }) => FuturesPortOperation} readMarketPrices
  * @property {(input: { symbols: string[] }) => FuturesPortOperation} readTradingSettings
  * @property {(handlers: { onObservation: (observation: unknown) => void, onStatus: (status: unknown) => void }) => FuturesPortOperation} subscribePrivateUpdates
  * @property {(input: { reconciliationCompleted: boolean }) => FuturesPortOperation} acknowledgeUserDataReconciliation
