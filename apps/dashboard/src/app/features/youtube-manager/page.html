@@ -3,7 +3,7 @@
     <div>
       <div class="eyebrow">YOUTUBE / ACCOUNT WORKSPACE</div>
       <h1>YouTube Manager</h1>
-      <p>Paste one video link and manage a separate comment for every connected account.</p>
+      <p>Manage a separate comment for every connected account.</p>
     </div>
     @if (pairingState() === 'authenticated') {
       <div class="page-actions">
@@ -74,7 +74,7 @@
       <div class="panel-heading">
         <div>
           <h2>Video comments by account</h2>
-          <p>Paste one video URL. Every connected account has its own independent comment editor.</p>
+          <p>Every connected account has its own independent comment editor.</p>
         </div>
         <button type="button" class="primary-button" [disabled]="saving()" (click)="connectGoogle()">
           {{ saving() ? 'Opening Google…' : 'Connect Google account' }}
