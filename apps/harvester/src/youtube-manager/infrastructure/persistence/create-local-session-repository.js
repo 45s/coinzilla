@@ -28,23 +28,33 @@ async function createSession({ database }) {
     const identity = transaction.prepare(
       "SELECT owner_id FROM youtube_manager_identity WHERE singleton = 1",
     ).get()
-    if (!identity) throw new Error("The local YouTube Manager identity was not initialized.")
+    if (!identity) {
+      throw new Error("The local YouTube Manager identity was not initialized.")
+    }
     transaction.prepare(
       "INSERT INTO youtube_manager_sessions (session_hash, owner_id, csrf_hash, created_at, expires_at, revoked_at) VALUES (?, ?, ?, ?, ?, NULL)",
     ).run(hash(sessionId), identity.owner_id, hash(csrfToken), createdAt, expiresAt)
   })
-  return Object.freeze({ sessionId, csrfToken, maxAgeSeconds: SESSION_LIFETIME_SECONDS })
+  return Object.freeze({
+    sessionId,
+    csrfToken,
+    maxAgeSeconds: SESSION_LIFETIME_SECONDS,
+  })
 }
 
 function resolveSession({ database, sessionId }) {
-  if (typeof sessionId !== "string" || sessionId.length < 32 || sessionId.length > 256) return null
+  if (typeof sessionId !== "string" || sessionId.length < 32 || sessionId.length > 256) {
+    return null
+  }
   return database.prepare(
     "SELECT owner_id AS ownerId, csrf_hash AS csrfHash FROM youtube_manager_sessions WHERE session_hash = ? AND revoked_at IS NULL AND expires_at > ?",
   ).get(hash(sessionId), nowIso()) ?? null
 }
 
 async function revokeSession({ database, sessionId }) {
-  if (typeof sessionId !== "string" || sessionId.length < 32 || sessionId.length > 256) return false
+  if (typeof sessionId !== "string" || sessionId.length < 32 || sessionId.length > 256) {
+    return false
+  }
   const result = await database.prepare(
     "UPDATE youtube_manager_sessions SET revoked_at = ? WHERE session_hash = ? AND revoked_at IS NULL",
   ).run(nowIso(), hash(sessionId))
@@ -61,7 +71,13 @@ export function createLocalSessionRepository({ database }) {
   return Object.freeze({
     initialize: () => initializeLocalIdentity({ database }),
     createSession: () => createSession({ database }),
-    resolve: (sessionId) => resolveSession({ database, sessionId }),
-    revoke: (sessionId) => revokeSession({ database, sessionId }),
+    resolve: (sessionId) => resolveSession({
+      database,
+      sessionId,
+    }),
+    revoke: (sessionId) => revokeSession({
+      database,
+      sessionId,
+    }),
   })
 }
