@@ -9,6 +9,7 @@ import {
   connectedAccounts,
   latestSubmissionForDraft,
   publishedCommentForAccount,
+  parseYouTubeVideoId,
   statusLabel,
   validateDraftInput,
   validatePairingCode,
@@ -124,6 +125,19 @@ describe("YouTube Manager domain rules", () => {
       drafts: [newerDraft],
       submissions: [successful("draft-new", "new", "2026-12-19T00:00:00.000Z")],
     }), "A different video must not inherit a previous comment.")
+      .toBeNull()
+  })
+
+  it("parses only supported HTTPS YouTube video URLs", () => {
+    expect(parseYouTubeVideoId("https://youtu.be/abcdefghijk"), "Short links resolve to the exact video.")
+      .toBe("abcdefghijk")
+    expect(parseYouTubeVideoId("https://www.youtube.com/watch?v=abcdefghijk"), "Watch URLs resolve to the exact video.")
+      .toBe("abcdefghijk")
+    expect(parseYouTubeVideoId("https://www.youtube.com/shorts/abcdefghijk"), "Shorts URLs resolve to the exact video.")
+      .toBe("abcdefghijk")
+    expect(parseYouTubeVideoId("https://attacker.example/watch?v=abcdefghijk"), "Non-YouTube URLs must not match prior comments.")
+      .toBeNull()
+    expect(parseYouTubeVideoId("https://youtu.be/invalid"), "Malformed video IDs must not match prior comments.")
       .toBeNull()
   })
 
