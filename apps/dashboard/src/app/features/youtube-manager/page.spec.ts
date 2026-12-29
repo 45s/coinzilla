@@ -184,7 +184,6 @@ describe('YouTubeManagerComponent', () => {
 
   it('publishes one comment through the existing server safeguards from a single click', async () => {
     enterComment();
-    api.listSubmissions.mockResolvedValue({ submissions: [succeededSubmission] });
     const component = fixture.componentInstance;
     expect(component.canPublishForAccount(account.id), 'Valid input enables publishing for its connected account.').toBe(true);
 
@@ -204,6 +203,28 @@ describe('YouTubeManagerComponent', () => {
     expect(component.commentBodyForAccount(account.id), 'Keep the account-specific comment visible after publishing.').toBe('one human-written comment');
     expect(component.noticeMessage(), 'A successful publish must provide an inline result.').toContain('confirmed');
     expect(component.submissions(), 'Show durable submission in history.').toContainEqual(succeededSubmission);
+  });
+
+  it('updates the previously published comment for only the matching account', async () => {
+    api.listSubmissions.mockResolvedValue({ submissions: [succeededSubmission] });
+    await fixture.componentInstance.refreshData();
+    fixture.componentInstance.updateVideoUrl({
+      target: { value: 'https://youtu.be/abcdefghijk' },
+    } as unknown as Event);
+    fixture.componentInstance.updateCommentBody(account.id, {
+      target: { value: 'edited comment body' },
+    } as unknown as Event);
+
+    await fixture.componentInstance.updatePublishedComment(account.id);
+
+    expect(api.updatePublishedComment, 'Update the exact prior submission, not a new comment.')
+      .toHaveBeenCalledWith(succeededSubmission.id, 'edited comment body');
+    expect(api.createDraft, 'Editing must not create a duplicate comment record.')
+      .not.toHaveBeenCalled();
+    expect(api.submitDraft, 'Editing must not insert another YouTube comment.')
+      .not.toHaveBeenCalled();
+    expect(fixture.componentInstance.drafts()[0].body, 'Refresh the displayed persisted comment body after update.')
+      .toBe('updated comment');
   });
 
   it('keeps the composer input when record creation fails', async () => {
