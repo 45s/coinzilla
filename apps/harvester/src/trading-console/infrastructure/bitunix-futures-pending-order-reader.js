@@ -107,7 +107,11 @@ async function readPagesUntilShort({ fetchPage, readItems }) {
   const items = []
   let skip = 0
   for (let page = 0; page < MAX_PAGES; page += 1) {
-    const pageResult = await readPage({ fetchPage, skip, readItems })
+    const pageResult = await readPage({
+      fetchPage,
+      skip,
+      readItems,
+    })
     if (!pageResult.ok) {
       return pageResult.error
     }
