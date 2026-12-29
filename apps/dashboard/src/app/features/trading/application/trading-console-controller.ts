@@ -29,6 +29,7 @@ export interface TradingConsoleWorkspace {
 
 export interface TradingConsoleSizingInput {
   readonly availableBalance: string
+  readonly collateralAssetCode: string
   readonly leverage: number
   readonly price: string
   readonly quantityPrecision: number
@@ -299,8 +300,8 @@ function setBalancePercentage({
   stateManager.update({
     qty: result.quantity,
     sizingPercentage: percentage,
-    sizingMessage: percentage + "% of available USDT balance (" + result.marginBudget
-      + " USDT initial-margin budget) at " + sizingInput.leverage + "x using the " + priceSource
+    sizingMessage: percentage + "% of available " + sizingInput.collateralAssetCode + " balance (" + result.marginBudget
+      + " " + sizingInput.collateralAssetCode + " initial-margin budget) at " + sizingInput.leverage + "x using the " + priceSource
       + ". Fees and maintenance margin are not included.",
   })
 }
