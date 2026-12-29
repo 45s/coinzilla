@@ -86,6 +86,46 @@ describe("YouTube Manager domain rules", () => {
     expect(latestSubmissionForDraft([submission("failed", 1), submission("unknown", 2)], "draft-1")?.status).toBe("unknown")
   })
 
+  it("finds only the latest successful comment for the exact account and video", () => {
+    const olderDraft: CommentDraft = { ...draft, id: "draft-old", body: "older comment" }
+    const newerDraft: CommentDraft = { ...draft, id: "draft-new", body: "latest comment" }
+    const successful = (draftId: string, id: string, createdAt: string): CommentSubmission => ({
+      ...submission("succeeded"),
+      id,
+      draftId,
+      youtubeCommentId: `youtube-${id}`,
+      createdAt,
+    })
+    const match = publishedCommentForAccount({
+      accountId: "account-1",
+      videoId: "abcdefghijk",
+      drafts: [olderDraft, newerDraft],
+      submissions: [
+        successful("draft-old", "old", "2026-12-18T00:00:00.000Z"),
+        successful("draft-new", "new", "2026-12-19T00:00:00.000Z"),
+        submission("unknown", 3),
+      ],
+    })
+    expect(match?.draft.body, "The editor must load the newest successful comment body.")
+      .toBe("latest comment")
+    expect(match?.submission.youtubeCommentId, "Update must retain the exact YouTube comment identity.")
+      .toBe("youtube-new")
+    expect(publishedCommentForAccount({
+      accountId: "account-2",
+      videoId: "abcdefghijk",
+      drafts: [newerDraft],
+      submissions: [successful("draft-new", "new", "2026-12-19T00:00:00.000Z")],
+    }), "A different account must not inherit another account's comment.")
+      .toBeNull()
+    expect(publishedCommentForAccount({
+      accountId: "account-1",
+      videoId: "different-video",
+      drafts: [newerDraft],
+      submissions: [successful("draft-new", "new", "2026-12-19T00:00:00.000Z")],
+    }), "A different video must not inherit a previous comment.")
+      .toBeNull()
+  })
+
   it("validates pairing-code bounds", () => {
     expect(validatePairingCode("  pairing-code-that-is-at-least-32-characters  "))
       .toBe("pairing-code-that-is-at-least-32-characters")
