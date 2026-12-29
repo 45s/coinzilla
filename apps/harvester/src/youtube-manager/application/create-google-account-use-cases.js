@@ -307,6 +307,36 @@ async function disconnectAccount({
  * Application orchestration for multi-account Google OAuth. HTTP, storage and
  * Google network details remain behind the supplied ports.
  */
+async function listGoogleAccounts({ ownerId, accounts, googleOAuth, youtubeApi }) {
+  const current = accounts.list({ ownerId })
+  for (const account of current) {
+    if (account.youtubeChannelId || account.status !== "connected") {
+      continue
+    }
+    try {
+      const token = await getAccessToken({
+        ownerId,
+        accountId: account.id,
+        googleOAuth,
+        accounts,
+      })
+      const profile = await youtubeApi.fetchMyChannelProfile({
+        accessToken: token.accessToken,
+      })
+      if (profile) {
+        accounts.updateChannelProfile({
+          ownerId,
+          accountId: account.id,
+          profile,
+        })
+      }
+    } catch {
+      // Keep account listing available; missing metadata is retried on the next refresh.
+    }
+  }
+  return accounts.list({ ownerId })
+}
+
 function createGoogleAccountUseCaseOperations({
   oauthTransactions,
   googleOAuth,
@@ -323,33 +353,12 @@ function createGoogleAccountUseCaseOperations({
       youtubeApi,
       redirectUri,
     }),
-    async listAccounts({ ownerId }) {
-      const current = accounts.list({ ownerId })
-      for (const account of current) {
-        if (account.youtubeChannelId || account.status !== "connected") {
-          continue
-        }
-        try {
-          const token = await getAccessToken({
-            ownerId,
-            accountId: account.id,
-            googleOAuth,
-            accounts,
-          })
-          const profile = await youtubeApi.fetchMyChannelProfile({ accessToken: token.accessToken })
-          if (profile) {
-            accounts.updateChannelProfile({
-              ownerId,
-              accountId: account.id,
-              profile,
-            })
-          }
-        } catch {
-          // Keep account listing available; missing metadata is retried on the next refresh.
-        }
-      }
-      return accounts.list({ ownerId })
-    },
+    listAccounts: ({ ownerId }) => listGoogleAccounts({
+      ownerId,
+      accounts,
+      googleOAuth,
+      youtubeApi,
+    }),
     markAccountReauthorizationRequired: ({ ownerId, accountId }) =>
       accounts.markReauthorizationRequired({
         ownerId,
