@@ -1174,10 +1174,13 @@ async function assertMismatchedLprClientOrderIdIsRejected({ workflow } = {}) {
 
 
 async function assertLprBuyFillReplayIsIdempotent({ workflow, firstFill } = {}) {
-  const portfolioAfterFills = await assertLprBuyFillReplayIsIdempotent({
-    workflow,
-    firstFill,
+  const portfolioAfterFills = workflow.getPortfolio()
+  const duplicate = await workflow.applyBuyFill({ fill: firstFill })
+  const replayedWorkflow = createLegacyPositionReducerAccountingWorkflow({
+    initialPortfolio: portfolioAfterFills,
+    initialOrderRegistry: workflow.getOrderRegistry(),
   })
+  const replayed = await replayedWorkflow.applyBuyFill({ fill: firstFill })
   assert.equal(duplicate.ok, true, duplicate.errors?.[0]?.message)
   assert.equal(duplicate.data.applied, false)
   assert.equal(duplicate.data.duplicate, true)
@@ -1209,13 +1212,10 @@ test("applies LPR BUY fills to the registered Position exactly once and rejects 
 
   const first = await workflow.applyBuyFill({ fill: firstFill })
   const second = await workflow.applyBuyFill({ fill: secondFill })
-  const portfolioAfterFills = workflow.getPortfolio()
-  const duplicate = await workflow.applyBuyFill({ fill: firstFill })
-  const replayedWorkflow = createLegacyPositionReducerAccountingWorkflow({
-    initialPortfolio: portfolioAfterFills,
-    initialOrderRegistry: workflow.getOrderRegistry(),
+  const portfolioAfterFills = await assertLprBuyFillReplayIsIdempotent({
+    workflow,
+    firstFill,
   })
-  const replayed = await replayedWorkflow.applyBuyFill({ fill: firstFill })
   const mismatched = await workflow.applyBuyFill({
     fill: makeRecoveryBuyFill({
       tradeId: "rs-buy-fill-wrong-broker",
