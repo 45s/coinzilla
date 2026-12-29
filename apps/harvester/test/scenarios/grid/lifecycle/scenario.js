@@ -55,8 +55,8 @@ export const gridLifecycleScenario = defineScenario({
   ],
   subcases: [],
   implementation: [
-    "apps/harvester/src/strategies/grid/use-cases/grid-runtime.js",
-    "apps/harvester/src/strategies/grid/domain/grid-calculations.js",
+    "apps/harvester/src/strategies/grid/use-cases/runtime.js",
+    "apps/harvester/src/strategies/grid/domain/calculations.js",
   ],
   test: {
     file: "apps/harvester/test/scenarios/grid/lifecycle/execution.test.js",
