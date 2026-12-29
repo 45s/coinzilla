@@ -1,3 +1,5 @@
+import { StrategyId } from "../../../shared/domain/strategy-ids.js"
+
 export function createGridShutdownManager({ context } = {}) {
   async function stop() {
     context.stopped = true
@@ -15,7 +17,7 @@ export function createGridShutdownManager({ context } = {}) {
       return { stopped: true, canceledOrders: 0 }
     }
     const result = await context.cancelOwnedOrders({
-      strategyId: "grid",
+      strategyId: StrategyId.GRID,
       symbol: context.settings.symbol,
       orders: ownedOrders.map((order) => ({ ...order })),
       unresolvedSubmission: context.submissionUnresolved,
