@@ -49,6 +49,7 @@ asset: quoteAsset }) }),
 fill }), {
     buyCost: "10.02",
     netSellProceeds: "0",
+    netBaseQuantityDelta: "100",
   }, "BUY recovery cost must include the actual quote commission exactly once.")
 })
 
@@ -63,6 +64,7 @@ asset: baseAsset }) }),
 fill }), {
     buyCost: "10",
     netSellProceeds: "0",
+    netBaseQuantityDelta: "99.9",
   }, "Base BUY commission changes inventory but must not be converted into quote recovery cost.")
 })
 
@@ -79,6 +81,7 @@ asset: quoteAsset }) }),
 fill }), {
     buyCost: "0",
     netSellProceeds: "11.97",
+    netBaseQuantityDelta: "-100",
   }, "SELL recovery proceeds must subtract the actual quote commission exactly once.")
 })
 
@@ -95,6 +98,7 @@ asset: baseAsset }) }),
 fill }), {
     buyCost: "0",
     netSellProceeds: "12",
+    netBaseQuantityDelta: "-100.1",
   }, "Base SELL commission must reduce base inventory, not quote recovery proceeds.")
 })
 
@@ -217,11 +221,13 @@ commissions })
 fill: buyFill }), {
     buyCost: "0.13",
     netSellProceeds: "0",
+    netBaseQuantityDelta: "0.7",
   }, "BUY recovery cost must add both quote commission entries (0.01 + 0.02) while excluding base commissions from quote cost.")
   assert.deepEqual(calculateRecoveryFillAccounting({ market,
 fill: sellFill }), {
     buyCost: "0",
     netSellProceeds: "0.17",
+    netBaseQuantityDelta: "-1.3",
   }, "SELL recovery proceeds must subtract both quote commission entries (0.01 + 0.02) while base commissions remain inventory-only.")
 })
 
@@ -314,6 +320,7 @@ asset: quoteAsset }),
 fill }), {
     buyCost: "0",
     netSellProceeds: "11.97",
+    netBaseQuantityDelta: "-100",
   }, "A valid third-asset quote valuation must reduce SELL proceeds by its supplied quote value.")
 })
 
