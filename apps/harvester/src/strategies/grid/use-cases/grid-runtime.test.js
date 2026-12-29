@@ -53,7 +53,7 @@ test("matches owned fills and submits the paired opposite order", async () => {
   submitted } = fixture()
   await runtime.observePrice({ currentPrice: 12 })
   await runtime.start()
-  const buy = submitted[0]
+  const [buy] = submitted
   const result = await runtime.observeOrder({ executedOrder: { symbol: "TESTUSDT",
   status: "FILLED",
   side: "BUY",
@@ -235,7 +235,7 @@ test("aggregates unique partial fills and base commissions before paired replace
   submitted } = fixture()
   await runtime.observePrice({ currentPrice: 12 })
   await runtime.start()
-  const buy = submitted[0]
+  const [buy] = submitted
   const fill = ({ id, quantity, commission }) => ({
     id,
     market: { baseAsset: { id: "BASE" } },
@@ -252,16 +252,26 @@ test("aggregates unique partial fills and base commissions before paired replace
     orderId: buy.id,
     price: 11,
   }
-  await runtime.observeOrder({ executedOrder: partial,
-  fill: fill({ id: "trade-1", quantity: 0.4, commission: 0.004 }) })
-  await runtime.observeOrder({ executedOrder: partial,
-  fill: fill("trade-1",
-  0.4,
-  0.004) })
+  await runtime.observeOrder({
+    executedOrder: partial,
+    fill: fill({
+      id: "trade-1",
+      quantity: 0.4,
+      commission: 0.004,
+    }),
+  })
+  await runtime.observeOrder({
+    executedOrder: partial,
+    fill: fill("trade-1", 0.4, 0.004),
+  })
   const result = await runtime.observeOrder({
     executedOrder: { ...partial,
     status: "FILLED" },
-    fill: fill({ id: "trade-2", quantity: 0.6, commission: 0.006 }),
+    fill: fill({
+      id: "trade-2",
+      quantity: 0.6,
+      commission: 0.006,
+    }),
   })
   assert.equal(result.matched,
   true)
@@ -328,7 +338,7 @@ test("incomplete base commission defers a filled order until reconciliation", as
   submitted } = fixture()
   await runtime.observePrice({ currentPrice: 12 })
   await runtime.start()
-  const buy = submitted[0]
+  const [buy] = submitted
   const result = await runtime.observeOrder({
     executedOrder: { symbol: "TESTUSDT",
     status: "FILLED",
@@ -416,7 +426,7 @@ test("fails closed during shutdown while canonical Grid fill evidence remains in
   const { runtime, submitted } = fixture()
   await runtime.observePrice({ currentPrice: 12 })
   await runtime.start()
-  const buy = submitted[0]
+  const [buy] = submitted
   await runtime.observeOrder({
     executedOrder: {
       symbol: "TESTUSDT",
@@ -466,7 +476,7 @@ async function createPendingCommissionFixture() {
   const { runtime, submitted } = fixture()
   await runtime.observePrice({ currentPrice: 12 })
   await runtime.start()
-  const buy = submitted[0]
+  const [buy] = submitted
   const partial = {
     id: "trade-partial",
     market: { baseAsset: { id: "BASE" } },
@@ -495,7 +505,11 @@ async function createPendingCommissionFixture() {
     commission: 0,
   }
   await runtime.observeOrder({
-    executedOrder: { ...executedOrder, status: "PARTIALLY_FILLED", executedQuantity: { amount: "0.4" } },
+    executedOrder: {
+      ...executedOrder,
+      status: "PARTIALLY_FILLED",
+      executedQuantity: { amount: "0.4" },
+    },
     fill: partial,
   })
   const deferred = await runtime.observeOrder({
@@ -523,7 +537,7 @@ test("defers a terminal Grid fill until canonical quantity evidence is available
   const { runtime, submitted } = fixture()
   await runtime.observePrice({ currentPrice: 12 })
   await runtime.start()
-  const buy = submitted[0]
+  const [buy] = submitted
   const executedOrder = {
     symbol: "TESTUSDT",
     status: "FILLED",
@@ -625,15 +639,17 @@ test("does not submit a new BUY below a level that already has an active SELL", 
   submitted } = fixture()
   await runtime.observePrice({ currentPrice: 12 })
   await runtime.start()
-  const buy = submitted[0]
+  const [buy] = submitted
   await runtime.observeOrder({
-    executedOrder: { symbol: "TESTUSDT",
-    status: "FILLED",
-    side: "BUY",
-    orderId: buy.id,
-    price: 11,
-    quantity: 1,
-    commission: 0 },
+    executedOrder: {
+      symbol: "TESTUSDT",
+      status: "FILLED",
+      side: "BUY",
+      orderId: buy.id,
+      price: 11,
+      quantity: 1,
+      commission: 0,
+    },
   })
   assert.equal(submitted.at(-1).side,
   "SELL")

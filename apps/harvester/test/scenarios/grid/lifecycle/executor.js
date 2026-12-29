@@ -37,14 +37,8 @@ function countActiveOrders(runtime) {
   return count
 }
 
-function createGridScenarioContext({ definition, signal }) {
-  const clock = { now: 0 }
-  const counters = {
-    nextOrderId: 0,
-    cancelCalls: 0,
-  }
-  const submissions = []
-  const settings = createGridSettings({
+function createGridScenarioSettings({ definition }) {
+  return createGridSettings({
     symbol: definition.given.symbol,
     minRangePrice: definition.given.minRangePrice,
     maxRangePrice: definition.given.maxRangePrice,
@@ -56,7 +50,10 @@ function createGridScenarioContext({ definition, signal }) {
     sizePrecision: 2,
     settingsId: "grid-lifecycle-scenario",
   })
-  const runtime = createGridRuntime({
+}
+
+function createGridScenarioRuntime({ settings, signal, clock, counters, submissions }) {
+  return createGridRuntime({
     settings,
     submitLimitOrder: async (order) => {
       if (signal?.aborted) {
@@ -92,6 +89,26 @@ function createGridScenarioContext({ definition, signal }) {
       error() {},
     },
   })
+}
+
+function createGridScenarioContext({
+    definition,
+    signal,
+  }) {
+  const clock = { now: 0 }
+  const counters = {
+    nextOrderId: 0,
+    cancelCalls: 0,
+  }
+  const submissions = []
+  const settings = createGridScenarioSettings({ definition })
+  const runtime = createGridScenarioRuntime({
+    settings,
+    signal,
+    clock,
+    counters,
+    submissions,
+  })
   return {
     clock,
     counters,
@@ -100,8 +117,10 @@ function createGridScenarioContext({ definition, signal }) {
     submissions,
   }
 }
-
-async function startGrid({ context, definition }) {
+async function startGrid({
+    context,
+    definition,
+  }) {
   context.clock.now = 11_000
   await context.runtime.observePrice({
     currentPrice: definition.given.currentPrice,
