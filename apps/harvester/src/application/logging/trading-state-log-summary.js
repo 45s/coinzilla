@@ -39,6 +39,7 @@ export function createRecoveryLedgerLogSummary({ recoveryLedger } = {}) {
     symbol: recoveryLedger.market.symbol,
     legacyBuyCostMirror: recoveryLedger.buyCost,
     netSellProceeds: recoveryLedger.netSellProceeds,
+    netBaseQuantity: recoveryLedger.netBaseQuantity,
     outstandingRecoveryAmount: recoveryLedger.outstandingRecoveryAmount,
     realizedNetProfit: recoveryLedger.realizedNetProfit,
     appliedFillCount: recoveryLedger.appliedFillIds.length,
