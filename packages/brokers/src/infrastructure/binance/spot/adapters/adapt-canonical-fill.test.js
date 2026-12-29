@@ -57,6 +57,18 @@ code: "BNB" },
   })
 })
 
+it("preserves the current Binance client order ID on the canonical Fill", () => {
+  const fill = adaptCanonicalFill({
+    trade: {
+      ...trade,
+      clientOrderId: "current-client-order",
+    },
+    market,
+  })
+
+  assert.equal(fill.clientOrderId, "current-client-order")
+})
+
 it("reuses market asset identity for commissions paid in a market asset", () => {
   const fill = adaptCanonicalFill({
     trade: { ...trade,
