@@ -47,7 +47,7 @@ test("selects enabled markets by default and preserves metadata-unavailable find
     getPortfolio: () => ({ getPosition: () => null }),
   }
   const result = await auditShutdownRecoverySellCoverage({ dependencies })
-  assert.equal(result.ok, true)
+  assert.equal(result.ok, true, "The audit must complete with a structured result when market metadata is missing")
   assert.equal(result.data.covered, false, "An enabled market without proven recovery coverage must remain uncovered")
   assert.deepEqual(result.data.symbols, ["ADAUSDT"], "The audit must inspect only the enabled market by default")
   assert.equal(result.data.findings.length, 1, "The unavailable metadata must produce exactly one market finding")
