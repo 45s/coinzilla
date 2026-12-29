@@ -723,7 +723,10 @@ function configureMultiMarketBroker({ fixture, marketReads }) {
   }
   fixture.broker.readPendingConditionalOrders = async () => {
     marketReads.push(["tpSlOrders"])
-    return { ok: true, data: [] }
+    return {
+      ok: true,
+      data: [],
+    }
   }
   fixture.broker.readTradingSettings = async (query) => {
     marketReads.push(["settings", query.symbols])
