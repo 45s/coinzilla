@@ -94,6 +94,9 @@ export function adaptCanonicalFill({ trade, market } = {}) {
   return new Fill({
     tradeId: normalizeBinanceId(trade.id, "trade ID"),
     brokerOrderId: normalizeBinanceId(trade.orderId, "order ID"),
+    ...(trade.clientOrderId === undefined || trade.clientOrderId === null ? {} : {
+      clientOrderId: normalizeBinanceId(trade.clientOrderId, "client order ID"),
+    }),
     market,
     side: trade.isBuyer ? "BUY" : "SELL",
     price: new Money({ amount: trade.price,
