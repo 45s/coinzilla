@@ -93,7 +93,7 @@ test("passes the account recovery ledger to the Conservative evaluator", () => {
   })
 
   const decision = capabilities.evaluateStrategy({
-    marketMetadata: { market: { id: "ADAUSDT" } },
+    marketMetadata: { market: { id: ledger.market.id } },
   })
 
   assert.equal(evaluatedInput.recoveryLedger, ledger)
