@@ -1,9 +1,9 @@
 import test from "node:test"
 import assert from "node:assert/strict"
-import { createClassicSpotGridSettings } from "./grid-settings.js"
+import { createGridSettings } from "./grid-settings.js"
 
 test("classic grid constructs Farmzilla-compatible levels and per-level position size", () => {
-  const settings = createClassicSpotGridSettings({
+  const settings = createGridSettings({
     minRangePrice: 10, maxRangePrice: 14, levels: 4, amount: 80,
     symbol: "TESTUSDT", makerFee: 0, takerFee: 0.1, precision: 4, sizePrecision: 2,
     settingsId: "fixture-settings",
@@ -19,11 +19,11 @@ test("classic grid constructs Farmzilla-compatible levels and per-level position
 })
 
 test("classic grid rejects invalid range and non-positive level count", () => {
-  assert.throws(() => createClassicSpotGridSettings({
+  assert.throws(() => createGridSettings({
     minRangePrice: 14, maxRangePrice: 10, levels: 4, amount: 80,
     symbol: "TESTUSDT", makerFee: 0, takerFee: 0.1, precision: 4, sizePrecision: 2,
   }), /below maxRangePrice/, "minimum range must be lower than maximum range")
-  assert.throws(() => createClassicSpotGridSettings({
+  assert.throws(() => createGridSettings({
     minRangePrice: 10, maxRangePrice: 14, levels: 0, amount: 80,
     symbol: "TESTUSDT", makerFee: 0, takerFee: 0.1, precision: 4, sizePrecision: 2,
   }), /positive integer/, "grid level count must be positive")
@@ -31,7 +31,7 @@ test("classic grid rejects invalid range and non-positive level count", () => {
 
 
 test("classic grid preserves Farmzilla significant-digit precision", () => {
-  const settings = createClassicSpotGridSettings({
+  const settings = createGridSettings({
     minRangePrice: 0.406, maxRangePrice: 0.41, levels: 4, amount: 80,
     symbol: "TESTUSDT", makerFee: 0, takerFee: 0.1, precision: 4, sizePrecision: 2,
   })
@@ -42,7 +42,7 @@ test("classic grid preserves Farmzilla significant-digit precision", () => {
 
 
 test("classic grid rejects zero significant-digit precision", () => {
-  assert.throws(() => createClassicSpotGridSettings({
+  assert.throws(() => createGridSettings({
     minRangePrice: 10, maxRangePrice: 14, levels: 4, amount: 80,
     symbol: "TESTUSDT", makerFee: 0, takerFee: 0.1, precision: 4, sizePrecision: 0,
   }), /sizePrecision must be an integer from 1 to 100/)
@@ -50,14 +50,14 @@ test("classic grid rejects zero significant-digit precision", () => {
 
 
 test("classic grid rejects price precision that collapses configured levels", () => {
-  assert.throws(() => createClassicSpotGridSettings({
+  assert.throws(() => createGridSettings({
     minRangePrice: 1, maxRangePrice: 1.0001, levels: 100, amount: 100,
     symbol: "TESTUSDT", makerFee: 0, takerFee: 0.1, precision: 1, sizePrecision: 2,
   }), /collapses multiple grid levels/)
 })
 
 test("classic grid requires a positive market price range", () => {
-  assert.throws(() => createClassicSpotGridSettings({
+  assert.throws(() => createGridSettings({
     minRangePrice: 0, maxRangePrice: 1, levels: 4, amount: 80,
     symbol: "TESTUSDT", makerFee: 0, takerFee: 0.1, precision: 4, sizePrecision: 2,
   }), /greater than zero/)
@@ -69,8 +69,8 @@ test("classic grid creates a unique settings identity when one is not supplied",
     minRangePrice: 10, maxRangePrice: 14, levels: 4, amount: 80,
     symbol: "TESTUSDT", makerFee: 0, takerFee: 0.1, precision: 4, sizePrecision: 2,
   }
-  const first = createClassicSpotGridSettings(input)
-  const second = createClassicSpotGridSettings(input)
+  const first = createGridSettings(input)
+  const second = createGridSettings(input)
   assert.match(first.settingsId, /^[0-9a-f-]{36}$/i)
   assert.notEqual(first.settingsId, second.settingsId)
 })

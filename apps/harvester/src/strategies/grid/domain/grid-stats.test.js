@@ -1,9 +1,9 @@
 import test from "node:test"
 import assert from "node:assert/strict"
-import { ClassicSpotGridStats } from "./grid-stats.js"
+import { GridStats } from "./grid-stats.js"
 
 test("classic grid stats track filled volume, inventory, profit and order counts", () => {
-  const stats = new ClassicSpotGridStats({ now: () => 12_000 })
+  const stats = new GridStats({ now: () => 12_000 })
   stats.update({ side: "BUY", price: 10, quantity: 2, interval: 1 })
   stats.update({ side: "SELL", price: 11, quantity: 2, interval: 1 })
   assert.deepEqual(stats.value, {
@@ -20,6 +20,6 @@ test("classic grid stats track filled volume, inventory, profit and order counts
 })
 
 test("classic grid stats reject unknown execution sides", () => {
-  const stats = new ClassicSpotGridStats()
+  const stats = new GridStats()
   assert.throws(() => stats.update({ side: "CANCEL", price: 10, quantity: 1, interval: 1 }), /side must be BUY or SELL/)
 })

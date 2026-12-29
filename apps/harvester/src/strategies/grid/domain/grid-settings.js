@@ -8,7 +8,7 @@ function precise(value, precision) {
   return Number(value.toPrecision(precision))
 }
 
-export function createClassicSpotGridSettings({
+export function createGridSettings({
   minRangePrice,
   maxRangePrice,
   levels,

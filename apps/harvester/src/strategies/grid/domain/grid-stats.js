@@ -3,7 +3,7 @@ function fix(value, precision = 4) {
 }
 
 /** Statistics ported from Farmzilla's classic Grid Stats. */
-export class ClassicSpotGridStats {
+export class GridStats {
   constructor({ now = Date.now } = {}) {
     this.now = now
     this.startedAt = now()

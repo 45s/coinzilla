@@ -7,7 +7,7 @@ function roundToPrecision(value, precision) {
 }
 
 /** Return configured BUY levels strictly below current price, highest first. */
-export function findClassicSpotGridBuyPriceLevels({ currentPrice, levelsInfo } = {}) {
+export function findGridBuyPriceLevels({ currentPrice, levelsInfo } = {}) {
   if (!(levelsInfo instanceof Map)) { throw new TypeError("levelsInfo must be a Map") }
   return Array.from(levelsInfo.keys()).reverse().reduce((prices, configuredPrice) => {
     const price = Number(configuredPrice)
@@ -20,7 +20,7 @@ export function findClassicSpotGridBuyPriceLevels({ currentPrice, levelsInfo } =
  * Farmzilla parity: opposite side at the paired level; deduct base commission.
  * For a BUY fill, raise SELL price to commission-adjusted break-even if needed.
  */
-export function calculateClassicSpotGridReplacementOrder({ executedOrder, settings, logger = { warn() {} } } = {}) {
+export function calculateGridReplacementOrder({ executedOrder, settings, logger = { warn() {} } } = {}) {
   if (!executedOrder || !settings || !(settings.levelsInfo instanceof Map)) {
     throw new TypeError("Executed order and valid grid settings are required")
   }
