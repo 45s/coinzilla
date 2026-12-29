@@ -18,24 +18,24 @@ or changed.
 - BUY fills create the paired SELL; SELL fills create the paired BUY.
 - Base commission is deducted from replacement quantity. A BUY replacement
   SELL is raised to commission-adjusted break-even when required.
-- Initial orders are paced in batches of 100 with a ten-second delay.
+- Initial placement preserves Farmzilla's rate-limit wait: after the first 99 BUY requests are issued, the runtime waits ten seconds before issuing the 100th.
 - Runtime has no direct broker access and requires ownership-aware submission and cancellation/reconciliation ports. The Harvester bootstrap routes matching market-price and execution-report events to an explicitly supplied runtime, and registers its shutdown participant.
 
 ## Host integration and safety
 
-The submitLimitOrder dependency MUST be Harvester's ownership-aware order
+The `submitLimitOrder` dependency MUST be Harvester's ownership-aware order
 submission workflow. Never pass the raw broker placeOrder method: that bypasses
 durable order intent, strategy ownership, reconciliation, safety gates, and
-shutdown accounting. The isTradingReady dependency is mandatory and must combine explicit strategy
+shutdown accounting. The `isTradingReady` dependency is mandatory and must combine explicit strategy
 activation, current user-data/account readiness, safety-pause state, market-data
 freshness, and the operator's trading gate. It must fail closed. The
-cancelOwnedOrders dependency must reconcile all orders
+`cancelOwnedOrders` dependency must reconcile all orders
 owned by this strategy (including unresolved submissions), cancel remaining
 orders, and return an explicit proof object with ok=true, reconciled=true,
 remainingOrders=[], and unresolvedOrders=[]. Shutdown fails closed otherwise.
 
-Pass the constructed runtime as the classicSpotGridRuntime option to
-startHarvester only when explicitly authorized. Passing this runtime activates
+Pass the constructed runtime as the `classicSpotGridRuntime` option to
+`startHarvester` only when explicitly authorized. Passing this runtime activates
 the strategy. Bootstrap forwards matching market-price events and post-engine
 execution reports, derives executed base commission from the canonical Fill,
 and installs the grid shutdown participant. The default appConfig remains

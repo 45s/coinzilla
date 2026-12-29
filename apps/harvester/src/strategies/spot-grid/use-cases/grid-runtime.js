@@ -3,7 +3,7 @@ import { StrategyId } from "../../../shared/domain/strategy-ids.js"
 import { ClassicSpotGridStats } from "../domain/grid-stats.js"
 
 const START_DELAY_MS = 10_000
-const BATCH_SIZE = 100
+const RATE_LIMIT_ORDER_INDEX = 99
 const BATCH_DELAY_MS = 10_000
 const identity = (order) => order?.orderId ?? order?.id ?? order?.brokerOrderId
 
@@ -99,17 +99,15 @@ export function createClassicSpotGridRuntime({
     startPromise = (async () => {
       running = true
       const candidates = findClassicSpotGridBuyPriceLevels({ currentPrice, levelsInfo })
-      let batch = []
+      const submissions = []
       for (let index = 0; index < candidates.length; index += 1) {
-        if (index > 0 && index % BATCH_SIZE === 0) {
-          await Promise.all(batch)
-          batch = []
+        if (index === RATE_LIMIT_ORDER_INDEX) {
           await wait(BATCH_DELAY_MS)
           if (stopped) { break }
         }
-        batch.push(placeOrder({ side: "BUY", price: candidates[index] }))
+        submissions.push(placeOrder({ side: "BUY", price: candidates[index] }))
       }
-      await Promise.all(batch)
+      await Promise.all(submissions)
       return { started: true, initialBuyLevels: candidates.length }
     })()
     try {

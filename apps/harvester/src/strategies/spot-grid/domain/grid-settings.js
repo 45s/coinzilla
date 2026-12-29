@@ -1,3 +1,5 @@
+import { randomUUID } from "node:crypto"
+
 /**
  * Farmzilla-compatible classic Spot Grid settings and level construction.
  * This module contains no broker, persistence, environment, or exchange access.
@@ -31,6 +33,8 @@ export function createClassicSpotGridSettings({
   if (typeof symbol !== "string" || !symbol.trim()) { throw new TypeError("symbol must be a non-empty string") }
   if (!Number.isFinite(makerFee) || !Number.isFinite(takerFee)) { throw new TypeError("makerFee and takerFee must be finite numbers") }
 
+  const resolvedSettingsId = settingsId ?? randomUUID()
+  if (typeof resolvedSettingsId !== "string" || !resolvedSettingsId.trim()) { throw new TypeError("settingsId must be a non-empty string") }
   const interval = precise((maxRangePrice - minRangePrice) / levels, precision)
   const orderQuoteAmountPerLevel = amount / levels
   const lastBuyPrice = maxRangePrice - interval
@@ -61,7 +65,7 @@ export function createClassicSpotGridSettings({
     takerFee,
     precision,
     sizePrecision,
-    settingsId,
+    settingsId: resolvedSettingsId,
     interval,
     positionSize,
     levelsInfo,

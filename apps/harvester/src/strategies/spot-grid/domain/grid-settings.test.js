@@ -62,3 +62,15 @@ test("classic grid requires a positive market price range", () => {
     symbol: "TESTUSDT", makerFee: 0, takerFee: 0.1, precision: 4, sizePrecision: 2,
   }), /greater than zero/)
 })
+
+
+test("classic grid creates a unique settings identity when one is not supplied", () => {
+  const input = {
+    minRangePrice: 10, maxRangePrice: 14, levels: 4, amount: 80,
+    symbol: "TESTUSDT", makerFee: 0, takerFee: 0.1, precision: 4, sizePrecision: 2,
+  }
+  const first = createClassicSpotGridSettings(input)
+  const second = createClassicSpotGridSettings(input)
+  assert.match(first.settingsId, /^[0-9a-f-]{36}$/i)
+  assert.notEqual(first.settingsId, second.settingsId)
+})
