@@ -82,7 +82,7 @@ Account disconnect and Dashboard logout remain explicit button actions without b
 - `failed`: a definite rejection or a failure known to have occurred before the external mutation was sent.
 - `unknown`: the request may have reached YouTube, but acceptance cannot be proved.
 
-A duplicate idempotency key returns the existing record without repeating the mutation. Pending, unknown and succeeded attempts lock the draft. Only a definite failed outcome permits a new, separately confirmed attempt. Startup converts interrupted pending records to unknown; unknown outcomes are never automatically retried or reported as success.
+A duplicate idempotency key returns the existing record without repeating the mutation. Pending, unknown and succeeded attempts lock the draft. Only a definite failed outcome permits another Publish action. Startup converts interrupted pending records to unknown; unknown outcomes are never automatically retried or reported as success. Unknown outcomes are never automatically retried or reported as success.
 
 ## Persistence
 
