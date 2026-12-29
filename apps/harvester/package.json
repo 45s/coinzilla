@@ -23,14 +23,14 @@
       "src/infrastructure/config/app-config.test.js",
       "src/shared/domain/strategy-ids.test.js",
       "src/bootstrap/strategy-metadata.test.js",
-      "src/strategies/grid/domain/grid-calculations.test.js",
-      "src/strategies/grid/domain/grid-settings.test.js",
-      "src/strategies/grid/domain/grid-stats.test.js",
+      "src/strategies/grid/domain/calculations.test.js",
+      "src/strategies/grid/domain/settings.test.js",
+      "src/strategies/grid/domain/stats.test.js",
       "src/strategies/grid/domain/submission-ownership.test.js",
-      "src/strategies/grid/use-cases/create-grid-submission-policy.test.js",
-      "src/strategies/grid/use-cases/grid-runtime.test.js",
+      "src/strategies/grid/use-cases/create-submission-policy.test.js",
+      "src/strategies/grid/use-cases/runtime.test.js",
       "src/strategies/grid/bootstrap/create-shutdown-participant.test.js",
-      "src/strategies/grid/bootstrap/create-grid-runtime-composition.test.js",
+      "src/strategies/grid/bootstrap/create-runtime-composition.test.js",
       "test/architecture/strategy-use-case-ownership.test.js",
       "test/architecture/layer-dependency-direction.test.js",
       "test/architecture/ledger-ownership.test.js",
@@ -431,7 +431,8 @@
       "src/use-cases/errors/strategy-decision-execution-error.test.js",
       "src/strategies/legacy-position-reducer/infrastructure/validate-strategy-facts.test.js",
       "src/bootstrap/create-harvester-order-event-adapters.test.js",
-      "src/strategies/grid/use-cases/create-grid-order-event-adapter.test.js"
+      "src/strategies/grid/use-cases/create-order-event-adapter.test.js",
+      "test/infrastructure/config/load-app-config.test.js"
     ]
   },
   "scripts": {

@@ -735,7 +735,8 @@ test("registers Grid disabled by default and validates complete market settings"
         makerFee: 0.001,
         takerFee: 0.001,
         precision: 5,
-        sizePrecision: 2,
+        pricePrecision: 2,
+        quantityPrecision: 5,
       },
     },
   }
@@ -746,6 +747,6 @@ test("registers Grid disabled by default and validates complete market settings"
     () => validateConfig(configuredMarket),
     (error) => error instanceof ConfigValidationError &&
       error.path === `strategies.${StrategyId.GRID}.pairs.TESTUSDT.sizePrecision`,
-    "Grid precision must be explicit and integer-valued",
+    "Grid must reject operator-supplied sizePrecision; quantity precision belongs to token specifications.",
   )
 })

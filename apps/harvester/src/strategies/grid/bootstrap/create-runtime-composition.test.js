@@ -16,7 +16,8 @@ const GRID_PAIR = Object.freeze({
   makerFee: 0.001,
   takerFee: 0.001,
   precision: 5,
-  sizePrecision: 2,
+  pricePrecision: 2,
+  quantityPrecision: 5,
 })
 
 function createScenarioLogger() {
@@ -198,3 +199,32 @@ test("fails startup when the neutral engine cannot reconcile restored Grid order
     (error) => error === failure,
   )
 })
+test("includes token-derived quantity precision in the stable Grid settings identity", () => {
+  const standard = createFixture()
+  const alternateStartup = createScenarioStartup()
+  alternateStartup.gridPairs.BTCUSDT = {
+    ...GRID_PAIR,
+    quantityPrecision: 4,
+  }
+  createGridRuntimeComposition({
+    startup: alternateStartup,
+    resources: {
+      userDataState: {
+        ready: true,
+        stopped: false,
+        shutdownRequested: false,
+        marketIntakeStopped: false,
+      },
+    },
+    engine: createScenarioEngine({
+      orders: [],
+      reconciliations: [],
+    }),
+  })
+  assert.notEqual(
+    alternateStartup.gridSettingsIds.get("BTCUSDT"),
+    standard.startup.gridSettingsIds.get("BTCUSDT"),
+    "A changed exchange quantity precision must not restore orders created with another precision.",
+  )
+})
+
