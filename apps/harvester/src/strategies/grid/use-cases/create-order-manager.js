@@ -114,8 +114,12 @@ function handleGridOrderSubmissionFailure({ context, error, side, price }) {
     context.unresolvedSubmissionOrder = {
       side,
       price,
-      clientOrderId: error.clientOrderId ?? error.order?.clientOrderId,
-      brokerOrderId: error.brokerOrderId ?? error.order?.brokerOrderId,
+      ...(error.clientOrderId ?? error.order?.clientOrderId) === undefined
+        ? {}
+        : { clientOrderId: error.clientOrderId ?? error.order?.clientOrderId },
+      ...(error.brokerOrderId ?? error.order?.brokerOrderId) === undefined
+        ? {}
+        : { brokerOrderId: error.brokerOrderId ?? error.order?.brokerOrderId },
     }
   }
   context.logger.error({
