@@ -3,3 +3,4 @@ export { calculateClassicSpotGridReplacementOrder, findClassicSpotGridBuyPriceLe
 export { createClassicSpotGridRuntime } from "./use-cases/grid-runtime.js"
 export { ClassicSpotGridStats } from "./domain/grid-stats.js"
 export { createClassicSpotGridShutdownParticipant } from "./bootstrap/create-shutdown-participant.js"
+export { validateClassicSpotGridConfiguration } from "./infrastructure/validate-config.js"
