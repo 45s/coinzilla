@@ -19,16 +19,22 @@ test("publishes initial user-data readiness only after startup preflight confirm
     },
   }
 
+  let lastReportedUserDataReady = false
   publishInitialUserDataReadiness({
-    lastReportedUserDataReady: true,
+    lastReportedUserDataReady,
+    setLastReportedUserDataReady: (ready) => {
+      lastReportedUserDataReady = ready
+    },
     eventPublisher,
     brokerName: "binance",
     userDataState: {
+      ready: true,
       status: "READY",
     },
   })
 
   assert.equal(events.length, 1, "A confirmed initial readiness state must publish one lifecycle event")
+  assert.equal(lastReportedUserDataReady, true, "The startup publisher must record the readiness state it announced.")
   assert.equal(
     events[0].name,
     HARVESTER_EVENT_NAMES.USER_DATA_READINESS_CHANGED,
@@ -48,18 +54,24 @@ test("publishes initial user-data readiness only after startup preflight confirm
 
 test("does not publish initial readiness when startup preflight did not confirm it", () => {
   const events = []
+  let lastReportedUserDataReady
   publishInitialUserDataReadiness({
-    lastReportedUserDataReady: false,
+    lastReportedUserDataReady,
+    setLastReportedUserDataReady: (ready) => {
+      lastReportedUserDataReady = ready
+    },
     eventPublisher: {
       publish: (event) => events.push(event),
     },
     brokerName: "binance",
     userDataState: {
+      ready: false,
       status: "CONNECTING",
     },
   })
 
   assert.equal(events.length, 0, "An unconfirmed readiness state must not publish a READY lifecycle event")
+  assert.equal(lastReportedUserDataReady, false, "The initial closed state must be recorded to detect the later READY transition.")
 })
 
 test("does not publish startup readiness twice when a status callback wins the activation race", () => {
