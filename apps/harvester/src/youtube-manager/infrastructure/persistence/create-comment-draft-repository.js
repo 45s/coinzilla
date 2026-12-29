@@ -122,6 +122,30 @@ ownerId,
 draftId })
 }
 
+function updatePublishedComment({ database, ownerId, draftId, submissionId, body }) {
+  validateOwner({ ownerId })
+  const commentBody = validateBody({ body })
+  const submission = database.prepare(
+    "SELECT id FROM comment_submissions WHERE id = ? AND draft_id = ? AND owner_id = ? AND status = 'succeeded' AND youtube_comment_id IS NOT NULL",
+  ).get(submissionId, draftId, ownerId)
+  if (!submission) {
+    throw new CommentDraftError({
+      code: "PUBLISHED_COMMENT_NOT_EDITABLE",
+      message: "Only an existing successful YouTube comment can be edited.",
+    })
+  }
+  const result = database.prepare(
+    "UPDATE comment_drafts SET body = ?, updated_at = ? WHERE id = ? AND owner_id = ?",
+  ).run(commentBody, new Date().toISOString(), draftId, ownerId)
+  if (result.changes !== 1) {
+    throw new CommentDraftError({
+      code: "PUBLISHED_COMMENT_NOT_EDITABLE",
+      message: "The published YouTube comment could not be found for this owner.",
+    })
+  }
+  return getDraft({ database, ownerId, draftId })
+}
+
 function markDraftReady({ database, ownerId, draftId }) {
   validateOwner({ ownerId })
   const draft = database.prepare(
@@ -190,6 +214,8 @@ export function createCommentDraftRepository({ database }) {
     get: (input) => getDraft({ database,
 ...input }),
     update: (input) => updateDraft({ database,
+...input }),
+    updatePublishedComment: (input) => updatePublishedComment({ database,
 ...input }),
     markReady: (input) => markDraftReady({ database,
 ...input }),
