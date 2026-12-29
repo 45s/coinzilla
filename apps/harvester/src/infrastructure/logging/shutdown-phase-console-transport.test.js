@@ -196,11 +196,11 @@ test("suppresses only a genuinely identical consecutive shutdown phase transitio
 })
 
 async function writeShutdownFileRecords({
-      directory,
-      logger,
-      output,
-      entry,
-    }) {
+  directory,
+  logger,
+  output,
+  entry,
+}) {
   const logging = await configureHarvesterLogging({
     logger,
     directory,
@@ -249,7 +249,12 @@ test("preserves full shutdown diagnostics in DEBUG and TRACE files while keeping
   }
 
   try {
-    logging = await writeShutdownFileRecords({ directory, logger, output, entry })
+    logging = await writeShutdownFileRecords({
+      directory,
+      logger,
+      output,
+      entry,
+    })
     const expectedTime = getExpectedShutdownTime()
     assert.equal(
       written.trimEnd(),
