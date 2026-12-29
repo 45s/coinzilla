@@ -318,4 +318,28 @@ describe("Trading Console application controller", () => {
     expect(fixture.controller.orderReviewBlockers(), "A fully configured and authorized workspace must have no review blockers.") .toEqual([])
     expect(fixture.controller.canReviewOrder(), "The existing review gate must remain open only when all requirements are satisfied.").toBe(true)
   })
+
+  it("submits a configured BUY or SELL directly without an intermediate review action", async () => {
+    const fixture = createFixture()
+    await fixture.controller.refresh()
+    fixture.controller.setQuantity("2.500")
+    fixture.controller.setPrice("24.75")
+    fixture.controller.setSide("SELL")
+
+    await fixture.controller.placeOrder()
+
+    expect(fixture.api.placeOrder, "An explicit Buy/Sell action must submit the configured order without a separate Review Live Order step.").toHaveBeenCalledOnce()
+    expect(fixture.api.placeOrder, "The direct action must preserve the selected SELL side and exact decimal inputs.").toHaveBeenCalledWith(
+      { broker: "bitunix", marketType: "futures" },
+      expect.objectContaining({
+        symbol: "XAGUSDT",
+        side: "SELL",
+        qty: "2.500",
+        price: "24.75",
+        confirmation: "PLACE LIVE ORDER",
+      }),
+    )
+    expect(fixture.getState().confirm, "Direct order submission must not open or retain an intermediate confirmation modal.").toBe(false)
+  })
+
 })
