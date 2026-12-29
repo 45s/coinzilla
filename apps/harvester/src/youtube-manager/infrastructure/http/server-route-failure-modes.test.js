@@ -139,27 +139,21 @@ test("fails closed on absent, foreign or throwing sessions and on logout storage
   })
 })
 
-test("rejects invalid session cookie contexts, invalid pairing output and invalid preflight methods", async () => {
+test("rejects invalid session cookie contexts, invalid session output and invalid preflight methods", async () => {
   await withServer({
     serverOptions: {
-      pairSession: async () => ({
+      createSession: async () => ({
         sessionId: "too-short",
         csrfToken: "also-too-short",
         maxAgeSeconds: 1800,
       }),
     },
     run: async (port) => {
-      const invalidPairing = await fetch(`http://127.0.0.1:${port}/api/v1/youtube-manager/pairing`, {
-        method: "POST",
-        headers: {
-          origin,
-          "sec-fetch-site": "same-site",
-          "content-type": "application/json",
-        },
-        body: JSON.stringify({ pairingCode: "pairing-secret-long-enough-0123456789" }),
+      const invalidSession = await fetch(`http://127.0.0.1:${port}/api/v1/youtube-manager/session`, {
+        headers: { origin, "sec-fetch-site": "same-site" },
       })
-      assert.equal(invalidPairing.status, 503)
-      assert.equal(invalidPairing.headers.get("set-cookie"), null)
+      assert.equal(invalidSession.status, 503)
+      assert.equal(invalidSession.headers.get("set-cookie"), null)
 
       const invalidPreflight = await fetch(`http://127.0.0.1:${port}/api/v1/youtube-manager/drafts`, {
         method: "OPTIONS",
