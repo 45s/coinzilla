@@ -1,16 +1,7 @@
-import { CanonicalOrder, Fill } from "@coinzilla/entities"
-import { assertProviderIdentityMatches, hasProviderIdentity } from "../domain/orders/provider-provenance.js"
+import { CanonicalOrder } from "@coinzilla/entities"
 import { toResult } from "@coinzilla/utils"
-import { HARVESTER_EVENT_NAMES } from "../application/events/event-names.js"
-import {
-  mapExecutionInvalidFillData,
-  mapExecutionAccountingFailedData,
-  mapFillAppliedData,
-  mapDuplicateFillData,
-} from "../application/events/lifecycle-event-dtos.js"
-import { publishLifecycleEvent } from "../application/events/publish-lifecycle-event.js"
+import { createProcessExecutionFillTransition } from "./execution-fill-workflow.js"
 import { makeReconcileTerminalOrderFills } from "./reconcile-terminal-order-fills.js"
-import { failureResult } from "./recovery-failure.js"
 import { createUserDataEventTransition } from "./create-user-data-event-transition.js"
 
 
@@ -199,31 +190,6 @@ function createReconcileTerminalOrderFillsTransition({
     })
   }
 }
-function createProcessExecutionFillTransition({
-  state,
-  logger,
-  eventPublisher,
-  strategyOrderEventAdapters,
-  defaultOrderEventAdapter,
-  broker,
-  pause,
-  requireProviderProvenance,
-}) {
-  const dependencies = {
-    state,
-    logger,
-    eventPublisher,
-    strategyOrderEventAdapters,
-    defaultOrderEventAdapter,
-    broker,
-    pause,
-    requireProviderProvenance,
-  }
-  return (options = {}) => processExecutionFill({
-    dependencies,
-    ...options,
-  })
-}
 
 function createWorkflowUserDataEventTransition({
   state,
@@ -279,24 +245,6 @@ function createWorkflowUserDataEventTransition({
   })
 }
 
-function resolveProviderProvenanceRequirement({
-  override,
-  strategyOrderEventAdapters,
-  defaultOrderEventAdapter,
-  broker,
-  ownership,
-}) {
-  const adapter = resolveStrategyOrderEventAdapter({
-    dependencies: {
-      strategyOrderEventAdapters,
-      defaultOrderEventAdapter,
-    },
-    ownership,
-  })
-  return override ??
-    (adapter?.requiresProviderProvenance === true ||
-      hasProviderIdentity({ value: broker }))
-}
 
 export function makeOrderEventWorkflow(options = {}) {
   const {
@@ -321,6 +269,7 @@ export function makeOrderEventWorkflow(options = {}) {
     broker,
     pause,
     requireProviderProvenance: requireProviderProvenanceOverride,
+    resolveRegisteredOrder,
   })
   const reconcileTerminalOrderFills = createReconcileTerminalOrderFillsTransition({
     broker,
