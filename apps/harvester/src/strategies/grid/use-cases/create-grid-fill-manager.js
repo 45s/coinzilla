@@ -26,6 +26,9 @@ fillId }) {
 
 function sumBaseCommission(fill) {
   const baseAssetId = fill.market?.baseAsset?.id
+  if (!baseAssetId) {
+    return 0
+  }
   let total = 0
   for (const commission of fill.commissions ?? []) {
     if (commission?.amount?.asset?.id !== baseAssetId) {
@@ -256,7 +259,7 @@ placeOrder } = {}) {
     }
     context.pendingFilledOrders.set(orderKey,
     executedOrder)
-    return await processFilledOrder({
+    return processFilledOrder({
       context,
       orderKey,
       executedOrder,
