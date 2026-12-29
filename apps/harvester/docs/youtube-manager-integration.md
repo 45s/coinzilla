@@ -56,6 +56,7 @@ This release supports one local installation owner, not remote Coinzilla identit
 - Persist only hashes of session, CSRF and OAuth state secrets. Sessions expire and can be revoked. The forward migration removes obsolete pairing state while preserving the existing owner identity and Google account data.
 - Keep Google access tokens in process memory only. Never expose access/refresh tokens, client secrets, PKCE verifiers in browser code, API responses, logs or diagnostics. OAuth state appears only in the one-time authorization URL required for the browser redirect; do not persist it in browser storage or log it.
 - Encrypt refresh tokens and PKCE verifiers with versioned deployment-managed AES-256-GCM keys and identity/state-bound associated data. Missing historical keys fail closed.
+
 ## Google account lifecycle
 
 The operator explicitly starts OAuth from the local Dashboard. Harvester creates short-lived one-time state and PKCE S256 material, binds the transaction to the exact callback URI and initiating Dashboard origin, and uses `@coinzilla/google-services` for authorization-code exchange, refresh, userinfo and revocation.
