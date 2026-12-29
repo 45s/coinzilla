@@ -122,6 +122,14 @@ export class YouTubeManagerApi implements YouTubeManagerApiPort {
     ));
   }
 
+  updatePublishedComment(submissionId: string, body: string): Promise<{ readonly comment: CommentDraft }> {
+    return firstValueFrom(this.http.patch<{ readonly comment: CommentDraft }>(
+      `${this.baseUrl}/comments/${encodeURIComponent(submissionId)}`,
+      { body },
+      { withCredentials: true, headers: this.csrfHeaders() },
+    ));
+  }
+
   listSubmissions(draftId?: string): Promise<SubmissionsResponse> {
     const query = draftId ? `?draftId=${encodeURIComponent(draftId)}` : '';
     return firstValueFrom(this.http.get<SubmissionsResponse>(`${this.baseUrl}/submissions${query}`, {
