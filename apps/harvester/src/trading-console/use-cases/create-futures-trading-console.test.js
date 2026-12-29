@@ -242,7 +242,7 @@ test("uses a structured operation error when a failed read omits provider error 
   assert.equal(await console.start(), false)
   assert.equal(
     console.getStatus().startupError.code,
-    "HARVESTER_TRADING_CONSOLE_CONSOLE_OPERATION_FAILED",
+    "HARVESTER_TRADING_CONSOLE_OPERATION_FAILED",
   )
   assert.match(console.getStatus().startupError.message, /positions did not complete/)
   await console.close()
