@@ -672,3 +672,70 @@ it("reports malformed projection identifiers explicitly instead of throwing a lo
     },
   )
 })
+
+
+
+it("normalizes multi-record position and pending projections before reporting a single store", async () => {
+  const store = {
+    name: "sqlite",
+    positionRepository: {
+      async listPositions() {
+        return [
+          { marketId: "z-market" },
+          { marketId: "a-market" },
+          { marketId: "m-market" },
+        ]
+      },
+    },
+    orderRepository: {
+      async listPendingOrders() {
+        return [
+          { id: "z-order" },
+          { id: "a-order" },
+          { id: "m-order" },
+        ]
+      },
+    },
+  }
+  const readProjection = createProjectionConvergenceReader({ stores: [store] })
+
+  const result = await readProjection({
+    providerIdentity: { providerType: "binance" },
+    environment: "testnet",
+  })
+
+  assert.equal(result.state, "single_store")
+  assert.deepEqual(result.stores.sqlite, {
+    positions: 3,
+    pendingOrders: 3,
+  })
+})
+
+it("preserves fallback diagnostics when a store throws a non-Error value", async () => {
+  await assert.rejects(
+    writeToAllStores({
+      stores: [{
+        repository: {
+          async upsertHistorical() {
+            throw undefined
+          },
+        },
+      }],
+      operation: "upsertHistorical",
+      input: {},
+    }),
+    (error) => {
+      assert.equal(error.code, "LEDGER_DUAL_STORE_PERSISTENCE_FAILED")
+      assert.equal(error.cause?.name, "LedgerStoreOperationError")
+      assert.equal(error.cause?.storeName, "unknown")
+      assert.deepEqual(error.storeFailures, [{
+        storeName: "unknown",
+        operation: "upsertHistorical",
+        errorName: "LedgerStoreOperationError",
+        errorCode: "LEDGER_STORE_OPERATION_FAILED",
+        message: "Ledger store unknown failed upsertHistorical",
+      }])
+      return true
+    },
+  )
+})
