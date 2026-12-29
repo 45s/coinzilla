@@ -957,7 +957,10 @@ test("uses the reconciled weighted BUY execution price after terminal fill histo
     workflow,
     state,
     calls
-  } = makeWorkflow({ registry, terminalFills: [fill] })
+  } = makeWorkflow({
+    registry,
+    terminalFills: [fill],
+  })
 
   const result = await workflow.processUserDataEventTransition({
     event: {
