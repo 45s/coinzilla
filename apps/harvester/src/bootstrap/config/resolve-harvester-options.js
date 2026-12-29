@@ -173,9 +173,12 @@ executionSymbols } = {}) {
         pair.tradingEnvironment !== tradingMode) {
       throw new Error(`LPR market ${symbol} is not enabled for TRADING_MODE=${tradingMode}`)
     }
-    selectedPairs[symbol] = Object.fromEntries(
-      Object.entries(pair).filter(([key]) => key !== "tradingEnvironment"),
-    )
+    selectedPairs[symbol] = {
+      ...Object.fromEntries(
+        Object.entries(pair).filter(([key]) => key !== "tradingEnvironment"),
+      ),
+      externalOrdersPolicy: pair.externalOrdersPolicy ?? EXTERNAL_ORDERS_POLICIES.IGNORE,
+    }
   }
   return selectedPairs
 }

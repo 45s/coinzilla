@@ -67,7 +67,7 @@ test("classic grid deducts BUY base commission and raises SELL to break-even", (
     settings: createSettings(),
   }),
   { side: "SELL",
-  price: 11.1111,
+  price: 12.2222,
   quantity: 1.98 },
   "the replacement SELL covers quote spend after commission reduces sellable base quantity")
 })

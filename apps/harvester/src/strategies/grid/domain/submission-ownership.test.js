@@ -40,7 +40,10 @@ test("Grid submission ownership rejects a purpose/side mismatch", () => {
 
 test("Grid submission ownership rejects another strategy identity", () => {
   assert.throws(() => validateGridSubmissionOwnership({
-    order: { side: "BUY" },
+    order: {
+      side: "BUY",
+      type: "LIMIT",
+    },
     purpose: "GRID_BUY",
     ownership: {
       strategyId: StrategyId.COIN_GRABBER,
