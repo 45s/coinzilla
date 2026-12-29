@@ -75,13 +75,18 @@ test("rejects a foreign origin before creating a local session", async () => {
     },
   })
 })
+
 test("does not expose the retired pairing endpoint", async () => {
   let createCount = 0
   await withServer({
     serverOptions: {
       createSession: async () => {
         createCount += 1
-        return { sessionId: "unused-session-token-0123456789abcdef", csrfToken: "unused-csrf-token-0123456789abcdef", maxAgeSeconds: 1800 }
+        return {
+          sessionId: "unused-session-token-0123456789abcdef",
+          csrfToken: "unused-csrf-token-0123456789abcdef",
+          maxAgeSeconds: 1800,
+        }
       },
     },
     run: async (port) => {
