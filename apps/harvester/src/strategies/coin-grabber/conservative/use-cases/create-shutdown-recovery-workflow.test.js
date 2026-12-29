@@ -34,6 +34,7 @@ function createOwnedRecoveryCoverageState({
   activeOrders,
   positionId = "cg-position",
   ownershipPositionId = "cg-position",
+  recoveryManagedPause = false,
 } = {}) {
   const ownershipByClientId = new Map([
     ["cg-recovery-sell", {
@@ -61,7 +62,9 @@ function createOwnedRecoveryCoverageState({
     prices: new Map([["ADAUSDT", { price: "10" }]]),
     marketPriceEventIds: new Map(),
     lastBuyPrices: new Map(),
-    paused: new Set(),
+    paused: recoveryManagedPause ? new Set(["ADAUSDT"]) : new Set(),
+    recoveryManagedPausedMarkets: recoveryManagedPause ? new Set(["ADAUSDT"]) : new Set(),
+    recoveryManagedCancellationClientOrderIds: new Set(),
     pendingRecoveryManagedCancellations: new Set(),
     registry: {
       orders: activeOrders,
@@ -82,11 +85,15 @@ function createOwnedRecoveryCoverageHarness({
   positionId,
   ownershipPositionId,
   strategyDecision,
+  recoveryManagedPause = false,
+  evaluateLatestTransition = async () => ({ ok: true, data: { submittedOrders: [] } }),
+  hasBlockingOpenOrdersForSymbol = () => false,
 } = {}) {
   const { calls, position, state } = createOwnedRecoveryCoverageState({
     activeOrders,
     positionId,
     ownershipPositionId,
+    recoveryManagedPause,
   })
   const workflow = createShutdownRecoveryWorkflow({
     runTransition: async ({ task }) => task(),
@@ -111,6 +118,8 @@ function createOwnedRecoveryCoverageHarness({
     }),
     getRecoveryLedger: () => ({ netSellProceeds: "0" }),
     isMarketPriceFresh: () => true,
+    hasBlockingOpenOrdersForSymbol,
+    evaluateLatestTransition,
     strategyPolicy: {
       evaluate: () => strategyDecision ?? ({
         actions: [{
