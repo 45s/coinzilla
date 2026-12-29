@@ -117,7 +117,15 @@ function createYoutubeApiMock({ mutationCount, editCount }) {
       if (request.url === "https://youtube.googleapis.com/youtube/v3/channels?part=snippet&mine=true") {
         assert.equal(request.method, "GET", "OAuth profile enrichment must be read-only.")
         assert.equal(request.headers.get("authorization"), "Bearer ephemeral-google-access-token", "Channel lookup must use the newly authorized access token.")
-        return new Response(JSON.stringify({ items: [{ id: "youtube-channel-1", snippet: { title: "Channel Owner", thumbnails: { medium: { url: "https://yt3.example/channel-owner.jpg" } } } }] }), { status: 200 })
+        return new Response(JSON.stringify({
+          items: [{
+            id: "youtube-channel-1",
+            snippet: {
+              title: "Channel Owner",
+              thumbnails: { medium: { url: "https://yt3.example/channel-owner.jpg" } },
+            },
+          }],
+        }), { status: 200 })
       }
       if (request.url === "https://youtube.googleapis.com/youtube/v3/comments?part=snippet") {
         editCount.value += 1
@@ -196,8 +204,10 @@ application })
   await once(server, "listening")
   const {port} = server.address()
   const redirectUri = `http://127.0.0.1:${port}/api/v1/youtube-manager/oauth/callback`
-  const googleOAuth = createGoogleOAuthMock({ redirectUri,
-revokedToken })
+  const googleOAuth = createGoogleOAuthMock({
+    redirectUri,
+    revokedToken,
+  })
   const youtubeApi = createYoutubeApiMock({ mutationCount, editCount })
   application.googleAccounts = createGoogleAccountUseCases({
     oauthTransactions: persistence.oauthTransactions,
