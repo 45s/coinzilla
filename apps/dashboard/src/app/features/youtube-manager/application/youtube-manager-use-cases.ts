@@ -56,6 +56,7 @@ export interface YouTubeManagerApiPort {
   cancelDraft(draftId: string): Promise<{ readonly draft: CommentDraft }>
   submitDraft(draftId: string, submissionKey: string): Promise<{ readonly submission: CommentSubmission }>
   listSubmissions(): Promise<{ readonly submissions: readonly CommentSubmission[] }>
+  updatePublishedComment(submissionId: string, body: string): Promise<{ readonly comment: CommentDraft }>
 }
 
 export function createYouTubeManagerUseCases(api: YouTubeManagerApiPort) {
@@ -116,6 +117,13 @@ export function createYouTubeManagerUseCases(api: YouTubeManagerApiPort) {
           error,
         })
       }
+    },
+
+    updatePublishedComment(submissionId: string, body: string) {
+      if (!submissionId || typeof body !== "string" || body.trim() === "" || body.trim().length > 10_000) {
+        throw new Error("A published comment and a valid comment body are required.")
+      }
+      return api.updatePublishedComment(submissionId, body.trim())
     },
 
     logout() {
