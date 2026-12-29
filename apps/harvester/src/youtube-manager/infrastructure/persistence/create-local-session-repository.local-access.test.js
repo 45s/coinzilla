@@ -49,7 +49,7 @@ test("revokes a local browser session without deleting the persistent owner", as
     const repository = createLocalSessionRepository({ database })
     await repository.initialize()
     const first = await repository.createSession()
-    const ownerId = repository.resolve(first.sessionId).ownerId
+    const { ownerId } = repository.resolve(first.sessionId)
 
     assert.equal(await repository.revoke(first.sessionId), true)
     assert.equal(repository.resolve(first.sessionId), null)
