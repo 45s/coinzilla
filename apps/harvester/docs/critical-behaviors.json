@@ -7929,12 +7929,12 @@
       "tests": [
         {
           "path": "src/strategies/grid/domain/grid-calculations.test.js",
-          "name": "calculates Farmzilla price levels with significant-digit precision",
+          "name": "classic grid selects BUY levels strictly below current price, highest first",
           "kind": "normal"
         },
         {
           "path": "src/strategies/grid/domain/grid-settings.test.js",
-          "name": "creates validated Grid settings and deterministic price levels",
+          "name": "classic grid constructs Farmzilla-compatible levels and per-level position size",
           "kind": "normal"
         },
         {
