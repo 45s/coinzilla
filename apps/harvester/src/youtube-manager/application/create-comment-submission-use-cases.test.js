@@ -111,7 +111,14 @@ function createFakes(overrides = {}) {
       overrides,
     }),
     drafts: {
-      get: (input) => ({ id: "draft-id", accountId: "assigned-account", videoId: "abcdefghijk", body: "old comment", status: "ready", ...input }),
+      get: (input) => ({
+        id: "draft-id",
+        accountId: "assigned-account",
+        videoId: "abcdefghijk",
+        body: "old comment",
+        status: "ready",
+        ...input,
+      }),
       updatePublishedComment: (input) => {
         calls.update.push(input)
         return { id: "draft-id", body: input.body }
