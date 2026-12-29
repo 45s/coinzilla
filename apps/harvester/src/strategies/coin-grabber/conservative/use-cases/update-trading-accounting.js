@@ -199,16 +199,15 @@ function assertConservativeBaseQuantityProjection({ position, recoveryLedger, ma
       positionBaseQuantity: position?.baseQuantity?.amount ?? "0",
       positionFreeBaseQuantity: position?.freeBaseQuantity?.amount ?? "0",
       recoveryLedgerNetBaseQuantity,
-      marketPositionSummaries: getMarketPositionSummaries({ portfolio, marketId }),
+      marketPositionSummaries: getMarketPositionSummaries({
+        portfolio,
+        marketId,
+      }),
     },
   })
 }
 
-export function assertConservativeAccountingProjection({
-  portfolio,
-  recoveryLedger,
-  marketId,
-} = {}) {
+function assertConservativeProjectionInput({ portfolio, recoveryLedger, marketId } = {}) {
   if (!(portfolio instanceof Portfolio)) {
     throw new TypeError("Conservative accounting projection requires a Portfolio")
   }
@@ -228,6 +227,9 @@ export function assertConservativeAccountingProjection({
       },
     })
   }
+}
+
+function createConservativeProjectionState({ portfolio, marketId } = {}) {
   const position = resolveConservativePosition({
     portfolio,
     marketId,
@@ -236,10 +238,31 @@ export function assertConservativeAccountingProjection({
     marketId,
     strategyId: StrategyId.COIN_GRABBER,
   })
-  const portfolioFillFingerprints = getPortfolioFillFingerprints({
-    portfolio,
+  return {
+    position,
     positionId,
+    portfolioFillFingerprints: getPortfolioFillFingerprints({
+      portfolio,
+      positionId,
+    }),
+  }
+}
+
+export function assertConservativeAccountingProjection({
+  portfolio,
+  recoveryLedger,
+  marketId,
+} = {}) {
+  assertConservativeProjectionInput({
+    portfolio,
+    recoveryLedger,
+    marketId,
   })
+  const projection = createConservativeProjectionState({
+    portfolio,
+    marketId,
+  })
+  const { position, positionId, portfolioFillFingerprints } = projection
   assertConservativeFillIdentityProjection({
     portfolioFillFingerprints,
     recoveryLedger,
