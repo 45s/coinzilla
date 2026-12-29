@@ -43,7 +43,10 @@ function getShutdownRecoveryReplacementBlocker({ dependencies, symbol } = {}) {
   return shutdownRecoveryError({
     code: "SHUTDOWN_RECOVERY_REPLACEMENT_BLOCKED",
     message: `Shutdown recovery SELL replacement is blocked for ${symbol}`,
-    context: { symbol, operation: "submit-recovery-sell-replacement" },
+    context: {
+      symbol,
+      operation: "submit-recovery-sell-replacement",
+    },
   })
 }
 
@@ -53,7 +56,11 @@ function getShutdownRecoveryReplacementDeferredFailure({ replacement, symbol } =
   return shutdownRecoveryError({
     code: "SHUTDOWN_RECOVERY_REPLACEMENT_DEFERRED",
     message: `Shutdown recovery SELL replacement was deferred for ${symbol}: ${reason}`,
-    context: { symbol, operation: "submit-recovery-sell-replacement", reason },
+    context: {
+      symbol,
+      operation: "submit-recovery-sell-replacement",
+      reason,
+    },
   })
 }
 
@@ -67,43 +74,62 @@ function getShutdownRecoveryReplacementSkippedFailure({ replacement, symbol } = 
   })
 }
 
-function getShutdownRecoveryReplacementNotSubmittedFailure({ replacement, symbol } = {}) {
-  const submittedSell = replacement.data?.submittedOrders?.some((order) => order.side === "SELL") === true
-  if (submittedSell) {return null}
-  const deferredReasons = replacement.data?.deferredActions
+function getReplacementDeferredReasons(replacement) {
+  return replacement.data?.deferredActions
     ?.map((action) => action.reason)
     .filter(Boolean)
     .join(", ")
+}
+
+function createReplacementDecisionSummary(decision) {
+  if (!decision) {
+    return null
+  }
+  return {
+    action: decision.action,
+    reasonCode: decision.reasonCode,
+    reason: decision.reason,
+    actions: decision.actions?.map(({ side, quantity, price, reason: actionReason }) => ({
+      side,
+      quantity,
+      price,
+      reason: actionReason,
+    })),
+    inventoryDisposition: decision.inventoryDisposition,
+  }
+}
+
+function createReplacementFailureContext({ decision, replacement, symbol } = {}) {
+  return {
+    symbol,
+    operation: "submit-recovery-sell-replacement",
+    decisionAction: typeof decision?.action === "string" ? decision.action : null,
+    decisionReasonCode: typeof decision?.reasonCode === "string" ? decision.reasonCode : null,
+    decisionReason: typeof decision?.reason === "string" ? decision.reason : null,
+    inventoryDispositionJson: decision?.inventoryDisposition === undefined
+      ? null
+      : JSON.stringify(decision.inventoryDisposition),
+    deferredActionsJson: JSON.stringify(replacement.data?.deferredActions ?? []),
+  }
+}
+
+function getShutdownRecoveryReplacementNotSubmittedFailure({ replacement, symbol } = {}) {
+  const submittedSell = replacement.data?.submittedOrders?.some((order) => order.side === "SELL") === true
+  if (submittedSell) {
+    return null
+  }
   const decision = replacement.data?.decision
-  const decisionSummary = decision
-    ? {
-      action: decision.action,
-      reasonCode: decision.reasonCode,
-      reason: decision.reason,
-      actions: decision.actions?.map(({ side, quantity, price, reason: actionReason }) => ({
-        side,
-        quantity,
-        price,
-        reason: actionReason,
-      })),
-      inventoryDisposition: decision.inventoryDisposition,
-    }
-    : null
+  const deferredReasons = getReplacementDeferredReasons(replacement)
+  const decisionSummary = createReplacementDecisionSummary(decision)
   const reason = decision?.reason || deferredReasons || "NO_SELL_SUBMITTED"
   return shutdownRecoveryError({
     code: "SHUTDOWN_RECOVERY_REPLACEMENT_NOT_SUBMITTED",
     message: `Shutdown recovery SELL replacement was not submitted for ${symbol}: ${reason}. Decision: ${JSON.stringify(decisionSummary)}. Deferred actions: ${JSON.stringify(replacement.data?.deferredActions ?? [])}`,
-    context: {
+    context: createReplacementFailureContext({
+      decision,
+      replacement,
       symbol,
-      operation: "submit-recovery-sell-replacement",
-      decisionAction: typeof decision?.action === "string" ? decision.action : null,
-      decisionReasonCode: typeof decision?.reasonCode === "string" ? decision.reasonCode : null,
-      decisionReason: typeof decision?.reason === "string" ? decision.reason : null,
-      inventoryDispositionJson: decision?.inventoryDisposition === undefined
-        ? null
-        : JSON.stringify(decision.inventoryDisposition),
-      deferredActionsJson: JSON.stringify(replacement.data?.deferredActions ?? []),
-    },
+    }),
   })
 }
 
