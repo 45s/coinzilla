@@ -10,6 +10,7 @@ function toExecutedOrder(order) {
     ...order,
     symbol: order.market.symbol,
     orderId: order.brokerOrderId ?? order.orderId ?? order.id,
+    clientOrderId: order.clientOrderId,
   }
 }
 

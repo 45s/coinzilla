@@ -81,8 +81,7 @@ export function createGridOrderManager({ context } = {}) {
     }
     const key = `${price}_${side}`
     const level = context.levelsInfo.get(price)
-    if (side === "BUY" &&
-        (context.processing.has(key) || level.orders.some((order) => order.side === "BUY"))) {
+    if (context.processing.has(key) || level.orders.some((order) => order.side === side)) {
       return undefined
     }
     context.processing.add(key)

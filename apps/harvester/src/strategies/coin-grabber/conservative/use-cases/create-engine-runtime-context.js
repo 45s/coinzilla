@@ -193,7 +193,7 @@ error })}
   })
 
   context.cancelOwnedOrder = async ({ order, strategyId, reason } = {}) => {
-    if (!order?.clientOrderId || !order?.brokerOrderId || !order?.market?.id) {
+    if (!order?.clientOrderId || !order?.market?.id) {
       return toResult({ error: new TypeError("Owned-order cancellation requires a canonical order identity") })
     }
     const registeredOrder = context.state.registry.getOrder({
@@ -206,7 +206,7 @@ error })}
       marketId: order.market.id,
     })
     const identityMatches = registeredOrder?.clientOrderId === order.clientOrderId &&
-      registeredOrder?.brokerOrderId === order.brokerOrderId &&
+      (order.brokerOrderId === undefined || registeredOrder?.brokerOrderId === order.brokerOrderId) &&
       registeredOrder?.market?.id === order.market.id
     if (!identityMatches || ownership?.strategyId !== strategyId) {
       return toResult({ error: new Error("Order is not registered as owned by the requested strategy") })
