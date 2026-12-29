@@ -2253,3 +2253,69 @@ test("reduces subsequent fresh-price waits to the remaining shutdown deadline", 
   assert.equal(recoveryAttempts, 3, "The successful fresh-price event must trigger a new authoritative recovery reconciliation.")
   assert.equal(participant.isSafeToShutdown(), true, "The market must become safe only after the final reconciliation and coverage proof succeed.")
 })
+
+
+test("bounds retryable safety failures even when shutdown has an AbortSignal", async () => {
+  const calls = []
+  let recoveryAttempts = 0
+  let priceRefreshAttempts = 0
+  const engine = createFakeEngine({
+    calls,
+    symbols: ["DOGEUSDT"],
+  })
+  engine.reconcileRecoverySellsForShutdown = async ({ symbols } = {}) => {
+    recoveryAttempts += 1
+    calls.push(`recovery:${symbols[0]}:${recoveryAttempts}`)
+    return {
+      ok: false,
+      errors: [Object.assign(
+        new Error("Shutdown recovery input remains stale after authoritative refresh"),
+        {
+          code: "SHUTDOWN_RECOVERY_INPUT_UNAVAILABLE",
+          reason: "STALE_MARKET_PRICE",
+        },
+      )],
+    }
+  }
+  engine.waitForFreshMarketPrice = async ({ symbol, timeoutMs } = {}) => {
+    priceRefreshAttempts += 1
+    calls.push(`wait-price:${symbol}:${priceRefreshAttempts}`)
+    assert.ok(timeoutMs > 0, "Each signal-driven price wait must remain inside the participant deadline.")
+    return {
+      symbol,
+      price: "0.125",
+      timestamp: 10_000 + priceRefreshAttempts,
+    }
+  }
+  const participant = createParticipant({
+    engine,
+    calls,
+  })
+  const controller = new AbortController()
+
+  participant.beginShutdown()
+  await assert.rejects(
+    participant.waitUntilSafe({ signal: controller.signal }),
+    (error) => {
+      assert.equal(error.code, "CONSERVATIVE_SHUTDOWN_SAFETY_UNPROVEN")
+      assert.match(error.message, /DOGEUSDT/)
+      return true
+    },
+  )
+
+  assert.equal(
+    recoveryAttempts,
+    4,
+    "A signal-driven shutdown must stop after the configured two safety passes, with at most the initial and post-refresh recovery evaluation per pass.",
+  )
+  assert.equal(
+    priceRefreshAttempts,
+    2,
+    "A persistent retryable price blocker may trigger only one bounded refresh in each safety pass.",
+  )
+  assert.equal(
+    participant.isSafeToShutdown(),
+    false,
+    "A bounded retry exhaustion must never publish a safe market marker.",
+  )
+})
