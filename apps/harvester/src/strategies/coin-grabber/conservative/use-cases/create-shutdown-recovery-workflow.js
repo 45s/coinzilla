@@ -180,32 +180,62 @@ async function submitShutdownRecoveryReplacement({ dependencies, symbol } = {}) 
   return { ok: true }
 }
 
+function createShutdownRecoveryInputUnavailableFailure({ symbol, assessment } = {}) {
+  return shutdownRecoveryError({
+    code: "SHUTDOWN_RECOVERY_INPUT_UNAVAILABLE",
+    message: `Shutdown recovery SELL cannot be safely evaluated for ${symbol}: ${assessment.reason}`,
+    context: {
+      symbol,
+      operation: "evaluate-shutdown-recovery-sell",
+      reason: assessment.reason,
+      underlyingErrorCode: assessment.errorCode ?? null,
+      underlyingErrorMessage: assessment.errorMessage ?? null,
+    },
+    cause: assessment.cause,
+  })
+}
+
+function createShutdownRecoveryCoverageIncompleteFailure({ symbol, assessment } = {}) {
+  return shutdownRecoveryError({
+    code: "SHUTDOWN_RECOVERY_COVERAGE_INCOMPLETE",
+    message: `Shutdown recovery SELL coverage remains incomplete for ${symbol}: ${assessment.reason}`,
+    context: {
+      symbol,
+      operation: "verify-recovery-sell-coverage",
+      reason: assessment.reason,
+      errorCode: assessment.errorCode ?? null,
+    },
+  })
+}
+
 async function reconcileRecoverySellForShutdownSymbol({ dependencies, symbol } = {}) {
-  let assessment = assessShutdownRecoverySellCoverage({ dependencies,
-    symbol })
-  if (assessment.covered) {return { ok: true,
-    assessment }}
+  let assessment = assessShutdownRecoverySellCoverage({
+    dependencies,
+    symbol,
+  })
+  if (assessment.covered) {
+    return {
+      ok: true,
+      assessment,
+    }
+  }
   if (isShutdownRecoveryInputUnavailable({ assessment })) {
     return {
       ok: false,
-      error: shutdownRecoveryError({
-        code: "SHUTDOWN_RECOVERY_INPUT_UNAVAILABLE",
-        message: `Shutdown recovery SELL cannot be safely evaluated for ${symbol}: ${assessment.reason}`,
-        context: {
-          symbol,
-          operation: "evaluate-shutdown-recovery-sell",
-          reason: assessment.reason,
-          underlyingErrorCode: assessment.errorCode ?? null,
-          underlyingErrorMessage: assessment.errorMessage ?? null,
-        },
-        cause: assessment.cause,
+      error: createShutdownRecoveryInputUnavailableFailure({
+        symbol,
+        assessment,
       }),
     }
   }
-  const cancellation = await cancelStaleShutdownRecoverySells({ dependencies,
+  const cancellation = await cancelStaleShutdownRecoverySells({
+    dependencies,
     symbol,
-    assessment })
-  if (!cancellation.ok) {return cancellation}
+    assessment,
+  })
+  if (!cancellation.ok) {
+    return cancellation
+  }
   ({ assessment } = cancellation)
   if (assessment.covered) {
     return {
@@ -214,23 +244,23 @@ async function reconcileRecoverySellForShutdownSymbol({ dependencies, symbol } =
       canceledStaleSell: cancellation.canceledStaleSell,
     }
   }
-  const replacement = await submitShutdownRecoveryReplacement({ dependencies,
-    symbol })
-  if (!replacement.ok) {return replacement}
-  assessment = assessShutdownRecoverySellCoverage({ dependencies,
-    symbol })
+  const replacement = await submitShutdownRecoveryReplacement({
+    dependencies,
+    symbol,
+  })
+  if (!replacement.ok) {
+    return replacement
+  }
+  assessment = assessShutdownRecoverySellCoverage({
+    dependencies,
+    symbol,
+  })
   if (!assessment.covered) {
     return {
       ok: false,
-      error: shutdownRecoveryError({
-        code: "SHUTDOWN_RECOVERY_COVERAGE_INCOMPLETE",
-        message: `Shutdown recovery SELL coverage remains incomplete for ${symbol}: ${assessment.reason}`,
-        context: {
-          symbol,
-          operation: "verify-recovery-sell-coverage",
-          reason: assessment.reason,
-          errorCode: assessment.errorCode ?? null,
-        },
+      error: createShutdownRecoveryCoverageIncompleteFailure({
+        symbol,
+        assessment,
       }),
     }
   }
