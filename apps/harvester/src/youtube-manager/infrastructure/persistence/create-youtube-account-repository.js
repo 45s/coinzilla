@@ -24,6 +24,9 @@ function mapAccount(account) {
     id: account.id,
     email: account.email,
     displayName: account.displayName,
+    youtubeChannelId: account.youtubeChannelId ?? null,
+    channelTitle: account.channelTitle ?? null,
+    avatarUrl: account.avatarUrl ?? null,
     status: account.status,
     scopes: JSON.parse(account.scopesJson),
     createdAt: account.createdAt,
@@ -37,7 +40,7 @@ function listAccounts({ database, ownerId }) {
     throw new TypeError("Account owner is required.")
   }
   return database.prepare(
-    "SELECT id, email, display_name AS displayName, status, scopes_json AS scopesJson, created_at AS createdAt, updated_at AS updatedAt, disconnected_at AS disconnectedAt FROM youtube_accounts WHERE owner_id = ? ORDER BY created_at, id",
+    "SELECT id, email, display_name AS displayName, youtube_channel_id AS youtubeChannelId, channel_title AS channelTitle, avatar_url AS avatarUrl, status, scopes_json AS scopesJson, created_at AS createdAt, updated_at AS updatedAt, disconnected_at AS disconnectedAt FROM youtube_accounts WHERE owner_id = ? ORDER BY created_at, id",
   ).all(ownerId).map(mapAccount)
 }
 
@@ -131,6 +134,17 @@ refreshToken })
   }))
 }
 
+function updateChannelProfile({ database, ownerId, accountId, profile }) {
+  if (typeof ownerId !== "string" || ownerId.trim() === "" || typeof accountId !== "string" || accountId.trim() === ""
+    || !profile || typeof profile.youtubeChannelId !== "string" || profile.youtubeChannelId.trim() === "") {
+    throw new TypeError("An owner-scoped YouTube channel profile is required.")
+  }
+  const avatarUrl = typeof profile.avatarUrl === "string" && /^https:\/\//i.test(profile.avatarUrl) ? profile.avatarUrl : null
+  const result = database.prepare("UPDATE youtube_accounts SET youtube_channel_id = ?, channel_title = ?, avatar_url = ?, updated_at = ? WHERE id = ? AND owner_id = ?")
+    .run(profile.youtubeChannelId, typeof profile.channelTitle === "string" ? profile.channelTitle : null, avatarUrl, nowIso(), accountId, ownerId)
+  return result.changes === 1
+}
+
 function getRefreshToken({ database, cipher, ownerId, accountId }) {
   const account = database.prepare(
     "SELECT refresh_token_ciphertext AS ciphertext, refresh_token_nonce AS nonce, refresh_token_tag AS tag, encryption_key_version AS keyVersion FROM youtube_accounts WHERE id = ? AND owner_id = ? AND refresh_token_ciphertext IS NOT NULL",
@@ -210,6 +224,7 @@ export function createYoutubeAccountRepository({ database, cipher }) {
     upsertAuthorizedAccount: (input) => upsertAuthorizedAccount({ database,
 cipher,
 ...input }),
+    updateChannelProfile: (input) => updateChannelProfile({ database, ...input }),
     getRefreshToken: (input) => getRefreshToken({ database,
 cipher,
 ...input }),
