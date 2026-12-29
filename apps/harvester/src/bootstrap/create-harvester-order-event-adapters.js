@@ -1,4 +1,5 @@
 import { StrategyId } from "../shared/domain/strategy-ids.js"
+import { createGridOrderEventAdapter } from "../strategies/grid/index.js"
 import { createConservativeOrderEventAdapter } from "../strategies/coin-grabber/conservative/index.js"
 import { createAggressiveOrderEventAdapter } from "../strategies/coin-grabber/aggressive/index.js"
 import {
@@ -28,6 +29,7 @@ export function createHarvesterOrderEventAdapters({
     recordBuyExecutionFill,
     recordSellExecutionFill,
   })
+  const grid = createGridOrderEventAdapter({ runtimes: dependencies.gridRuntimes })
   const legacyPositionReducer = Object.freeze({
     ...createLegacyPositionReducerOrderEventAdapter({
       updateLegacyPositionReducerAccounting: dependencies.updateLegacyPositionReducerAccounting,
@@ -44,6 +46,7 @@ export function createHarvesterOrderEventAdapters({
       [StrategyId.COIN_GRABBER]: conservative,
       [StrategyId.COIN_GRABBER_AGGRESSIVE]: aggressive,
       [StrategyId.LEGACY_POSITION_REDUCER]: legacyPositionReducer,
+      [StrategyId.GRID]: grid,
     }),
   })
 }

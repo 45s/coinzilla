@@ -7,3 +7,5 @@ export { validateGridConfiguration } from "./infrastructure/validate-config.js"
 
 export { validateGridSubmissionOwnership } from "./domain/submission-ownership.js"
 export { createGridSubmissionPolicy } from "./use-cases/create-grid-submission-policy.js"
+
+export { createGridOrderEventAdapter } from "./use-cases/create-grid-order-event-adapter.js"
