@@ -441,6 +441,13 @@ function createConservativeOrderOwnership({ order } = {}) {
   }
 }
 
+function createConservativeOrderRegistry({ orders } = {}) {
+  return new OrderRegistry({
+    orders,
+    ownerships: orders.map((order) => createConservativeOrderOwnership({ order })),
+  })
+}
+
 function createLifecycleRegistry({ currentOrder, ownership } = {}) {
   let registeredOrder = currentOrder
   const registry = {
@@ -812,7 +819,10 @@ test("reconciles a terminal SELL before durably completing its recovery cycle", 
     workflow,
     state,
     calls
-  } = makeWorkflow({ registry, terminalFills: [fill] })
+  } = makeWorkflow({
+    registry,
+    terminalFills: [fill],
+  })
 
   const result = await workflow.processUserDataEventTransition({
     event: {
@@ -889,12 +899,8 @@ function createCollidingMarketTerminalFixture() {
     firstOrder,
     secondOrder,
     fills,
-    registry: new OrderRegistry({
+    registry: createConservativeOrderRegistry({
       orders: [firstOrder, secondOrder],
-      ownerships: [
-        createConservativeOrderOwnership({ order: firstOrder }),
-        createConservativeOrderOwnership({ order: secondOrder }),
-      ],
     }),
   }
 }
