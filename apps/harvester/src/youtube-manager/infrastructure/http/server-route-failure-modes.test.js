@@ -150,7 +150,10 @@ test("rejects invalid session cookie contexts, invalid session output and invali
     },
     run: async (port) => {
       const invalidSession = await fetch(`http://127.0.0.1:${port}/api/v1/youtube-manager/session`, {
-        headers: { origin, "sec-fetch-site": "same-site" },
+        headers: {
+          origin,
+          "sec-fetch-site": "same-site",
+        },
       })
       assert.equal(invalidSession.status, 503)
       assert.equal(invalidSession.headers.get("set-cookie"), null)
