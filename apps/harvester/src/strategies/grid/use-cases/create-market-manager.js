@@ -21,18 +21,36 @@ placeOrder }) {
   let submittedOrders = 0
   for (let index = 0; index < candidates.length; index += 1) {
     if (context.stopped || context.stopping) {
-      break
+      return {
+        started: false,
+        deferred: true,
+        reason: "runtime-stopping",
+        initialBuyLevels: submittedOrders,
+      }
     }
     if (index === RATE_LIMIT_ORDER_INDEX) {
       await context.wait(BATCH_DELAY_MS)
       if (context.stopped || context.stopping) {
-        break
+        return {
+          started: false,
+          deferred: true,
+          reason: "runtime-stopping",
+          initialBuyLevels: submittedOrders,
+        }
       }
     }
-    await placeOrder({
+    const submission = await placeOrder({
       side: "BUY",
       price: candidates[index],
     })
+    if (!submission || submission.deferred === true || submission.rejected === true) {
+      return {
+        started: false,
+        deferred: true,
+        reason: submission?.reason ?? "initial-order-submission-not-acknowledged",
+        initialBuyLevels: submittedOrders,
+      }
+    }
     submittedOrders += 1
   }
   return {
@@ -66,8 +84,12 @@ placeOrder }) {
     }
     context.startPromise = (async () => {
       context.running = true
-      return startInitialOrders({ context,
+      const result = await startInitialOrders({ context,
       placeOrder })
+      if (result.started !== true) {
+        context.running = false
+      }
+      return result
     })()
     try {
       return await context.startPromise
