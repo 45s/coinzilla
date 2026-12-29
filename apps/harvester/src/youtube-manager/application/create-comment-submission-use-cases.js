@@ -130,12 +130,7 @@ async function confirmAndSubmit({ submissions, googleAccounts, youtubeApi, input
   })
 }
 
-/**
- * Update a known successful comment by its persisted YouTube comment ID.
- * The current local body changes only after YouTube confirms the same ID and text.
- */
-async function updatePublishedComment({ submissions, drafts, googleAccounts, youtubeApi, input }) {
-  const { ownerId, submissionId, body } = input
+function normalizePublishedCommentBody(body) {
   if (typeof body !== "string" || body.trim() === "" || body.trim().length > 10_000) {
     throw new CommentSubmissionUseCaseError({
       code: "INVALID_COMMENT",
@@ -143,6 +138,10 @@ async function updatePublishedComment({ submissions, drafts, googleAccounts, you
       message: "A comment must contain 1–10,000 non-whitespace characters.",
     })
   }
+  return body.trim()
+}
+
+async function loadEditablePublishedComment({ submissions, drafts, ownerId, submissionId }) {
   const submission = await submissions.get({
     ownerId,
     submissionId,
@@ -166,41 +165,93 @@ async function updatePublishedComment({ submissions, drafts, googleAccounts, you
       message: "The published YouTube comment does not belong to this account.",
     })
   }
-  let token
-  try {
-    token = await googleAccounts.getAccessToken({
+  return { submission, draft }
+}
+
+async function markAccountForReauthorizationIfRequired({ googleAccounts, ownerId, accountId, error }) {
+  if (["reauthorization_required", "REAUTHORIZATION_REQUIRED"].includes(error?.code)) {
+    await googleAccounts.markAccountReauthorizationRequired({
       ownerId,
-      accountId: submission.accountId,
+      accountId,
+    })
+  }
+}
+
+async function getPublishedCommentAccessToken({ googleAccounts, ownerId, accountId }) {
+  try {
+    return await googleAccounts.getAccessToken({
+      ownerId,
+      accountId,
     })
   } catch (error) {
-    if (["reauthorization_required", "REAUTHORIZATION_REQUIRED"].includes(error?.code)) {
-      await googleAccounts.markAccountReauthorizationRequired({
-        ownerId,
-        accountId: submission.accountId,
-      })
-    }
+    await markAccountForReauthorizationIfRequired({
+      googleAccounts,
+      ownerId,
+      accountId,
+      error,
+    })
     throw error
   }
+}
+
+async function updateRemotePublishedComment({
+  googleAccounts,
+  youtubeApi,
+  ownerId,
+  accountId,
+  accessToken,
+  commentId,
+  commentText,
+}) {
   try {
     await youtubeApi.updateTopLevelComment({
-      accessToken: token.accessToken,
-      commentId: submission.youtubeCommentId,
-      commentText: body.trim(),
+      accessToken,
+      commentId,
+      commentText,
     })
   } catch (error) {
-    if (["reauthorization_required", "REAUTHORIZATION_REQUIRED"].includes(error?.code)) {
-      await googleAccounts.markAccountReauthorizationRequired({
-        ownerId,
-        accountId: submission.accountId,
-      })
-    }
+    await markAccountForReauthorizationIfRequired({
+      googleAccounts,
+      ownerId,
+      accountId,
+      error,
+    })
     throw error
   }
+}
+
+/**
+ * Update a known successful comment by its persisted YouTube comment ID.
+ * The current local body changes only after YouTube confirms the same ID and text.
+ */
+async function updatePublishedComment({ submissions, drafts, googleAccounts, youtubeApi, input }) {
+  const { ownerId, submissionId } = input
+  const commentText = normalizePublishedCommentBody(input.body)
+  const { submission, draft } = await loadEditablePublishedComment({
+    submissions,
+    drafts,
+    ownerId,
+    submissionId,
+  })
+  const token = await getPublishedCommentAccessToken({
+    googleAccounts,
+    ownerId,
+    accountId: submission.accountId,
+  })
+  await updateRemotePublishedComment({
+    googleAccounts,
+    youtubeApi,
+    ownerId,
+    accountId: submission.accountId,
+    accessToken: token.accessToken,
+    commentId: submission.youtubeCommentId,
+    commentText,
+  })
   return drafts.updatePublishedComment({
     ownerId,
     draftId: draft.id,
     submissionId,
-    body: body.trim(),
+    body: commentText,
   })
 }
 
