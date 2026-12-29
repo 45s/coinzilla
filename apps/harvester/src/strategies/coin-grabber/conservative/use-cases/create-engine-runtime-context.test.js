@@ -986,6 +986,10 @@ nodeTest("validates owned-order identity and strategy ownership before cancellat
     },
   }
   createConservativeEngineCancellationContext({ context })
+  context.cancelOrderWithOperationalState = async (input) => {
+    transitionCalls.push(input)
+    return { ok: true }
+  }
 
   const missingIdentity = await context.cancelOwnedOrder({
     order: { market: { id: "market-1" } },
