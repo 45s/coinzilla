@@ -83,3 +83,27 @@ export function validatePairingCode(value: string): string {
   }
   return code
 }
+
+export function publishedCommentForAccount(input: {
+  readonly accountId: string
+  readonly videoId: string
+  readonly drafts: readonly CommentDraft[]
+  readonly submissions: readonly CommentSubmission[]
+}): { readonly draft: CommentDraft; readonly submission: CommentSubmission } | null {
+  const matching = input.submissions
+    .filter((submission) => submission.accountId === input.accountId
+      && submission.status === "succeeded"
+      && typeof submission.youtubeCommentId === "string"
+      && submission.youtubeCommentId !== "")
+    .map((submission) => ({
+      submission,
+      draft: input.drafts.find((draft) => draft.id === submission.draftId) ?? null,
+    }))
+    .filter((entry): entry is { readonly submission: CommentSubmission; readonly draft: CommentDraft } =>
+      entry.draft !== null
+      && entry.draft.accountId === input.accountId
+      && entry.draft.videoId === input.videoId)
+    .sort((left, right) => right.submission.createdAt.localeCompare(left.submission.createdAt)
+      || right.submission.attemptNumber - left.submission.attemptNumber)
+  return matching[0] ?? null
+}
