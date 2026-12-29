@@ -167,7 +167,7 @@ test("does not acknowledge private user data when REST reconciliation fails", as
   await console.close()
 })
 
-test("requires explicit operator reconciliation after every process start before allowing a live order", async () => {
+test("allows a live order after successful automatic startup reconciliation", async () => {
   const fixture = createBroker()
   const console = createBitunixFuturesTradingConsole({
     broker: fixture.broker,
@@ -185,18 +185,17 @@ test("requires explicit operator reconciliation after every process start before
     reduceOnly: false,
   }
 
-  assert.equal(console.getStatus().orderMutationState, "RECONCILIATION_REQUIRED")
-  const blocked = await console.placeOrder(order)
-  assert.equal(blocked.mutationOutcome, "NOT_SENT")
+  assert.equal(console.getStatus().orderMutationState, "READY",
+    "Successful startup reconciliation must open the order gate without a redundant manual action.")
+  assert.equal(fixture.broker.isUserDataReady, true,
+    "The broker must acknowledge the private session before startup reports readiness.")
+  assert.equal((await console.placeOrder(order)).ok, true,
+    "A valid order may be submitted after all startup reconciliation barriers succeed.")
   assert.equal(
-    fixture.calls.some((call) =>
-      Array.isArray(call) && call[0] === "createFuturesOrder"),
-    false,
+    fixture.calls.filter((call) => Array.isArray(call) && call[0] === "createFuturesOrder").length,
+    1,
+    "The direct order call must reach the broker exactly once after startup readiness.",
   )
-
-  assert.equal((await console.reconcile()).ok, true)
-  assert.equal(console.getStatus().orderMutationState, "READY")
-  assert.equal((await console.placeOrder(order)).ok, true)
   await console.close()
 })
 
