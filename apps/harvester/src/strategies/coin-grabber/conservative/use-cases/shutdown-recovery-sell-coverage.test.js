@@ -1,4 +1,5 @@
 import assert from "node:assert/strict"
+import { SystemCustomError } from "@coinzilla/utils"
 import nodeTest from "node:test"
 
 import {
@@ -6,6 +7,7 @@ import {
   getShutdownRecoveryMetadata,
   isConservativeOwnedSell,
   isShutdownRecoveryInputUnavailable,
+  ShutdownRecoveryError,
   shutdownRecoveryError,
 } from "./shutdown-recovery-sell-coverage.js"
 
@@ -104,4 +106,38 @@ test("fails closed when metadata or order-ownership lookups throw", () => {
   })
   assert.equal(scope.ok, false)
   assert.equal(scope.error.code, "RECOVERY_SELL_CANCELLATION_SCOPE_UNVERIFIED")
+})
+
+
+test("uses an owner-specific typed error and preserves safe context and cause", () => {
+  const cause = new Error("registry lookup failed")
+  const error = shutdownRecoveryError({
+    code: "RECOVERY_SELL_OWNERSHIP_LOOKUP_FAILED",
+    message: "Conservative Recovery SELL ownership could not be verified for LINKUSDT",
+    context: { symbol: "LINKUSDT", operation: "resolve-recovery-sell-ownership" },
+    cause,
+  })
+  assert.ok(error instanceof SystemCustomError, "Shutdown recovery failures must use the repository's typed application error base")
+  assert.ok(error instanceof ShutdownRecoveryError, "Shutdown recovery errors must expose their owning feature type")
+  assert.equal(error.name, "ShutdownRecoveryError", "The error name must identify the owning shutdown recovery operation")
+  assert.equal(error.code, "RECOVERY_SELL_OWNERSHIP_LOOKUP_FAILED", "The error must preserve its stable machine-readable identity")
+  assert.deepEqual(error.context, { symbol: "LINKUSDT", operation: "resolve-recovery-sell-ownership" }, "The error must retain safe market and operation context")
+  assert.equal(error.cause, cause, "The original ownership lookup failure must remain available as the cause")
+})
+
+test("does not treat a failed ownership lookup as proof that a SELL is unowned", () => {
+  const cause = new Error("ownership registry unavailable")
+  const state = {
+    registry: {
+      getOwnership: () => { throw cause },
+    },
+  }
+  assert.throws(
+    () => isConservativeOwnedSell({
+      state,
+      order: { side: "SELL", clientOrderId: "possibly-owned-sell" },
+    }),
+    (error) => error.code === "RECOVERY_SELL_OWNERSHIP_LOOKUP_FAILED" && error.cause === cause,
+    "An ownership lookup failure must remain an explicit unknown state, never be converted into an unowned SELL",
+  )
 })
