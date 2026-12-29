@@ -26,7 +26,10 @@ function sendSessionSuccess({ request, response, session, allowedOrigins, issueC
     response,
     statusCode: 200,
     headers: {
-      ...corsHeaders({ origin: request.headers.origin, allowedOrigins }),
+      ...corsHeaders({
+        origin: request.headers.origin,
+        allowedOrigins,
+      }),
       ...(issueCookies ? {
         "set-cookie": [
           `${SESSION_COOKIE}=${session.sessionId}; Path=/api/v1/youtube-manager; HttpOnly; Secure; SameSite=Strict; Max-Age=${session.maxAgeSeconds}`,
@@ -34,12 +37,19 @@ function sendSessionSuccess({ request, response, session, allowedOrigins, issueC
         ],
       } : {}),
     },
-    body: { authenticated: true, ...(issueCookies ? { csrfToken: session.csrfToken } : {}) },
+    body: {
+      authenticated: true,
+      ...(issueCookies ? { csrfToken: session.csrfToken } : {}),
+    },
   })
 }
 
 export async function handleSessionRequest({ request, response, server, resolveSession, createSession, allowedOrigins }) {
-  if (!hasValidLocalRequestContext({ request, server, allowedOrigins })) {
+  if (!hasValidLocalRequestContext({
+    request,
+    server,
+    allowedOrigins,
+  })) {
     sendError({
       request,
       response,
@@ -53,7 +63,11 @@ export async function handleSessionRequest({ request, response, server, resolveS
   try {
     session = await resolveSession(request)
   } catch (error) {
-    logYoutubeManagerRouteFailure({ request, error, operation: "resolve-session" })
+    logYoutubeManagerRouteFailure({
+      request,
+      error,
+      operation: "resolve-session",
+    })
     sendError({
       request,
       response,
@@ -61,12 +75,21 @@ export async function handleSessionRequest({ request, response, server, resolveS
       code: "SESSION_UNAVAILABLE",
       message: "The local session could not be checked.",
       reason: resolveYoutubeManagerSafeFailureReason(error),
-      headers: corsHeaders({ origin: request.headers.origin, allowedOrigins }),
+      headers: corsHeaders({
+        origin: request.headers.origin,
+        allowedOrigins,
+      }),
     })
     return
   }
   if (session && typeof session.ownerId === "string" && session.ownerId.trim() !== "") {
-    sendSessionSuccess({ request, response, session, allowedOrigins, issueCookies: false })
+    sendSessionSuccess({
+      request,
+      response,
+      session,
+      allowedOrigins,
+      issueCookies: false,
+    })
     return
   }
   if (typeof createSession !== "function") {
@@ -76,16 +99,31 @@ export async function handleSessionRequest({ request, response, server, resolveS
       statusCode: 503,
       code: "SESSION_UNAVAILABLE",
       message: "The local session could not be created.",
-      headers: corsHeaders({ origin: request.headers.origin, allowedOrigins }),
+      headers: corsHeaders({
+        origin: request.headers.origin,
+        allowedOrigins,
+      }),
     })
     return
   }
   try {
     const issuedSession = await createSession()
-    if (!isValidIssuedSession({ session: issuedSession })) throw new Error("The local session issuer returned an invalid session.")
-    sendSessionSuccess({ request, response, session: issuedSession, allowedOrigins, issueCookies: true })
+    if (!isValidIssuedSession({ session: issuedSession })) {
+      throw new Error("The local session issuer returned an invalid session.")
+    }
+    sendSessionSuccess({
+      request,
+      response,
+      session: issuedSession,
+      allowedOrigins,
+      issueCookies: true,
+    })
   } catch (error) {
-    logYoutubeManagerRouteFailure({ request, error, operation: "create-local-session" })
+    logYoutubeManagerRouteFailure({
+      request,
+      error,
+      operation: "create-local-session",
+    })
     sendError({
       request,
       response,
@@ -93,7 +131,10 @@ export async function handleSessionRequest({ request, response, server, resolveS
       code: "SESSION_UNAVAILABLE",
       message: "The local session could not be created.",
       reason: resolveYoutubeManagerSafeFailureReason(error),
-      headers: corsHeaders({ origin: request.headers.origin, allowedOrigins }),
+      headers: corsHeaders({
+        origin: request.headers.origin,
+        allowedOrigins,
+      }),
     })
   }
 }
