@@ -1147,6 +1147,18 @@ test("applies LPR BUY fills to the registered Position exactly once and rejects 
     initialPortfolio: new Portfolio(),
     initialOrderRegistry: makeRecoveryBuyRegistry({ order }),
   })
+  const missingClientOrderId = await workflow.applyBuyFill({
+    fill: makeRecoveryBuyFill({
+      tradeId: "rs-buy-fill-missing-client-id",
+      clientOrderId: null,
+      quantity: "1",
+      quoteQuantity: "2",
+    }),
+  })
+  assert.equal(missingClientOrderId.ok, false)
+  assert.equal(workflow.getPortfolio().positions.length, 0,
+    "A BUY Fill without the registered client order identity must not create recovery inventory.")
+
   const firstFill = makeRecoveryBuyFill({
     tradeId: "rs-buy-fill-1",
     quantity: "2.5",
