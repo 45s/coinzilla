@@ -463,6 +463,39 @@ it("identifies the failing Ledger store and converges after an idempotent retry"
   await assertPartialWriteRetryConverges(fixture)
 })
 
+it("writes directly to repository instances without requiring wrapper objects", async () => {
+  const writes = []
+  const stores = [
+    {
+      name: "sqlite",
+      async upsertHistorical(input) {
+        writes.push({ store: "sqlite", input })
+        return "sqlite"
+      },
+    },
+    {
+      name: "mongodb",
+      async upsertHistorical(input) {
+        writes.push({ store: "mongodb", input })
+        return "mongodb"
+      },
+    },
+  ]
+  const input = { id: "direct-repository-write" }
+
+  const results = await writeToAllStores({
+    stores,
+    operation: "upsertHistorical",
+    input,
+  })
+
+  assert.deepEqual(results, ["sqlite", "mongodb"])
+  assert.deepEqual(writes, [
+    { store: "sqlite", input },
+    { store: "mongodb", input },
+  ])
+})
+
 it("rejects a configured store that does not implement the requested persistence operation", async () => {
   await assert.rejects(
     writeToAllStores({
