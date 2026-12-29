@@ -65,12 +65,20 @@ test("reports an ownership lookup failure as an unproven coverage finding", asyn
     status: "OPEN",
     clientOrderId: "possibly-owned-sell",
     brokerOrderId: "exchange-order-1",
-    market: { id: "market-ada", symbol: "ADAUSDT" },
+    market: {
+      id: "market-ada",
+      symbol: "ADAUSDT",
+    },
     remainingQuantity: { amount: "9" },
   }
   const dependencies = {
     runTransition: async ({ task }) => task(),
-    pairs: { ADAUSDT: { enabled: true, keepQuantity: "1" } },
+    pairs: {
+      ADAUSDT: {
+        enabled: true,
+        keepQuantity: "1",
+      },
+    },
     state: {
       registry: {
         orders: [order],
