@@ -268,8 +268,14 @@ test("does not submit duplicate paired orders when the same canonical fill is de
     commissionStatus: "COMPLETE",
   }
 
-  const firstObservation = manager.observeOrder({ executedOrder, fill })
-  const secondObservation = manager.observeOrder({ executedOrder, fill })
+  const firstObservation = manager.observeOrder({
+    executedOrder,
+    fill,
+  })
+  const secondObservation = manager.observeOrder({
+    executedOrder,
+    fill,
+  })
   await Promise.resolve()
   const submissionsWhileFirstWasPending = submitted.length
   releaseSubmission()
