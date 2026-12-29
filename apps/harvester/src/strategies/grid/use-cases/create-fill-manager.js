@@ -183,7 +183,10 @@ function resolveOwnedFilledOrder({ context, orderKey, clientOrderId }) {
     orderKey,
     clientOrderId,
   })
-  return { ownedLevel, ownedOrder }
+  return {
+    ownedLevel,
+    ownedOrder,
+  }
 }
 
 function finalizeBoundaryFilledOrder({ context, ownedLevel, ownedOrder, orderKey, clientOrderId, executedOrder, quantity, replacement }) {
@@ -203,7 +206,10 @@ function finalizeBoundaryFilledOrder({ context, ownedLevel, ownedOrder, orderKey
   }
 }
 
-async function submitFilledOrderReplacement({ placeOrder, replacement }) {
+async function submitFilledOrderReplacement({
+    placeOrder,
+    replacement,
+  }) {
   const submission = await placeOrder(replacement)
   if (submission === undefined || submission.deferred === true || submission.rejected === true) {
     return {
@@ -212,11 +218,23 @@ async function submitFilledOrderReplacement({ placeOrder, replacement }) {
       reason: submission?.reason ?? "replacement-submission-not-acknowledged",
     }
   }
-  return { matched: true, replacement }
+  return {
+    matched: true,
+    replacement,
+  }
 }
 
-async function processFilledOrder({ context, orderKey, executedOrder, clientOrderId, placeOrder }) {
-  const deferred = deferFilledOrder({ context, orderKey })
+async function processFilledOrder({
+  context,
+  orderKey,
+  executedOrder,
+  clientOrderId,
+  placeOrder,
+}) {
+  const deferred = deferFilledOrder({
+    context,
+    orderKey,
+  })
   if (deferred) {
     return deferred
   }

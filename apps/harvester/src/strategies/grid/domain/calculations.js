@@ -23,13 +23,21 @@ export function resolveGridOrderLevel({ levelsInfo, side, price } = {}) {
   return [...levelsInfo.values()].find((level) => level.sellPrice === price)
 }
 
-function validateReplacementOrderShape({ executedOrder, settings }) {
+function validateReplacementOrderShape({
+    executedOrder,
+    settings,
+  }) {
   if (!executedOrder || !settings || !(settings.levelsInfo instanceof Map)) {
     throw new TypeError("Executed order and valid grid settings are required")
   }
 }
 
-function validateReplacementOrderValues({ side, price, quantity, commission }) {
+function validateReplacementOrderValues({
+    side,
+    price,
+    quantity,
+    commission,
+  }) {
   if (side !== "BUY" && side !== "SELL") {
     throw new TypeError("Executed order side must be BUY or SELL")
   }
@@ -56,7 +64,10 @@ function resolveReplacementLevel({ settings, side, price }) {
   const boundaryBuyPrice = side === "SELL" && !settings.levelsInfo.has(price)
     ? [...settings.levelsInfo.keys()].at(-1)
     : undefined
-  return { levelInfo, boundaryBuyPrice }
+  return {
+    levelInfo,
+    boundaryBuyPrice,
+  }
 }
 
 function validateReplacementInput({ executedOrder, settings }) {
