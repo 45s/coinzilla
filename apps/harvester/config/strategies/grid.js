@@ -20,12 +20,14 @@ export const GRID_CONFIG = Object.freeze({
   pairs: Object.freeze({
     BTCUSDT: Object.freeze({
       ...DEFAULT_GRID_PAIR,
+      amount: 500,
       minRangePrice: 70000,
       maxRangePrice: 130000,
       sizePrecision: 6,
     }),
     ETHUSDT: Object.freeze({
       ...DEFAULT_GRID_PAIR,
+      amount: 700,
       minRangePrice: 1500,
       maxRangePrice: 5000,
       sizePrecision: 5,
