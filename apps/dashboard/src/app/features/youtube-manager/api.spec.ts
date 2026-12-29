@@ -96,8 +96,6 @@ describe('YouTubeManagerApi', () => {
     expect(sessionRequest.request.headers.has('Authorization')).toBe(false);
     sessionRequest.flush({ authenticated: true });
     await expect(session).resolves.toEqual({ authenticated: true });
-
-
   });
 
   it('sends the readable CSRF cookie only as a mutation header', async () => {
