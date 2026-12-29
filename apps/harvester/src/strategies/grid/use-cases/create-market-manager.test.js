@@ -160,9 +160,18 @@ test("does not mark Grid startup running when an initial BUY submission is unack
   assert.equal(retry.initialBuyLevels, 2)
   assert.equal(context.running, true)
   assert.deepEqual(attempts, [
-    { side: "BUY", price: 11 },
-    { side: "BUY", price: 11 },
-    { side: "BUY", price: 10 },
+    {
+      side: "BUY",
+      price: 11,
+    },
+    {
+      side: "BUY",
+      price: 11,
+    },
+    {
+      side: "BUY",
+      price: 10,
+    },
   ])
   assert.equal(acceptedOrders.length, 2)
 })
