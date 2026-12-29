@@ -120,7 +120,7 @@ function createHarvesterUserDataEventRuntime({ startup,
     logger: startup.logger,
     onUserDataEvent: createExchangeAccountMonitorObserver({
       onUserDataEvent: async (input = {}) => {
-        const gridRuntime = startup.classicSpotGridRuntime
+        const gridRuntime = startup.gridRuntime
         const executedOrder = input.event?.executedOrder
         if (gridRuntime && input.event?.eventType === "executionReport" && executedOrder) {
           try {
@@ -134,7 +134,7 @@ function createHarvesterUserDataEventRuntime({ startup,
               fill,
             })
           } catch (error) {
-            startup.logger.error?.({ message: "Classic Spot Grid execution observer failed", strategyId: StrategyId.CLASSIC_SPOT_GRID, error })
+            startup.logger.error?.({ message: "Grid execution observer failed", strategyId: StrategyId.GRID, error })
           }
         }
         await startup.onUserDataEvent(input)
