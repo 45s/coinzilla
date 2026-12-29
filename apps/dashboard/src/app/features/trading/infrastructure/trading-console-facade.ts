@@ -35,6 +35,10 @@ export class TradingConsoleFacade {
     this.state()
     return this.controller.supportedSelection()
   })
+  readonly supportsBalanceSizing = computed(() => {
+    this.state()
+    return this.controller.supportsBalanceSizing()
+  })
   readonly workspace = computed(() => this.state().workspace)
   readonly symbol = computed(() => this.state().symbol || "Select a market")
   readonly availableSymbols = computed(() => {
