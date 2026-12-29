@@ -54,6 +54,7 @@ function createApi() {
     cancelDraft: vi.fn().mockResolvedValue({ draft: { ...draft, status: "cancelled" as const } }),
     submitDraft: vi.fn().mockResolvedValue({ submission: succeeded }),
     listSubmissions: vi.fn().mockResolvedValue({ submissions: [] }),
+    updatePublishedComment: vi.fn().mockResolvedValue({ comment: { ...draft, body: "edited comment" } }),
   }
   return api
 }
