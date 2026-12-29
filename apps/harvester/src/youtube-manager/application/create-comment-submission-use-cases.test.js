@@ -46,7 +46,13 @@ function createSubmissionFake({ calls, overrides }) {
       return []
     },
     get(input) {
-      return { id: input.submissionId, draftId: "draft-id", accountId: "assigned-account", status: "succeeded", youtubeCommentId: "comment-id" }
+      return {
+        id: input.submissionId,
+        draftId: "draft-id",
+        accountId: "assigned-account",
+        status: "succeeded",
+        youtubeCommentId: "comment-id",
+      }
     },
   }
 }
