@@ -29,7 +29,7 @@ export function getShutdownRecoveryMetadata({ dependencies, symbol } = {}) {
   }
 }
 
-function getConservativeOrderOwnership({ state, order } = {}) {
+export function getConservativeOrderOwnership({ state, order } = {}) {
   const context = {
     symbol: order.market?.symbol ?? null,
     clientOrderId: order.clientOrderId ?? null,
