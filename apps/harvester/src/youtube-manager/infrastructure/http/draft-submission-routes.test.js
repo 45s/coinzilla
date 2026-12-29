@@ -266,7 +266,10 @@ test("updates one owner-scoped published comment through a CSRF-protected route"
     serverOptions: {
       updatePublishedComment: async (input) => {
         updateInput = input
-        return { id: "draft-1", body: input.body }
+        return {
+          id: "draft-1",
+          body: input.body,
+        }
       },
     },
     run: async (port) => {
@@ -277,7 +280,10 @@ test("updates one owner-scoped published comment through a CSRF-protected route"
       })
       assert.equal(response.status, 200, "The paired owner may edit a known published comment.")
       assert.deepEqual(await response.json(), {
-        comment: { id: "draft-1", body: "edited published comment" },
+        comment: {
+          id: "draft-1",
+          body: "edited published comment",
+        },
       })
       assert.deepEqual(updateInput, {
         ownerId: "local-owner",
@@ -295,7 +301,10 @@ test("rejects a published comment edit without CSRF authorization", async () => 
     serverOptions: {
       updatePublishedComment: async () => {
         updateCalled = true
-        return { id: "draft-1", body: "edited comment" }
+        return {
+          id: "draft-1",
+          body: "edited comment",
+        }
       },
     },
     run: async (port) => {
