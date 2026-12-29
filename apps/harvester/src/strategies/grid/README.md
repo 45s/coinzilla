@@ -1,6 +1,6 @@
-# Classic Spot Grid
+# Grid
 
-This bounded context ports Farmzilla's classic Spot Grid algorithm. It is
+This bounded context ports Farmzilla's classic Grid algorithm. It is
 independent from Coin Grabber Aggressive; no existing trading logic is reused
 or changed.
 
@@ -34,7 +34,7 @@ owned by this strategy (including unresolved submissions), cancel remaining
 orders, and return an explicit proof object with ok=true, reconciled=true,
 remainingOrders=[], and unresolvedOrders=[]. Shutdown fails closed otherwise.
 
-Pass the constructed runtime as the `classicSpotGridRuntime` option to
+Pass the constructed runtime as the `gridRuntime` option to
 `startHarvester` only when explicitly authorized. Passing this runtime activates
 the strategy. Bootstrap forwards matching market-price events and post-engine
 execution reports, derives executed base commission from the canonical Fill,

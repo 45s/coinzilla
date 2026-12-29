@@ -2,7 +2,7 @@ import { StrategyId } from "../../../shared/domain/strategy-ids.js"
 
 export function createClassicSpotGridShutdownParticipant({ runtime } = {}) {
   if (typeof runtime?.stop !== "function" || typeof runtime?.getSnapshot !== "function") {
-    throw new TypeError("Classic Spot Grid shutdown participant requires its runtime")
+    throw new TypeError("Grid shutdown participant requires its runtime")
   }
   let stopPromise
   const stop = () => {
@@ -18,7 +18,7 @@ export function createClassicSpotGridShutdownParticipant({ runtime } = {}) {
     const snapshot = runtime.getSnapshot()
     const activeOrders = [...snapshot.levels.values()].flatMap((level) => level.orders)
     return Object.freeze({
-      strategyId: StrategyId.CLASSIC_SPOT_GRID,
+      strategyId: StrategyId.GRID,
       symbol: snapshot.symbol,
       stopped: snapshot.stopped,
       activeOrderCount: activeOrders.length,
@@ -29,12 +29,12 @@ export function createClassicSpotGridShutdownParticipant({ runtime } = {}) {
     })
   }
   return Object.freeze({
-    strategyId: StrategyId.CLASSIC_SPOT_GRID,
+    strategyId: StrategyId.GRID,
     beginShutdown: stop,
     waitUntilSafe: async () => {
       await stop()
       const snapshot = getSafetySnapshot()
-      if (!snapshot.safeToShutdown) { throw new Error("Classic Spot Grid shutdown did not confirm terminal state for all owned orders") }
+      if (!snapshot.safeToShutdown) { throw new Error("Grid shutdown did not confirm terminal state for all owned orders") }
       return { ok: true, snapshot }
     },
     isSafeToShutdown: () => getSafetySnapshot().safeToShutdown,

@@ -1,5 +1,5 @@
 /**
- * Pure calculations ported from Farmzilla classic Spot Grid helpers.
+ * Pure calculations ported from Farmzilla classic Grid helpers.
  * Keep this strategy independent from Coin Grabber, including Aggressive.
  */
 function roundToPrecision(value, precision) {

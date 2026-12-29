@@ -9,7 +9,7 @@ test("classic grid shutdown participant waits for terminal order cancellation", 
     getSnapshot: () => ({ symbol: "TESTUSDT", stopped, levels: new Map([[10, { orders: [] }]]) }),
   }
   const participant = createClassicSpotGridShutdownParticipant({ runtime })
-  assert.equal(participant.strategyId, "classic-spot-grid")
+  assert.equal(participant.strategyId, "grid")
   assert.equal(participant.isSafeToShutdown(), false)
   const result = await participant.waitUntilSafe()
   assert.equal(result.ok, true)

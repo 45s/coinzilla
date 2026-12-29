@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto"
 
 /**
- * Farmzilla-compatible classic Spot Grid settings and level construction.
+ * Farmzilla-compatible classic Grid settings and level construction.
  * This module contains no broker, persistence, environment, or exchange access.
  */
 function precise(value, precision) {
