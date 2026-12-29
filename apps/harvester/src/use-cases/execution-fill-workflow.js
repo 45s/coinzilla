@@ -12,10 +12,10 @@ import { publishLifecycleEvent } from "../application/events/publish-lifecycle-e
 import { failureResult } from "./recovery-failure.js"
 
 function resolveStrategyOrderEventAdapter({ dependencies, ownership } = {}) {
-  if (ownership?.strategyId) {
-    return dependencies.strategyOrderEventAdapters?.[ownership.strategyId]
+  if (!ownership?.strategyId) {
+    return undefined
   }
-  return dependencies.defaultOrderEventAdapter
+  return dependencies.strategyOrderEventAdapters?.[ownership.strategyId]
 }
 
 function resolveProviderProvenanceRequirement({
