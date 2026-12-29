@@ -10,6 +10,7 @@ function fixture() {
   const runtime = createClassicSpotGridRuntime({
     settings, now: () => 20_000,
     submitLimitOrder: async (order) => { const placed = { ...order, id: nextId++ }; submitted.push(placed); return placed },
+    cancelOwnedOrders: async () => ({ ok: true, remainingOrders: [] }),
     logger: { info() {}, warn() {}, error() {} },
   })
   return { runtime, submitted }
@@ -60,6 +61,7 @@ test("waits for user-data readiness warm-up before initial placement", async () 
     settings,
     now: () => currentTime,
     submitLimitOrder: async (order) => { const result = { ...order, id: submitted.length + 1 }; submitted.push(result); return result },
+    cancelOwnedOrders: async () => ({ ok: true, remainingOrders: [] }),
     logger: { info() {}, warn() {}, error() {} },
   })
   await runtime.observePrice({ currentPrice: 12 })
@@ -77,4 +79,17 @@ test("price-level transition submits the previous level BUY only when it is empt
   assert.deepEqual([submitted.at(-1).side, submitted.at(-1).price], ["BUY", 12])
   await runtime.observePrice({ currentPrice: 13.5 })
   assert.equal(submitted.length, 3, "a non-grid tick does not submit another order")
+})
+
+
+test("stop cancels all tracked grid orders and clears only after confirmation", async () => {
+  const { runtime, submitted } = fixture()
+  await runtime.observePrice({ currentPrice: 12 })
+  await runtime.start()
+  assert.equal(submitted.length, 2)
+  const result = await runtime.stop()
+  assert.equal(result.canceledOrders, 2)
+  for (const level of runtime.getSnapshot().levels.values()) {
+    assert.deepEqual(level.orders, [])
+  }
 })

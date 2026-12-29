@@ -10,6 +10,7 @@ const identity = (order) => order?.orderId ?? order?.id ?? order?.brokerOrderId
 export function createClassicSpotGridRuntime({
   settings,
   submitLimitOrder,
+  cancelOwnedOrders,
   isTradingReady = () => true,
   now = Date.now,
   wait = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds)),
@@ -17,6 +18,7 @@ export function createClassicSpotGridRuntime({
 } = {}) {
   if (!(settings?.levelsInfo instanceof Map)) throw new TypeError("Classic Spot Grid settings are required")
   if (typeof submitLimitOrder !== "function") throw new TypeError("An ownership-aware submitLimitOrder port is required")
+  if (typeof cancelOwnedOrders !== "function") throw new TypeError("An ownership-aware cancelOwnedOrders port is required")
 
   const levelsInfo = settings.levelsInfo
   const processing = new Set()
@@ -115,7 +117,19 @@ export function createClassicSpotGridRuntime({
   async function stop() {
     stopped = true
     if (startPromise) await startPromise.catch(() => {})
-    return { stopped: true }
+    const ownedOrders = [...levelsInfo.values()].flatMap((level) => level.orders)
+    if (ownedOrders.length > 0) {
+      const result = await cancelOwnedOrders({
+        strategyId: StrategyId.CLASSIC_SPOT_GRID,
+        symbol: settings.symbol,
+        orders: ownedOrders.map((order) => ({ ...order })),
+      })
+      if (result?.ok !== true || (result.remainingOrders?.length ?? 0) > 0) {
+        throw result?.errors?.[0] ?? new Error("Classic Spot Grid shutdown could not confirm terminal state for every owned order")
+      }
+      for (const level of levelsInfo.values()) level.orders = []
+    }
+    return { stopped: true, canceledOrders: ownedOrders.length }
   }
 
   return Object.freeze({

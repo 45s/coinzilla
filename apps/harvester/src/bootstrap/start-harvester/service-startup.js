@@ -137,7 +137,19 @@ async function subscribeHarvesterMarketData({ startup, portfolio, resources, mar
     tradingEnabled: startup.tradingEnabled,
     pairs,
     settings: startup.settings,
-    processMarketPrice: portfolio.processMarketPrice,
+    processMarketPrice: async (input = {}) => {
+      const result = await portfolio.processMarketPrice(input)
+      const gridRuntime = startup.classicSpotGridRuntime
+      if (gridRuntime && startup.tradingEnabled === true && resources.userDataState.ready === true &&
+          input.symbol === gridRuntime.getSnapshot().symbol) {
+        try {
+          await gridRuntime.observePrice({ currentPrice: Number(input.priceEvent?.price) })
+        } catch (error) {
+          startup.logger.error?.({ message: "Classic Spot Grid price observer failed", strategyId: StrategyId.CLASSIC_SPOT_GRID, symbol: input.symbol, error })
+        }
+      }
+      return result
+    },
     processMarketBook: (...args) => portfolio.processMarketBook(...args),
     isMarketPriceFresh: freshness.isMarketPriceFresh,
     now: startup.now,

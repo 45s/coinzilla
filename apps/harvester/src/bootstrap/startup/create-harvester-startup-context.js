@@ -194,6 +194,7 @@ function assembleHarvesterStartupContext({
     runtimeStartedAt,
     runtimeSessionId: dependencies.runtimeSessionId,
     strategyShutdownParticipants: dependencies.strategyShutdownParticipants,
+    classicSpotGridRuntime: dependencies.classicSpotGridRuntime,
     operatorControlLifecycle: startupState.operatorControlLifecycle,
     operationalStateStore: startupState.operationalStateStore,
     legacyPositionReducerStopWorkflow: startupState.legacyPositionReducerStopWorkflow,

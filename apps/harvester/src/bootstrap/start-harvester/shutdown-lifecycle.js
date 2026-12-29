@@ -5,6 +5,7 @@ import { createShutdownHandler } from "../shutdown/create-shutdown-handler.js"
 import { createAggressiveShutdownParticipant } from "../../strategies/coin-grabber/aggressive/index.js"
 import { createConservativeShutdownParticipant } from "../../strategies/coin-grabber/conservative/index.js"
 import { createLegacyPositionReducerShutdownParticipant } from "../../strategies/legacy-position-reducer/index.js"
+import { createClassicSpotGridShutdownParticipant } from "../../strategies/spot-grid/index.js"
 import { StrategyId } from "../../shared/domain/strategy-ids.js"
 import { createHarvesterStop } from "../harvester-runtime-setup.js"
 import { throwIfStartupCleanupFailed } from "../operational-state/startup.js"
@@ -130,6 +131,10 @@ function createHarvesterStrategyShutdownParticipants({
         logger: startup.logger,
         shutdownCorrelationId: startup.runtimeSessionId,
       })]
+      : []),
+    ...(startup.tradingEnabled && startup.classicSpotGridRuntime &&
+      !configuredStrategyIds.has(StrategyId.CLASSIC_SPOT_GRID)
+      ? [createClassicSpotGridShutdownParticipant({ runtime: startup.classicSpotGridRuntime })]
       : []),
     ...(startup.tradingEnabled &&
       legacyPositionReducerSymbols.length > 0 &&
