@@ -149,8 +149,10 @@ function normalizeCommentResult({ payload, response }) {
       outcome: "unknown",
     })
   }
-  return Object.freeze({ threadId: payload.id,
-commentId })
+  return Object.freeze({
+    threadId: payload.id,
+    commentId,
+  })
 }
 
 /**
@@ -167,14 +169,18 @@ export function createYoutubeDataApi({ fetchImpl = fetch } = {}) {
 
   return Object.freeze({
     async insertTopLevelComment({ accessToken, videoId, commentText }) {
-      validateCommentInput({ accessToken,
-videoId,
-commentText })
+      validateCommentInput({
+        accessToken,
+        videoId,
+        commentText,
+      })
       let response
       try {
-        response = await fetchImpl(createCommentRequest({ accessToken,
-videoId,
-commentText }))
+        response = await fetchImpl(createCommentRequest({
+          accessToken,
+          videoId,
+          commentText,
+        }))
       } catch (cause) {
         throw new YouTubeDataApiError({
           code: "youtube_network_outcome_unknown",
@@ -198,10 +204,18 @@ commentText }))
       })
     },
     async updateTopLevelComment({ accessToken, commentId, commentText }) {
-      validateCommentUpdateInput({ accessToken, commentId, commentText })
+      validateCommentUpdateInput({
+        accessToken,
+        commentId,
+        commentText,
+      })
       let response
       try {
-        response = await fetchImpl(createCommentUpdateRequest({ accessToken, commentId, commentText }))
+        response = await fetchImpl(createCommentUpdateRequest({
+          accessToken,
+          commentId,
+          commentText,
+        }))
       } catch (cause) {
         throw new YouTubeDataApiError({
           code: "youtube_update_network_outcome_unknown",
