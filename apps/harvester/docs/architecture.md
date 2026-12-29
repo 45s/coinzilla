@@ -55,7 +55,7 @@ The feature's unavailable and readiness responses use stable YouTube-owned error
 
 ## Manual Futures Trading Console provider boundary
 
-The Dashboard's manual Futures Trading Console is an operator-initiated application workflow under `src/trading-console/`. Its use cases depend only on the injected Futures application port. The port expresses exchange-neutral operations: tradable-market discovery, account snapshots, pending-order snapshots, market rules/prices, trading settings, private-update subscription/readiness, reconciliation acknowledgement, order lookup and order submission.
+The Dashboard's manual Futures Trading Console is an operator-initiated application workflow under `src/trading-console/`. Its use cases depend only on the injected Futures application port. The port expresses exchange-neutral operations: tradable-market discovery, complete balance snapshots without a hardcoded collateral asset, position snapshots, pending-order snapshots, market rules/prices, trading settings, private-update subscription/readiness, reconciliation acknowledgement, order lookup and order submission.
 
 `use-cases/` owns order-entry invariants, the order-mutation gate, private-session lifecycle orchestration, account reconciliation sequencing, safe workspace serialization and the neutral result/error contract. It must not import a provider adapter, inspect provider identity, parse exchange response shapes, own provider pagination, or emit provider-specific error codes.
 
