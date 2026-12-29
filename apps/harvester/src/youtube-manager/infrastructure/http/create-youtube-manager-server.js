@@ -375,7 +375,14 @@ async function handleDraftRoute(input) {
 }
 
 async function handlePublishedCommentRoute({ context, pathname }) {
-  const { request, response, server, resolveSession, updatePublishedComment, allowedOrigins } = context
+  const {
+    request,
+    response,
+    server,
+    resolveSession,
+    updatePublishedComment,
+    allowedOrigins,
+  } = context
   const match = pathname.match(/^\/api\/v1\/youtube-manager\/comments\/([A-Za-z0-9-]{1,128})$/)
   if (!match) {return false}
   if (request.method !== "PATCH") {
