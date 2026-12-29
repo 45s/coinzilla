@@ -44,7 +44,6 @@ const succeeded: CommentSubmission = {
 function createApi() {
   const api: YouTubeManagerApiPort = {
     getSession: vi.fn().mockResolvedValue({ authenticated: true }),
-    pair: vi.fn().mockResolvedValue({ authenticated: true }),
     logout: vi.fn().mockResolvedValue({ authenticated: false }),
     listAccounts: vi.fn().mockResolvedValue({ accounts: [account] }),
     beginGoogleAuthorization: vi.fn().mockResolvedValue({
@@ -76,12 +75,9 @@ describe("YouTube Manager use cases", () => {
     expect(api.listSubmissions).toHaveBeenCalledOnce()
   })
 
-  it("validates pairing and Google authorization before delegating", async () => {
+  it("validates the Google authorization URL before navigating", async () => {
     const api = createApi()
     const useCases = createYouTubeManagerUseCases(api)
-    await useCases.pair("  pairing-code-that-is-at-least-32-characters  ")
-    expect(api.pair).toHaveBeenCalledWith("pairing-code-that-is-at-least-32-characters")
-    expect(() => useCases.pair("short")).toThrow(/one-time pairing code/)
     await expect(useCases.beginGoogleAuthorization()).resolves.toContain("https://accounts.google.com/")
     vi.mocked(api.beginGoogleAuthorization).mockResolvedValue({ authorizationUrl: "https://evil.example/" })
     await expect(useCases.beginGoogleAuthorization()).rejects.toThrow(/invalid Google authorization URL/)
