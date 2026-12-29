@@ -7981,7 +7981,9 @@ test("clears a recovered replacement intent only after canonical history confirm
   const harness = await createHarness({
     initialBook: false,
     initialState: {
-      orderRegistry: createOwnedOrderRegistry({ strategyId: StrategyId.COIN_GRABBER, orders: [ownedOrder] }),
+      orderRegistry: createOwnedOrderRegistry({
+        strategyId: StrategyId.COIN_GRABBER,
+        orders: [ownedOrder] }),
       pausedMarkets: new Set(["DOGEUSDT"]),
       recoveryManagedPausedMarkets: new Set(["DOGEUSDT"]),
       recoveryManagedCancellationClientOrderIds: new Set(["recovered-sell-cancel"]),
@@ -8164,7 +8166,9 @@ test("does not clear an independently durable strategy pause when a recovery can
   const harness = await createHarness({
     initialBook: false,
     initialState: {
-      orderRegistry: createOwnedOrderRegistry({ strategyId: StrategyId.COIN_GRABBER, orders: [makeOrder({ status: "UNKNOWN" })] }),
+      orderRegistry: createOwnedOrderRegistry({
+        strategyId: StrategyId.COIN_GRABBER,
+        orders: [makeOrder({ status: "UNKNOWN" })] }),
       pausedMarkets: new Set(["DOGEUSDT"]),
       durablePausedMarkets: new Set(["DOGEUSDT"]),
       recoveryManagedPausedMarkets: new Set(["DOGEUSDT"]),
@@ -8224,7 +8228,9 @@ test("processes recovery-time user-data cancellation facts without broker cancel
   const harness = await createHarness({
     initialBook: false,
     initialState: {
-      orderRegistry: createOwnedOrderRegistry({ strategyId: StrategyId.COIN_GRABBER, orders: [createRecoveredStreamCancellationOrder({ status: "UNKNOWN" })] }),
+      orderRegistry: createOwnedOrderRegistry({
+        strategyId: StrategyId.COIN_GRABBER,
+        orders: [createRecoveredStreamCancellationOrder({ status: "UNKNOWN" })] }),
       pausedMarkets: new Set(["DOGEUSDT"]),
       recoveryManagedPausedMarkets: new Set(["DOGEUSDT"]),
       recoveryManagedCancellationClientOrderIds: new Set(["recovered-stream-cancel"]),
@@ -8293,7 +8299,9 @@ test("keeps a recovery pause until every same-market cancel/replace order is can
   const harness = await createHarness({
     initialBook: false,
     initialState: {
-      orderRegistry: createOwnedOrderRegistry({ strategyId: StrategyId.COIN_GRABBER, orders: ownedOrders }),
+      orderRegistry: createOwnedOrderRegistry({
+        strategyId: StrategyId.COIN_GRABBER,
+        orders: ownedOrders }),
       pausedMarkets: new Set(["DOGEUSDT"]),
       recoveryManagedPausedMarkets: new Set(["DOGEUSDT"]),
       recoveryManagedCancellationClientOrderIds: new Set(ownedOrders.map((order) => order.clientOrderId)),
@@ -9310,7 +9318,9 @@ async function createMalformedRestEnvelopeFixture({
   const harness = await createHarness({
     initialBook: false,
     initialState: {
-      orderRegistry: createOwnedOrderRegistry({ strategyId: StrategyId.COIN_GRABBER, orders: [ownedOrder] }),
+      orderRegistry: createOwnedOrderRegistry({
+        strategyId: StrategyId.COIN_GRABBER,
+        orders: [ownedOrder] }),
     },
   })
 
