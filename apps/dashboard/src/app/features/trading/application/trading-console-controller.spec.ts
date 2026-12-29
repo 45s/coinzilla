@@ -23,6 +23,59 @@ const workspace: TradingConsoleWorkspace = {
   data: { markets: { ok: true, data: [{ symbol: "XAGUSDT" }] } },
 }
 
+function fakeSizingInput(context: {
+  workspace: TradingConsoleWorkspace
+  symbol: string
+  side: "BUY" | "SELL"
+  orderType: "MARKET" | "LIMIT"
+  limitPrice: string
+}) {
+  const read = (key: string): unknown => {
+    const result = context.workspace.data[key] as { ok?: boolean; data?: unknown } | undefined
+    return result?.ok === true ? result.data : null
+  }
+  const balances = read("balances") as Array<{ free?: { amount?: string; asset?: { code?: string } } }> | null
+  const availableBalance = balances?.find((balance) => balance.free?.asset?.code === "USDT")?.free?.amount
+  const prices = read("prices") as { markPrice?: string; price?: string } | null
+  const filters = read("symbolFilters") as {
+    basePrecision?: number
+    minTradeVolume?: string
+    maxLimitOrderVolume?: string
+    maxMarketOrderVolume?: string
+  } | null
+  const settings = read("tradingSettings") as Array<{
+    symbol?: string
+    leverage?: number
+    longLeverage?: number
+    shortLeverage?: number
+  }> | null
+  const row = settings?.find((setting) => setting.symbol === context.symbol)
+  const leverage = context.side === "BUY"
+    ? row?.longLeverage ?? row?.leverage
+    : row?.shortLeverage ?? row?.leverage
+  const price = context.orderType === "LIMIT" && context.limitPrice.trim()
+    ? context.limitPrice.trim()
+    : prices?.markPrice ?? prices?.price
+  if (
+    typeof availableBalance !== "string"
+    || typeof leverage !== "number"
+    || typeof price !== "string"
+    || typeof filters?.basePrecision !== "number"
+    || typeof filters.minTradeVolume !== "string"
+  ) return null
+  const maximumQuantity = context.orderType === "LIMIT"
+    ? filters.maxLimitOrderVolume
+    : filters.maxMarketOrderVolume
+  return {
+    availableBalance,
+    leverage,
+    price,
+    quantityPrecision: filters.basePrecision,
+    minimumQuantity: filters.minTradeVolume,
+    ...(typeof maximumQuantity === "string" ? { maximumQuantity } : {}),
+  }
+}
+
 function createFixture(input: {
   readonly workspace?: TradingConsoleWorkspace
   readonly getWorkspace?: TradingConsoleApi["getWorkspace"]
@@ -34,7 +87,12 @@ function createFixture(input: {
       marketType: "futures" as const,
     }),
     get: (selection) => selection.broker === "bitunix" && selection.marketType === "futures"
-      ? { symbol: "XAGUSDT", tradeSide: "OPEN", reduceOnly: false }
+      ? {
+        symbol: "XAGUSDT",
+        tradeSide: "OPEN",
+        reduceOnly: false,
+        getSizingInput: fakeSizingInput,
+      }
       : null,
   }
   let state: TradingConsoleState = createInitialTradingConsoleState(
