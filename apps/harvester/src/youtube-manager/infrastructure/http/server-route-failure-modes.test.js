@@ -89,16 +89,19 @@ body: "comment" }),
   })
 })
 
-test("fails closed on absent, foreign or throwing sessions and on logout storage errors", async () => {
+test("fails closed when local session creation or storage is unavailable and on logout storage errors", async () => {
   await withServer({
     serverOptions: {
       resolveSession: async () => null,
     },
     run: async (port) => {
       const unauthenticated = await fetch(`http://127.0.0.1:${port}/api/v1/youtube-manager/session`, {
-        headers: { origin },
+        headers: {
+          origin,
+          "sec-fetch-site": "same-site",
+        },
       })
-      assert.equal(unauthenticated.status, 401)
+      assert.equal(unauthenticated.status, 503)
 
       const foreign = await fetch(`http://127.0.0.1:${port}/api/v1/youtube-manager/session`, {
         headers: { origin: "https://attacker.example" },
@@ -115,7 +118,10 @@ test("fails closed on absent, foreign or throwing sessions and on logout storage
     },
     run: async (port) => {
       const unavailable = await fetch(`http://127.0.0.1:${port}/api/v1/youtube-manager/session`, {
-        headers: { origin },
+        headers: {
+          origin,
+          "sec-fetch-site": "same-site",
+        },
       })
       assert.equal(unavailable.status, 503)
       assert.equal((await unavailable.text()).includes("private storage detail"), false)
@@ -445,7 +451,10 @@ test("keeps unexpected request failure diagnostics readable by the configured Da
     },
     run: async (port) => {
       const response = await fetch(`http://127.0.0.1:${port}/api/v1/youtube-manager/session`, {
-        headers: { origin },
+        headers: {
+          origin,
+          "sec-fetch-site": "same-site",
+        },
       })
       assert.equal(response.status, 500)
       assert.equal(response.headers.get("access-control-allow-origin"), origin)
