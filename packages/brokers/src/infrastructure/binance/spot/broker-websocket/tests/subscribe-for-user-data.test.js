@@ -190,6 +190,7 @@ function createFilledExecutionReport() {
     x: "TRADE",
     X: "FILLED",
     c: "harvester-order-100",
+    C: "original-client-100",
     S: "BUY",
     o: "LIMIT_MAKER",
     q: "1.000",
@@ -254,6 +255,8 @@ it("forwards canonical order states and canonical fills for TRADE reports", asyn
   assert.equal(received[0].event.executedOrder.status, "FILLED")
   assert.equal(received[0].event.executedOrder.executedQuantity.amount, "1")
   assert.equal(received[0].event.fill.id, "binance:BTCUSDT:400")
+  assert.equal(received[0].event.fill.clientOrderId, "harvester-order-100")
+  assert.equal(received[0].event.originalClientOrderId, "original-client-100")
   assert.equal(received[0].event.fill.commissionStatus, "COMPLETE")
   assert.equal(received[0].event.fill.quoteQuantity.amount, "100")
   await result.data.disconnect()
