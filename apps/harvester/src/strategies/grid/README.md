@@ -13,7 +13,7 @@ strategy identity and does not reuse or modify Coin Grabber Aggressive logic.
 - Preserves Farmzilla's ten-second wait before submitting the 100th initial BUY.
 - On an exact grid-level price transition, submits the previous empty BUY level
   only when the current level has no SELL order.
-- A matching owned FILLED order creates the paired order at the adjacent level. The top level's SELL at `maxRangePrice` stays attached to its owning level across fills and restarts; the bottom level never creates a BUY below `minRangePrice`.
+- A matching owned FILLED order creates the paired order at the adjacent level. If the target BUY level already has an active BUY, that order satisfies the paired replacement and no duplicate is submitted. The top level's SELL at `maxRangePrice` stays attached to its owning level across fills and restarts; the bottom level never creates a BUY below `minRangePrice`.
   Partial fills and canonical base-asset commissions are aggregated by fill ID;
   incomplete fill evidence defers replacement until reconciliation. A deferred
   or rejected paired-order submission keeps the filled order pending and retries

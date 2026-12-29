@@ -803,8 +803,19 @@ test("tracks the upper-boundary paired SELL and returns to the preceding BUY lev
 
   assert.equal(sellResult.matched, true,
     "The upper-boundary SELL fill must use its owning level for replacement calculation.")
-  assert.deepEqual([submitted.at(-1).side, submitted.at(-1).price], ["BUY", 12],
-    "The upper-boundary SELL must create the BUY at the previous configured level.")
+  assert.equal(sellResult.deferred, undefined,
+    "An existing BUY at the target level satisfies the paired replacement.")
+  assert.deepEqual(
+    [sellResult.replacement.side, sellResult.replacement.price],
+    ["BUY", 12],
+    "The paired replacement must retain the previous configured BUY level.")
+  assert.equal(
+    submitted.filter((order) => order.side === "BUY" && order.price === 12).length,
+    1,
+    "Grid must not submit a duplicate BUY when the target level already has one.")
+  assert.equal(runtime.getSnapshot().levels.get(13).orders.length, 0,
+    "The filled upper-boundary SELL must be cleared after its paired BUY is already represented.")
+  assert.deepEqual(runtime.getSnapshot().pendingFilledOrderIds, [])
 })
 
 test("completes a bottom-boundary SELL without submitting a BUY below the grid", async () => {
