@@ -125,8 +125,53 @@ async function confirmAndSubmit({ submissions, googleAccounts, youtubeApi, input
  * A single human confirmation creates one durable pending row before the
  * external mutation. Ambiguous outcomes remain unknown and are never retried.
  */
-export function createCommentSubmissionUseCases({ submissions, googleAccounts, youtubeApi }) {
-  if (!submissions || !googleAccounts || !youtubeApi) {
+async function updatePublishedComment({ submissions, drafts, googleAccounts, youtubeApi, input }) {
+  const { ownerId, submissionId, body } = input
+  if (typeof body !== "string" || body.trim() === "" || body.trim().length > 10_000) {
+    throw new CommentSubmissionUseCaseError({
+      code: "INVALID_COMMENT",
+      message: "A comment must contain 1–10,000 non-whitespace characters.",
+    })
+  }
+  const submission = await submissions.get({ ownerId, submissionId })
+  if (!submission || submission.status !== "succeeded"
+    || typeof submission.youtubeCommentId !== "string" || submission.youtubeCommentId === "") {
+    throw new CommentSubmissionUseCaseError({
+      code: "PUBLISHED_COMMENT_NOT_EDITABLE",
+      message: "Only a previously successful YouTube comment can be edited.",
+    })
+  }
+  const draft = await drafts.get({ ownerId, draftId: submission.draftId })
+  if (!draft || draft.accountId !== submission.accountId) {
+    throw new CommentSubmissionUseCaseError({
+      code: "PUBLISHED_COMMENT_NOT_EDITABLE",
+      message: "The published YouTube comment does not belong to this account.",
+    })
+  }
+  let token
+  try {
+    token = await googleAccounts.getAccessToken({ ownerId, accountId: submission.accountId })
+  } catch (error) {
+    if (["reauthorization_required", "REAUTHORIZATION_REQUIRED"].includes(error?.code)) {
+      await googleAccounts.markAccountReauthorizationRequired({ ownerId, accountId: submission.accountId })
+    }
+    throw error
+  }
+  await youtubeApi.updateTopLevelComment({
+    accessToken: token.accessToken,
+    commentId: submission.youtubeCommentId,
+    commentText: body.trim(),
+  })
+  return drafts.updatePublishedComment({
+    ownerId,
+    draftId: draft.id,
+    submissionId,
+    body: body.trim(),
+  })
+}
+
+export function createCommentSubmissionUseCases({ submissions, drafts, googleAccounts, youtubeApi }) {
+  if (!submissions || !drafts || !googleAccounts || !youtubeApi) {
     throw new TypeError("Comment submission dependencies are required.")
   }
   return Object.freeze({
@@ -137,5 +182,6 @@ export function createCommentSubmissionUseCases({ submissions, googleAccounts, y
       input,
     }),
     listHistory: (input) => submissions.list(input),
+    updatePublishedComment: (input) => updatePublishedComment({ submissions, drafts, googleAccounts, youtubeApi, input }),
   })
 }
