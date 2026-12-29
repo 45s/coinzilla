@@ -50,11 +50,11 @@ function createApi() {
     disconnectAccount: vi.fn().mockResolvedValue({ disconnected: true }),
     listDrafts: vi.fn().mockResolvedValue({ drafts: [draft] }),
     createDraft: vi.fn().mockResolvedValue({ draft }),
-    updateDraft: vi.fn().mockResolvedValue({ draft }),
     markDraftReady: vi.fn().mockResolvedValue({ draft }),
     cancelDraft: vi.fn().mockResolvedValue({ draft: { ...draft, status: "cancelled" as const } }),
     submitDraft: vi.fn().mockResolvedValue({ submission: succeeded }),
     listSubmissions: vi.fn().mockResolvedValue({ submissions: [] }),
+    updatePublishedComment: vi.fn().mockResolvedValue({ comment: { ...draft, body: "edited comment" } }),
   }
   return api
 }
@@ -84,41 +84,85 @@ describe("YouTube Manager use cases", () => {
     await expect(useCases.beginGoogleAuthorization()).rejects.toThrow(/invalid Google authorization URL/)
   })
 
-  it("validates account assignment and draft edit/prepare/cancel transitions", async () => {
+  it("rejects an unassigned account before creating a comment record", async () => {
     const api = createApi()
     const useCases = createYouTubeManagerUseCases(api)
-    const input = { accountId: "account-1", videoUrl: "https://youtu.be/abcdefghijk", body: " comment " }
-    await useCases.createDraft(input, [account])
-    expect(api.createDraft).toHaveBeenCalledWith({
-      accountId: "account-1",
-      videoUrl: "https://youtu.be/abcdefghijk",
-      body: "comment",
-    })
-    expect(() => useCases.createDraft({ ...input, accountId: "other" }, [account])).toThrow(/connected YouTube account/)
-    await useCases.updateDraft(draft, input, [account], [])
-    expect(() => useCases.updateDraft(draft, input, [account], [succeeded])).toThrow(/can no longer be edited/)
-    await useCases.prepareDraft({ ...draft, status: "draft" }, [account])
-    expect(() => useCases.prepareDraft(draft, [account])).toThrow(/Only a draft/)
-    await useCases.cancelDraft({ ...draft, status: "draft" }, [])
-    expect(() => useCases.cancelDraft(draft, [succeeded])).toThrow(/can no longer be cancelled/)
+
+    await expect(useCases.publishComment({
+      input: {
+        accountId: "another-account",
+        videoUrl: "https://youtu.be/abcdefghijk",
+        body: "one comment",
+      },
+      accounts: [account],
+      submissionKey: "publish-key-0000",
+    })).rejects.toThrow(/connected YouTube account/)
+
+    expect(api.createDraft, "Invalid account ownership must be rejected before persistence.").not.toHaveBeenCalled()
   })
 
-  it("requires a new explicit confirmation for each eligible submission", async () => {
+  it("orchestrates a direct publish through one internal record and one submission", async () => {
+    const api = createApi()
+    const newRecord = { ...draft, status: "draft" as const }
+    vi.mocked(api.createDraft).mockResolvedValue({ draft: newRecord })
+    const useCases = createYouTubeManagerUseCases(api)
+
+    const result = await useCases.publishComment({
+      input: {
+        accountId: account.id,
+        videoUrl: "https://youtu.be/abcdefghijk",
+        body: " one comment ",
+      },
+      accounts: [account],
+      submissionKey: "publish-key-0001",
+    })
+
+    expect(api.createDraft, "Validate and create one record.").toHaveBeenCalledWith({
+      accountId: account.id,
+      videoUrl: "https://youtu.be/abcdefghijk",
+      body: "one comment",
+    })
+    expect(api.markDraftReady, "Prepare without another UI action.").toHaveBeenCalledWith(newRecord.id)
+    expect(api.submitDraft, "Submit once from the same click.").toHaveBeenCalledWith(newRecord.id, "publish-key-0001")
+    expect(result, "Return the durable result.").toEqual({ ok: true, submission: succeeded })
+  })
+
+  it("returns the internal record identity when the submission response is uncertain", async () => {
+    const api = createApi()
+    const newRecord = { ...draft, status: "draft" as const }
+    const cause = new Error("The submission response was interrupted.")
+    vi.mocked(api.createDraft).mockResolvedValue({ draft: newRecord })
+    vi.mocked(api.submitDraft).mockRejectedValue(cause)
+    const useCases = createYouTubeManagerUseCases(api)
+
+    const result = await useCases.publishComment({
+      input: {
+        accountId: account.id,
+        videoUrl: "https://youtu.be/abcdefghijk",
+        body: "one comment",
+      },
+      accounts: [account],
+      submissionKey: "publish-key-0002",
+    })
+
+    expect(result, "Retain record ID for reconciliation.").toEqual({
+      ok: false,
+      submissionRecordId: newRecord.id,
+      error: cause,
+    })
+    expect(api.submitDraft, "An uncertain result must not trigger an automatic second attempt.").toHaveBeenCalledOnce()
+  })
+
+  it("updates the exact existing successful comment without creating a new submission", async () => {
     const api = createApi()
     const useCases = createYouTubeManagerUseCases(api)
-    const input = {
-      draft,
-      accounts: [account],
-      submissions: [],
-      confirmed: true,
-      submissionKey: "confirmation-key-0002",
-    }
-    await useCases.submitDraft(input)
-    expect(api.submitDraft).toHaveBeenCalledWith("draft-1", "confirmation-key-0002")
-    expect(() => useCases.submitDraft({ ...input, confirmed: false })).toThrow(/explicit confirmation/)
-    expect(() => useCases.submitDraft({ ...input, submissionKey: "" })).toThrow(/unique confirmation key/)
-    expect(() => useCases.submitDraft({ ...input, submissions: [succeeded] })).toThrow(/not eligible/)
-    expect(api.submitDraft).toHaveBeenCalledOnce()
+    await useCases.updatePublishedComment("submission-1", "edited comment")
+    expect(api.updatePublishedComment, "The selected prior submission is the only update target.")
+      .toHaveBeenCalledWith("submission-1", "edited comment")
+    expect(api.createDraft, "Editing must never create a replacement comment.")
+      .not.toHaveBeenCalled()
+    expect(api.submitDraft, "Editing must never submit a duplicate comment.")
+      .not.toHaveBeenCalled()
   })
 
   it("delegates disconnect and logout without importing browser or Angular APIs", async () => {

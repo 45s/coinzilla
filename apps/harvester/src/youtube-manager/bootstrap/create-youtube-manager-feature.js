@@ -109,6 +109,7 @@ function createApplicationServices({ config, database, repositories }) {
   const submissionUseCases = googleAccountUseCases
     ? createCommentSubmissionUseCases({
       submissions,
+      drafts,
       googleAccounts: googleAccountUseCases,
       youtubeApi: createYoutubeDataApi(),
     })
@@ -148,6 +149,9 @@ function createServerDependencies({ config, database, sessions, application, log
     markDraftReady: (input) => drafts.markReady(input),
     cancelDraft: (input) => drafts.cancel(input),
     submitComment: submissionUseCases ? (input) => submissionUseCases.confirmAndSubmit(input) : undefined,
+    updatePublishedComment: submissionUseCases
+      ? (input) => submissionUseCases.updatePublishedComment(input)
+      : undefined,
     listSubmissionHistory: (input) => submissions.list(input),
     allowedDashboardOrigins: config.dashboardOrigins,
     logger,

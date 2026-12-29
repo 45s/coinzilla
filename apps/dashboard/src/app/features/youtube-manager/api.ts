@@ -98,14 +98,6 @@ export class YouTubeManagerApi implements YouTubeManagerApiPort {
     ));
   }
 
-  updateDraft(draftId: string, input: { readonly accountId: string; readonly videoUrl: string; readonly body: string }): Promise<DraftResponse> {
-    return firstValueFrom(this.http.patch<DraftResponse>(
-      `${this.baseUrl}/drafts/${encodeURIComponent(draftId)}`,
-      input,
-      { withCredentials: true, headers: this.csrfHeaders() },
-    ));
-  }
-
   markDraftReady(draftId: string): Promise<DraftResponse> {
     return firstValueFrom(this.http.post<DraftResponse>(
       `${this.baseUrl}/drafts/${encodeURIComponent(draftId)}/ready`,
@@ -126,6 +118,14 @@ export class YouTubeManagerApi implements YouTubeManagerApiPort {
     return firstValueFrom(this.http.post<SubmissionResponse>(
       `${this.baseUrl}/drafts/${encodeURIComponent(draftId)}/submit`,
       { confirmed: true, submissionKey },
+      { withCredentials: true, headers: this.csrfHeaders() },
+    ));
+  }
+
+  updatePublishedComment(submissionId: string, body: string): Promise<{ readonly comment: CommentDraft }> {
+    return firstValueFrom(this.http.patch<{ readonly comment: CommentDraft }>(
+      `${this.baseUrl}/comments/${encodeURIComponent(submissionId)}`,
+      { body },
       { withCredentials: true, headers: this.csrfHeaders() },
     ));
   }

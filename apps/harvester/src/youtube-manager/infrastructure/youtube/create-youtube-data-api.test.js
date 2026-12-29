@@ -145,3 +145,53 @@ commentText: "comment" }),
     )
   }
 })
+
+
+test("updates only the supplied existing top-level YouTube comment", async () => {
+  let request
+  const api = createYoutubeDataApi({
+    fetchImpl: async (incomingRequest) => {
+      request = incomingRequest
+      return new Response(JSON.stringify({
+        id: "youtube-comment-1",
+        snippet: { textOriginal: "updated comment body" },
+      }), { status: 200 })
+    },
+  })
+
+  const result = await api.updateTopLevelComment({
+    accessToken: "ephemeral-access-token",
+    commentId: "youtube-comment-1",
+    commentText: "  updated comment body  ",
+  })
+
+  assert.deepEqual(result, { commentId: "youtube-comment-1" }, "An update must identify the exact existing YouTube comment.")
+  assert.equal(request.url, "https://youtube.googleapis.com/youtube/v3/comments?part=snippet", "Editing must use comments.update, not commentThreads.insert.")
+  assert.equal(request.method, "PUT", "YouTube comments.update must use PUT.")
+  assert.equal(request.headers.get("authorization"), "Bearer ephemeral-access-token", "The linked account token must authorize the edit.")
+  assert.deepEqual(JSON.parse(await request.clone().text()), {
+    id: "youtube-comment-1",
+    snippet: { textOriginal: "updated comment body" },
+  }, "The update must change only the selected comment text.")
+})
+
+
+test("does not confirm an edit when YouTube returns a different comment body", async () => {
+  const api = createYoutubeDataApi({
+    fetchImpl: async () => new Response(JSON.stringify({
+      id: "youtube-comment-1",
+      snippet: { textOriginal: "old comment body" },
+    }), { status: 200 }),
+  })
+
+  await assert.rejects(
+    api.updateTopLevelComment({
+      accessToken: "ephemeral-access-token",
+      commentId: "youtube-comment-1",
+      commentText: "requested new body",
+    }),
+    (error) => error.code === "youtube_update_response_incomplete"
+      && error.outcome === "unknown",
+    "A successful HTTP response must not persist an edit unless YouTube confirms the requested text for the exact comment.",
+  )
+})
