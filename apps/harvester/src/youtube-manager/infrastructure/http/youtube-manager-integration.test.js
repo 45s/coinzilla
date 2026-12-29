@@ -15,15 +15,14 @@ import { createCommentDraftRepository } from "../persistence/create-comment-draf
 import { createCommentSubmissionRepository } from "../persistence/create-comment-submission-repository.js"
 
 const DASHBOARD_ORIGIN = "http://127.0.0.1:4200"
-const PAIRING_CODE = "integration-pairing-secret-0123456789-abcdef"
 const YOUTUBE_SCOPE = "https://www.googleapis.com/auth/youtube.force-ssl"
 
 function cookiePair({ response }) {
   const cookies = response.headers.getSetCookie()
   const session = cookies.find((cookie) => cookie.startsWith("youtube_manager_session="))
   const csrf = cookies.find((cookie) => cookie.startsWith("youtube_manager_csrf="))
-  assert.ok(session, "Pairing must set an opaque server session cookie.")
-  assert.ok(csrf, "Pairing must set a separate CSRF cookie.")
+  assert.ok(session, "Local session creation must set an opaque server session cookie.")
+  assert.ok(csrf, "Local session creation must set a separate CSRF cookie.")
   return {
     cookie: [session.split(";")[0], csrf.split(";")[0]].join("; "),
     csrfToken: decodeURIComponent(csrf.split(";")[0].split("=")[1]),
@@ -44,7 +43,6 @@ async function createPersistence() {
   })
   const sessions = createLocalSessionRepository({
     database,
-    pairingCode: PAIRING_CODE,
   })
   await sessions.initialize()
   const persistence = {
@@ -173,7 +171,7 @@ function createHttpServer({ persistence, application }) {
   const { sessions, drafts, submissions } = persistence
   return createYoutubeManagerServer({
     resolveSession: (request) => sessions.resolve(sessionId({ cookie: request.headers.cookie ?? "" })),
-    pairSession: (input) => sessions.pair(input),
+    createSession: () => sessions.createSession(),
     revokeSession: (request) => sessions.revoke(sessionId({ cookie: request.headers.cookie ?? "" })),
     beginOAuthAuthorization: (input) => application.googleAccounts.beginAuthorization(input),
     completeOAuthAuthorization: (input) => application.googleAccounts.completeAuthorization(input),
@@ -246,24 +244,21 @@ function mutationHeaders({ cookie, csrfToken }) {
   }
 }
 
-async function pairDashboard({ baseUrl }) {
-  const response = await fetch(`${baseUrl}/pairing`, {
-    method: "POST",
+async function createDashboardSession({ baseUrl }) {
+  const response = await fetch(`${baseUrl}/session`, {
     headers: {
       origin: DASHBOARD_ORIGIN,
       "sec-fetch-site": "same-site",
-      "content-type": "application/json",
     },
-    body: JSON.stringify({ pairingCode: PAIRING_CODE }),
   })
-  assert.equal(response.status, 200, "The configured one-time pairing code must establish the local session.")
+  assert.equal(response.status, 200, "A valid local Dashboard origin must establish a browser session without a pairing secret.")
   const paired = cookiePair({ response })
-  assert.equal((await response.json()).authenticated, true, "Successful pairing must authenticate the browser.")
+  assert.equal((await response.json()).authenticated, true, "Successful local session creation must authenticate the browser.")
   const session = await fetch(`${baseUrl}/session`, {
     headers: { origin: DASHBOARD_ORIGIN,
 cookie: paired.cookie },
   })
-  assert.equal(session.status, 200, "The paired session must authenticate subsequent requests.")
+  assert.equal(session.status, 200, "The local session must authenticate subsequent requests.")
   return paired
 }
 
@@ -388,10 +383,10 @@ async function closeFixture({ fixture }) {
   await fixture.database.close()
 }
 
-test("pairs, links, drafts, submits once, records history and revokes credentials", async () => {
+test("creates a local session, links, drafts, submits once, records history and revokes credentials", async () => {
   const fixture = await createFixture()
   try {
-    const paired = await pairDashboard({ baseUrl: fixture.baseUrl })
+    const paired = await createDashboardSession({ baseUrl: fixture.baseUrl })
     const account = await linkGoogleAccount({
       baseUrl: fixture.baseUrl,
       paired,
@@ -419,7 +414,7 @@ draft })
 test("edits an existing successful comment without inserting a duplicate", async () => {
   const fixture = await createFixture()
   try {
-    const paired = await pairDashboard({ baseUrl: fixture.baseUrl })
+    const paired = await createDashboardSession({ baseUrl: fixture.baseUrl })
     const account = await linkGoogleAccount({
       baseUrl: fixture.baseUrl,
       paired,
