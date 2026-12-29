@@ -28,6 +28,21 @@ test("classic grid stats track filled volume, inventory, profit and order counts
   })
 })
 
+test("classic grid stats expose valid zero-valued snapshots before the first fill", () => {
+  const stats = new GridStats({ now: () => 12_000 })
+  assert.deepEqual(stats.value, {
+    runningTime: "0 secs",
+    totalSpend: 0,
+    executedOrders: { buy: 0, sell: 0 },
+    volume: { buy: 0, sell: 0 },
+    assetAmount: 0,
+    averagePrice: 0,
+    averageLevelProfit: 0,
+    gridProfit: 0,
+    profit: 0,
+  })
+})
+
 test("classic grid stats reject unknown execution sides", () => {
   const stats = new GridStats()
   assert.throws(() => stats.update({ side: "CANCEL",
