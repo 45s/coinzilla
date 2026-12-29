@@ -151,6 +151,7 @@ function createHttpServer({ persistence, application }) {
     cancelDraft: (input) => drafts.cancel(input),
     submitComment: (input) => application.submissionUseCases.confirmAndSubmit(input),
     listSubmissionHistory: (input) => submissions.list(input),
+    updatePublishedComment: (input) => application.submissionUseCases.updatePublishedComment(input),
     allowedDashboardOrigins: [DASHBOARD_ORIGIN],
   })
 }
@@ -177,6 +178,7 @@ revokedToken })
   })
   application.submissionUseCases = createCommentSubmissionUseCases({
     submissions: persistence.submissions,
+    drafts: persistence.drafts,
     googleAccounts: application.googleAccounts,
     youtubeApi: createYoutubeApiMock({ mutationCount }),
   })
