@@ -254,7 +254,6 @@
       "src/persistence/infrastructure/trading-history-query-repository.test.js",
       "src/use-cases/trading-history/queries.test.js",
       "src/infrastructure/http/trading-history-api.test.js",
-      "src/trading-console/use-cases/create-bitunix-futures-trading-console.test.js",
       "src/trading-console/bootstrap/create-bitunix-futures-trading-console-adapter.test.js",
       "src/trading-console/infrastructure/trading-console-api.test.js",
       "src/infrastructure/http/trading-history-bots-websocket.test.js",
@@ -437,7 +436,11 @@
       "src/strategies/grid/use-cases/create-market-manager.test.js",
       "src/strategies/grid/use-cases/create-order-manager.test.js",
       "src/strategies/grid/use-cases/create-shutdown-manager.test.js",
-      "src/strategies/grid/use-cases/runtime-state.test.js"
+      "src/strategies/grid/use-cases/runtime-state.test.js",
+      "src/trading-console/use-cases/create-futures-trading-console.test.js",
+      "src/trading-console/architecture.test.js",
+      "src/trading-console/infrastructure/bitunix-futures-pending-order-reader.test.js",
+      "src/trading-console/infrastructure/bitunix-futures-trading-console-port.test.js"
     ]
   },
   "scripts": {

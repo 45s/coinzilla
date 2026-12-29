@@ -685,3 +685,15 @@ describe("GitHub PR refresh application boundaries", () => {
     assert.match(githubPrsErrorMapper, /describeGitHubPullRequestError/, "GitHub API error policy must be exposed as a pure application function.");
   });
 });
+
+describe("Trading Console provider boundaries", () => {
+  it("keeps provider identifiers out of generic application code and templates", () => {
+    const controller = readFileSync(resolve(featureRoot, "trading/application/trading-console-controller.ts"), "utf8");
+    const sizing = readFileSync(resolve(featureRoot, "trading/application/futures-order-sizing.ts"), "utf8");
+    const template = readFileSync(resolve(featureRoot, "trading/page.html"), "utf8");
+    assert.doesNotMatch(controller, /bitunix|binance|hyperliquid|BITUNIX_/i);
+    assert.doesNotMatch(sizing, /bitunix|binance|hyperliquid|BITUNIX_/i);
+    assert.doesNotMatch(template, /broker\(\)\s*===\s*['"]bitunix/i);
+    assert.doesNotMatch(template, /Bitunix does not publish/);
+  });
+});

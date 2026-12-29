@@ -1,5 +1,6 @@
 import { BitunixFuturesBroker, BitunixFuturesConfig } from "@coinzilla/brokers"
-import { createBitunixFuturesTradingConsole } from "../use-cases/create-bitunix-futures-trading-console.js"
+import { createFuturesTradingConsole } from "../use-cases/create-futures-trading-console.js"
+import { createBitunixFuturesPort } from "../infrastructure/bitunix-futures-trading-console-port.js"
 
 function safeMessage(value) {
   return String(value ?? "Bitunix Futures trading console initialization failed").replace(
@@ -83,26 +84,38 @@ export function createBitunixFuturesTradingConsoleAdapter({
   try {
     configuration = resolveConfiguration({ env })
   } catch (error) {
-    return createUnavailable(
-      `Bitunix Futures trading console configuration is invalid: ${safeMessage(error?.message)}`,
-    )
+    return createUnavailable(`Bitunix Futures trading console configuration is invalid: ${safeMessage(error?.message)}`)
   }
   if (!configuration.config) {
     return createUnavailable(configuration.reason)
   }
-
   try {
     const broker = brokerFactory({
       config: configuration.config,
       logger,
     })
-    return createBitunixFuturesTradingConsole({
-      broker,
+    const port = createBitunixFuturesPort({ broker })
+    const tradingConsole = createFuturesTradingConsole({
+      port,
       allowLiveOrderMutations: configuration.allowLiveOrderMutations,
     })
+    return Object.freeze({
+      ...tradingConsole,
+      getWorkspace: async input => {
+        const result = await tradingConsole.getWorkspace(input)
+        if (result?.ok !== true) {
+          return result
+        }
+        return {
+          ...result,
+          data: {
+            ...result.data,
+            provider: "bitunix",
+          },
+        }
+      },
+    })
   } catch (error) {
-    return createUnavailable(
-      `Bitunix Futures trading console could not be initialized: ${safeMessage(error?.message)}`,
-    )
+    return createUnavailable(`Bitunix Futures trading console could not be initialized: ${safeMessage(error?.message)}`)
   }
 }

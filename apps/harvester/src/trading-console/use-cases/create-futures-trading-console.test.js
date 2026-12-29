@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import test from "node:test"
-import { createBitunixFuturesTradingConsole } from "./create-bitunix-futures-trading-console.js"
+import { createFuturesTradingConsole } from "./create-futures-trading-console.js"
 
 function createBrokerReadMethods({ calls, setReconciled }) {
   const read = (name) => () => {
@@ -11,31 +11,26 @@ function createBrokerReadMethods({ calls, setReconciled }) {
     }
   }
   return {
-    getBalances: read("balances"),
-    getFuturesPositions: read("positions"),
-    getFuturesPendingOrders({ limit = 10, skip = 0 } = {}) {
+    readBalances: read("balances"),
+    readPositions: read("positions"),
+    readPendingOrders({ limit = 10, skip = 0 } = {}) {
       calls.push(["orders", limit, skip])
       return {
         ok: true,
-        data: {
-          orders: [],
-          total: 0,
-          skip,
-          limit,
-        },
+        data: [],
       }
     },
-    getFuturesPendingTpSlOrders: read("tpSlOrders"),
-    getExchangeMarkets() {
+    readPendingConditionalOrders: read("tpSlOrders"),
+    listTradableMarkets() {
       calls.push("markets")
       return {
         ok: true,
         data: [{ symbol: "XAGUSDT" }],
       }
     },
-    getSymbolFilters: read("symbolFilters"),
-    getPrices: read("prices"),
-    getFuturesTradingSettings(input) {
+    readMarketRules: read("symbolFilters"),
+    readMarketPrices: read("prices"),
+    readTradingSettings(input) {
       calls.push(["settings", input])
       return {
         ok: true,
@@ -54,8 +49,8 @@ function createBrokerReadMethods({ calls, setReconciled }) {
 }
 
 function createUserDataSubscription({ calls }) {
-  return async function subscribeForUserData({ onObservation, onStatus }) {
-    calls.push("subscribeForUserData")
+  return async function subscribePrivateUpdates({ onObservation, onStatus }) {
+    calls.push("subscribePrivateUpdates")
     onStatus({
       state: "open",
       authenticated: true,
@@ -77,22 +72,23 @@ function createBroker() {
   let disconnected = false
   const calls = []
   const broker = {
-    get isUserDataReady() {
+    environment: "live",
+    get isPrivateSessionReady() {
       return reconciled
     },
     async connect() {
       calls.push("connect")
     },
-    subscribeForUserData: createUserDataSubscription({ calls }),
+    subscribePrivateUpdates: createUserDataSubscription({ calls }),
     ...createBrokerReadMethods({
       calls,
       setReconciled: (value) => {
         reconciled = value
       },
     }),
-    async getCanonicalOrder({ symbol, clientOrderId }) {
+    async findOrderByClientId({ symbol, clientOrderId }) {
       calls.push([
-        "getCanonicalOrder",
+        "findOrderByClientId",
         {
           symbol,
           clientOrderId,
@@ -107,8 +103,8 @@ function createBroker() {
         },
       }
     },
-    async createFuturesOrder(input) {
-      calls.push(["createFuturesOrder", input])
+    async submitOrder(input) {
+      calls.push(["submitOrder", input])
       return {
         ok: true,
         data: { orderId: "x" },
@@ -126,14 +122,66 @@ function createBroker() {
   }
 }
 
+test("runs the same application workflow against an independent Futures port implementation", async () => {
+  const fixture = createBroker()
+  const alternativePort = {
+    ...fixture.broker,
+    get isPrivateSessionReady() { return fixture.broker.isPrivateSessionReady },
+    providerIdentity: "alternative-fake",
+    environment: "testnet",
+    listTradableMarkets: async () => ({
+      ok: true,
+      data: [{ symbol: "ETHUSDT" }],
+    }),
+    readBalances: async (...args) => {
+      assert.equal(args.length, 0,
+        "The generic Futures application must request a complete balance snapshot without prescribing a collateral asset.")
+      return {
+        ok: true,
+        data: [{
+          asset: { code: "USDC" },
+          free: { amount: "100" },
+        }],
+      }
+    },
+  }
+  const console = createFuturesTradingConsole({
+    port: alternativePort,
+    allowLiveOrderMutations: true,
+  })
+  assert.equal(await console.start(), true,
+    "The generic application workflow must start against an independent port implementation.")
+  const workspace = await console.getWorkspace()
+  assert.equal(workspace.data.environment, "testnet",
+    "The generic application workflow must use the environment supplied by its application port.")
+  assert.equal(workspace.data.symbol, "ETHUSDT",
+    "The generic application workflow must use the alternative port's market mapping.")
+  assert.equal(workspace.data.data.balances.data[0].asset.code, "USDC",
+    "The generic application workflow must preserve collateral balances without assuming USDT.")
+  assert.equal((await console.reconcile()).ok, true,
+    "The generic application workflow must reconcile without provider-specific branching.")
+  const result = await console.placeOrder({
+    symbol: "ETHUSDT",
+    side: "BUY",
+    orderType: "MARKET",
+    tradeSide: "OPEN",
+    qty: "1",
+    clientId: "alternative-provider",
+    reduceOnly: false,
+  })
+  assert.equal(result.ok, true,
+    "The generic application workflow must submit through the alternative port.")
+  await console.close()
+})
+
 test("starts private session, reconciles account resources, and exposes reads", async () => {
   const fixture = createBroker()
-  const console = createBitunixFuturesTradingConsole({
-    broker: fixture.broker,
+  const console = createFuturesTradingConsole({
+    port: fixture.broker,
   })
 
   assert.equal(await console.start(), true)
-  assert.equal(fixture.broker.isUserDataReady, true)
+  assert.equal(fixture.broker.isPrivateSessionReady, true)
 
   const workspace = await console.getWorkspace()
   assert.equal(workspace.ok, true)
@@ -152,25 +200,25 @@ test("starts private session, reconciles account resources, and exposes reads", 
 
 test("does not acknowledge private user data when REST reconciliation fails", async () => {
   const fixture = createBroker()
-  fixture.broker.getFuturesPositions = async () => ({
+  fixture.broker.readPositions = async () => ({
     ok: false,
     errors: [new Error("reconciliation failed")],
   })
-  const console = createBitunixFuturesTradingConsole({
-    broker: fixture.broker,
+  const console = createFuturesTradingConsole({
+    port: fixture.broker,
     allowLiveOrderMutations: true,
   })
 
   assert.equal(await console.start(), false)
-  assert.equal(fixture.broker.isUserDataReady, false)
+  assert.equal(fixture.broker.isPrivateSessionReady, false)
   assert.equal(fixture.calls.includes("acknowledge"), false)
   await console.close()
 })
 
 test("requires explicit operator reconciliation after every process start before allowing a live order", async () => {
   const fixture = createBroker()
-  const console = createBitunixFuturesTradingConsole({
-    broker: fixture.broker,
+  const console = createFuturesTradingConsole({
+    port: fixture.broker,
     allowLiveOrderMutations: true,
   })
   await console.start()
@@ -190,7 +238,7 @@ test("requires explicit operator reconciliation after every process start before
   assert.equal(blocked.mutationOutcome, "NOT_SENT")
   assert.equal(
     fixture.calls.some((call) =>
-      Array.isArray(call) && call[0] === "createFuturesOrder"),
+      Array.isArray(call) && call[0] === "submitOrder"),
     false,
   )
 
@@ -202,25 +250,48 @@ test("requires explicit operator reconciliation after every process start before
 
 test("uses a structured operation error when a failed read omits provider error detail", async () => {
   const fixture = createBroker()
-  fixture.broker.getFuturesPositions = async () => ({ ok: false })
-  const console = createBitunixFuturesTradingConsole({
-    broker: fixture.broker,
+  fixture.broker.readPositions = async () => ({ ok: false })
+  const console = createFuturesTradingConsole({
+    port: fixture.broker,
     allowLiveOrderMutations: true,
   })
 
   assert.equal(await console.start(), false)
   assert.equal(
     console.getStatus().startupError.code,
-    "HARVESTER_BITUNIX_FUTURES_CONSOLE_OPERATION_FAILED",
+    "HARVESTER_TRADING_CONSOLE_OPERATION_FAILED",
   )
   assert.match(console.getStatus().startupError.message, /positions did not complete/)
   await console.close()
 })
 
+test("startup diagnostics redact authorization headers and bearer tokens", async () => {
+  const fixture = createBroker()
+  fixture.broker.readPositions = async () => ({
+    ok: false,
+    errors: [{
+      code: "PRIVATE_READ_FAILED",
+      message: "Private read rejected Authorization: Bearer abc.def.ghi; token=private-token",
+    }],
+  })
+  const console = createFuturesTradingConsole({
+    port: fixture.broker,
+    allowLiveOrderMutations: true,
+  })
+
+  assert.equal(await console.start(), false)
+  const { message } = console.getStatus().startupError
+  assert.equal(message.includes("abc.def.ghi"), false)
+  assert.equal(message.includes("private-token"), false)
+  assert.match(message, /Authorization: \[REDACTED\]/)
+  assert.match(message, /token=\[REDACTED\]/)
+  await console.close()
+})
+
 test("does not dispatch a live order when the independent mutation opt-in is disabled", async () => {
   const fixture = createBroker()
-  const console = createBitunixFuturesTradingConsole({
-    broker: fixture.broker,
+  const console = createFuturesTradingConsole({
+    port: fixture.broker,
     allowLiveOrderMutations: false,
   })
   await console.start()
@@ -237,9 +308,9 @@ test("does not dispatch a live order when the independent mutation opt-in is dis
   })
 
   assert.equal(result.mutationOutcome, "NOT_SENT")
-  assert.equal(result.errors[0].code, "BITUNIX_FUTURES_LIVE_ORDER_MUTATIONS_DISABLED")
+  assert.equal(result.errors[0].code, "TRADING_CONSOLE_LIVE_ORDER_MUTATIONS_DISABLED")
   assert.equal(
-    fixture.calls.some((call) => Array.isArray(call) && call[0] === "createFuturesOrder"),
+    fixture.calls.some((call) => Array.isArray(call) && call[0] === "submitOrder"),
     false,
   )
   await console.close()
@@ -247,8 +318,8 @@ test("does not dispatch a live order when the independent mutation opt-in is dis
 
 test("blocks another order attempt until fresh REST reconciliation", async () => {
   const fixture = createBroker()
-  const console = createBitunixFuturesTradingConsole({
-    broker: fixture.broker,
+  const console = createFuturesTradingConsole({
+    port: fixture.broker,
     allowLiveOrderMutations: true,
   })
   await console.start()
@@ -273,7 +344,7 @@ test("blocks another order attempt until fresh REST reconciliation", async () =>
   assert.equal(blocked.mutationOutcome, "NOT_SENT")
   assert.equal(
     fixture.calls.filter((call) =>
-      Array.isArray(call) && call[0] === "createFuturesOrder").length,
+      Array.isArray(call) && call[0] === "submitOrder").length,
     1,
   )
 
@@ -290,7 +361,7 @@ test("keeps an uncertain order blocked until its canonical exchange status is te
   const fixture = createBroker()
   let orderStatus = "OPEN"
   let lookupAvailable = false
-  fixture.broker.getCanonicalOrder = async ({ symbol, clientOrderId }) => lookupAvailable
+  fixture.broker.findOrderByClientId = async ({ symbol, clientOrderId }) => lookupAvailable
     ? {
       ok: true,
       data: {
@@ -303,8 +374,8 @@ test("keeps an uncertain order blocked until its canonical exchange status is te
       ok: false,
       errors: [new Error("order detail temporarily unavailable")],
     }
-  const console = createBitunixFuturesTradingConsole({
-    broker: fixture.broker,
+  const console = createFuturesTradingConsole({
+    port: fixture.broker,
     allowLiveOrderMutations: true,
   })
   await console.start()
@@ -324,13 +395,13 @@ test("keeps an uncertain order blocked until its canonical exchange status is te
 
   const unavailableOrderReconciliation = await console.reconcile()
   assert.equal(unavailableOrderReconciliation.ok, false)
-  assert.equal(unavailableOrderReconciliation.error.code, "BITUNIX_FUTURES_ORDER_OUTCOME_UNRESOLVED")
+  assert.equal(unavailableOrderReconciliation.error.code, "TRADING_CONSOLE_ORDER_OUTCOME_UNRESOLVED")
   assert.equal(console.getStatus().orderMutationState, "RECONCILIATION_REQUIRED")
 
   lookupAvailable = true
   const activeOrderReconciliation = await console.reconcile()
   assert.equal(activeOrderReconciliation.ok, false)
-  assert.equal(activeOrderReconciliation.error.code, "BITUNIX_FUTURES_ORDER_STILL_ACTIVE")
+  assert.equal(activeOrderReconciliation.error.code, "TRADING_CONSOLE_ORDER_STILL_ACTIVE")
   assert.equal(console.getStatus().orderMutationState, "RECONCILIATION_REQUIRED")
 
   orderStatus = "FILLED"
@@ -342,15 +413,15 @@ test("keeps an uncertain order blocked until its canonical exchange status is te
 
 test("workspace retains partial failures and redacts credential-shaped text", async () => {
   const fixture = createBroker()
-  fixture.broker.getPrices = async () => ({
+  fixture.broker.readMarketPrices = async () => ({
     ok: false,
     errors: [{
       code: "RATE_LIMIT",
       message: "apiSecret=do-not-expose",
     }],
   })
-  const console = createBitunixFuturesTradingConsole({
-    broker: fixture.broker,
+  const console = createFuturesTradingConsole({
+    port: fixture.broker,
     allowLiveOrderMutations: true,
   })
   await console.start()
@@ -365,13 +436,81 @@ test("workspace retains partial failures and redacts credential-shaped text", as
   await console.close()
 })
 
+const usdtBalanceDto = {
+  asset: {
+    id: "usdt",
+    code: "USDT",
+  },
+  free: {
+    amount: "123.4500",
+    asset: {
+      id: "usdt",
+      code: "USDT",
+    },
+  },
+  locked: {
+    amount: "1.25",
+    asset: {
+      id: "usdt",
+      code: "USDT",
+    },
+  },
+  total: {
+    amount: "124.7000",
+    asset: {
+      id: "usdt",
+      code: "USDT",
+    },
+  },
+}
+
+const plainBtcBalanceDto = {
+  asset: {
+    id: "btc",
+    code: "BTC",
+  },
+  free: {
+    amount: "0.5",
+    asset: {
+      id: "btc",
+      code: "BTC",
+    },
+  },
+}
+
+function createBalanceDtoFixture() {
+  const fixture = createBroker()
+  fixture.broker.readBalances = async () => ({
+    ok: true,
+    data: [
+      {
+        get value() {
+          return usdtBalanceDto
+        },
+      },
+      plainBtcBalanceDto,
+    ],
+  })
+  return fixture
+}
+
+test("workspace serializes canonical Futures Balance values into JSON-safe account DTOs", async () => {
+  const fixture = createBalanceDtoFixture()
+  const console = createFuturesTradingConsole({ port: fixture.broker })
+  await console.start()
+
+  const workspace = await console.getWorkspace()
+  assert.deepEqual(workspace.data.data.balances.data[0], usdtBalanceDto)
+  assert.deepEqual(workspace.data.data.balances.data[1], plainBtcBalanceDto)
+  await console.close()
+})
 test("a thrown order dispatch is latched as reconciliation-required", async () => {
   const fixture = createBroker()
-  fixture.broker.createFuturesOrder = async () => {
+  fixture.broker.submitOrder = async () => {
     throw new Error("socket closed after dispatch")
   }
-  const console = createBitunixFuturesTradingConsole({
-    broker: fixture.broker,
+  const console = createFuturesTradingConsole({
+    port: fixture.broker,
     allowLiveOrderMutations: true,
   })
   await console.start()
@@ -398,9 +537,9 @@ test("releases the order gate for explicit NOT_SENT and REJECTED broker outcomes
     mutationOutcome: "NOT_SENT",
     orderOutcome: "NOT_SENT",
   }
-  fixture.broker.createFuturesOrder = async () => outcome
-  const console = createBitunixFuturesTradingConsole({
-    broker: fixture.broker,
+  fixture.broker.submitOrder = async () => outcome
+  const console = createFuturesTradingConsole({
+    port: fixture.broker,
     allowLiveOrderMutations: true,
   })
   await console.start()
@@ -433,8 +572,8 @@ test("releases the order gate for explicit NOT_SENT and REJECTED broker outcomes
 
 test("provider adapter rejects unsupported symbols and malformed exact decimals", async () => {
   const fixture = createBroker()
-  const console = createBitunixFuturesTradingConsole({
-    broker: fixture.broker,
+  const console = createFuturesTradingConsole({
+    port: fixture.broker,
     allowLiveOrderMutations: true,
   })
   const result = await console.placeOrder({
@@ -449,7 +588,7 @@ test("provider adapter rejects unsupported symbols and malformed exact decimals"
   assert.equal(result.mutationOutcome, "NOT_SENT")
   assert.equal(
     fixture.calls.some((call) =>
-      Array.isArray(call) && call[0] === "createFuturesOrder"),
+      Array.isArray(call) && call[0] === "submitOrder"),
     false,
   )
   await console.close()
@@ -457,8 +596,8 @@ test("provider adapter rejects unsupported symbols and malformed exact decimals"
 
 test("rejects reduce-only requests before the provider broker is called", async () => {
   const fixture = createBroker()
-  const console = createBitunixFuturesTradingConsole({
-    broker: fixture.broker,
+  const console = createFuturesTradingConsole({
+    port: fixture.broker,
     allowLiveOrderMutations: true,
   })
   await console.start()
@@ -474,7 +613,7 @@ test("rejects reduce-only requests before the provider broker is called", async 
   assert.equal(result.mutationOutcome, "NOT_SENT")
   assert.equal(
     fixture.calls.some((call) =>
-      Array.isArray(call) && call[0] === "createFuturesOrder"),
+      Array.isArray(call) && call[0] === "submitOrder"),
     false,
   )
   await console.close()
@@ -491,7 +630,7 @@ test("serializes concurrent order submissions so only one request can be in flig
     releaseSubmission = resolve
   })
   let dispatchCount = 0
-  fixture.broker.createFuturesOrder = async () => {
+  fixture.broker.submitOrder = async () => {
     dispatchCount += 1
     submissionStarted()
     await pendingSubmission
@@ -502,8 +641,8 @@ test("serializes concurrent order submissions so only one request can be in flig
       data: { orderId: "concurrent-order" },
     }
   }
-  const console = createBitunixFuturesTradingConsole({
-    broker: fixture.broker,
+  const console = createFuturesTradingConsole({
+    port: fixture.broker,
     allowLiveOrderMutations: true,
   })
   await console.start()
@@ -529,7 +668,7 @@ test("serializes concurrent order submissions so only one request can be in flig
 
   assert.equal(secondSubmission.mutationOutcome, "NOT_SENT")
   assert.equal(concurrentReconciliation.ok, false)
-  assert.equal(concurrentReconciliation.error.code, "BITUNIX_FUTURES_ORDER_SUBMISSION_IN_PROGRESS")
+  assert.equal(concurrentReconciliation.error.code, "TRADING_CONSOLE_ORDER_SUBMISSION_IN_PROGRESS")
   assert.equal(dispatchCount, 1)
   releaseSubmission()
   const firstResult = await firstSubmission
@@ -551,18 +690,18 @@ function createMarketEntity(symbol) {
 }
 
 function configureMultiMarketBroker({ fixture, marketReads }) {
-  fixture.broker.getExchangeMarkets = async () => ({
+  fixture.broker.listTradableMarkets = async () => ({
     ok: true,
     data: [createMarketEntity("XAGUSDT"), createMarketEntity("BTCUSDT")],
   })
-  fixture.broker.getSymbolFilters = async ({ symbol }) => {
+  fixture.broker.readMarketRules = async ({ symbol }) => {
     marketReads.push(["filters", symbol])
     return {
       ok: true,
       data: { symbol },
     }
   }
-  fixture.broker.getPrices = async ({ symbol }) => {
+  fixture.broker.readMarketPrices = async ({ symbol }) => {
     marketReads.push(["prices", symbol])
     return {
       ok: true,
@@ -572,33 +711,28 @@ function configureMultiMarketBroker({ fixture, marketReads }) {
       },
     }
   }
-  fixture.broker.getFuturesPositions = async () => {
+  fixture.broker.readPositions = async () => {
     marketReads.push(["positions"])
     return {
       ok: true,
       data: [],
     }
   }
-  fixture.broker.getFuturesPendingOrders = async (query) => {
-    marketReads.push(["orders", query.skip])
-    return {
-      ok: true,
-      data: {
-        orders: [],
-        total: 0,
-        skip: query.skip,
-        limit: query.limit,
-      },
-    }
-  }
-  fixture.broker.getFuturesPendingTpSlOrders = async (query) => {
-    marketReads.push(["tpSlOrders", query.skip])
+  fixture.broker.readPendingOrders = async () => {
+    marketReads.push(["orders"])
     return {
       ok: true,
       data: [],
     }
   }
-  fixture.broker.getFuturesTradingSettings = async (query) => {
+  fixture.broker.readPendingConditionalOrders = async () => {
+    marketReads.push(["tpSlOrders"])
+    return {
+      ok: true,
+      data: [],
+    }
+  }
+  fixture.broker.readTradingSettings = async (query) => {
     marketReads.push(["settings", query.symbols])
     return {
       ok: true,
@@ -626,8 +760,8 @@ test("supports exchange-discovered Futures markets for workspace and order entry
     fixture,
     marketReads,
   })
-  const console = createBitunixFuturesTradingConsole({
-    broker: fixture.broker,
+  const console = createFuturesTradingConsole({
+    port: fixture.broker,
     allowLiveOrderMutations: true,
   })
 
@@ -672,74 +806,46 @@ test("supports exchange-discovered Futures markets for workspace and order entry
   )
   assert.ok(
     fixture.calls.some((call) => Array.isArray(call)
-      && call[0] === "createFuturesOrder"
+      && call[0] === "submitOrder"
       && call[1].symbol === "BTCUSDT"),
     "The selected symbol must reach the broker order operation unchanged.",
   )
   await console.close()
 })
 
-test("reconciliation exhausts bounded account-wide pending order and TP/SL pages", async () => {
+test("uses complete pending-order snapshots supplied by the injected Futures port", async () => {
   const fixture = createBroker()
-  const orderSkips = []
-  const tpSlSkips = []
-  fixture.broker.getFuturesPendingOrders = async (query) => {
-    orderSkips.push(query.skip)
-    const orders = query.skip === 0
-      ? [...Array(query.limit).keys()].map((index) => ({
-        orderId: String(index),
-      }))
-      : [{ orderId: "100" }]
-    return {
-      ok: true,
-      data: {
-        orders,
-        total: 101,
-        skip: query.skip,
-        limit: query.limit,
-      },
-    }
-  }
-  fixture.broker.getFuturesPendingTpSlOrders = async (query) => {
-    tpSlSkips.push(query.skip)
-    return {
-      ok: true,
-      data: query.skip === 0
-        ? [...Array(100).keys()].map((index) => ({
-          id: String(index),
-        }))
-        : [{ id: "100" }],
-    }
-  }
-  const console = createBitunixFuturesTradingConsole({
-    broker: fixture.broker,
+  fixture.broker.readPendingOrders = async () => ({
+    ok: true,
+    data: [{ orderId: "pending-1" }, { orderId: "pending-2" }],
+  })
+  fixture.broker.readPendingConditionalOrders = async () => ({
+    ok: true,
+    data: [{ id: "conditional-1" }],
+  })
+  const console = createFuturesTradingConsole({
+    port: fixture.broker,
     allowLiveOrderMutations: true,
   })
-
   assert.equal(await console.start(), true,
-    "The private session must not be acknowledged until every account-wide page is read.")
+    "The application must reconcile complete snapshots returned by its port.")
   const workspace = await console.getWorkspace()
-  assert.equal(workspace.data.data.orders.data.length, 101,
-    "The workspace must expose all pending orders, not only the first page.")
-  assert.equal(workspace.data.data.tpSlOrders.data.length, 101,
-    "The workspace must expose all pending TP/SL orders, not only the first page.")
-  assert.deepEqual(orderSkips, [0, 100, 0, 100],
-    "Pending-order reconciliation and workspace reads must exhaust both pages.")
-  assert.deepEqual(tpSlSkips, [0, 100, 0, 100],
-    "Pending TP/SL reconciliation and workspace reads must exhaust both pages.")
+  assert.equal(workspace.data.data.orders.data.length, 2,
+    "The application must publish every pending order supplied by the port.")
+  assert.equal(workspace.data.data.tpSlOrders.data.length, 1,
+    "The application must publish every pending conditional order supplied by the port.")
   await console.close()
 })
 
-
 test("locks order entry when a workspace account snapshot is incomplete", async () => {
   const fixture = createBroker()
-  const console = createBitunixFuturesTradingConsole({
-    broker: fixture.broker,
+  const console = createFuturesTradingConsole({
+    port: fixture.broker,
     allowLiveOrderMutations: true,
   })
   assert.equal(await console.start(), true)
   assert.equal((await console.reconcile()).ok, true)
-  fixture.broker.getFuturesPositions = async () => ({
+  fixture.broker.readPositions = async () => ({
     ok: false,
     errors: [new Error("positions unavailable")],
   })
@@ -764,13 +870,13 @@ test("locks order entry when a workspace account snapshot is incomplete", async 
 
 test("keeps the order gate closed when explicit account reconciliation fails", async () => {
   const fixture = createBroker()
-  const console = createBitunixFuturesTradingConsole({
-    broker: fixture.broker,
+  const console = createFuturesTradingConsole({
+    port: fixture.broker,
     allowLiveOrderMutations: true,
   })
   assert.equal(await console.start(), true)
   assert.equal((await console.reconcile()).ok, true)
-  fixture.broker.getFuturesPendingOrders = async () => ({
+  fixture.broker.readPendingOrders = async () => ({
     ok: false,
     errors: [new Error("pending orders unavailable")],
   })

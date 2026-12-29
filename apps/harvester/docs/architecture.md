@@ -53,6 +53,18 @@ The process-level `bootstrap/start-harvester-local-api.js` composition initializ
 
 The feature's unavailable and readiness responses use stable YouTube-owned error codes and safe `message`/`reason` diagnostics. Structured logs retain the concrete error identity and a redacted cause-chain summary with operation/stage context; the typed error retains its original cause in memory. Raw Error objects/stacks are not serialized. Browser responses redact secrets, credential-like assignments and absolute paths. The unavailable transport adapter preserves loopback Dashboard CORS and OPTIONS preflight so the browser can read an actionable 503 instead of collapsing it into a network error. This feature is optional and is not a trading-critical behavior or a trading readiness gate.
 
+## Manual Futures Trading Console provider boundary
+
+The Dashboard's manual Futures Trading Console is an operator-initiated application workflow under `src/trading-console/`. Its use cases depend only on the injected Futures application port. The port expresses exchange-neutral operations: execution environment, tradable-market discovery, complete balance snapshots without a hardcoded collateral asset, position snapshots, pending-order snapshots, market rules/prices, trading settings, private-update subscription/readiness, reconciliation acknowledgement, order lookup and order submission. The adapter supplies the environment; the generic use case never selects LIVE or TESTNET.
+
+`use-cases/` owns order-entry invariants, the order-mutation gate, private-session lifecycle orchestration, account reconciliation sequencing, safe workspace serialization and the neutral result/error contract. It must not import a provider adapter, inspect provider identity, parse exchange response shapes, own provider pagination, or emit provider-specific error codes.
+
+`bootstrap/create-bitunix-futures-trading-console-adapter.js` owns Bitunix configuration and broker construction. `infrastructure/bitunix-futures-trading-console-port.js` translates the Bitunix broker API and provider failures into the generic port contract; `infrastructure/bitunix-futures-pending-order-reader.js` owns Bitunix offset pagination and its completeness checks. Provider identity is added by the adapter at the workspace boundary. A future Binance or Hyperliquid Futures adapter must implement the same port and register at composition; the application use cases must remain unchanged.
+
+The Dashboard application controller follows the same rule: it consumes generic Futures sizing inputs supplied by the selected capability and never branches on a provider identity or parses provider response fields. Provider-specific balance, market-filter and leverage mapping stays in the corresponding Dashboard infrastructure capability; the decimal sizing calculation itself is provider-neutral.
+
+The shared application contract is exercised with independent fake port implementations. Bitunix pagination is tested at its infrastructure boundary. Live order mutation remains independently disabled unless explicitly configured, and no live or testnet exchange writes are used by these tests.
+
 ## Ownership boundary
 
 A trading strategy is the top-level bounded context. Every strategy owns its Domain, Application, use cases, strategy-specific Infrastructure, Bootstrap composition, public entry point, and direct tests. The required source layout is:

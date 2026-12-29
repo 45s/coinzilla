@@ -24,6 +24,7 @@ export class TradingComponent implements OnInit {
   readonly broker = this.console.broker
   readonly marketType = this.console.marketType
   readonly supportedSelection = this.console.supportedSelection
+  readonly supportsBalanceSizing = this.console.supportsBalanceSizing
   readonly workspace = this.console.workspace
   readonly symbol = this.console.symbol
   readonly availableSymbols = this.console.availableSymbols
@@ -36,6 +37,8 @@ export class TradingComponent implements OnInit {
   readonly price = this.console.price
   readonly effect = this.console.effect
   readonly diagnostics = this.console.diagnostics
+  readonly sizingMessage = this.console.sizingMessage
+  readonly futuresSettings = this.console.futuresSettings
   readonly canSubmitOrder = this.console.canSubmitOrder
   readonly orderSubmissionBlockers = this.console.orderSubmissionBlockers
   readonly marketQuery = signal("")
@@ -97,6 +100,10 @@ export class TradingComponent implements OnInit {
 
   setOrderType(value: string): void {
     this.console.setOrderType(value as TradingOrderType)
+  }
+
+  setBalancePercentage(value: number): void {
+    this.console.setBalancePercentage(value)
   }
 
   setQuantity(value: string): void {
