@@ -418,7 +418,7 @@ function makeWorkflow(options = {}) {
   })
   const workflow = makeOrderEventWorkflow({
     ...dependencies,
-    strategyOrderEventAdapters: strategyAdapters.byStrategyId,
+    strategyOrderEventAdapters: resolvedOptions.strategyOrderEventAdapters ?? strategyAdapters.byStrategyId,
     defaultOrderEventAdapter: strategyAdapters.defaultOrderEventAdapter,
     getStrategySellPlan: dependencies.getLegacyPositionReducerSellPlan,
     reconcileMixedSell: dependencies.reconcileLegacyPositionReducerMixedSell,
@@ -2995,4 +2995,31 @@ test("passes non-canonical terminal order objects through reconciliation without
 
   assert.equal(result.ok, false)
   assert.match(result.errors?.[0]?.message ?? result.error?.message ?? "", /explicit registered strategy ownership/)
+})
+
+
+test("skips terminal reconciliation when the owning adapter lacks that capability", async () => {
+  const order = makeOrder({
+    status: "CANCELED",
+    executedQuantity: "0",
+  })
+  const registry = createLifecycleRegistry({
+    currentOrder: order,
+    ownership: createConservativeOrderOwnership({ order }),
+  })
+  const { workflow } = makeWorkflow({
+    registry,
+    strategyOrderEventAdapters: {
+      [StrategyId.COIN_GRABBER]: {
+        async applyExecutionFill() {
+          return toResult({ data: { applied: true } })
+        },
+      },
+    },
+  })
+
+  const result = await workflow.reconcileTerminalOrderFills({ order })
+
+  assert.equal(result.ok, true)
+  assert.equal(result.data.skipped, true)
 })
