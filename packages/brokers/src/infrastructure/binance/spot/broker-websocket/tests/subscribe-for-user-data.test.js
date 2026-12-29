@@ -214,6 +214,18 @@ function createFilledExecutionReport() {
   }
 }
 
+function assertCanonicalExecutionFill(event) {
+  assert.ok(event.executedOrder instanceof CanonicalOrder)
+  assert.ok(event.fill instanceof Fill)
+  assert.equal(event.executedOrder.status, "FILLED")
+  assert.equal(event.executedOrder.executedQuantity.amount, "1")
+  assert.equal(event.fill.id, "binance:BTCUSDT:400")
+  assert.equal(event.fill.clientOrderId, "harvester-order-100")
+  assert.equal(event.originalClientOrderId, "original-client-100")
+  assert.equal(event.fill.commissionStatus, "COMPLETE")
+  assert.equal(event.fill.quoteQuantity.amount, "100")
+}
+
 it("forwards canonical order states and canonical fills for TRADE reports", async () => {
   const { broker, rpc } = createBroker(
     () => ({ subscriptionId: 26 }),
@@ -256,15 +268,7 @@ it("forwards canonical order states and canonical fills for TRADE reports", asyn
 
   assert.equal(statuses[0].type, "executionPending")
   assert.equal(received.length, 1)
-  assert.ok(received[0].event.executedOrder instanceof CanonicalOrder)
-  assert.ok(received[0].event.fill instanceof Fill)
-  assert.equal(received[0].event.executedOrder.status, "FILLED")
-  assert.equal(received[0].event.executedOrder.executedQuantity.amount, "1")
-  assert.equal(received[0].event.fill.id, "binance:BTCUSDT:400")
-  assert.equal(received[0].event.fill.clientOrderId, "harvester-order-100")
-  assert.equal(received[0].event.originalClientOrderId, "original-client-100")
-  assert.equal(received[0].event.fill.commissionStatus, "COMPLETE")
-  assert.equal(received[0].event.fill.quoteQuantity.amount, "100")
+  assertCanonicalExecutionFill(received[0].event)
   await result.data.disconnect()
 })
 
