@@ -391,6 +391,10 @@ test("rejects missing quote notional and mismatched quote assets", () => {
       fill: {
         market,
         side: "BUY",
+        quantity: new Quantity({
+          amount: "1",
+          asset: baseAsset,
+        }),
         quoteQuantity: {
           amount: "1",
           asset: baseAsset,
@@ -410,6 +414,10 @@ test("rejects zero and negative quote notionals", () => {
         fill: {
           market,
           side: "BUY",
+          quantity: new Quantity({
+            amount: "1",
+            asset: baseAsset,
+          }),
           quoteQuantity: {
             amount: quoteAmount,
             asset: quoteAsset,
