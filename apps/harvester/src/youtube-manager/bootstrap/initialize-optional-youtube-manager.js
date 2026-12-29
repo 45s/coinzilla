@@ -48,31 +48,6 @@ function createAvailableResult({ feature, dashboardOrigins } = {}) {
   })
 }
 
-function resolvePairingAvailability({ env } = {}) {
-  const pairingCode = env?.YOUTUBE_MANAGER_PAIRING_CODE
-  if (pairingCode === undefined || pairingCode === null || pairingCode === "") {
-    return {
-      state: "unavailable",
-      error: {
-        code: "YOUTUBE_MANAGER_PAIRING_CODE_NOT_CONFIGURED",
-        message: "YouTube Manager pairing is not configured.",
-        reason: "Set YOUTUBE_MANAGER_PAIRING_CODE to a deployment-managed secret containing 32–512 characters.",
-      },
-    }
-  }
-  if (typeof pairingCode !== "string" || pairingCode.length < 32 || pairingCode.length > 512) {
-    return {
-      state: "unavailable",
-      error: {
-        code: "YOUTUBE_MANAGER_PAIRING_CODE_INVALID",
-        message: "YouTube Manager pairing configuration is invalid.",
-        reason: "YOUTUBE_MANAGER_PAIRING_CODE must contain 32–512 characters.",
-      },
-    }
-  }
-  return null
-}
-
 function logInitializationFailure({ logger, error, diagnostic } = {}) {
   try {
     logger?.warn?.({
@@ -125,13 +100,6 @@ export async function initializeOptionalYoutubeManager({
   createFeature = createYoutubeManagerFeature,
 } = {}) {
   const dashboardOrigins = resolveSafeDashboardOrigins({ env })
-  const pairingAvailability = resolvePairingAvailability({ env })
-  if (pairingAvailability) {
-    return createUnavailableResult({
-      availability: pairingAvailability,
-      dashboardOrigins,
-    })
-  }
   try {
     const feature = await createFeature({
       env,
