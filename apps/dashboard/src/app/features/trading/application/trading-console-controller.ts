@@ -14,6 +14,7 @@ export interface TradingConsoleWorkspace {
   readonly orderMutationState: string
   readonly data: Record<string, unknown>
   readonly observedAt: string
+  readonly status?: { readonly startupError?: { readonly message?: string } | null }
 }
 
 export interface TradingConsoleEnvelope<T> {
@@ -78,7 +79,6 @@ export interface TradingConsoleState {
   readonly submitting: boolean
   readonly reconciling: boolean
   readonly error: string | null
-  readonly confirm: boolean
   readonly side: TradingOrderSide
   readonly orderType: TradingOrderType
   readonly qty: string
@@ -109,11 +109,9 @@ export interface TradingConsoleController {
   setQuantity(value: string): void
   setPrice(value: string): void
   setEffect(value: string): void
-  reviewOrder(): void
-  cancelOrder(): void
   refresh(): Promise<void>
   reconcile(): Promise<void>
-  placeOrder(): Promise<void>
+  placeOrder(side?: TradingOrderSide): Promise<void>
   json(value: unknown): string
   copyAll(): Promise<void>
   copy(entry: string): Promise<void>
@@ -142,7 +140,6 @@ export function createInitialTradingConsoleState(
     submitting: false,
     reconciling: false,
     error: null,
-    confirm: false,
     side: "BUY",
     orderType: "LIMIT",
     qty: "",
@@ -205,7 +202,12 @@ function orderReviewBlockers(state: TradingConsoleState, capabilities: TradingCo
   else {
     if (hasWorkspaceReadErrors(workspace)) blockers.push("Account snapshots are incomplete; refresh and resolve the reported read errors.")
     if (!workspace.connected) blockers.push("Broker connection is not ready.")
-    if (!workspace.userDataReady) blockers.push("Private user-data session must be reconciled.")
+    if (!workspace.userDataReady) {
+      const startupError = workspace.status?.startupError?.message
+      blockers.push(startupError
+        ? "Private user-data session is not ready: " + startupError
+        : "Private user-data session must be reconciled.")
+    }
     if (!workspace.allowLiveOrderMutations) blockers.push("Live order mutations are disabled by the backend.")
     if (workspace.orderMutationState !== "READY") blockers.push("Order gate is " + workspace.orderMutationState + "; reconcile the private session.")
   }
@@ -453,8 +455,10 @@ function createOrderSubmitter({
   stateManager: StateManager
   record: RecordAction
   refresh: () => Promise<void>
-}): () => Promise<void> {
-  return async function placeOrder(): Promise<void> {
+}): (side?: TradingOrderSide) => Promise<void> {
+  return async function placeOrder(side?: TradingOrderSide): Promise<void> {
+    if (stateManager.getState().submitting) return
+    if (side) stateManager.update({ side })
     const state = stateManager.getState()
     const selection = {
       broker: state.broker,
@@ -462,8 +466,7 @@ function createOrderSubmitter({
     }
     const capability = capabilities.get(selection)
     if (
-      !state.confirm
-      || state.submitting
+      state.submitting
       || !capability
       || !canReviewOrder(state, capabilities)
     ) {
@@ -483,11 +486,9 @@ function createOrderSubmitter({
           "Order outcome: " + (result.orderOutcome ?? "unknown"),
         ))
       }
-      stateManager.update({ confirm: false })
       await refresh()
     } catch (error) {
       const message = errorMessage(error)
-      stateManager.update({ confirm: false })
       await refresh()
       stateManager.update({ error: message })
     } finally {
@@ -518,7 +519,7 @@ function createSelectionActions({
   }
   return {
     selectBroker(value) {
-      stateManager.update({ broker: value, symbol: "", workspace: null, availableSymbols: [], confirm: false })
+      stateManager.update({ broker: value, symbol: "", workspace: null, availableSymbols: [] })
       refreshIfSupported()
     },
     selectMarketType(value) {
@@ -587,12 +588,6 @@ export function createTradingConsoleController(
     setQuantity: (value: string) => stateManager.update({ qty: value }),
     setPrice: (value: string) => stateManager.update({ price: value }),
     setEffect: (value: string) => stateManager.update({ effect: value }),
-    reviewOrder: () => {
-      if (canReviewOrder(stateManager.getState(), options.capabilities)) {
-        stateManager.update({ confirm: true })
-      }
-    },
-    cancelOrder: () => stateManager.update({ confirm: false }),
     refresh,
     reconcile,
     placeOrder,
