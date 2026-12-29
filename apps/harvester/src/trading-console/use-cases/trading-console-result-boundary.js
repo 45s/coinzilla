@@ -3,7 +3,7 @@ import { SystemCustomError } from "@coinzilla/utils"
 export class TradingConsoleOperationError extends SystemCustomError {
   constructor({ operation, cause } = {}) {
     super(`Futures ${operation} did not complete successfully`, {
-      code: "HARVESTER_TRADING_CONSOLE_CONSOLE_OPERATION_FAILED",
+      code: "HARVESTER_TRADING_CONSOLE_OPERATION_FAILED",
       ...(cause === undefined ? {} : { cause }),
       context: { operation },
     })
