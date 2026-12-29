@@ -31,8 +31,6 @@ export class TradingComponent implements OnInit {
   readonly submitting = this.console.submitting
   readonly reconciling = this.console.reconciling
   readonly error = this.console.error
-  readonly confirm = this.console.confirm
-  readonly side = this.console.side
   readonly orderType = this.console.orderType
   readonly qty = this.console.qty
   readonly price = this.console.price
@@ -88,10 +86,6 @@ export class TradingComponent implements OnInit {
     }
   }
 
-  setSide(value: TradingOrderSide): void {
-    this.console.setSide(value)
-  }
-
   setOrderType(value: string): void {
     this.console.setOrderType(value as TradingOrderType)
   }
@@ -108,14 +102,6 @@ export class TradingComponent implements OnInit {
     this.console.setEffect(value)
   }
 
-  reviewOrder(): void {
-    this.console.reviewOrder()
-  }
-
-  cancelOrder(): void {
-    this.console.cancelOrder()
-  }
-
   refresh(): Promise<void> {
     return this.console.refresh()
   }
@@ -124,8 +110,8 @@ export class TradingComponent implements OnInit {
     return this.console.reconcile()
   }
 
-  placeOrder(): Promise<void> {
-    return this.console.placeOrder()
+  placeOrder(side: TradingOrderSide): Promise<void> {
+    return this.console.placeOrder(side)
   }
 
   json(value: unknown): string {
