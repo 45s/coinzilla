@@ -7923,7 +7923,8 @@
         "src/bootstrap/providers/resolve-market-data-symbols-by-provider.js",
         "src/bootstrap/start-harvester-runtime-contexts.js",
         "src/bootstrap/start-harvester/service-startup.js",
-        "src/bootstrap/start-harvester/shutdown-lifecycle.js"
+        "src/bootstrap/start-harvester/shutdown-lifecycle.js",
+        "src/strategies/grid/index.js"
       ],
       "integrationRequired": false,
       "tests": [
@@ -12119,6 +12120,15 @@
     },
     {
       "path": "src/strategies/grid/domain/submission-ownership.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/grid/index.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,
