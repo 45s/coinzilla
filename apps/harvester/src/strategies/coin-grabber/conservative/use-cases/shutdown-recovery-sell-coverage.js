@@ -1,4 +1,5 @@
 import { compareDecimal, toResult } from "@coinzilla/utils"
+import { StrategyId } from "../../../../shared/domain/strategy-ids.js"
 import {
   ShutdownRecoveryError,
   getConservativeOrderOwnership,
@@ -203,6 +204,8 @@ function createNoRecoveryRequiredAssessment({ inventory, symbol, pairs } = {}) {
       : null,
   }
 }
+
+export { shutdownRecoveryError }
 
 export function assessShutdownRecoverySellCoverage({ dependencies, symbol } = {}) {
   try {
