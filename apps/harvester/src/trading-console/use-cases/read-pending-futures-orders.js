@@ -1,4 +1,4 @@
-import { failedRead } from "./trading-console-result-utils.js"
+import { failedRead } from "./trading-console-result-boundary.js"
 
 const RECONCILIATION_PAGE_SIZE = 100
 const MAX_RECONCILIATION_PAGES = 100
