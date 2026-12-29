@@ -50,6 +50,7 @@ submitted }) {
   if (orderId === undefined || orderId === null) {
     const error = new TypeError("Submission port must return a broker order identity")
     error.outcomeUnknown = true
+    error.clientOrderId = submitted.clientOrderId
     throw error
   }
   level.orders.push({
@@ -87,6 +88,11 @@ function isDuplicateOrder({
 function handleGridOrderSubmissionFailure({ context, error, side, price }) {
   if (error?.outcomeUnknown === true || /UNKNOWN|UNCONFIRMED/.test(error?.code ?? "")) {
     context.submissionUnresolved = true
+    context.unresolvedSubmissionOrder = {
+      side,
+      price,
+      clientOrderId: error.clientOrderId ?? error.order?.clientOrderId,
+    }
   }
   context.logger.error({
     message: "Grid order submission failed",

@@ -15,13 +15,14 @@ function hasPendingWork({
     context.pendingFillReconciliation.size > 0
 }
 
-function isCancellationConfirmed(result, { requiresFillReconciliation }) {
+function isCancellationConfirmed(result, { requiresFillReconciliation, requiresSubmissionReconciliation }) {
   return result?.ok === true &&
     result.reconciled === true &&
     Array.isArray(result.remainingOrders) &&
     result.remainingOrders.length === 0 &&
     Array.isArray(result.unresolvedOrders) &&
     result.unresolvedOrders.length === 0 &&
+    (!requiresSubmissionReconciliation || result.unresolvedSubmission === false) &&
     (!requiresFillReconciliation ||
       (Array.isArray(result.remainingFillReconciliation) &&
         result.remainingFillReconciliation.length === 0))
@@ -29,6 +30,7 @@ function isCancellationConfirmed(result, { requiresFillReconciliation }) {
 
 function clearRuntimeOrderState(context) {
   context.submissionUnresolved = false
+  context.unresolvedSubmissionOrder = undefined
   context.pendingFillReconciliation.clear()
   context.pendingFillIdsByOrder.clear()
   context.pendingFilledOrders.clear()
@@ -41,7 +43,7 @@ function clearRuntimeOrderState(context) {
 
 export function createGridShutdownManager({ context } = {}) {
   async function stop() {
-    context.stopped = true
+    context.stopping = true
     if (context.startPromise) {
       await context.startPromise.catch(() => {})
     }
@@ -61,12 +63,16 @@ export function createGridShutdownManager({ context } = {}) {
       symbol: context.settings.symbol,
       orders: ownedOrders.map((order) => ({ ...order })),
       unresolvedSubmission: context.submissionUnresolved,
+      unresolvedSubmissionOrder: context.unresolvedSubmissionOrder,
       fillReconciliationPending: [...context.pendingFillReconciliation],
       pendingFilledOrders: [...context.pendingFilledOrders.keys()],
     })
-    const requiresFillReconciliation = context.pendingFillReconciliation.size > 0 ||
-      context.pendingFilledOrders.size > 0
-    if (!isCancellationConfirmed(result, { requiresFillReconciliation })) {
+    const requiresFillReconciliation = context.pendingFillReconciliation.size > 0
+    const requiresSubmissionReconciliation = context.submissionUnresolved
+    if (!isCancellationConfirmed(result, {
+      requiresFillReconciliation,
+      requiresSubmissionReconciliation,
+    })) {
       throw result?.errors?.[0] ??
         new Error("Grid shutdown could not confirm terminal order state, submission outcomes and fill reconciliation")
     }
