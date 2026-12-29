@@ -7,8 +7,12 @@ const PURPOSE_SIDES = Object.freeze({
 })
 
 export class GridSubmissionOwnershipError extends SystemCustomError {
-  constructor({ code, message, context = {}, cause } = {}) {
-    super(message, {
+  constructor({ code,
+  message,
+  context = {},
+  cause } = {}) {
+    super(message,
+    {
       code,
       context,
       ...(cause === undefined ? {} : { cause }),
@@ -16,7 +20,9 @@ export class GridSubmissionOwnershipError extends SystemCustomError {
   }
 }
 
-function createOwnershipError({ code, message, context = {} } = {}) {
+function createOwnershipError({ code,
+message,
+context = {} } = {}) {
   return new GridSubmissionOwnershipError({
     code,
     message,
@@ -47,7 +53,9 @@ function validateStrategyId(ownership) {
   }
 }
 
-function validatePurposeAndSide({ order, purpose, ownership }) {
+function validatePurposeAndSide({ order,
+purpose,
+ownership }) {
   const expectedSide = PURPOSE_SIDES[purpose]
   if (ownership.purpose !== purpose || !expectedSide || order?.side !== expectedSide) {
     throw createOwnershipError({
@@ -72,10 +80,15 @@ function requireSettingsId(value) {
   return value.trim()
 }
 
-export function validateGridSubmissionOwnership({ order, purpose, ownership } = {}) {
-  validateOwnershipShape(ownership, purpose)
+export function validateGridSubmissionOwnership({ order,
+purpose,
+ownership } = {}) {
+  validateOwnershipShape(ownership,
+  purpose)
   validateStrategyId(ownership)
-  validatePurposeAndSide({ order, purpose, ownership })
+  validatePurposeAndSide({ order,
+  purpose,
+  ownership })
   if (ownership.cycleId !== undefined || ownership.inventoryLotId !== undefined) {
     throw createOwnershipError({
       code: "HARVESTER_GRID_SUBMISSION_FOREIGN_OWNERSHIP_FORBIDDEN",

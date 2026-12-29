@@ -1,7 +1,9 @@
 import { StrategyId } from "../../../shared/domain/strategy-ids.js"
 import { TRADING_ENVIRONMENTS } from "../../../domain/trading-environment.js"
 import { EXTERNAL_ORDERS_POLICIES } from "../../../domain/external-orders-policy.js"
-import { fail, requireBoolean, requireRecord } from "../../../domain/configuration/config-validation.js"
+import { fail,
+requireBoolean,
+requireRecord } from "../../../domain/configuration/config-validation.js"
 
 const GRID_PAIR_FIELDS = new Set([
   "enabled",
@@ -18,8 +20,11 @@ const GRID_PAIR_FIELDS = new Set([
   "externalOrdersPolicy",
 ])
 
-function validateGridPair({ pair, symbol, path }) {
-  requireRecord({ value: pair, path })
+function validateGridPair({ pair,
+symbol,
+path }) {
+  requireRecord({ value: pair,
+  path })
   for (const key of Object.keys(pair)) {
     if (!GRID_PAIR_FIELDS.has(key)) {
       fail({
@@ -28,7 +33,8 @@ function validateGridPair({ pair, symbol, path }) {
       })
     }
   }
-  requireBoolean({ value: pair.enabled, path: `${path}.enabled` })
+  requireBoolean({ value: pair.enabled,
+  path: `${path}.enabled` })
   if (![
     TRADING_ENVIRONMENTS.TESTNET,
     TRADING_ENVIRONMENTS.LIVE,
@@ -98,7 +104,8 @@ function validateGridPair({ pair, symbol, path }) {
     })
   }
   if (typeof symbol !== "string" || !symbol.trim()) {
-    fail({ path, expectation: "a non-empty market symbol" })
+    fail({ path,
+    expectation: "a non-empty market symbol" })
   }
 }
 
@@ -108,7 +115,8 @@ export function validateGridConfiguration(config) {
     return
   }
   const path = `strategies.${StrategyId.GRID}`
-  requireRecord({ value: strategy, path })
+  requireRecord({ value: strategy,
+  path })
   for (const key of Object.keys(strategy)) {
     if (key !== "enabled" && key !== "pairs") {
       fail({
@@ -117,11 +125,15 @@ export function validateGridConfiguration(config) {
       })
     }
   }
-  requireBoolean({ value: strategy.enabled, path: `${path}.enabled` })
-  requireRecord({ value: strategy.pairs, path: `${path}.pairs` })
+  requireBoolean({ value: strategy.enabled,
+  path: `${path}.enabled` })
+  requireRecord({ value: strategy.pairs,
+  path: `${path}.pairs` })
   const enabledPairs = Object.entries(strategy.pairs)
-    .filter(([, pair]) => pair?.enabled === true)
-  for (const [symbol, pair] of Object.entries(strategy.pairs)) {
+    .filter(([,
+    pair]) => pair?.enabled === true)
+  for (const [symbol,
+  pair] of Object.entries(strategy.pairs)) {
     validateGridPair({
       pair,
       symbol,
