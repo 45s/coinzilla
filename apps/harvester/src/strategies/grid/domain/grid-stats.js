@@ -2,7 +2,7 @@ function fix(value, precision = 4) {
   return Number(value.toFixed(precision))
 }
 
-/** Statistics ported from Farmzilla's classic Spot Grid Stats. */
+/** Statistics ported from Farmzilla's classic Grid Stats. */
 export class ClassicSpotGridStats {
   constructor({ now = Date.now } = {}) {
     this.now = now
