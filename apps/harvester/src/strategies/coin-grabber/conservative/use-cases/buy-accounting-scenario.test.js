@@ -366,7 +366,7 @@ test("rejects inconsistent Portfolio and RecoveryLedger duplicate histories with
   assert.equal(rejected.ok, false, "Different duplicate status across projections must fail closed.")
   assert.match(
     rejected.errors[0].message,
-    /execution identities are inconsistent/,
+    /do not contain the same canonical fill identities and fingerprints/,
     "The failure must identify disagreement between the two execution histories.",
   )
   assert.deepEqual(portfolio.value, portfolioValue, "The accepted Portfolio history must remain unchanged.")
@@ -416,7 +416,7 @@ test("rejects a BUY from another market without committing the Portfolio-only ap
   assert.equal(rejected.ok, false, "A foreign-market BUY must not enter the DOGEUSDT recovery projection.")
   assert.match(
     rejected.errors[0].message,
-    /Fill market does not match RecoveryLedger market/,
+    /RecoveryLedger market does not match the evaluated market/,
     "The failure must identify the mismatched recovery market.",
   )
   assertAccountingStateUnchanged({

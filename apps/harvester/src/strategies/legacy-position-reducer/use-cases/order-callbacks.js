@@ -1,6 +1,7 @@
 import { CanonicalOrder } from "@coinzilla/entities"
 import { ensure } from "@coinzilla/utils"
 import { StrategyId } from "../../../shared/domain/strategy-ids.js"
+import { LEGACY_POSITION_REDUCER_TRANSITION_ERROR_CODES } from "../domain/transition-error.js"
 
 function getLegacyPositionReducerPurposeForSide({ side } = {}) {
   if (side === "BUY") {return "RECOVERY_BUY"}
@@ -92,7 +93,10 @@ function isDefiniteLprSellFilterRejection({ order, errors } = {}) {
   const [submissionError] = errors ?? []
   return order?.side === "SELL" &&
     errors?.length === 1 &&
-    submissionError?.code === "DEFINITE_EXCHANGE_FILTER_REJECTED" &&
+    [
+      "DEFINITE_EXCHANGE_FILTER_REJECTED",
+      LEGACY_POSITION_REDUCER_TRANSITION_ERROR_CODES.SUBMISSION_DEFERRED_BEFORE_BROKER,
+    ].includes(submissionError?.code) &&
     submissionError?.outcomeUnknown !== true
 }
 

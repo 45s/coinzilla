@@ -41,7 +41,7 @@ export function createHarvesterOrderEventAdapters({
       handleLegacyPositionReducerOrderStatus,
   })
   return Object.freeze({
-    defaultOrderEventAdapter: conservative,
+    defaultOrderEventAdapter: undefined,
     byStrategyId: Object.freeze({
       [StrategyId.COIN_GRABBER]: conservative,
       [StrategyId.COIN_GRABBER_AGGRESSIVE]: aggressive,

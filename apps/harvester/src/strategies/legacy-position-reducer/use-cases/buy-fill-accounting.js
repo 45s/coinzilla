@@ -16,24 +16,28 @@ function resolveLegacyPositionReducerBuyOrderOwnership({ registry, fill }) {
   if (!(fill instanceof Fill) || fill.side !== "BUY") {
     throw new TypeError("Legacy Position Reducer BUY accounting requires a canonical BUY Fill")
   }
-  const order = registry.getOrder({ clientOrderId: fill.clientOrderId })
+  const order = registry.getOrderByBrokerOrderId({
+    brokerOrderId: fill.brokerOrderId,
+    marketId: fill.market.id,
+  })
   if (!order ||
       order.status === "REJECTED" ||
       order.side !== "BUY" ||
-      order.market.id !== fill.market.id ||
-      order.brokerOrderId !== fill.brokerOrderId) {
+      (fill.clientOrderId !== undefined && fill.clientOrderId !== order.clientOrderId)) {
     throw new LegacyPositionReducerAccountingError({
       message: "Legacy Position Reducer BUY Fill does not match a registered broker order identity",
       code: LEGACY_POSITION_REDUCER_ACCOUNTING_ERROR_CODES.RECONCILIATION_INVALID,
       context: {
-        clientOrderId: fill.clientOrderId,
+        clientOrderId: fill.clientOrderId ?? null,
         brokerOrderId: fill.brokerOrderId,
+        marketId: fill.market.id,
       },
     })
   }
   const ownership = registry.getOwnership({
-    clientOrderId: fill.clientOrderId,
+    clientOrderId: order.clientOrderId,
     brokerOrderId: fill.brokerOrderId,
+    marketId: fill.market.id,
   })
   if (!ownership ||
       ownership.strategyId !== StrategyId.LEGACY_POSITION_REDUCER ||
@@ -44,8 +48,9 @@ function resolveLegacyPositionReducerBuyOrderOwnership({ registry, fill }) {
       message: "Legacy Position Reducer BUY Fill requires registered LPR Position and cycle ownership",
       code: LEGACY_POSITION_REDUCER_ACCOUNTING_ERROR_CODES.OWNERSHIP_MISSING,
       context: {
-        clientOrderId: fill.clientOrderId,
+        clientOrderId: order.clientOrderId,
         brokerOrderId: fill.brokerOrderId,
+        marketId: fill.market.id,
       },
     })
   }
