@@ -386,7 +386,12 @@ async function handlePublishedCommentRoute({ context, pathname }) {
   const match = pathname.match(/^\/api\/v1\/youtube-manager\/comments\/([A-Za-z0-9-]{1,128})$/)
   if (!match) {return false}
   if (request.method !== "PATCH") {
-    handleMethodNotAllowed({ request, response, allowedOrigins, allow: "PATCH, OPTIONS" })
+    handleMethodNotAllowed({
+      request,
+      response,
+      allowedOrigins,
+      allow: "PATCH, OPTIONS",
+    })
     return true
   }
   await handlePublishedCommentUpdate({
