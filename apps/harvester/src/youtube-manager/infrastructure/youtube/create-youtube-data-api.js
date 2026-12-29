@@ -4,12 +4,12 @@ const COMMENT_THREADS_ENDPOINT = "https://youtube.googleapis.com/youtube/v3/comm
 const REQUEST_TIMEOUT_MS = 15_000
 
 export class YouTubeDataApiError extends SystemCustomError {
-  constructor({ code, status = 0, outcome = "failed", cause }) {
+  constructor({ code, status = 0, outcome = "failed", operation = "insert-top-level-comment", cause }) {
     super("The YouTube API request could not be completed.", {
       code,
       context: {
         component: "youtube-manager",
-        operation: "insert-top-level-comment",
+        operation,
         status,
         outcome,
       },
@@ -49,6 +49,46 @@ function createCommentRequest({ accessToken, videoId, commentText }) {
     }),
     signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
   })
+}
+
+
+function validateCommentUpdateInput({ accessToken, commentId, commentText }) {
+  const validToken = typeof accessToken === "string" && accessToken !== ""
+  const validCommentId = typeof commentId === "string" && commentId !== ""
+  const validComment = typeof commentText === "string"
+    && commentText.trim() !== "" && commentText.trim().length <= 10_000
+  if (!validToken || !validCommentId || !validComment) {
+    throw new TypeError("A valid access token, existing comment ID and comment text are required.")
+  }
+}
+
+function createCommentUpdateRequest({ accessToken, commentId, commentText }) {
+  const url = new URL("https://youtube.googleapis.com/youtube/v3/comments")
+  url.searchParams.set("part", "snippet")
+  return new Request(url, {
+    method: "PUT",
+    headers: {
+      authorization: `Bearer ${accessToken}`,
+      "content-type": "application/json",
+    },
+    body: JSON.stringify({
+      id: commentId,
+      snippet: { textOriginal: commentText.trim() },
+    }),
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+  })
+}
+
+function normalizeCommentUpdateResult({ payload, response, expectedCommentId }) {
+  if (payload?.id !== expectedCommentId) {
+    throw new YouTubeDataApiError({
+      code: "youtube_update_response_incomplete",
+      status: response.status,
+      outcome: "unknown",
+      operation: "update-top-level-comment",
+    })
+  }
+  return Object.freeze({ commentId: payload.id })
 }
 
 function mapGoogleError({ payload, status }) {
@@ -140,6 +180,31 @@ response })
       }
       return normalizeCommentResult({ payload,
 response })
+    },
+    async updateTopLevelComment({ accessToken, commentId, commentText }) {
+      validateCommentUpdateInput({ accessToken, commentId, commentText })
+      let response
+      try {
+        response = await fetchImpl(createCommentUpdateRequest({ accessToken, commentId, commentText }))
+      } catch (cause) {
+        throw new YouTubeDataApiError({
+          code: "youtube_update_network_outcome_unknown",
+          outcome: "unknown",
+          operation: "update-top-level-comment",
+          cause,
+        })
+      }
+      const payload = await readResponsePayload({ response })
+      if (!response.ok) {
+        const error = mapGoogleError({ payload, status: response.status })
+        throw new YouTubeDataApiError({
+          code: error,
+          status: response.status,
+          outcome: error === "youtube_outcome_unknown" ? "unknown" : "failed",
+          operation: "update-top-level-comment",
+        })
+      }
+      return normalizeCommentUpdateResult({ payload, response, expectedCommentId: commentId })
     },
   })
 }
