@@ -108,6 +108,16 @@ function getStageOperationTiming({ stageDiagnostics,
 }
 
 
+function summarizeStageErrorText(value) {
+  return String(value ?? "")
+    .replace(
+      /(api.?key|secret|access.?token|password|signature|authorization|cookie|credential|bearer)\s*[:=]\s*([^\s,;]+)/gi,
+      "$1=[REDACTED]",
+    )
+    .slice(0, 240)
+}
+
+
 function createStageErrorDetails(error) {
   if (!error) {
     return null
@@ -115,8 +125,10 @@ function createStageErrorDetails(error) {
   return Object.freeze({
     name: error.name ?? "Error",
     code: error.code ?? null,
-    message: error.message ?? String(error),
-    reason: typeof error.reason === "string" ? error.reason : null,
+    message: summarizeStageErrorText(error.message ?? error),
+    reason: typeof error.reason === "string"
+      ? summarizeStageErrorText(error.reason)
+      : null,
     retryable: typeof error.retryable === "boolean" ? error.retryable : null,
     timeoutMs: Number.isFinite(error.timeoutMs) ? error.timeoutMs : null,
     causeCode: typeof error.cause?.code === "string" ? error.cause.code : null,
@@ -140,6 +152,29 @@ function updateStageState({ previous,
 }
 
 
+function createStageFailureDiagnosticFields(error) {
+  if (!error) {
+    return {}
+  }
+  return {
+    failureCode: error.code ?? null,
+    failureName: error.name ?? "Error",
+    failureMessage: summarizeStageErrorText(error.message ?? error),
+    pendingOperation: error.pendingOperation === true,
+    ...(typeof error.reason === "string"
+      ? { failureReason: summarizeStageErrorText(error.reason) }
+      : {}),
+    ...(typeof error.cause?.name === "string" ? { causeName: error.cause.name } : {}),
+    ...(typeof error.cause?.message === "string"
+      ? { causeMessage: summarizeStageErrorText(error.cause.message) }
+      : {}),
+    ...(typeof error.retryable === "boolean" ? { retryable: error.retryable } : {}),
+    ...(Number.isFinite(error.timeoutMs) ? { timeoutMs: error.timeoutMs } : {}),
+    ...(typeof error.cause?.code === "string" ? { causeCode: error.cause.code } : {}),
+  }
+}
+
+
 function createConservativeStageDiagnosticRecord({
   stageDiagnostics,
   symbol,
@@ -150,23 +185,16 @@ function createConservativeStageDiagnosticRecord({
 } = {}) {
   try {
     return {
-      message: "Conservative shutdown stage diagnostic",
+      message: `Conservative shutdown ${stage} ${status} for ${symbol}`,
       diagnosticArea: "CONSERVATIVE_SHUTDOWN",
       diagnosticEvent: "CONSERVATIVE_SHUTDOWN_STAGE_TRANSITION",
       shutdownCorrelationId: stageDiagnostics.shutdownCorrelationId ?? null,
+      stageOperationKey: `${symbol}:${stage}`,
       symbol,
       shutdownStage: stage,
       stageStatus: status,
       ...(timing.durationMs === undefined ? {} : { durationMs: timing.durationMs }),
-      ...(error ? {
-        failureCode: error.code ?? null,
-        failureName: error.name ?? "Error",
-        pendingOperation: error.pendingOperation === true,
-        ...(typeof error.reason === "string" ? { failureReason: error.reason } : {}),
-        ...(typeof error.retryable === "boolean" ? { retryable: error.retryable } : {}),
-        ...(Number.isFinite(error.timeoutMs) ? { timeoutMs: error.timeoutMs } : {}),
-        ...(typeof error.cause?.code === "string" ? { causeCode: error.cause.code } : {}),
-      } : {}),
+      ...createStageFailureDiagnosticFields(error),
     }
   } catch {
     // A diagnostic projection failure must not affect shutdown safety.
