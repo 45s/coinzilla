@@ -21,26 +21,72 @@ export class YouTubeDataApiError extends SystemCustomError {
   }
 }
 
-async function fetchMyChannelProfile({ fetchImpl, accessToken }) {
-  if (typeof accessToken !== "string" || accessToken.trim() === "") throw new TypeError("A Google access token is required to read the YouTube channel profile.")
+function createChannelProfileRequest({ accessToken }) {
+  if (typeof accessToken !== "string" || accessToken.trim() === "") {
+    throw new TypeError("A Google access token is required to read the YouTube channel profile.")
+  }
   const url = new URL(CHANNELS_ENDPOINT)
   url.searchParams.set("part", "snippet")
   url.searchParams.set("mine", "true")
+  return new Request(url, {
+    method: "GET",
+    headers: { authorization: `Bearer ${accessToken}` },
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+  })
+}
+
+function throwChannelProfileResponseError({ response }) {
+  const code = response.status === 401 || response.status === 403
+    ? "youtube_channel_profile_forbidden"
+    : "youtube_channel_profile_unavailable"
+  throw new YouTubeDataApiError({
+    code,
+    status: response.status,
+    operation: "fetch-channel-profile",
+    outcome: response.status >= 500 ? "unknown" : "failed",
+  })
+}
+
+function mapChannelProfile({ payload, response }) {
+  const channels = Array.isArray(payload?.items) ? payload.items : []
+  if (channels.length === 0) {
+    return null
+  }
+  const [channel] = channels
+  if (channels.length !== 1 || typeof channel?.id !== "string" || channel.id === "") {
+    throw new YouTubeDataApiError({
+      code: "youtube_channel_profile_ambiguous",
+      operation: "fetch-channel-profile",
+      status: response.status,
+    })
+  }
+  const thumbnails = channel.snippet?.thumbnails ?? {}
+  const thumbnailUrls = [thumbnails.high?.url, thumbnails.medium?.url, thumbnails.default?.url]
+  const avatarUrl = thumbnailUrls.find((value) => typeof value === "string" && /^https:\/\//i.test(value)) ?? null
+  return Object.freeze({
+    youtubeChannelId: channel.id,
+    channelTitle: typeof channel.snippet?.title === "string" ? channel.snippet.title : null,
+    avatarUrl,
+  })
+}
+
+async function fetchMyChannelProfile({ fetchImpl, accessToken }) {
   let response
   try {
-    response = await fetchImpl(new Request(url, { method: "GET", headers: { authorization: "Bearer " + accessToken }, signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) }))
+    response = await fetchImpl(createChannelProfileRequest({ accessToken }))
   } catch (cause) {
-    throw new YouTubeDataApiError({ code: "youtube_channel_profile_unavailable", operation: "fetch-channel-profile", outcome: "unknown", cause })
+    throw new YouTubeDataApiError({
+      code: "youtube_channel_profile_unavailable",
+      operation: "fetch-channel-profile",
+      outcome: "unknown",
+      cause,
+    })
   }
   const payload = await readResponsePayload({ response, operation: "fetch-channel-profile" })
-  if (!response.ok) throw new YouTubeDataApiError({ code: response.status === 401 || response.status === 403 ? "youtube_channel_profile_forbidden" : "youtube_channel_profile_unavailable", status: response.status, operation: "fetch-channel-profile", outcome: response.status >= 500 ? "unknown" : "failed" })
-  const channels = Array.isArray(payload?.items) ? payload.items : []
-  if (channels.length === 0) return null
-  if (channels.length !== 1 || typeof channels[0]?.id !== "string" || channels[0].id === "") throw new YouTubeDataApiError({ code: "youtube_channel_profile_ambiguous", operation: "fetch-channel-profile", status: response.status })
-  const channel = channels[0]
-  const thumbnails = channel.snippet?.thumbnails ?? {}
-  const avatarUrl = [thumbnails.high?.url, thumbnails.medium?.url, thumbnails.default?.url].find((value) => typeof value === "string" && /^https:\/\//i.test(value)) ?? null
-  return Object.freeze({ youtubeChannelId: channel.id, channelTitle: typeof channel.snippet?.title === "string" ? channel.snippet.title : null, avatarUrl })
+  if (!response.ok) {
+    throwChannelProfileResponseError({ response })
+  }
+  return mapChannelProfile({ payload, response })
 }
 
 function validateCommentInput({ accessToken, videoId, commentText }) {
