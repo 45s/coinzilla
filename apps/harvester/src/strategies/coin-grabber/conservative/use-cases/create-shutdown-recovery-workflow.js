@@ -59,7 +59,7 @@ function getShutdownRecoveryReplacementDeferredFailure({ replacement, symbol } =
 
 function getShutdownRecoveryReplacementSkippedFailure({ replacement, symbol } = {}) {
   if (replacement.data?.skipped !== true) {return null}
-  const reason = replacement.data.reason ?? "UNKNOWN"
+  const reason = typeof replacement.data.reason === "string" ? replacement.data.reason : "UNKNOWN"
   return shutdownRecoveryError({
     code: "SHUTDOWN_RECOVERY_REPLACEMENT_SKIPPED",
     message: `Shutdown recovery SELL replacement was skipped for ${symbol}: ${reason}`,
