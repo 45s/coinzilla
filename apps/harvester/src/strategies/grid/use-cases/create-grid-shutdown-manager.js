@@ -54,9 +54,9 @@ export function createGridShutdownManager({ context } = {}) {
       unresolvedSubmission: context.submissionUnresolved,
       fillReconciliationPending: [...context.pendingFillReconciliation],
     })
-    if (!isCancellationConfirmed(result)) {
+    if (context.pendingFillReconciliation.size > 0 || !isCancellationConfirmed(result)) {
       throw result?.errors?.[0] ??
-        new Error("Grid shutdown could not confirm terminal state for every owned order")
+        new Error("Grid shutdown could not confirm terminal state and complete fill reconciliation for every owned order")
     }
     clearRuntimeOrderState(context)
     return {

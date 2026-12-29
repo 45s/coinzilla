@@ -412,6 +412,25 @@ test("runtime requires an authoritative readiness port", () => {
   /authoritative isTradingReady port/)
 })
 
+test("fails closed during shutdown while canonical Grid fill evidence remains incomplete", async () => {
+  const { runtime, submitted } = fixture()
+  await runtime.observePrice({ currentPrice: 12 })
+  await runtime.start()
+  const buy = submitted[0]
+  await runtime.observeOrder({
+    executedOrder: {
+      symbol: "TESTUSDT",
+      status: "FILLED",
+      side: "BUY",
+      orderId: buy.id,
+      clientOrderId: buy.clientOrderId,
+    },
+  })
+  await assert.rejects(runtime.stop(), /fill reconciliation/)
+  assert.equal(runtime.getSnapshot().stopped, true)
+  assert.equal(runtime.getSnapshot().fillReconciliationPendingCount, 1)
+})
+
 test("runtime fails shutdown closed when cancellation cannot prove reconciliation", async () => {
   const settings = createGridSettings({ minRangePrice: 10,
   maxRangePrice: 14,

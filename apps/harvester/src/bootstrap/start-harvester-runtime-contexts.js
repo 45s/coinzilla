@@ -396,12 +396,13 @@ function createGridSubmissionPort({ engine, settings }) {
   }
 }
 
-function createGridCancellationPort({ engine,
-symbol }) {
-  return async function cancelGridOwnedOrders() {
+function createGridCancellationPort({ engine, symbol }) {
+  return async function cancelGridOwnedOrders({
+    unresolvedSubmission = false,
+    fillReconciliationPending = [],
+  } = {}) {
     const errors = []
-    const orders = getGridOwnedOrders({ engine,
-    symbol })
+    const orders = getGridOwnedOrders({ engine, symbol })
     for (const order of orders) {
       const result = await engine.cancelOwnedOrder({
         order,
@@ -420,13 +421,15 @@ symbol }) {
     if (reconciliation?.ok !== true) {
       errors.push(...(reconciliation?.errors ?? [new Error("Grid-owned order reconciliation was not acknowledged")]))
     }
-    const remainingOrders = getGridOwnedOrders({ engine,
-    symbol })
+    if (unresolvedSubmission) {
+      errors.push(new Error("Grid shutdown cannot confirm an unresolved submission outcome"))
+    }
+    if (fillReconciliationPending.length > 0) {
+      errors.push(new Error("Grid shutdown cannot complete with pending fill reconciliation"))
+    }
+    const remainingOrders = getGridOwnedOrders({ engine, symbol })
     const unresolvedOrders = remainingOrders.filter((order) =>
-      !order.brokerOrderId || ["PENDING",
-      "UNKNOWN",
-      "CANCEL_PENDING",
-      "CANCEL_UNKNOWN"].includes(order.status))
+      !order.brokerOrderId || ["PENDING", "UNKNOWN", "CANCEL_PENDING", "CANCEL_UNKNOWN"].includes(order.status))
     return {
       ok: errors.length === 0,
       reconciled: errors.length === 0,
