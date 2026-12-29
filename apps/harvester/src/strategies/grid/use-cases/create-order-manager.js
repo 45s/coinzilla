@@ -108,19 +108,25 @@ function resolveDuplicateOrder({ context, key, level, side }) {
   return undefined
 }
 
+function createUnresolvedSubmissionOrder({ error, side, price }) {
+  const clientOrderId = error.clientOrderId ?? error.order?.clientOrderId
+  const brokerOrderId = error.brokerOrderId ?? error.order?.brokerOrderId
+  return {
+    side,
+    price,
+    ...(clientOrderId === undefined ? {} : { clientOrderId }),
+    ...(brokerOrderId === undefined ? {} : { brokerOrderId }),
+  }
+}
+
 function handleGridOrderSubmissionFailure({ context, error, side, price }) {
   if (error?.outcomeUnknown === true || /UNKNOWN|UNCONFIRMED/.test(error?.code ?? "")) {
     context.submissionUnresolved = true
-    context.unresolvedSubmissionOrder = {
+    context.unresolvedSubmissionOrder = createUnresolvedSubmissionOrder({
+      error,
       side,
       price,
-      ...(error.clientOrderId ?? error.order?.clientOrderId) === undefined
-        ? {}
-        : { clientOrderId: error.clientOrderId ?? error.order?.clientOrderId },
-      ...(error.brokerOrderId ?? error.order?.brokerOrderId) === undefined
-        ? {}
-        : { brokerOrderId: error.brokerOrderId ?? error.order?.brokerOrderId },
-    }
+    })
   }
   context.logger.error({
     message: "Grid order submission failed",
