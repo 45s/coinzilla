@@ -44,6 +44,7 @@ Grid is disabled by default. To enable it, configure one or more market entries
 under `strategies.grid.pairs` and add a matching `grid` execution route for each
 market. Each enabled pair requires:
 
+- `broker`: `BROKER_IDS.BINANCE` (the only admitted production adapter today);
 - `tradingEnvironment`: `testnet`, `live`, or `both`;
 - `minRangePrice` and `maxRangePrice`;
 - `levels` and quote `amount`;

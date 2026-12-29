@@ -1,4 +1,5 @@
 import { StrategyId } from "../../../shared/domain/strategy-ids.js"
+import { BROKER_IDS } from "../../../shared/domain/broker-identifiers.js"
 import { TRADING_ENVIRONMENTS } from "../../../domain/trading-environment.js"
 import { EXTERNAL_ORDERS_POLICIES } from "../../../domain/external-orders-policy.js"
 import {
@@ -9,6 +10,7 @@ import {
 
 const GRID_PAIR_FIELDS = new Set([
   "enabled",
+  "broker",
   "tradingEnvironment",
   "minRangePrice",
   "maxRangePrice",
@@ -50,6 +52,12 @@ function validateGridPairShape({ pair, path }) {
 }
 
 function validateGridPairNumbers({ pair, path }) {
+  if (pair.broker !== BROKER_IDS.BINANCE) {
+    fail({
+      path: `${path}.broker`,
+      expectation: "the configured Binance broker",
+    })
+  }
   const requiredNumbers = [
     "minRangePrice",
     "maxRangePrice",

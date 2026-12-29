@@ -725,6 +725,7 @@ test("registers Grid disabled by default and validates complete market settings"
     pairs: {
       TESTUSDT: {
         enabled: true,
+        broker: BROKER_IDS.BINANCE,
         tradingEnvironment: TRADING_ENVIRONMENTS.TESTNET,
         minRangePrice: 0.05,
         maxRangePrice: 0.1,
