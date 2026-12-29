@@ -13,7 +13,12 @@ export class ShutdownRecoveryError extends SystemCustomError {
 }
 
 export function shutdownRecoveryError({ code, message, context = {}, cause } = {}) {
-  return new ShutdownRecoveryError({ code, message, context, cause })
+  return new ShutdownRecoveryError({
+    code,
+    message,
+    context,
+    cause,
+  })
 }
 
 export function getShutdownRecoveryMetadata({ dependencies, symbol } = {}) {
@@ -23,7 +28,10 @@ export function getShutdownRecoveryMetadata({ dependencies, symbol } = {}) {
     throw shutdownRecoveryError({
       code: "SHUTDOWN_RECOVERY_MARKET_METADATA_LOOKUP_FAILED",
       message: `Conservative shutdown recovery could not read market metadata for ${symbol}`,
-      context: { symbol, operation: "read-market-metadata" },
+      context: {
+        symbol,
+        operation: "read-market-metadata",
+      },
       cause,
     })
   }
@@ -62,7 +70,10 @@ export function isConservativeOwnedSell({ state, order } = {}) {
   if (order?.side !== "SELL") {
     return false
   }
-  const ownership = getConservativeOrderOwnership({ state, order })
+  const ownership = getConservativeOrderOwnership({
+    state,
+    order,
+  })
   return ownership?.strategyId === StrategyId.COIN_GRABBER &&
     ownership.purpose === "RECOVERY_SELL"
 }
@@ -82,7 +93,10 @@ export function getConservativeRecoverySellCancellationScope({ state, activeSell
         : shutdownRecoveryError({
           code: "RECOVERY_SELL_OWNERSHIP_LOOKUP_FAILED",
           message: `Conservative shutdown recovery could not verify SELL ownership for ${symbol}`,
-          context: { symbol, operation: "resolve-recovery-sell-cancellation-scope" },
+          context: {
+            symbol,
+            operation: "resolve-recovery-sell-cancellation-scope",
+          },
           cause,
         }),
     }
@@ -99,7 +113,10 @@ export function getConservativeRecoverySellCancellationScope({ state, activeSell
       error: shutdownRecoveryError({
         code: "RECOVERY_SELL_CANCELLATION_SCOPE_UNVERIFIED",
         message: "Conservative Recovery SELL cancellation requires one canonical strategy/position ownership scope",
-        context: { symbol, operation: "verify-recovery-sell-cancellation-scope" },
+        context: {
+          symbol,
+          operation: "verify-recovery-sell-cancellation-scope",
+        },
       }),
     }
   }
