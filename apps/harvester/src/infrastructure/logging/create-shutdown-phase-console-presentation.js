@@ -13,7 +13,7 @@ const SHUTDOWN_MILESTONE_MESSAGES = Object.freeze({
   STOP_STATE_ESTABLISHED: "shutdown state established",
 })
 
-function normalizeShutdownStageDetail(value, maxLength = 48) {
+function normalizeShutdownStageDetail({ value, maxLength = 48 } = {}) {
   if (typeof value !== "string" || value.length === 0) {
     return null
   }
@@ -37,7 +37,9 @@ function createShutdownStageConsolePresentation({ timestamp, data } = {}) {
   const status = typeof data.stageStatus === "string"
     ? data.stageStatus.trim().toUpperCase()
     : ""
-  const symbol = typeof data.symbol === "string" ? data.symbol.trim().toUpperCase() : ""
+  const symbol = typeof data.symbol === "string"
+    ? data.symbol.trim().toUpperCase()
+    : ""
   if (
     !SHUTDOWN_PHASE_PATTERN.test(stage)
     || stage.length > 64
@@ -60,8 +62,8 @@ function createShutdownStageConsolePresentation({ timestamp, data } = {}) {
   if (Number.isFinite(data.durationMs)) {
     details.push(`durationMs=${Math.max(0, data.durationMs)}`)
   }
-  const failureCode = normalizeShutdownStageDetail(data.failureCode)
-  const failureReason = normalizeShutdownStageDetail(data.failureReason, 64)
+  const failureCode = normalizeShutdownStageDetail({ value: data.failureCode })
+  const failureReason = normalizeShutdownStageDetail({ value: data.failureReason, maxLength: 64 })
   if (failureCode) {
     details.push(`code=${failureCode}`)
   }
