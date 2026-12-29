@@ -247,14 +247,14 @@ nodeTest("rejects a Conservative Recovery SELL owned by a different Position", a
     "RECOVERY_SELL_OWNERSHIP_UNVERIFIED",
     "The mismatch must be reported as an ownership failure rather than a price or quantity mismatch.",
   )
-  assert.equal(result.data.findings[0].activeQuantity, "10")
-  assert.equal(result.data.findings[0].keepQuantity, "1")
-  assert.equal(result.data.findings[0].sellableQuantity, "9")
-  assert.equal(result.data.findings[0].committedQuantity, "9")
-  assert.equal(result.data.findings[0].outstandingRecoveryAmount, "100")
-  assert.equal(result.data.findings[0].activeSellCount, 1)
-  assert.equal(result.data.findings[0].requiredQuantity, "9")
-  assert.equal(result.data.findings[0].requiredPrice, "12")
+  assert.equal(result.data.findings[0].activeQuantity, "10", "The finding must preserve the full active Position quantity")
+  assert.equal(result.data.findings[0].keepQuantity, "1", "The finding must preserve the configured retained quantity")
+  assert.equal(result.data.findings[0].sellableQuantity, "9", "The finding must preserve the exact sellable inventory")
+  assert.equal(result.data.findings[0].committedQuantity, "9", "The finding must preserve existing Recovery SELL commitments")
+  assert.equal(result.data.findings[0].outstandingRecoveryAmount, "100", "The finding must preserve the outstanding recovery amount")
+  assert.equal(result.data.findings[0].activeSellCount, 1, "The finding must report the exact number of owned active Recovery SELLs")
+  assert.equal(result.data.findings[0].requiredQuantity, "9", "The finding must preserve the required Recovery SELL quantity")
+  assert.equal(result.data.findings[0].requiredPrice, "12", "The finding must preserve the required Recovery SELL price")
 })
 
 nodeTest("audits only Conservative-owned Recovery SELLs when another strategy has a resting SELL", async () => {
@@ -342,9 +342,9 @@ nodeTest("permits replacement through a recoverable strategy-managed pause and r
   const result = await harness.workflow.reconcileRecoverySellsForShutdown({
     symbols: ["ADAUSDT"],
   })
-  assert.equal(result.ok, false)
-  assert.equal(result.errors[0].code, "SHUTDOWN_RECOVERY_REPLACEMENT_DEFERRED")
-  assert.match(result.errors[0].message, /UNKNOWN/)
+  assert.equal(result.ok, false, "A deferred replacement must not be treated as successful recovery")
+  assert.equal(result.errors[0].code, "SHUTDOWN_RECOVERY_REPLACEMENT_DEFERRED", "The deferred replacement must retain its explicit failure code")
+  assert.match(result.errors[0].message, /UNKNOWN/, "A deferred replacement without a reason must state that the reason is unknown")
 })
 
 nodeTest("blocks Recovery SELL replacement when an unowned same-symbol order blocks the market", async () => {
@@ -357,8 +357,8 @@ nodeTest("blocks Recovery SELL replacement when an unowned same-symbol order blo
   const result = await harness.workflow.reconcileRecoverySellsForShutdown({
     symbols: ["ADAUSDT"],
   })
-  assert.equal(result.ok, false)
-  assert.equal(result.errors[0].code, "SHUTDOWN_RECOVERY_REPLACEMENT_BLOCKED")
+  assert.equal(result.ok, false, "A same-symbol external blocker must prevent Recovery SELL replacement")
+  assert.equal(result.errors[0].code, "SHUTDOWN_RECOVERY_REPLACEMENT_BLOCKED", "A blocked replacement must retain its explicit failure code")
 })
 
 nodeTest("reports skipped Recovery SELL replacement with an explicit reason code", async () => {
@@ -371,9 +371,9 @@ nodeTest("reports skipped Recovery SELL replacement with an explicit reason code
   const result = await harness.workflow.reconcileRecoverySellsForShutdown({
     symbols: ["ADAUSDT"],
   })
-  assert.equal(result.ok, false)
-  assert.equal(result.errors[0].code, "SHUTDOWN_RECOVERY_REPLACEMENT_SKIPPED")
-  assert.match(result.errors[0].message, /UNKNOWN/)
+  assert.equal(result.ok, false, "A skipped replacement must not be treated as successful recovery")
+  assert.equal(result.errors[0].code, "SHUTDOWN_RECOVERY_REPLACEMENT_SKIPPED", "The skipped replacement must retain its explicit failure code")
+  assert.match(result.errors[0].message, /UNKNOWN/, "A skipped replacement without a reason must state that the reason is unknown")
 })
 
 nodeTest("preserves the strategy decision when a Recovery SELL replacement is not submitted", async () => {
@@ -399,9 +399,9 @@ nodeTest("preserves the strategy decision when a Recovery SELL replacement is no
   const result = await harness.workflow.reconcileRecoverySellsForShutdown({
     symbols: ["ADAUSDT"],
   })
-  assert.equal(result.ok, false)
-  assert.equal(result.errors[0].code, "SHUTDOWN_RECOVERY_REPLACEMENT_NOT_SUBMITTED")
-  assert.match(result.errors[0].message, /SELL_EXCHANGE_FILTER_REJECTED|MIN_NOTIONAL/)
+  assert.equal(result.ok, false, "A missing replacement SELL must remain a failed shutdown reconciliation")
+  assert.equal(result.errors[0].code, "SHUTDOWN_RECOVERY_REPLACEMENT_NOT_SUBMITTED", "The missing replacement must retain its explicit failure code")
+  assert.match(result.errors[0].message, /SELL_EXCHANGE_FILTER_REJECTED|MIN_NOTIONAL/, "The replacement failure must expose the strategy filter rejection reason")
 })
 
 nodeTest("reports incomplete coverage when the replacement response claims a SELL without an owned order", async () => {
@@ -414,8 +414,8 @@ nodeTest("reports incomplete coverage when the replacement response claims a SEL
   const result = await harness.workflow.reconcileRecoverySellsForShutdown({
     symbols: ["ADAUSDT"],
   })
-  assert.equal(result.ok, false)
-  assert.equal(result.errors[0].code, "SHUTDOWN_RECOVERY_COVERAGE_INCOMPLETE")
+  assert.equal(result.ok, false, "A submitted SELL without canonical owned-order coverage must remain incomplete")
+  assert.equal(result.errors[0].code, "SHUTDOWN_RECOVERY_COVERAGE_INCOMPLETE", "The incomplete coverage result must retain its explicit failure code")
 })
 
 nodeTest("accepts a reconciled stale Recovery SELL when cancellation leaves authoritative coverage", async () => {
@@ -437,8 +437,8 @@ nodeTest("accepts a reconciled stale Recovery SELL when cancellation leaves auth
   const result = await harness.workflow.reconcileRecoverySellsForShutdown({
     symbols: ["ADAUSDT"],
   })
-  assert.equal(result.ok, true)
-  assert.deepEqual(result.data.reconciledSymbols, ["ADAUSDT"])
+  assert.equal(result.ok, true, "Authoritative reconciliation must permit completion when the existing order proves coverage")
+  assert.deepEqual(result.data.reconciledSymbols, ["ADAUSDT"], "The result must report the exact market whose coverage was reconciled")
 })
 
 nodeTest("captures the accepted market-price event identity used by the recovery coverage audit", async () => {
