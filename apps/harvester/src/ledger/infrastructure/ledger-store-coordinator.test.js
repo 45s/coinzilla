@@ -469,14 +469,20 @@ it("writes directly to repository instances without requiring wrapper objects", 
     {
       name: "sqlite",
       async upsertHistorical(input) {
-        writes.push({ store: "sqlite", input })
+        writes.push({
+          store: "sqlite",
+          input,
+        })
         return "sqlite"
       },
     },
     {
       name: "mongodb",
       async upsertHistorical(input) {
-        writes.push({ store: "mongodb", input })
+        writes.push({
+          store: "mongodb",
+          input,
+        })
         return "mongodb"
       },
     },
@@ -490,10 +496,8 @@ it("writes directly to repository instances without requiring wrapper objects", 
   })
 
   assert.deepEqual(results, ["sqlite", "mongodb"])
-  assert.deepEqual(writes, [
-    { store: "sqlite", input },
-    { store: "mongodb", input },
-  ])
+  assert.deepEqual(writes.map((write) => write.store), ["sqlite", "mongodb"])
+  assert.deepEqual(writes.map((write) => write.input), [input, input])
 })
 
 it("rejects a configured store that does not implement the requested persistence operation", async () => {
