@@ -48,7 +48,9 @@ test("creates the YouTube schema in an independent database without trading-hist
     const submissionColumns = database.prepare("PRAGMA table_info(comment_submissions)").all()
       .map((column) => column.name)
     const accountColumns = database.prepare("PRAGMA table_info(youtube_accounts)").all().map((column) => column.name)
-    for (const column of ["youtube_channel_id", "channel_title", "avatar_url"]) assert.ok(accountColumns.includes(column), `The account schema must include ${column}.`)
+    for (const column of ["youtube_channel_id", "channel_title", "avatar_url"]) {
+      assert.ok(accountColumns.includes(column), `The account schema must include ${column}.`)
+    }
     assert.ok(submissionColumns.includes("error_message"),
       "The YouTube-owned schema must persist safe submission explanations.");
   } finally {
@@ -76,8 +78,14 @@ test("upgrades an existing version-1 YouTube database without recreating its tab
     ).get()
     assert.equal(identity.ownerId, "existing-local-owner",
       "The additive migration must preserve existing local YouTube ownership.")
-    const existingAccount = database.prepare("SELECT id, email, avatar_url AS avatarUrl FROM youtube_accounts WHERE id = ?").get("existing-account")
-    assert.deepEqual(existingAccount, { id: "existing-account", email: "existing@example.com", avatarUrl: null }, "The additive migration must preserve existing account rows and initialize profile metadata as nullable.")
+    const existingAccount = database.prepare(
+      "SELECT id, email, avatar_url AS avatarUrl FROM youtube_accounts WHERE id = ?",
+    ).get("existing-account")
+    assert.deepEqual(existingAccount, {
+      id: "existing-account",
+      email: "existing@example.com",
+      avatarUrl: null,
+    }, "The additive migration must preserve existing account rows and initialize profile metadata as nullable.")
     const migrations = database.prepare(
       "SELECT version, name FROM youtube_manager_schema_migrations ORDER BY version",
     ).all().map((row) => ({ ...row }))
@@ -99,7 +107,9 @@ test("upgrades an existing version-1 YouTube database without recreating its tab
       .map((column) => column.name)
     assert.ok(columns.includes("error_message"))
     const accountColumns = database.prepare("PRAGMA table_info(youtube_accounts)").all().map((column) => column.name)
-    for (const column of ["youtube_channel_id", "channel_title", "avatar_url"]) assert.ok(accountColumns.includes(column), `The additive migration must add ${column} without dropping existing accounts.`)
+    for (const column of ["youtube_channel_id", "channel_title", "avatar_url"]) {
+      assert.ok(accountColumns.includes(column), `The additive migration must add ${column} without dropping existing accounts.`)
+    }
   } finally {
     await database.close()
   }
