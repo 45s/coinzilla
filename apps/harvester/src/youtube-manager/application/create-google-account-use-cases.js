@@ -152,6 +152,7 @@ async function completeAuthorization({
   oauthTransactions,
   googleOAuth,
   accounts,
+  youtubeApi,
   redirectUri,
 }) {
   const transaction = await oauthTransactions.consume({ state })
