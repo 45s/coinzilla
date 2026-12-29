@@ -951,19 +951,7 @@ nodeTest("uses the Conservative market configuration when LPR-specific pairs are
     "Filter refresh must fall back to the Conservative market configuration.")
 })
 
-nodeTest("validates owned-order identity and strategy ownership before cancellation", async () => {
-  const registeredOrder = {
-    clientOrderId: "owned-client",
-    brokerOrderId: "owned-broker",
-    market: { id: "market-1" },
-  }
-  const state = {
-    registry: {
-      getOrder: () => registeredOrder,
-      getOwnership: () => ({ strategyId: StrategyId.COIN_GRABBER }),
-    },
-  }
-  const transitionCalls = []
+function createOwnedOrderCancellationValidationContext({ registeredOrder, transitionCalls }) {
   const context = {
     dependencies: {
       broker: {
@@ -977,7 +965,12 @@ nodeTest("validates owned-order identity and strategy ownership before cancellat
       eventPublisher: { publish: () => ({ ok: true }) },
       logger: {},
     },
-    state,
+    state: {
+      registry: {
+        getOrder: () => registeredOrder,
+        getOwnership: () => ({ strategyId: StrategyId.COIN_GRABBER }),
+      },
+    },
     pause: async () => ({ ok: true }),
     runTransition: async ({ task }) => task(),
     cancelOrderWithOperationalState: async (input) => {
@@ -990,6 +983,20 @@ nodeTest("validates owned-order identity and strategy ownership before cancellat
     transitionCalls.push(input)
     return { ok: true }
   }
+  return context
+}
+
+nodeTest("validates owned-order identity and strategy ownership before cancellation", async () => {
+  const registeredOrder = {
+    clientOrderId: "owned-client",
+    brokerOrderId: "owned-broker",
+    market: { id: "market-1" },
+  }
+  const transitionCalls = []
+  const context = createOwnedOrderCancellationValidationContext({
+    registeredOrder,
+    transitionCalls,
+  })
 
   const missingIdentity = await context.cancelOwnedOrder({
     order: { market: { id: "market-1" } },
