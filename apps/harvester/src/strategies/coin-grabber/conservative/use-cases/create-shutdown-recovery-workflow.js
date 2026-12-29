@@ -295,6 +295,8 @@ function createShutdownRecoverySellFailure({
   plannedSell,
   reason,
   inventoryDisposition,
+  decisionReasonCode,
+  decisionReason,
 }) {
   return {
     covered: false,
@@ -309,6 +311,8 @@ function createShutdownRecoverySellFailure({
     ...(inventoryDisposition === undefined
       ? {}
       : { inventoryDisposition }),
+    ...(decisionReasonCode ? { decisionReasonCode } : {}),
+    ...(decisionReason ? { decisionReason } : {}),
   }
 }
 
@@ -368,6 +372,8 @@ function compareShutdownRecoverySell({ inventory, plannedSell, state } = {}) {
       common,
       reason: "RECOVERY_SELL_UNAVAILABLE",
       inventoryDisposition: inventory.inventoryDisposition ?? null,
+      decisionReasonCode: inventory.decisionReasonCode,
+      decisionReason: inventory.decisionReason,
     })
   }
   if (activeSells.length !== 1) {
@@ -786,6 +792,8 @@ async function auditShutdownRecoverySellCoverage({ dependencies, symbols: reques
             outstandingRecoveryAmount: assessment.outstandingRecoveryAmount ?? null,
             activeSellCount: assessment.activeSellCount ?? 0,
             inventoryDisposition: assessment.inventoryDisposition ?? null,
+            decisionReasonCode: assessment.decisionReasonCode ?? null,
+            decisionReason: assessment.decisionReason ?? null,
           }))
         }
       }
