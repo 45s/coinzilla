@@ -5,6 +5,7 @@ separate from Coin Grabber Aggressive and does not reuse its trading policy.
 
 ## Migrated calculation behavior
 
+- Grid construction preserves Farmzilla's interval, precision, per-level quote allocation, position-size rounding, and level-to-level price pairing.
 - Initial BUY candidates are grid prices strictly below observed market price,
   traversed from highest to lowest.
 - A filled BUY creates the paired SELL at the level's configured sell price.
