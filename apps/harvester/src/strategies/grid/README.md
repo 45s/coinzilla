@@ -27,6 +27,7 @@ through the shared strategy decision workflow; it does not call broker
 placeOrder/cancelOrder directly.
 
 The composition supplies:
+
 - durable strategy-owned order submission and cancellation;
 - the shared safety, readiness, operator-pause, market-filter, and external-order
   policies;

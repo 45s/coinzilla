@@ -8,7 +8,6 @@ The operator config includes disabled TESTNET presets for BTCUSDT and ETHUSDT (2
 
 **Remaining before acceptance:** all required workflows must pass on the exact final PR head, and any production-composition or coverage gaps reported by those checks must be resolved. See [issue #2298](https://github.com/45s/coinzilla/issues/2298) and [PR #2299](https://github.com/45s/coinzilla/pull/2299).
 
-
 ## Issue #2294 — distinct, actionable shutdown stage diagnostics
 
 **Status: IN PROGRESS — implementation and regression coverage added; exact-head CI verification pending.** Conservative shutdown stage records now have stage/status/market-specific terminal messages rather than the repeated generic diagnostic text. The console fingerprint includes the stage and market identity, so separate markets and statuses remain visible. Failure summaries include bounded duration, stable code, reason, timeout and retryability; structured DEBUG/TRACE records retain the detailed failure/cause identity and market-safety evidence. Added directly colocated stage-execution regressions and registered the shutdown console/stage tests in the configured targeted suite. No safety predicate, shutdown ordering, retry policy, order mutation, STOPPED acknowledgement or process-lock behavior changed. See [issue #2294](https://github.com/45s/coinzilla/issues/2294).
