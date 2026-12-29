@@ -148,6 +148,7 @@ test("fails closed when local session creation or storage is unavailable and on 
 test("rejects invalid session cookie contexts, invalid session output and invalid preflight methods", async () => {
   await withServer({
     serverOptions: {
+      resolveSession: async () => null,
       createSession: async () => ({
         sessionId: "too-short",
         csrfToken: "also-too-short",
