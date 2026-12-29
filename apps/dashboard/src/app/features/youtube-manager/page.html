@@ -3,7 +3,7 @@
     <div>
       <div class="eyebrow">YOUTUBE / ACCOUNT WORKSPACE</div>
       <h1>YouTube Manager</h1>
-      <p>Connect accounts, assign individual comment drafts, and confirm every public submission separately.</p>
+      <p>Connect accounts and publish one comment at a time using the account you select.</p>
     </div>
     @if (pairingState() === 'authenticated') {
       <div class="page-actions">
@@ -15,7 +15,7 @@
   </header>
 
   @if (errorMessage(); as error) {
-    <div class="request-error" role="alert">{{ error }}</div>
+    <div class="request-error" role="status">{{ error }}</div>
   }
   @if (noticeMessage(); as notice) {
     <div class="request-notice" role="status">{{ notice }}</div>
@@ -65,7 +65,7 @@
       <div class="panel-heading">
         <div>
           <h2>Connected YouTube accounts</h2>
-          <p>Each draft is assigned to one selected account. Account rotation and bulk posting are not supported.</p>
+          <p>Select the account that should publish each comment. Account rotation and bulk posting are not supported.</p>
         </div>
         <button type="button" class="primary-button" [disabled]="saving()" (click)="connectGoogle()">
           {{ saving() ? 'Opening Google…' : 'Connect Google account' }}
@@ -74,7 +74,7 @@
       @if (loading() && accounts().length === 0) {
         <div class="empty-state">Loading connected accounts…</div>
       } @else if (accounts().length === 0) {
-        <div class="empty-state">No YouTube accounts are connected. Connect a Google account to create an assigned draft.</div>
+        <div class="empty-state">No YouTube accounts are connected. Connect a Google account to publish a comment.</div>
       } @else {
         <div class="account-grid">
           @for (account of accounts(); track account.id) {
@@ -102,137 +102,67 @@
       }
     </section>
 
-    <section class="panel draft-composer">
+    <section class="panel comment-composer">
       <div class="panel-heading">
         <div>
-          <h2>Create an individual comment draft</h2>
-          <p>Write the comment yourself, paste the target video URL, and explicitly assign one connected account.</p>
+          <h2>Publish a comment</h2>
+          <p>Choose one connected account, enter the video URL and comment, then publish.</p>
         </div>
       </div>
-      <div class="draft-form">
-        <label for="youtube-account">Assigned account</label>
+      <div class="comment-form">
+        <label for="youtube-account">YouTube account</label>
         <select id="youtube-account" name="accountId" [value]="selectedAccountId()" (change)="updateSelectedAccount($event)" [disabled]="saving()">
-          <option value="">Select a connected account</option>
+          <option value="">Select an account</option>
           @for (account of connectedAccounts(); track account.id) {
             <option [value]="account.id">{{ accountLabel(account) }}</option>
           }
         </select>
 
-        <label for="youtube-video-url">YouTube video URL</label>
+        <label for="youtube-video-url">Video URL</label>
         <input id="youtube-video-url" name="videoUrl" type="url" [value]="videoUrl()" (input)="updateVideoUrl($event)" placeholder="https://www.youtube.com/watch?v=…" [disabled]="saving()" />
 
         <div class="field-heading">
-          <label for="youtube-comment-body">Comment text</label>
+          <label for="youtube-comment-body">Comment</label>
           <span>{{ commentBody().trim().length }} / 10,000</span>
         </div>
-        <textarea id="youtube-comment-body" name="commentBody" rows="4" maxlength="10000" [value]="commentBody()" (input)="updateCommentBody($event)" placeholder="Write one comment…" [disabled]="saving()"></textarea>
+        <textarea id="youtube-comment-body" name="commentBody" rows="4" maxlength="10000" [value]="commentBody()" (input)="updateCommentBody($event)" placeholder="Write your comment…" [disabled]="saving()"></textarea>
 
         <div class="form-actions">
-          <span class="security-note">Saving a draft does not post anything to YouTube.</span>
-          <button type="button" class="primary-button" [disabled]="!canCreateDraft()" (click)="createDraft()">
-            {{ saving() ? 'Saving…' : 'Save assigned draft' }}
+          <span class="security-note">Clicking Publish sends this comment publicly using the selected account.</span>
+          <button type="button" class="primary-button publish-button" [disabled]="!canPublishComment()" (click)="publishComment()">
+            {{ saving() ? 'Publishing…' : 'Publish comment' }}
           </button>
         </div>
       </div>
     </section>
 
-    <section class="panel drafts-panel">
-      <div class="panel-heading">
-        <div>
-          <h2>Comment drafts</h2>
-          <p>Each row is an independent draft with its own account assignment and submission history.</p>
-        </div>
-        <span class="record-count">{{ drafts().length }} drafts</span>
-      </div>
-      @if (loading() && drafts().length === 0) {
-        <div class="empty-state">Loading comment drafts…</div>
-      } @else if (drafts().length === 0) {
-        <div class="empty-state">No drafts yet. Create one above to begin.</div>
-      } @else {
-        <div class="draft-list">
-          @for (draft of drafts(); track draft.id) {
-            <article class="draft-card">
-              @if (editingDraftId() === draft.id) {
-                <div class="draft-edit-form">
-                  <label [for]="'edit-account-' + draft.id">Assigned account</label>
-                  <select [id]="'edit-account-' + draft.id" [value]="editAccountId()" (change)="updateEditAccount($event)">
-                    @for (account of connectedAccounts(); track account.id) {
-                      <option [value]="account.id">{{ accountLabel(account) }}</option>
-                    }
-                  </select>
-                  <label [for]="'edit-video-' + draft.id">Video URL</label>
-                  <input [id]="'edit-video-' + draft.id" type="url" [value]="editVideoUrl()" (input)="updateEditVideoUrl($event)" />
-                  <label [for]="'edit-body-' + draft.id">Comment text</label>
-                  <textarea [id]="'edit-body-' + draft.id" rows="3" maxlength="10000" [value]="editBody()" (input)="updateEditBody($event)"></textarea>
-                  <div class="form-actions">
-                    <button type="button" class="quiet-button" (click)="stopEditing()">Cancel edit</button>
-                    <button type="button" class="primary-button" [disabled]="saving()" (click)="saveEdit(draft)">Save changes</button>
-                  </div>
-                </div>
-              } @else {
-                <div class="draft-card-heading">
-                  <div>
-                    <strong>Video {{ draft.videoId }}</strong>
-                    <span>{{ accountLabelForId(draft.accountId) }}</span>
-                  </div>
-                  <span class="status-tag" [class.connected]="draft.status === 'ready'" [class.warning]="draft.status === 'draft'">{{ draft.status.toUpperCase() }}</span>
-                </div>
-                <p class="draft-body">{{ draft.body }}</p>
-                <div class="draft-meta">
-                  <span>Updated {{ draft.updatedAt | date:'medium' }}</span>
-                  @if (latestSubmission(draft.id); as latest) {
-                    <span class="submission-state" [class.warning]="latest.status === 'unknown'" [class.connected]="latest.status === 'succeeded'">
-                      Latest attempt #{{ latest.attemptNumber }} · {{ latest.status.toUpperCase() }}
-                      @if (latest.errorCode) { · {{ latest.errorCode }} }
-                      @if (latest.errorMessage) { · {{ latest.errorMessage }} }
-                    </span>
-                  }
-                </div>
-                <div class="draft-actions">
-                  @if (canEditDraft(draft)) {
-                    <button type="button" class="quiet-button" [disabled]="saving()" (click)="prepareEdit(draft)">Edit</button>
-                  }
-                  @if (draft.status === 'draft') {
-                    <button type="button" class="quiet-button" [disabled]="saving()" (click)="markReady(draft)">Prepare</button>
-                  }
-                  @if (canSubmitDraft(draft)) {
-                    <button type="button" class="primary-button confirm-button" [disabled]="saving()" (click)="submitComment(draft)">Confirm &amp; submit this comment</button>
-                  } @else if (latestSubmission(draft.id)?.status === 'unknown' || latestSubmission(draft.id)?.status === 'pending' || latestSubmission(draft.id)?.status === 'succeeded') {
-                    <span class="locked-note">Submission locked · inspect history; do not retry automatically.</span>
-                  }
-                  @if (canCancelDraft(draft)) {
-                    <button type="button" class="quiet-button danger-button" [disabled]="saving()" (click)="cancelDraft(draft)">Cancel draft</button>
-                  }
-                </div>
-              }
-            </article>
-          }
-        </div>
-      }
-    </section>
-
     <section class="panel history-panel">
       <div class="panel-heading">
         <div>
-          <h2>Submission history</h2>
-          <p>Durable outcomes from individual user-confirmed requests. Unknown outcomes are never treated as success.</p>
+          <h2>Comment activity</h2>
+          <p>Confirmed results and unresolved outcomes for individual publish requests.</p>
         </div>
         <span class="record-count">{{ submissions().length }} attempts</span>
       </div>
       @if (submissions().length === 0) {
-        <div class="empty-state">No comment submissions have been attempted.</div>
+        <div class="empty-state">No comments have been submitted yet.</div>
       } @else {
         <div class="history-list">
           @for (submission of submissions(); track submission.id) {
             <article class="history-row">
               <div>
-                <strong>Attempt #{{ submission.attemptNumber }}</strong>
-                <span>Draft {{ submission.draftId }} · {{ submission.createdAt | date:'medium' }}</span>
+                <strong>{{ accountLabelForId(submission.accountId) }}</strong>
+                <span>
+                  @if (videoIdForSubmission(submission); as videoId) {
+                    Video {{ videoId }} ·
+                  }
+                  {{ submission.createdAt | date:'medium' }}
+                </span>
                 @if (submission.youtubeCommentId) { <small>YouTube comment ID: {{ submission.youtubeCommentId }}</small> }
                 @if (submission.errorCode) { <small>{{ submission.errorCode }}</small> }
                 @if (submission.errorMessage) { <small>{{ submission.errorMessage }}</small> }
               </div>
-              <span class="status-tag" [class.connected]="submission.status === 'succeeded'" [class.warning]="submission.status === 'unknown'" [class.failed]="submission.status === 'failed'">{{ submission.status.toUpperCase() }}</span>
+              <span class="status-tag" [class.connected]="submission.status === 'succeeded'" [class.warning]="submission.status === 'unknown' || submission.status === 'pending'" [class.failed]="submission.status === 'failed'">{{ submission.status.toUpperCase() }}</span>
             </article>
           }
         </div>
