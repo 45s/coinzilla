@@ -327,7 +327,10 @@ export async function handlePublishedCommentUpdate({
       statusCode: 400,
       code: "INVALID_COMMENT",
       message: "A valid comment body is required.",
-      headers: corsHeaders({ origin: request.headers.origin, allowedOrigins }),
+      headers: corsHeaders({
+        origin: request.headers.origin,
+        allowedOrigins,
+      }),
     })
     return
   }
