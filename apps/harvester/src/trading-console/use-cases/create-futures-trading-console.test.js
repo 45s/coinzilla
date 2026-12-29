@@ -127,6 +127,7 @@ test("runs the same application workflow against an independent Futures port imp
     ...fixture.broker,
     get isPrivateSessionReady() { return fixture.broker.isPrivateSessionReady },
     providerIdentity: "alternative-fake",
+    environment: "testnet",
     listTradableMarkets: async () => ({
       ok: true,
       data: [{ symbol: "ETHUSDT" }],
@@ -150,6 +151,8 @@ test("runs the same application workflow against an independent Futures port imp
   assert.equal(await console.start(), true,
     "The generic application workflow must start against an independent port implementation.")
   const workspace = await console.getWorkspace()
+  assert.equal(workspace.data.environment, "testnet",
+    "The generic application workflow must use the environment supplied by its application port.")
   assert.equal(workspace.data.symbol, "ETHUSDT",
     "The generic application workflow must use the alternative port's market mapping.")
   assert.equal(workspace.data.data.balances.data[0].asset.code, "USDC",
