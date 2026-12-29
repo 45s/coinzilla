@@ -87,7 +87,7 @@
           @for (account of connectedAccounts(); track account.id) {
             <article class="account-comment-card" [attr.data-account-id]="account.id">
               <div class="account-identity">
-                <span class="account-avatar" aria-hidden="true">{{ (account.channelTitle ?? account.displayName ?? account.email ?? 'Y').slice(0, 1).toUpperCase() }}@if (account.avatarUrl) { <img [src]="account.avatarUrl" [alt]="account.channelTitle ?? account.displayName ?? account.email ?? 'YouTube channel avatar'" referrerpolicy="no-referrer" (error)="$any($event.target).style.display = 'none'" /> }</span>
+                <span class="account-avatar"><span aria-hidden="true">{{ (account.channelTitle ?? account.displayName ?? account.email ?? 'Y').slice(0, 1).toUpperCase() }}</span>@if (account.avatarUrl) { <img [src]="account.avatarUrl" [alt]="account.channelTitle ?? account.displayName ?? account.email ?? 'YouTube channel avatar'" loading="lazy" decoding="async" referrerpolicy="no-referrer" (error)="$any($event.target).style.display = 'none'" /> }</span>
                 <div class="account-main">
                   <strong>{{ account.channelTitle ?? account.displayName ?? accountLabel(account) }}</strong>
                   <span>{{ account.email ?? accountLabel(account) }}</span>
