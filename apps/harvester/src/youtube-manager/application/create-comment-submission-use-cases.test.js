@@ -206,7 +206,7 @@ test("marks the account for reauthorization when YouTube rejects a published com
     ownerId: "owner",
     submissionId: "submission-id",
     body: "edited comment",
-  }), /reauthorization required/)
+  }), /reauthorization required/, "A denied edit must surface the account reauthorization failure.")
   assert.deepEqual(calls.reauthorization, [{
     ownerId: "owner",
     accountId: "assigned-account",
