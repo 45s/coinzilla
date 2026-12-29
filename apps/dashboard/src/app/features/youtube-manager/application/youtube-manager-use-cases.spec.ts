@@ -103,6 +103,50 @@ describe("YouTube Manager use cases", () => {
     expect(() => useCases.cancelDraft(draft, [succeeded])).toThrow(/can no longer be cancelled/)
   })
 
+  it("orchestrates a direct publish through one internal record and one submission", async () => {
+    const api = createApi()
+    const newRecord = { ...draft, status: "draft" as const }
+    vi.mocked(api.createDraft).mockResolvedValue({ draft: newRecord })
+    const useCases = createYouTubeManagerUseCases(api)
+
+    const result = await useCases.publishComment({
+      accountId: account.id,
+      videoUrl: "https://youtu.be/abcdefghijk",
+      body: " one comment ",
+    }, [account], "publish-key-0001")
+
+    expect(api.createDraft, "The use case must validate and create one server-owned comment record.").toHaveBeenCalledWith({
+      accountId: account.id,
+      videoUrl: "https://youtu.be/abcdefghijk",
+      body: "one comment",
+    })
+    expect(api.markDraftReady, "The internal record must be prepared without a separate UI action.").toHaveBeenCalledWith(newRecord.id)
+    expect(api.submitDraft, "The same click must result in one explicit server submission.").toHaveBeenCalledWith(newRecord.id, "publish-key-0001")
+    expect(result, "The use case must return the durable submission result.").toEqual({ ok: true, submission: succeeded })
+  })
+
+  it("returns the internal record identity when the submission response is uncertain", async () => {
+    const api = createApi()
+    const newRecord = { ...draft, status: "draft" as const }
+    const cause = new Error("The submission response was interrupted.")
+    vi.mocked(api.createDraft).mockResolvedValue({ draft: newRecord })
+    vi.mocked(api.submitDraft).mockRejectedValue(cause)
+    const useCases = createYouTubeManagerUseCases(api)
+
+    const result = await useCases.publishComment({
+      accountId: account.id,
+      videoUrl: "https://youtu.be/abcdefghijk",
+      body: "one comment",
+    }, [account], "publish-key-0002")
+
+    expect(result, "An interrupted response must retain the record ID so the caller can reconcile instead of retrying.").toEqual({
+      ok: false,
+      submissionRecordId: newRecord.id,
+      error: cause,
+    })
+    expect(api.submitDraft, "An uncertain result must not trigger an automatic second attempt.").toHaveBeenCalledOnce()
+  })
+
   it("requires a new explicit confirmation for each eligible submission", async () => {
     const api = createApi()
     const useCases = createYouTubeManagerUseCases(api)
