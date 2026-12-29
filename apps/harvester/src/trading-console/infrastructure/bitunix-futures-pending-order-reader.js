@@ -46,11 +46,7 @@ function readReportedTotal({ result, previousTotal }) {
   }
 }
 
-async function readPage({
-      fetchPage,
-      skip,
-      readItems,
-    }) {
+async function readPage({ fetchPage, skip, readItems }) {
   const result = await fetchPage({
     limit: PAGE_SIZE,
     skip,
@@ -75,7 +71,11 @@ async function readPagesWithTotal({ fetchPage, readItems }) {
   let skip = 0
   let total
   for (let page = 0; page < MAX_PAGES; page += 1) {
-    const pageResult = await readPage({ fetchPage, skip, readItems })
+    const pageResult = await readPage({
+      fetchPage,
+      skip,
+      readItems,
+    })
     if (!pageResult.ok) {
       return pageResult.error
     }
@@ -87,7 +87,7 @@ async function readPagesWithTotal({ fetchPage, readItems }) {
     if (!reported.ok) {
       return reported.error
     }
-    total = reported.total
+    ({ total } = reported)
     items.push(...pageItems)
     if (items.length === total) {
       return {
