@@ -584,3 +584,47 @@ nodeTest("preserves structured Conservative decision evidence on a failed replac
   assert.deepEqual(result.errors[0].context.inventoryDisposition, inventoryDisposition, "The complete exchange filter disposition must remain structured on the failure")
   assert.equal(result.errors[0].context.decisionReason, "REASON: SELL notional 3 at price 12 is below minimum 5.", "The actionable strategy explanation must remain available without parsing the error message")
 })
+
+
+nodeTest("projects typed recovery ownership failures into per-market shutdown diagnostics", () => {
+  const state = {
+    registry: {
+      orders: [],
+      getActiveOrders: () => [],
+      getOwnership: () => undefined,
+    },
+    prices: new Map(),
+    marketPriceEventIds: new Map(),
+    paused: new Set(),
+  }
+  const errorContext = {
+    symbol: "LINKUSDT",
+    operation: "resolve-recovery-sell-ownership",
+  }
+  const diagnostics = createMarketSafetyDiagnostics({
+    state,
+    symbol: "LINKUSDT",
+    reconciliationComplete: true,
+    journalDurable: true,
+    coverageResult: {
+      ok: true,
+      data: {
+        covered: false,
+        findings: [{
+          symbol: "LINKUSDT",
+          reason: "RECOVERY_SELL_OWNERSHIP_UNVERIFIED",
+          errorCode: "RECOVERY_SELL_OWNERSHIP_LOOKUP_FAILED",
+          errorMessage: "Conservative shutdown recovery could not verify SELL order ownership",
+          errorContext,
+        }],
+      },
+    },
+  })
+  assert.deepEqual(diagnostics.recoverySellCoverage.findings[0], {
+    symbol: "LINKUSDT",
+    reason: "RECOVERY_SELL_OWNERSHIP_UNVERIFIED",
+    errorCode: "RECOVERY_SELL_OWNERSHIP_LOOKUP_FAILED",
+    errorMessage: "Conservative shutdown recovery could not verify SELL order ownership",
+    errorContext,
+  }, "Shutdown diagnostics must preserve the typed ownership lookup failure instead of hiding it as an unowned order")
+})
