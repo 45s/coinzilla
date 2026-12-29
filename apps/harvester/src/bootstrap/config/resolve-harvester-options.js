@@ -181,9 +181,38 @@ executionSymbols } = {}) {
   return selectedPairs
 }
 
-function resolveGridPairs({ strategyConfig,
-tradingMode,
-executionSymbols } = {}) {
+function validateGridExecutionPair({ pair, symbol, tradingMode }) {
+  if (!pair || pair.enabled !== true) {
+    throw new Error(`Grid execution route references market ${symbol}, which is not explicitly enabled`)
+  }
+  const supportedEnvironments = [
+    TRADING_ENVIRONMENTS.TESTNET,
+    TRADING_ENVIRONMENTS.LIVE,
+    TRADING_ENVIRONMENTS.BOTH,
+  ]
+  if (!supportedEnvironments.includes(pair.tradingEnvironment)) {
+    throw new Error(`Grid market ${symbol} has an unsupported tradingEnvironment`)
+  }
+  if (pair.tradingEnvironment !== TRADING_ENVIRONMENTS.BOTH &&
+      pair.tradingEnvironment !== tradingMode) {
+    throw new Error(`Grid market ${symbol} is not enabled for TRADING_MODE=${tradingMode}`)
+  }
+}
+
+function normalizeGridExecutionPair(pair) {
+  return {
+    ...Object.fromEntries(
+      Object.entries(pair).filter(([key]) =>
+        key !== "tradingEnvironment" && key !== "enabled"),
+    ),
+    enabled: true,
+    tradingEnvironment: pair.tradingEnvironment,
+    externalOrdersPolicy: pair.externalOrdersPolicy ?? EXTERNAL_ORDERS_POLICIES.IGNORE,
+    enableVolatilityProtection: pair.enableVolatilityProtection ?? false,
+  }
+}
+
+function resolveGridPairs({ strategyConfig, tradingMode, executionSymbols } = {}) {
   if (executionSymbols === undefined || executionSymbols.length === 0) {
     if (strategyConfig?.enabled === true) {
       throw new Error("Enabled Grid markets require explicit strategy/market execution routes")
@@ -193,33 +222,15 @@ executionSymbols } = {}) {
   if (strategyConfig?.enabled !== true) {
     throw new Error("Grid execution routes require strategies.grid.enabled=true")
   }
-  if (!strategyConfig.pairs || typeof strategyConfig.pairs !== "object" || Array.isArray(strategyConfig.pairs)) {
+  if (!strategyConfig.pairs || typeof strategyConfig.pairs !== "object" ||
+      Array.isArray(strategyConfig.pairs)) {
     throw new TypeError("Grid.pairs must be an object")
   }
   const selectedPairs = {}
   for (const symbol of executionSymbols) {
     const pair = strategyConfig.pairs[symbol]
-    if (!pair || pair.enabled !== true) {
-      throw new Error(`Grid execution route references market ${symbol}, which is not explicitly enabled`)
-    }
-    if (![TRADING_ENVIRONMENTS.TESTNET,
-    TRADING_ENVIRONMENTS.LIVE,
-    TRADING_ENVIRONMENTS.BOTH].includes(pair.tradingEnvironment)) {
-      throw new Error(`Grid market ${symbol} has an unsupported tradingEnvironment`)
-    }
-    if (pair.tradingEnvironment !== TRADING_ENVIRONMENTS.BOTH &&
-        pair.tradingEnvironment !== tradingMode) {
-      throw new Error(`Grid market ${symbol} is not enabled for TRADING_MODE=${tradingMode}`)
-    }
-    selectedPairs[symbol] = {
-      ...Object.fromEntries(
-        Object.entries(pair).filter(([key]) => key !== "tradingEnvironment" && key !== "enabled"),
-      ),
-      enabled: true,
-      tradingEnvironment: pair.tradingEnvironment,
-      externalOrdersPolicy: pair.externalOrdersPolicy ?? EXTERNAL_ORDERS_POLICIES.IGNORE,
-      enableVolatilityProtection: pair.enableVolatilityProtection ?? false,
-    }
+    validateGridExecutionPair({ pair, symbol, tradingMode })
+    selectedPairs[symbol] = normalizeGridExecutionPair(pair)
   }
   return selectedPairs
 }
