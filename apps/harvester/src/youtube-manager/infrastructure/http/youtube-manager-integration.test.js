@@ -190,7 +190,7 @@ revokedToken })
     submissions: persistence.submissions,
     drafts: persistence.drafts,
     googleAccounts: application.googleAccounts,
-    youtubeApi: createYoutubeApiMock({ mutationCount }),
+    youtubeApi: createYoutubeApiMock({ mutationCount, editCount }),
   })
   return {
     ...persistence,
