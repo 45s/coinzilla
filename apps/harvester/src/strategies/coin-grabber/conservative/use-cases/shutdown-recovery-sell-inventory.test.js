@@ -18,7 +18,10 @@ const test = (...args) => {
 }
 
 test("recognizes only a canonical Conservative Recovery SELL as owned", () => {
-  const order = { side: "SELL", clientOrderId: "cg-recovery-sell" }
+  const order = {
+    side: "SELL",
+    clientOrderId: "cg-recovery-sell",
+  }
   const state = {
     registry: {
       getOwnership: () => ({
@@ -27,8 +30,17 @@ test("recognizes only a canonical Conservative Recovery SELL as owned", () => {
       }),
     },
   }
-  assert.equal(isConservativeOwnedSell({ state, order }), true, "A canonical Conservative Recovery SELL must be recognized as owned")
-  assert.equal(isConservativeOwnedSell({ state, order: { ...order, side: "BUY" } }), false, "A BUY must never qualify as Recovery SELL coverage")
+  assert.equal(isConservativeOwnedSell({
+    state,
+    order,
+  }), true, "A canonical Conservative Recovery SELL must be recognized as owned")
+  assert.equal(isConservativeOwnedSell({
+    state,
+    order: {
+      ...order,
+      side: "BUY",
+    },
+  }), false, "A BUY must never qualify as Recovery SELL coverage")
   state.registry.getOwnership = () => ({
     strategyId: StrategyId.LEGACY_POSITION_REDUCER,
     purpose: "RECOVERY_SELL",
@@ -41,14 +53,20 @@ test("creates an owner-specific typed shutdown recovery error with safe context 
   const error = shutdownRecoveryError({
     code: "RECOVERY_SELL_OWNERSHIP_LOOKUP_FAILED",
     message: "Conservative Recovery SELL ownership could not be verified for LINKUSDT",
-    context: { symbol: "LINKUSDT", operation: "resolve-recovery-sell-ownership" },
+    context: {
+      symbol: "LINKUSDT",
+      operation: "resolve-recovery-sell-ownership",
+    },
     cause,
   })
   assert.ok(error instanceof SystemCustomError, "Shutdown recovery failures must use the repository's typed application error base")
   assert.ok(error instanceof ShutdownRecoveryError, "Shutdown recovery failures must expose the feature-owned error type")
   assert.equal(error.name, "ShutdownRecoveryError", "The error name must identify the owning shutdown recovery feature")
   assert.equal(error.code, "RECOVERY_SELL_OWNERSHIP_LOOKUP_FAILED", "The error must preserve its stable machine-readable identity")
-  assert.deepEqual(error.context, { symbol: "LINKUSDT", operation: "resolve-recovery-sell-ownership" }, "The error must retain safe market and operation context")
+  assert.deepEqual(error.context, {
+    symbol: "LINKUSDT",
+    operation: "resolve-recovery-sell-ownership",
+  }, "The error must retain safe market and operation context")
   assert.equal(error.cause, cause, "The original ownership lookup failure must remain available as the cause")
 })
 
@@ -69,7 +87,11 @@ test("preserves metadata lookup failures as typed errors", () => {
 test("does not treat a failed ownership lookup as proof that a SELL is unowned", () => {
   const cause = new Error("ownership registry unavailable")
   const state = { registry: { getOwnership: () => { throw cause } } }
-  const order = { side: "SELL", clientOrderId: "possibly-owned-sell", market: { symbol: "LINKUSDT" } }
+  const order = {
+    side: "SELL",
+    clientOrderId: "possibly-owned-sell",
+    market: { symbol: "LINKUSDT" },
+  }
   assert.throws(
     () => isConservativeOwnedSell({ state, order }),
     (error) => error.code === "RECOVERY_SELL_OWNERSHIP_LOOKUP_FAILED" && error.cause === cause,
@@ -81,7 +103,10 @@ test("fails closed when ownership evidence is unavailable during cancellation-sc
   const cause = new Error("ownership store unavailable")
   const scope = getConservativeRecoverySellCancellationScope({
     state: { registry: { getOwnership: () => { throw cause } } },
-    activeSells: [{ side: "SELL", clientOrderId: "possibly-owned-sell" }],
+    activeSells: [{
+      side: "SELL",
+      clientOrderId: "possibly-owned-sell",
+    }],
     symbol: "LINKUSDT",
   })
   assert.equal(scope.ok, false, "Cancellation scope must fail closed when ownership cannot be read")
@@ -101,8 +126,14 @@ test("rejects cancellation when active Recovery SELLs do not share one canonical
       },
     },
     activeSells: [
-      { side: "SELL", clientOrderId: "first" },
-      { side: "SELL", clientOrderId: "second" },
+      {
+        side: "SELL",
+        clientOrderId: "first",
+      },
+      {
+        side: "SELL",
+        clientOrderId: "second",
+      },
     ],
     symbol: "LINKUSDT",
   })
