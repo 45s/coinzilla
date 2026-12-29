@@ -339,8 +339,40 @@ symbol }) {
     .filter((order) => !isGridTerminalOrder(order))
 }
 
-function createGridSubmissionPort({ engine,
-settings }) {
+function isUnknownGridSubmissionOutcome(error) {
+  return error?.outcomeUnknown === true ||
+    /UNKNOWN|UNCONFIRMED/.test(error?.code ?? "")
+}
+
+function createUnknownGridSubmissionError(error) {
+  const unknownError = new Error(error.message, { cause: error })
+  unknownError.code = error.code
+  unknownError.outcomeUnknown = true
+  return unknownError
+}
+
+function resolveGridSubmissionResult(result) {
+  if (result?.ok !== true) {
+    const error = result?.errors?.[0] ?? new Error("Grid order submission was not acknowledged")
+    if (isUnknownGridSubmissionOutcome(error)) {
+      throw createUnknownGridSubmissionError(error)
+    }
+    return { rejected: true, error }
+  }
+  if (result.data?.deferred === true) {
+    return { deferred: true }
+  }
+  const submittedOrder = result.data?.submittedOrders?.[0]
+  if (submittedOrder) {
+    return submittedOrder
+  }
+  const error = new Error(result.data?.explanation ??
+    "Grid order submission returned no acknowledged order")
+  error.outcomeUnknown = true
+  throw error
+}
+
+function createGridSubmissionPort({ engine, settings }) {
   return async function submitGridOrder(order) {
     const marketMetadata = engine.getCurrentMarketMetadata({
       symbol: settings.symbol,
@@ -359,30 +391,7 @@ settings }) {
       },
       marketMetadata,
     })
-    if (result?.ok !== true) {
-      const error = result?.errors?.[0] ?? new Error("Grid order submission was not acknowledged")
-      const unknownOutcome = error.outcomeUnknown === true ||
-        /UNKNOWN|UNCONFIRMED/.test(error.code ?? "")
-      if (unknownOutcome) {
-        const unknownError = new Error(error.message,
-        { cause: error })
-        unknownError.code = error.code
-        unknownError.outcomeUnknown = true
-        throw unknownError
-      }
-      return { rejected: true,
-      error }
-    }
-    if (result.data?.deferred === true) {
-      return { deferred: true }
-    }
-    const submittedOrder = result.data?.submittedOrders?.[0]
-    if (!submittedOrder) {
-      const error = new Error(result.data?.explanation ?? "Grid order submission returned no acknowledged order")
-      error.outcomeUnknown = true
-      throw error
-    }
-    return submittedOrder
+    return resolveGridSubmissionResult(result)
   }
 }
 
