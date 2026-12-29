@@ -336,10 +336,12 @@ test("edits only an existing successful comment using its persisted YouTube ID",
     id: "draft-id",
     body: "edited comment body",
   })
-  assert.deepEqual(calls.token, [{
-    ownerId: "owner",
-    accountId: "assigned-account",
-  }])
+  assert.deepEqual(calls.token, [
+    {
+      ownerId: "owner",
+      accountId: "assigned-account",
+    },
+  ])
   assert.deepEqual(calls.update, [
     {
       accessToken: "ephemeral-access-token",
