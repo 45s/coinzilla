@@ -104,7 +104,7 @@ function updateAuthorizedAccount({ transaction, values }) {
 }
 
 function insertAuthorizedAccount({ transaction, values }) {
-  const { accountId, ownerId, identity, scopesJson, status, envelope, timestamp } = values
+  const { accountId, ownerId, identity, scopesJson, status, envelope, channelProfile, timestamp } = values
   transaction.prepare(
     "INSERT INTO youtube_accounts (id, owner_id, google_subject, email, display_name, youtube_channel_id, channel_title, avatar_url, status, scopes_json, refresh_token_ciphertext, refresh_token_nonce, refresh_token_tag, encryption_key_version, created_at, updated_at, disconnected_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)",
   ).run(
@@ -127,7 +127,7 @@ function insertAuthorizedAccount({ transaction, values }) {
   )
 }
 
-function upsertAuthorizedAccount({ database, cipher, ownerId, identity, scopes, refreshToken = null }) {
+function upsertAuthorizedAccount({ database, cipher, ownerId, identity, scopes, refreshToken = null, channelProfile = null }) {
   validateAccountInput({ ownerId,
 identity,
 scopes,
@@ -139,6 +139,7 @@ refreshToken })
     identity,
     scopes,
     refreshToken,
+    channelProfile,
   }))
 }
 
