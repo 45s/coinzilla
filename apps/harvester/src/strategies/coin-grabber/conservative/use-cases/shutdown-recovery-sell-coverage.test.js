@@ -46,7 +46,10 @@ test("recognizes only a canonical Conservative Recovery SELL as owned", () => {
   }), true)
   assert.equal(isConservativeOwnedSell({
     state,
-    order: { ...order, side: "BUY" },
+    order: {
+      ...order,
+      side: "BUY",
+    },
   }), false)
   state.registry.getOwnership = () => ({
     strategyId: "legacy-position-reducer",
