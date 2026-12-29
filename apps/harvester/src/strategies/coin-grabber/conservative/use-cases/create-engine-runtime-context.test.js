@@ -1077,13 +1077,17 @@ nodeTest("rejects owned-order cancellation when registry identity or market prov
 })
 
 nodeTest("defaults optional LPR STOP admission callbacks to unblocked", () => {
-  const absent = createLegacyPositionReducerStopAdmissionCallbacks()
+  const absent = createLegacyPositionReducerStopAdmissionCallbacks({
+    dependencies: {},
+  })
   const missingMethods = createLegacyPositionReducerStopAdmissionCallbacks({
     dependencies: {
       legacyPositionReducerStopWorkflow: {},
     },
   })
-  const historicalAbsent = createRecoverySellerStopAdmissionCallbacks()
+  const historicalAbsent = createRecoverySellerStopAdmissionCallbacks({
+    dependencies: {},
+  })
 
   for (const callbacks of [absent, missingMethods, historicalAbsent]) {
     assert.equal(callbacks.isLegacyPositionReducerBuyAdmissionBlocked(), false)
