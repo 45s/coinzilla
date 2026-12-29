@@ -269,7 +269,12 @@ export class YouTubeManagerComponent {
         this.unresolvedSubmissionDraftId.set(createdDraft.id);
       }
       const historyLoaded = await this.refreshData();
-      if (!historyLoaded && createdDraft && submissionRequested) {
+      const persisted = createdDraft
+        ? latestSubmissionForDraft(this.submissions(), createdDraft.id)
+        : null;
+      if (persisted && ['pending', 'unknown', 'succeeded'].includes(persisted.status)) {
+        this.errorMessage.set(null);
+      } else if (!historyLoaded && createdDraft && submissionRequested) {
         this.noticeMessage.set('The publish response was interrupted and history is unavailable. Refresh comment activity before publishing again.');
       } else {
         this.errorMessage.set(getErrorMessage(
