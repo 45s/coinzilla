@@ -55,7 +55,7 @@
           </button>
         </div>
         @if (!availableSymbols().length) {
-          <span class="market-empty" role="status">{{loading() ? 'Loading the live Bitunix Futures market catalog…' : 'No verified markets are available. Refresh the workspace to retry.'}}</span>
+          <span class="market-empty" role="status">{{loading() ? 'Loading the live Futures market catalog…' : 'No verified markets are available. Refresh the workspace to retry.'}}</span>
         }
         <label>Order type
           <select [value]="orderType()" (change)="setOrderType($any($event.target).value)">
@@ -63,7 +63,7 @@
             <option value="MARKET">Market</option>
           </select>
         </label>
-        @if (broker() === 'bitunix' && marketType() === 'futures') {
+        @if (supportsBalanceSizing()) {
         <section class="futures-account-settings" aria-label="Current Futures account settings">
           <div><span>LEVERAGE</span><strong>
             @if (futuresSettings()?.longLeverage && futuresSettings()?.shortLeverage
@@ -82,7 +82,7 @@
               <button type="button" (click)="setBalancePercentage(percentage)">{{percentage}}%</button>
             }
           </div>
-          <small>Percentages allocate initial margin; leverage converts the budget to estimated contract quantity. Exchange filters remain authoritative; Bitunix does not publish a separate quantity step size.</small>
+          <small>Percentages allocate initial margin; leverage converts the budget to estimated contract quantity. Exchange filters remain authoritative; Exchange filters determine valid quantity increments and limits.</small>
           @if (sizingMessage()) { <p role="status">{{sizingMessage()}}</p> }
         </div>
         }
