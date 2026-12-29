@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
-import { SystemCustomError } from "@coinzilla/utils"
 import nodeTest from "node:test"
+import { SystemCustomError } from "@coinzilla/utils"
 
 import {
   ShutdownRecoveryError,
