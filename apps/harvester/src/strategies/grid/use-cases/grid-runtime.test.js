@@ -529,6 +529,43 @@ test("replayed canonical commission evidence completes a pending Grid replacemen
   assert.equal(runtime.getSnapshot().fillReconciliationPendingCount, 0)
 })
 
+test("restores broker-owned orders into their exact Grid price levels", () => {
+  const { runtime } = fixture()
+  const result = runtime.restoreOwnedOrders([{
+    brokerOrderId: "broker-order-1",
+    clientOrderId: "client-order-1",
+    status: "NEW",
+    side: "BUY",
+    price: { amount: "11" },
+    quantity: { amount: "2" },
+  }])
+  assert.equal(result.restoredOrders, 1)
+  assert.equal(runtime.getSnapshot().levels.get(11).orders[0].id, "broker-order-1")
+  assert.equal(runtime.getSnapshot().levels.get(11).orders[0].clientOrderId, "client-order-1")
+})
+
+test("keeps Grid blocked when a restored submission has no broker identity", () => {
+  const { runtime } = fixture()
+  runtime.restoreOwnedOrders([{
+    clientOrderId: "client-order-unknown",
+    status: "PENDING",
+    side: "BUY",
+    price: 11,
+    quantity: 2,
+  }])
+  assert.equal(runtime.getSnapshot().submissionUnresolved, true)
+})
+
+test("fails closed when restored Grid order price is outside configured levels", () => {
+  const { runtime } = fixture()
+  assert.throws(() => runtime.restoreOwnedOrders([{
+    brokerOrderId: "broker-order-invalid",
+    side: "BUY",
+    price: 99,
+    quantity: 2,
+  }]), /configured grid levels/)
+})
+
 test("does not submit a new BUY below a level that already has an active SELL", async () => {
   const { runtime,
   submitted } = fixture()
