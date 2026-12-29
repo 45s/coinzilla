@@ -717,7 +717,7 @@ it("preserves fallback diagnostics when a store throws a non-Error value", async
       stores: [{
         repository: {
           async upsertHistorical() {
-            throw undefined
+            throw Object.freeze({ reason: "non-error store failure" })
           },
         },
       }],
