@@ -58,10 +58,11 @@ test("recognizes only a canonical Conservative Recovery SELL as owned", () => {
     strategyId: "legacy-position-reducer",
     purpose: "RECOVERY_SELL",
   })
-  assert.equal(isConservativeOwnedSell({
-    state,
-    order,
-  }), false)
+  assert.throws(
+    () => isConservativeOwnedSell({ state, order }),
+    (error) => error.code === "RECOVERY_SELL_OWNERSHIP_LOOKUP_FAILED",
+    "A failed ownership lookup must not be silently classified as an unowned order",
+  )
 })
 
 test("creates a stable shutdown recovery error identity", () => {
@@ -70,19 +71,25 @@ test("creates a stable shutdown recovery error identity", () => {
     message: "Recovery coverage could not be proven.",
   })
   assert.equal(error.name, "Error")
+  assert.equal(error.name, "ShutdownRecoveryError", "The error name must identify the Conservative shutdown recovery owner")
   assert.equal(error.code, "SHUTDOWN_RECOVERY_COVERAGE_UNAVAILABLE")
   assert.equal(error.message, "Recovery coverage could not be proven.")
 })
 
 test("fails closed when metadata or order-ownership lookups throw", () => {
-  assert.equal(getShutdownRecoveryMetadata({
-    dependencies: {
-      getCurrentMarketMetadata: () => {
-        throw new Error("metadata unavailable")
+  assert.throws(
+    () => getShutdownRecoveryMetadata({
+      dependencies: {
+        getCurrentMarketMetadata: () => {
+          throw new Error("metadata unavailable")
+        },
       },
-    },
-    symbol: "ADAUSDT",
-  }), undefined)
+      symbol: "ADAUSDT",
+    }),
+    (error) => error.code === "SHUTDOWN_RECOVERY_MARKET_METADATA_LOOKUP_FAILED" &&
+      error.context.symbol === "ADAUSDT",
+    "A failed metadata lookup must retain its typed operation and market identity instead of becoming an empty result",
+  )
   const state = {
     registry: {
       getOwnership: () => {
@@ -104,7 +111,7 @@ test("fails closed when metadata or order-ownership lookups throw", () => {
     symbol: "ADAUSDT",
   })
   assert.equal(scope.ok, false)
-  assert.equal(scope.error.code, "RECOVERY_SELL_CANCELLATION_SCOPE_UNVERIFIED")
+  assert.equal(scope.error.code, "RECOVERY_SELL_OWNERSHIP_LOOKUP_FAILED", "The original ownership lookup failure must be distinguished from a genuine ownership mismatch")
 })
 
 
