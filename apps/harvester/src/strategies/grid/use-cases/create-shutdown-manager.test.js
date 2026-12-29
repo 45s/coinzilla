@@ -18,7 +18,10 @@ function createContext(overrides = {}) {
   })
   return createGridRuntimeState({
     settings,
-    submitLimitOrder: async (order) => ({ ...order, id: "order-1" }),
+    submitLimitOrder: async (order) => ({
+      ...order,
+      id: "order-1",
+    }),
     cancelOwnedOrders: async () => ({
       ok: true,
       reconciled: true,
@@ -45,7 +48,11 @@ test("clears owned orders and pending reconciliation only after authoritative sh
       }
     },
   })
-  context.levelsInfo.get(11).orders.push({ id: "buy-11", side: "BUY", price: 11 })
+  context.levelsInfo.get(11).orders.push({
+    id: "buy-11",
+    side: "BUY",
+    price: 11,
+  })
   context.submissionUnresolved = true
   context.pendingFillReconciliation.add("buy-11")
   const manager = createGridShutdownManager({ context })

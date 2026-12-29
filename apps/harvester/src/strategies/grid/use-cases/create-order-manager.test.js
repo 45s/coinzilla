@@ -18,7 +18,10 @@ function createContext(overrides = {}) {
   })
   return createGridRuntimeState({
     settings,
-    submitLimitOrder: async (order) => ({ ...order, id: "order-1" }),
+    submitLimitOrder: async (order) => ({
+      ...order,
+      id: "order-1",
+    }),
     cancelOwnedOrders: async () => ({
       ok: true,
       reconciled: true,
@@ -37,16 +40,25 @@ test("submits and records one owned Grid BUY per price level", async () => {
   const context = createContext({
     submitLimitOrder: async (order) => {
       submitted.push(order)
-      return { ...order, id: "buy-11" }
+      return {
+        ...order,
+        id: "buy-11",
+      }
     },
   })
   const manager = createGridOrderManager({ context })
 
-  const first = await manager.placeOrder({ side: "BUY", price: 11 })
-  const duplicate = await manager.placeOrder({ side: "BUY", price: 11 })
+  const first = await manager.placeOrder({
+    side: "BUY",
+    price: 11,
+  })
+  const duplicate = await manager.placeOrder({
+    side: "BUY",
+    price: 11,
+  })
 
   assert.equal(first.id, "buy-11")
   assert.equal(duplicate, undefined)
   assert.equal(submitted.length, 1)
-  assert.deepEqual(context.levelsInfo.get(11).orders.map((order) => order.id), ["buy-11"])
+  assert.deepEqual(context.levelsInfo.get(11).orders.map((item) => item.id), ["buy-11"])
 })

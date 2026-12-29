@@ -18,7 +18,10 @@ function createContext(overrides = {}) {
   })
   return createGridRuntimeState({
     settings,
-    submitLimitOrder: async (order) => ({ ...order, id: "order-1" }),
+    submitLimitOrder: async (order) => ({
+      ...order,
+      id: "order-1",
+    }),
     cancelOwnedOrders: async () => ({
       ok: true,
       reconciled: true,
@@ -58,7 +61,9 @@ test("applies a canonical owned fill and submits its paired Grid order", async (
     },
     fill: {
       id: "fill-1",
-      market: { baseAsset: { id: "BASE" } },
+      market: {
+        baseAsset: { id: "BASE" },
+      },
       quantity: { amount: "1" },
       commissions: [],
       commissionStatus: "COMPLETE",
@@ -66,6 +71,12 @@ test("applies a canonical owned fill and submits its paired Grid order", async (
   })
 
   assert.equal(result.matched, true)
-  assert.deepEqual(submitted, [{ side: "SELL", price: 12, quantity: 1 }])
+  assert.deepEqual(submitted, [
+    {
+      side: "SELL",
+      price: 12,
+      quantity: 1,
+    },
+  ])
   assert.deepEqual(context.levelsInfo.get(11).orders, [])
 })

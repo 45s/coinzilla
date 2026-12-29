@@ -18,7 +18,10 @@ function createContext(overrides = {}) {
   })
   return createGridRuntimeState({
     settings,
-    submitLimitOrder: async (order) => ({ ...order, id: "order-1" }),
+    submitLimitOrder: async (order) => ({
+      ...order,
+      id: "order-1",
+    }),
     cancelOwnedOrders: async () => ({
       ok: true,
       reconciled: true,
@@ -39,11 +42,18 @@ test("submits the previous empty BUY level on an exact price transition", async 
   const submitted = []
   const manager = createGridMarketManager({
     context,
-    placeOrder: async (order) => submitted.push(order),
+    placeOrder: async (order) => {
+      submitted.push(order)
+    },
     processPendingFilledOrders: async () => {},
   })
 
   await manager.observePrice({ currentPrice: 13 })
 
-  assert.deepEqual(submitted, [{ side: "BUY", price: 11 }])
+  assert.deepEqual(submitted, [
+    {
+      side: "BUY",
+      price: 11,
+    },
+  ])
 })

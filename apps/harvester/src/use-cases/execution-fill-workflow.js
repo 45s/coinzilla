@@ -37,7 +37,7 @@ function resolveProviderProvenanceRequirement({
       hasProviderIdentity({ value: broker }))
 }
 
-function createProcessExecutionFillTransition({
+export function createProcessExecutionFillTransition({
   state,
   logger,
   eventPublisher,
