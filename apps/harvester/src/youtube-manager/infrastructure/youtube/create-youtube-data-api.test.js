@@ -174,3 +174,24 @@ test("updates only the supplied existing top-level YouTube comment", async () =>
     snippet: { textOriginal: "updated comment body" },
   }, "The update must change only the selected comment text.")
 })
+
+
+test("does not confirm an edit when YouTube returns a different comment body", async () => {
+  const api = createYoutubeDataApi({
+    fetchImpl: async () => new Response(JSON.stringify({
+      id: "youtube-comment-1",
+      snippet: { textOriginal: "old comment body" },
+    }), { status: 200 }),
+  })
+
+  await assert.rejects(
+    api.updateTopLevelComment({
+      accessToken: "ephemeral-access-token",
+      commentId: "youtube-comment-1",
+      commentText: "requested new body",
+    }),
+    (error) => error.code === "youtube_update_response_incomplete"
+      && error.outcome === "unknown",
+    "A successful HTTP response must not persist an edit unless YouTube confirms the requested text for the exact comment.",
+  )
+})
