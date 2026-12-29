@@ -62,7 +62,12 @@ test("fails closed when asynchronous session storage is unavailable", async () =
 test("resolves authenticated sessions asynchronously before returning identity state", async () => {
   await withServer({
     run: async (port) => {
-      const response = await fetch(`http://127.0.0.1:${port}/api/v1/youtube-manager/session`, { headers: { origin: "http://127.0.0.1:4200", "sec-fetch-site": "same-site" } })
+      const response = await fetch(`http://127.0.0.1:${port}/api/v1/youtube-manager/session`, {
+        headers: {
+          origin: "http://127.0.0.1:4200",
+          "sec-fetch-site": "same-site",
+        },
+      })
       assert.equal(response.status, 200, "A successfully resolved asynchronous local session must be accepted.")
       assert.deepEqual(await response.json(), { authenticated: true }, "The session endpoint must expose authentication state without returning the owner identifier.")
     },
