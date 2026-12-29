@@ -8154,6 +8154,11 @@
         },
         {
           "path": "src/strategies/grid/bootstrap/create-runtime-composition.test.js",
+          "name": "does not resolve an unknown Grid submission against an unrelated terminal order at the same price",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/grid/bootstrap/create-runtime-composition.test.js",
           "name": "fails startup when a restored FILLED Grid order has not been processed",
           "kind": "failure"
         },
