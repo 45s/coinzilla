@@ -10,6 +10,8 @@ import {
   canPublishComment as canPublishCommentInput,
   connectedAccounts,
   latestSubmissionForDraft,
+  parseYouTubeVideoId,
+  publishedCommentForAccount,
   statusLabel,
 } from './domain/youtube-manager-rules';
 
@@ -97,9 +99,8 @@ export class YouTubeManagerComponent {
   readonly accounts = signal<readonly YouTubeAccount[]>([]);
   readonly drafts = signal<readonly CommentDraft[]>([]);
   readonly submissions = signal<readonly CommentSubmission[]>([]);
-  readonly selectedAccountId = signal('');
   readonly videoUrl = signal('');
-  readonly commentBody = signal('');
+  readonly commentBodies = signal<Readonly<Record<string, string>>>({});
   readonly loading = signal(false);
   readonly saving = signal(false);
   readonly unresolvedSubmissionRecordId = signal<string | null>(null);
@@ -107,12 +108,6 @@ export class YouTubeManagerComponent {
   readonly noticeMessage = signal<string | null>(null);
 
   readonly connectedAccounts = computed(() => connectedAccounts(this.accounts()));
-  readonly canPublishComment = computed(() => canPublishCommentInput({
-    accounts: this.accounts(),
-    selectedAccountId: this.selectedAccountId(),
-    videoUrl: this.videoUrl(),
-    body: this.commentBody(),
-  }) && !this.saving() && this.unresolvedSubmissionRecordId() === null);
 
   constructor() {
     void this.initialize();
@@ -146,16 +141,13 @@ export class YouTubeManagerComponent {
     this.pairingCode.set((event.target as HTMLInputElement).value);
   }
 
-  updateSelectedAccount(event: Event): void {
-    this.selectedAccountId.set((event.target as HTMLSelectElement).value);
-  }
-
   updateVideoUrl(event: Event): void {
     this.videoUrl.set((event.target as HTMLInputElement).value);
   }
 
-  updateCommentBody(event: Event): void {
-    this.commentBody.set((event.target as HTMLTextAreaElement).value);
+  updateCommentBody(accountId: string, event: Event): void {
+    const body = (event.target as HTMLTextAreaElement).value;
+    this.commentBodies.update((current) => ({ ...current, [accountId]: body }));
   }
 
   async pair(): Promise<void> {
@@ -183,14 +175,7 @@ export class YouTubeManagerComponent {
       this.accounts.set(data.accounts);
       this.drafts.set(data.drafts);
       this.submissions.set(data.submissions);
-      this.resolveUncertainSubmission(data.submissions);
-      const selectedAccountId = this.selectedAccountId();
-      if (
-        selectedAccountId
-        && !data.accounts.some((account) => account.id === selectedAccountId && account.status === 'connected')
-      ) {
-        this.selectedAccountId.set('');
-      }
+      this.commentBodies.set({});
       return true;
     } catch (error) {
       this.errorMessage.set(getErrorMessage(error, 'YouTube Manager data could not be loaded.'));
@@ -226,8 +211,49 @@ export class YouTubeManagerComponent {
     }
   }
 
-  async publishComment(): Promise<void> {
-    if (!this.canPublishComment()) return;
+  existingPublishedComment(accountId: string): ReturnType<typeof publishedCommentForAccount> {
+    const videoId = parseYouTubeVideoId(this.videoUrl());
+    if (!videoId) return null;
+    return publishedCommentForAccount({
+      accountId,
+      videoId,
+      drafts: this.drafts(),
+      submissions: this.submissions(),
+    });
+  }
+
+  commentBodyForAccount(accountId: string): string {
+    if (Object.hasOwn(this.commentBodies(), accountId)) return this.commentBodies()[accountId] ?? '';
+    return this.existingPublishedComment(accountId)?.draft.body ?? '';
+  }
+
+  canPublishForAccount(accountId: string): boolean {
+    const videoId = parseYouTubeVideoId(this.videoUrl());
+    if (!videoId || this.saving() || this.unresolvedSubmissionRecordId() !== null) return false;
+    if (!canPublishCommentInput({
+      accounts: this.accounts(),
+      selectedAccountId: accountId,
+      videoUrl: this.videoUrl(),
+      body: this.commentBodyForAccount(accountId),
+    })) return false;
+    const relatedDraftIds = new Set(this.drafts()
+      .filter((draft) => draft.accountId === accountId && draft.videoId === videoId)
+      .map((draft) => draft.id));
+    const latest = this.submissions()
+      .filter((submission) => submission.accountId === accountId && relatedDraftIds.has(submission.draftId))
+      .sort((left, right) => right.createdAt.localeCompare(left.createdAt)
+        || right.attemptNumber - left.attemptNumber)[0];
+    return !latest || latest.status === 'failed';
+  }
+
+  canUpdateForAccount(accountId: string): boolean {
+    const existing = this.existingPublishedComment(accountId);
+    const body = this.commentBodyForAccount(accountId).trim();
+    return Boolean(existing && body && body.length <= 10_000 && !this.saving());
+  }
+
+  async publishComment(accountId: string): Promise<void> {
+    if (!this.canPublishForAccount(accountId)) return;
     const submissionKey = this.platform.createSubmissionKey();
     if (!submissionKey) {
       this.errorMessage.set('A secure browser random-number generator is required to publish a comment.');
@@ -239,9 +265,9 @@ export class YouTubeManagerComponent {
     try {
       const result = await this.useCases.publishComment({
         input: {
-          accountId: this.selectedAccountId(),
+          accountId,
           videoUrl: this.videoUrl(),
-          body: this.commentBody(),
+          body: this.commentBodyForAccount(accountId),
         },
         accounts: this.accounts(),
         submissionKey,
@@ -253,9 +279,7 @@ export class YouTubeManagerComponent {
         if (persisted && ['pending', 'unknown', 'succeeded'].includes(persisted.status)) {
           this.errorMessage.set(null);
         } else if (!historyLoaded) {
-          this.noticeMessage.set(
-            'Publish response interrupted; refresh comment activity before publishing again.',
-          );
+          this.noticeMessage.set('Publish response interrupted; refresh comment activity before publishing again.');
         } else {
           this.errorMessage.set(getErrorMessage(
             result.error,
@@ -268,7 +292,6 @@ export class YouTubeManagerComponent {
         ...current.filter((submission) => submission.id !== result.submission.id),
         result.submission,
       ]);
-      this.clearComposer();
       await this.refreshData();
       this.showSubmissionResult(result.submission);
     } catch (error) {
@@ -280,9 +303,26 @@ export class YouTubeManagerComponent {
     }
   }
 
-  private clearComposer(): void {
-    this.videoUrl.set('');
-    this.commentBody.set('');
+  async updatePublishedComment(accountId: string): Promise<void> {
+    if (!this.canUpdateForAccount(accountId)) return;
+    const existing = this.existingPublishedComment(accountId);
+    if (!existing) return;
+    this.saving.set(true);
+    this.errorMessage.set(null);
+    this.noticeMessage.set(null);
+    try {
+      const result = await this.useCases.updatePublishedComment(
+        existing.submission.id,
+        this.commentBodyForAccount(accountId),
+      );
+      this.drafts.update((current) => current.map((draft) =>
+        draft.id === result.comment.id ? result.comment : draft));
+      this.noticeMessage.set(`Updated the existing comment for ${this.accountLabelForId(accountId)}.`);
+    } catch (error) {
+      this.errorMessage.set(getErrorMessage(error, 'The existing YouTube comment could not be updated. Your input has been kept.'));
+    } finally {
+      this.saving.set(false);
+    }
   }
 
   private showSubmissionResult(submission: CommentSubmission): void {
