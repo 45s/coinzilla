@@ -728,14 +728,7 @@ function createLifecycle({ broker, state, ensurePrivateSession, reconcile }) {
           symbols: state.availableSymbols,
         })
         await ensurePrivateSession()
-        const reconciliation = await reconcile({ symbol: state.selectedSymbol })
-        if (reconciliation?.ok !== true) {
-          state.startupError = reconciliation?.error ?? new BitunixFuturesTradingConsoleOperationError({
-            operation: "private user-data reconciliation",
-          })
-          state.orderMutationState = "RECONCILIATION_REQUIRED"
-          return false
-        }
+        await reconcile({ symbol: state.selectedSymbol })
         return true
       } catch (error) {
         state.startupError = error
@@ -799,7 +792,7 @@ export function createBitunixFuturesTradingConsole({
     broker,
     state,
     ensurePrivateSession,
-    reconcile: reconciliation.reconcilePrivateSession,
+    reconcile: reconciliation.reconcile,
   })
   return Object.freeze({
     available: true,
