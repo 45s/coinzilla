@@ -75,18 +75,46 @@ placeOrder }) {
   }
 }
 
+function shouldIgnorePrice({ context, currentPrice }) {
+  return context.stopped || !Number.isFinite(currentPrice) ||
+    currentPrice <= 0 || currentPrice === context.currentPrice ||
+    !isMarketReady(context)
+}
+
+function isPriceWithinGridRange({ context, currentPrice }) {
+  return currentPrice >= context.settings.minRangePrice &&
+    currentPrice <= context.settings.maxRangePrice
+}
+
+async function startIfWarm({ context, start }) {
+  if (context.running) {
+    return false
+  }
+  if (context.stats.runningTimeInSeconds * 1000 > START_DELAY_MS) {
+    await start()
+  }
+  return true
+}
+
+function resolveTransitionBuyPrice({ context, currentPrice }) {
+  const level = context.levelsInfo.get(currentPrice)
+  const previousLevel = context.levelsInfo.get(level?.buyPrice)
+  const hasSellOrder = level?.orders.some((order) => order.side === "SELL")
+  if (!previousLevel || previousLevel.orders.length !== 0 || hasSellOrder) {
+    return undefined
+  }
+  return previousLevel.buyPrice
+}
+
 function createPriceObserver({ context,
 placeOrder,
 processPendingFilledOrders,
 start }) {
   return async function observePrice({ currentPrice } = {}) {
-    if (context.stopped || !Number.isFinite(currentPrice) ||
-        currentPrice <= 0 || currentPrice === context.currentPrice ||
-        !isMarketReady(context)) {
+    if (shouldIgnorePrice({ context, currentPrice })) {
       return
     }
-    if (currentPrice < context.settings.minRangePrice ||
-        currentPrice > context.settings.maxRangePrice) {
+    if (!isPriceWithinGridRange({ context, currentPrice })) {
       context.logger.warn({
         message: "Grid price outside configured range",
         symbol: context.settings.symbol,
@@ -95,26 +123,20 @@ start }) {
       return
     }
     context.currentPrice = currentPrice
-    if (!context.running) {
-      if (context.stats.runningTimeInSeconds * 1000 > START_DELAY_MS) {
-        await start()
-      }
+    if (await startIfWarm({ context, start })) {
       return
     }
     await processPendingFilledOrders()
-    const level = context.levelsInfo.get(currentPrice)
-    const previousLevel = context.levelsInfo.get(level?.buyPrice)
-    const hasSellOrder = level?.orders.some((order) => order.side === "SELL")
-    if (!previousLevel || previousLevel.orders.length !== 0 || hasSellOrder) {
+    const buyPrice = resolveTransitionBuyPrice({ context, currentPrice })
+    if (buyPrice === undefined) {
       return
     }
     await placeOrder({
       side: "BUY",
-      price: previousLevel.buyPrice,
+      price: buyPrice,
     })
   }
 }
-
 export function createGridMarketManager({ context,
 placeOrder,
 processPendingFilledOrders } = {}) {
