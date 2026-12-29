@@ -3,6 +3,13 @@ import test from "node:test"
 import { createBitunixFuturesPort } from "./bitunix-futures-trading-console-port.js"
 
 function createSuccessfulBroker(calls) {
+  const successful = operation => async input => {
+    calls.push([operation, input])
+    return {
+      ok: true,
+      data: [],
+    }
+  }
   return {
     isUserDataReady: true,
     connect: successful("connect"),
@@ -33,13 +40,6 @@ function createSuccessfulBroker(calls) {
 
 test("maps the Bitunix broker API to the neutral Futures application port", async () => {
   const calls = []
-  const successful = operation => async input => {
-    calls.push([operation, input])
-    return {
-      ok: true,
-      data: [],
-    }
-  }
   const broker = createSuccessfulBroker(calls)
   const port = createBitunixFuturesPort({ broker })
   assert.equal(port.isPrivateSessionReady, true,
