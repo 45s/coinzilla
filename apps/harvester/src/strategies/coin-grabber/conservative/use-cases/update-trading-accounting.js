@@ -9,6 +9,7 @@ import { StrategyId } from "../../../../shared/domain/strategy-ids.js"
 export const CONSERVATIVE_ACCOUNTING_ERROR_CODES = Object.freeze({
   FILL_IDENTITY_MISMATCH: "CONSERVATIVE_ACCOUNTING_FILL_IDENTITY_MISMATCH",
   COST_BASIS_MISMATCH: "CONSERVATIVE_ACCOUNTING_COST_BASIS_MISMATCH",
+  BASE_QUANTITY_MISMATCH: "CONSERVATIVE_ACCOUNTING_BASE_QUANTITY_MISMATCH",
 })
 
 function createConservativeAccountingProjectionError({ code, message, context } = {}) {
@@ -82,7 +83,7 @@ function hasUntrackedRecoveryLedgerTotals({ recoveryLedger, ledgerFillFingerprin
   if (!recoveryLedger || ledgerFillFingerprints.length > 0) {
     return false
   }
-  return [recoveryLedger.buyCost, recoveryLedger.netSellProceeds].some((amount) =>
+  return [recoveryLedger.buyCost, recoveryLedger.netSellProceeds, recoveryLedger.netBaseQuantity].some((amount) =>
     compareDecimal({
       left: amount,
       right: "0",
@@ -167,6 +168,42 @@ function assertConservativeCostBasisProjection({ position, recoveryLedger, marke
   })
 }
 
+
+function getMarketPositionSummaries({ portfolio, marketId } = {}) {
+  return portfolio.getPositions({ marketId }).map((position) => ({
+    positionId: position.positionId,
+    strategyId: position.strategyId,
+    baseQuantity: position.baseQuantity.amount,
+    freeBaseQuantity: position.freeBaseQuantity.amount,
+    totalBaseQuantity: position.totalBaseQuantity.amount,
+    spent: position.spent.amount,
+  }))
+}
+
+function assertConservativeBaseQuantityProjection({ position, recoveryLedger, marketId, positionId, portfolio } = {}) {
+  const positionTotalBaseQuantity = position?.totalBaseQuantity?.amount ?? "0"
+  const recoveryLedgerNetBaseQuantity = recoveryLedger?.netBaseQuantity ?? "0"
+  if (compareDecimal({
+    left: positionTotalBaseQuantity,
+    right: recoveryLedgerNetBaseQuantity,
+  }) === 0) {
+    return
+  }
+  throw createConservativeAccountingProjectionError({
+    code: CONSERVATIVE_ACCOUNTING_ERROR_CODES.BASE_QUANTITY_MISMATCH,
+    message: "Conservative Position.totalBaseQuantity does not match the RecoveryLedger canonical-fill inventory mirror",
+    context: {
+      marketId,
+      positionId,
+      positionTotalBaseQuantity,
+      positionBaseQuantity: position?.baseQuantity?.amount ?? "0",
+      positionFreeBaseQuantity: position?.freeBaseQuantity?.amount ?? "0",
+      recoveryLedgerNetBaseQuantity,
+      marketPositionSummaries: getMarketPositionSummaries({ portfolio, marketId }),
+    },
+  })
+}
+
 export function assertConservativeAccountingProjection({
   portfolio,
   recoveryLedger,
@@ -215,6 +252,13 @@ export function assertConservativeAccountingProjection({
     recoveryLedger,
     marketId,
     positionId,
+  })
+  assertConservativeBaseQuantityProjection({
+    position,
+    recoveryLedger,
+    marketId,
+    positionId,
+    portfolio,
   })
   return Object.freeze({
     position,
