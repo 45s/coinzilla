@@ -5,14 +5,15 @@ const CHANNELS_ENDPOINT = "https://youtube.googleapis.com/youtube/v3/channels"
 const REQUEST_TIMEOUT_MS = 15_000
 
 export class YouTubeDataApiError extends SystemCustomError {
-  constructor({ code, status = 0, outcome = "failed", operation = "insert-top-level-comment", cause }) {
-    super("The YouTube API request could not be completed.", {
+  constructor({ code, status = 0, outcome = "failed", operation = "insert-top-level-comment", message, providerReason, cause }) {
+    super(message ?? "The YouTube API request could not be completed.", {
       code,
       context: {
         component: "youtube-manager",
         operation,
         status,
         outcome,
+        ...(providerReason ? { providerReason } : {}),
       },
       ...(cause === undefined ? {} : { cause }),
     })
@@ -196,10 +197,19 @@ function mapGoogleError({ payload, status }) {
 function throwRejectedResponse({ payload, response }) {
   const code = mapGoogleError({ payload,
 status: response.status })
+  const providerMessage = typeof payload?.error?.message === "string"
+    ? payload.error.message.slice(0, 500)
+    : "YouTube returned no diagnostic message."
+  const providerReason = Array.isArray(payload?.error?.errors)
+    ? payload.error.errors.map((item) => item?.reason).filter((value) => typeof value === "string").slice(0, 5).join(", ")
+    : ""
   throw new YouTubeDataApiError({
     code,
     status: response.status,
     outcome: code === "youtube_outcome_unknown" ? "unknown" : "failed",
+    operation: "insert-top-level-comment",
+    message: `YouTube rejected comment publication (HTTP ${response.status}; ${code}). ${providerMessage}${providerReason ? ` Reason: ${providerReason}.` : ""}`,
+    providerReason,
   })
 }
 
