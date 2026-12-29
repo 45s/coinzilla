@@ -65,3 +65,25 @@ test("submits and records one owned Grid BUY per price level", async () => {
     ["buy-11"],
   )
 })
+test("does not treat a client order id as a broker submission acknowledgement", async () => {
+  const context = createContext({
+    submitLimitOrder: async () => ({
+      clientOrderId: "client-buy-11",
+    }),
+  })
+  const manager = createGridOrderManager({ context })
+
+  const result = await manager.placeOrder({
+    side: "BUY",
+    price: 11,
+  })
+
+  assert.equal(result, undefined)
+  assert.equal(context.submissionUnresolved, true)
+  assert.deepEqual(context.unresolvedSubmissionOrder, {
+    side: "BUY",
+    price: 11,
+    clientOrderId: "client-buy-11",
+  })
+})
+
