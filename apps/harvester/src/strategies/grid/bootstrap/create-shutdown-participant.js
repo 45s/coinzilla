@@ -36,6 +36,7 @@ export function createGridShutdownParticipant({ runtime, runtimes } = {}) {
     const stopped = snapshots.every((snapshot) => snapshot.stopped === true)
     return Object.freeze({
       strategyId: StrategyId.GRID,
+      symbol: snapshots.length === 1 ? snapshots[0].symbol : undefined,
       symbols: snapshots.map((snapshot) => snapshot.symbol),
       stopped,
       activeOrderCount,

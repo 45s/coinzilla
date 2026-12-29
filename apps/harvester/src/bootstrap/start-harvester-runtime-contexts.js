@@ -370,7 +370,11 @@ function createGridCancellationPort({ engine, symbol }) {
         errors.push(...(result?.errors ?? [new Error("Grid-owned order cancellation was not acknowledged")]))
       }
     }
-    const reconciliation = await engine.reconcileOwnedOrders({ symbol })
+    const reconciliation = await engine.reconcileOwnedOrders({
+      symbol,
+      strategyId: StrategyId.GRID,
+      activeOnly: true,
+    })
     if (reconciliation?.ok !== true) {
       errors.push(...(reconciliation?.errors ?? [new Error("Grid-owned order reconciliation was not acknowledged")]))
     }
