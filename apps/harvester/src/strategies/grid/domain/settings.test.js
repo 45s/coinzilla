@@ -103,7 +103,7 @@ test("classic grid rejects invalid exchange quantity precision", () => {
     makerFee: 0,
     takerFee: 0.1,
     precision: 4,
-    quantityPrecision: 0,
+    quantityPrecision: -1,
   }),
   /quantityPrecision must be an integer from 0 to 100/)
 })

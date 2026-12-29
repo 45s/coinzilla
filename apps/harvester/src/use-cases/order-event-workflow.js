@@ -205,6 +205,7 @@ function createProcessExecutionFillTransition({
   eventPublisher,
   strategyOrderEventAdapters,
   defaultOrderEventAdapter,
+  broker,
   pause,
   requireProviderProvenance,
 }) {
@@ -214,6 +215,7 @@ function createProcessExecutionFillTransition({
     eventPublisher,
     strategyOrderEventAdapters,
     defaultOrderEventAdapter,
+    broker,
     pause,
     requireProviderProvenance,
   }
@@ -282,14 +284,17 @@ function resolveProviderProvenanceRequirement({
   strategyOrderEventAdapters,
   defaultOrderEventAdapter,
   broker,
+  ownership,
 }) {
-  const adapters = Object.values(strategyOrderEventAdapters ?? {})
-  const adapterRequiresProvenance = adapters.some((adapter) =>
-    adapter?.requiresProviderProvenance === true,
-  )
+  const adapter = resolveStrategyOrderEventAdapter({
+    dependencies: {
+      strategyOrderEventAdapters,
+      defaultOrderEventAdapter,
+    },
+    ownership,
+  })
   return override ??
-    (adapterRequiresProvenance ||
-      defaultOrderEventAdapter?.requiresProviderProvenance === true ||
+    (adapter?.requiresProviderProvenance === true ||
       hasProviderIdentity({ value: broker }))
 }
 
@@ -307,20 +312,15 @@ export function makeOrderEventWorkflow(options = {}) {
     reconcileMixedSell,
     latchStrategyStop,
   } = options
-  const requireProviderProvenance = resolveProviderProvenanceRequirement({
-    override: requireProviderProvenanceOverride,
-    strategyOrderEventAdapters,
-    defaultOrderEventAdapter,
-    broker,
-  })
   const processExecutionFillTransition = createProcessExecutionFillTransition({
     state,
     logger,
     eventPublisher,
     strategyOrderEventAdapters,
     defaultOrderEventAdapter,
+    broker,
     pause,
-    requireProviderProvenance,
+    requireProviderProvenance: requireProviderProvenanceOverride,
   })
   const reconcileTerminalOrderFills = createReconcileTerminalOrderFillsTransition({
     broker,
@@ -609,16 +609,11 @@ async function applyStrategyExecutionFill({ dependencies, order, fill, ownership
   })
 }
 
-async function applyValidatedExecutionFill({ dependencies, order, fill }) {
+async function applyValidatedExecutionFill({ dependencies, order, fill, ownership }) {
   const {
-    state,
     eventPublisher,
     pause,
   } = dependencies
-  const ownership = state.registry?.getOwnership?.({
-    clientOrderId: order.clientOrderId,
-    brokerOrderId: order.brokerOrderId,
-  })
   if (!ownership?.strategyId) {
     dependencies.logger?.error?.({
       message: "ORDER_STRATEGY_OWNERSHIP_UNRESOLVED",
@@ -680,12 +675,23 @@ async function processExecutionFill({ dependencies, order, fill }) {
     fill,
   })
   const { eventPublisher, pause } = dependencies
+  const ownership = dependencies.state.registry?.getOwnership?.({
+    clientOrderId: registeredOrder.clientOrderId,
+    brokerOrderId: registeredOrder.brokerOrderId,
+  })
+  const requireProviderProvenance = resolveProviderProvenanceRequirement({
+    override: dependencies.requireProviderProvenance,
+    strategyOrderEventAdapters: dependencies.strategyOrderEventAdapters,
+    defaultOrderEventAdapter: dependencies.defaultOrderEventAdapter,
+    broker: dependencies.broker,
+    ownership,
+  })
   try {
     const validation = validateExecutionFill({
       order: registeredOrder,
       fill: attributedFill,
       eventPublisher,
-      requireProviderProvenance: dependencies.requireProviderProvenance,
+      requireProviderProvenance,
     })
     if (!validation.ok) {
       await pauseForInvalidExecutionFill({
@@ -706,6 +712,7 @@ async function processExecutionFill({ dependencies, order, fill }) {
       dependencies,
       order: registeredOrder,
       fill: attributedFill,
+      ownership,
     })
   } catch (error) {
     return failureResult({
