@@ -16,6 +16,7 @@ function createGridSettingsId({ symbol, pair }) {
   const fingerprint = [
     symbol,
     pair.broker,
+    pair.tradingEnvironment,
     pair.minRangePrice,
     pair.maxRangePrice,
     pair.levels,

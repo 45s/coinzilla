@@ -154,6 +154,37 @@ test("refuses to restore orders created under a different Grid settings fingerpr
   )
 })
 
+test("uses a distinct settings fingerprint when the Grid trading environment changes", () => {
+  const testnet = createFixture()
+  const testnetSettingsId = testnet.startup.gridSettingsIds.get("BTCUSDT")
+  const liveStartup = createScenarioStartup()
+  liveStartup.gridPairs.BTCUSDT = {
+    ...GRID_PAIR,
+    tradingEnvironment: TRADING_ENVIRONMENTS.LIVE,
+  }
+  const liveComposition = createGridRuntimeComposition({
+    startup: liveStartup,
+    resources: {
+      userDataState: {
+        ready: true,
+        stopped: false,
+        shutdownRequested: false,
+        marketIntakeStopped: false,
+      },
+    },
+    engine: createScenarioEngine({
+      orders: [],
+      reconciliations: [],
+    }),
+  })
+  assert.notEqual(
+    liveStartup.gridSettingsIds.get("BTCUSDT"),
+    testnetSettingsId,
+    "Changing TESTNET to LIVE must never adopt orders from the previous environment.",
+  )
+  assert.ok(liveComposition)
+})
+
 test("fails startup when the neutral engine cannot reconcile restored Grid orders", async () => {
   const failure = new Error("Grid reconciliation unavailable")
   const fixture = createFixture({
