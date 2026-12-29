@@ -3,7 +3,7 @@ import assert from "node:assert/strict"
 import { createGridSettings } from "../domain/settings.js"
 import { createGridRuntime } from "./runtime.js"
 
-function fixture({ submitLimitOrder } = {}) {
+function fixture({ submitLimitOrder, cancelOwnedOrders } = {}) {
   const settings = createGridSettings({
     minRangePrice: 10,
     maxRangePrice: 14,
@@ -36,10 +36,13 @@ function fixture({ submitLimitOrder } = {}) {
       submitted.push(placed)
       return placed
     },
-    cancelOwnedOrders: async () => ({ ok: true,
-    reconciled: true,
-    remainingOrders: [],
-    unresolvedOrders: [] }),
+    cancelOwnedOrders: cancelOwnedOrders ?? (async () => ({
+      ok: true,
+      reconciled: true,
+      remainingOrders: [],
+      unresolvedOrders: [],
+      remainingFillReconciliation: [],
+    })),
     logger: { info() {},
     warn() {},
     error() {} },
@@ -491,7 +494,15 @@ test("runtime requires an authoritative readiness port", () => {
 })
 
 test("fails closed during shutdown while canonical Grid fill evidence remains incomplete", async () => {
-  const { runtime, submitted } = fixture()
+  const { runtime, submitted } = fixture({
+    cancelOwnedOrders: async () => ({
+      ok: true,
+      reconciled: true,
+      remainingOrders: [],
+      unresolvedOrders: [],
+      remainingFillReconciliation: ["buy-1"],
+    }),
+  })
   await runtime.observePrice({ currentPrice: 12 })
   await runtime.start()
   const [buy] = submitted

@@ -15,13 +15,16 @@ function hasPendingWork({
     context.pendingFillReconciliation.size > 0
 }
 
-function isCancellationConfirmed(result) {
+function isCancellationConfirmed(result, { requiresFillReconciliation }) {
   return result?.ok === true &&
     result.reconciled === true &&
     Array.isArray(result.remainingOrders) &&
     result.remainingOrders.length === 0 &&
     Array.isArray(result.unresolvedOrders) &&
-    result.unresolvedOrders.length === 0
+    result.unresolvedOrders.length === 0 &&
+    (!requiresFillReconciliation ||
+      (Array.isArray(result.remainingFillReconciliation) &&
+        result.remainingFillReconciliation.length === 0))
 }
 
 function clearRuntimeOrderState(context) {
@@ -59,8 +62,11 @@ export function createGridShutdownManager({ context } = {}) {
       orders: ownedOrders.map((order) => ({ ...order })),
       unresolvedSubmission: context.submissionUnresolved,
       fillReconciliationPending: [...context.pendingFillReconciliation],
+      pendingFilledOrders: [...context.pendingFilledOrders.keys()],
     })
-    if (!isCancellationConfirmed(result)) {
+    const requiresFillReconciliation = context.pendingFillReconciliation.size > 0 ||
+      context.pendingFilledOrders.size > 0
+    if (!isCancellationConfirmed(result, { requiresFillReconciliation })) {
       throw result?.errors?.[0] ??
         new Error("Grid shutdown could not confirm terminal order state, submission outcomes and fill reconciliation")
     }
