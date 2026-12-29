@@ -40,9 +40,20 @@ previous Grid before changing its range or sizing.
 
 ## Configuration
 
-Grid is disabled by default. To enable it, configure one or more market entries
-under `strategies.grid.pairs` and add a matching `grid` execution route for each
-market. Each enabled pair requires:
+Grid is disabled by default. The operator config includes two disabled TESTNET
+presets in `config/strategies/grid.js`:
+
+| Market | Initial price range | Levels | Total quote amount |
+| --- | ---: | ---: | ---: |
+| BTCUSDT | 70,000–130,000 | 20 | 100 USDT |
+| ETHUSDT | 1,500–5,000 | 20 | 100 USDT |
+
+These ranges are starter examples, not live-price recommendations; review them
+against the current market and intended risk before enabling either pair. Each
+`enabled` flag and the strategy-level `enabled` flag are deliberately false.
+To run Grid, explicitly enable the strategy and the selected pair(s), keep the
+pair environment on TESTNET for initial verification, and ensure provider
+routing assigns each enabled pair to a configured Binance TESTNET account. Each enabled pair requires:
 
 - `broker`: `BROKER_IDS.BINANCE` (the only admitted production adapter today);
 - `tradingEnvironment`: `testnet`, `live`, or `both`;
