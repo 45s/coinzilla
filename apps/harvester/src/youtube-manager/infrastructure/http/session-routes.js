@@ -1,4 +1,3 @@
-import { readPairingBody, hasValidPairingBody } from "./http-request-body.js"
 import { corsHeaders, sendError, sendJson, sendRedirect } from "./http-response.js"
 import {
   CSRF_COOKIE,
@@ -9,30 +8,6 @@ import {
   resolveAuthenticatedSession,
 } from "./http-security.js"
 import { logYoutubeManagerRouteFailure, resolveYoutubeManagerSafeFailureReason } from "./log-youtube-manager-route-failure.js"
-
-async function issuePairingSession({ request, pairSession, body }) {
-  if (typeof pairSession !== "function") {return { status: "unavailable" }}
-  try {
-    const issuedSession = await pairSession({
-      pairingCode: body.pairingCode,
-      origin: request.headers.origin,
-      host: request.headers.host,
-      fetchSite: request.headers["sec-fetch-site"],
-    })
-    return issuedSession === null ? { status: "invalid" } : { status: "issued",
-issuedSession }
-  } catch (error) {
-    logYoutubeManagerRouteFailure({
-      request,
-      error,
-      operation: "pair-session",
-    })
-    return {
-      status: "unavailable",
-      reason: resolveYoutubeManagerSafeFailureReason(error),
-    }
-  }
-}
 
 function isValidIssuedSession({ session }) {
   return Boolean(session)
@@ -45,101 +20,83 @@ function isValidIssuedSession({ session }) {
     && session.maxAgeSeconds <= 86_400
 }
 
-function sendPairingSuccess({ request, response, session, allowedOrigins }) {
+function sendSessionSuccess({ request, response, session, allowedOrigins, issueCookies }) {
   sendJson({
     request,
     response,
     statusCode: 200,
     headers: {
-      ...corsHeaders({ origin: request.headers.origin,
-allowedOrigins }),
-      "set-cookie": [
-        `${SESSION_COOKIE}=${session.sessionId}; Path=/api/v1/youtube-manager; HttpOnly; Secure; SameSite=Strict; Max-Age=${session.maxAgeSeconds}`,
-        `${CSRF_COOKIE}=${session.csrfToken}; Path=/; Secure; SameSite=Strict; Max-Age=${session.maxAgeSeconds}`,
-      ],
+      ...corsHeaders({ origin: request.headers.origin, allowedOrigins }),
+      ...(issueCookies ? {
+        "set-cookie": [
+          `${SESSION_COOKIE}=${session.sessionId}; Path=/api/v1/youtube-manager; HttpOnly; Secure; SameSite=Strict; Max-Age=${session.maxAgeSeconds}`,
+          `${CSRF_COOKIE}=${session.csrfToken}; Path=/; Secure; SameSite=Strict; Max-Age=${session.maxAgeSeconds}`,
+        ],
+      } : {}),
     },
-    body: { authenticated: true,
-csrfToken: session.csrfToken },
+    body: { authenticated: true, ...(issueCookies ? { csrfToken: session.csrfToken } : {}) },
   })
 }
 
-export async function handlePairingRequest({ request, response, server, pairSession, allowedOrigins }) {
-  if (!hasValidLocalRequestContext({ request,
-server,
-allowedOrigins })) {
-    sendError({ request,
-response,
-statusCode: 403,
-code: "ORIGIN_REJECTED",
-message: "The request origin is not allowed." })
-    return
-  }
-  const body = await readPairingBody({ request,
-response,
-allowedOrigins })
-  if (!body) {return}
-  if (!hasValidPairingBody({ body })) {
+export async function handleSessionRequest({ request, response, server, resolveSession, createSession, allowedOrigins }) {
+  if (!hasValidLocalRequestContext({ request, server, allowedOrigins })) {
     sendError({
       request,
-response,
-statusCode: 400,
-code: "INVALID_PAIRING_CODE",
-      message: "A valid pairing code is required.",
-      headers: corsHeaders({ origin: request.headers.origin,
-allowedOrigins }),
+      response,
+      statusCode: 403,
+      code: "ORIGIN_REJECTED",
+      message: "The request origin is not allowed.",
     })
     return
   }
-  const result = await issuePairingSession({ request,
-pairSession,
-body })
-  if (result.status === "invalid") {
+  let session
+  try {
+    session = await resolveSession(request)
+  } catch (error) {
+    logYoutubeManagerRouteFailure({ request, error, operation: "resolve-session" })
     sendError({
       request,
-response,
-statusCode: 401,
-code: "PAIRING_CODE_INVALID_OR_USED",
-      message: "The pairing code is invalid or has already been used.",
-      headers: corsHeaders({ origin: request.headers.origin,
-allowedOrigins }),
+      response,
+      statusCode: 503,
+      code: "SESSION_UNAVAILABLE",
+      message: "The local session could not be checked.",
+      reason: resolveYoutubeManagerSafeFailureReason(error),
+      headers: corsHeaders({ origin: request.headers.origin, allowedOrigins }),
     })
     return
   }
-  if (result.status !== "issued" || !isValidIssuedSession({ session: result.issuedSession })) {
+  if (session && typeof session.ownerId === "string" && session.ownerId.trim() !== "") {
+    sendSessionSuccess({ request, response, session, allowedOrigins, issueCookies: false })
+    return
+  }
+  if (typeof createSession !== "function") {
     sendError({
       request,
-response,
-statusCode: 503,
-code: "PAIRING_UNAVAILABLE",
-      message: "Pairing is temporarily unavailable.",
-      reason: result.reason ?? "See the Harvester log entry for component=youtube-manager to inspect the underlying cause.",
-      headers: corsHeaders({ origin: request.headers.origin,
-allowedOrigins }),
+      response,
+      statusCode: 503,
+      code: "SESSION_UNAVAILABLE",
+      message: "The local session could not be created.",
+      headers: corsHeaders({ origin: request.headers.origin, allowedOrigins }),
     })
     return
   }
-  sendPairingSuccess({ request,
-response,
-session: result.issuedSession,
-allowedOrigins })
+  try {
+    const issuedSession = await createSession()
+    if (!isValidIssuedSession({ session: issuedSession })) throw new Error("The local session issuer returned an invalid session.")
+    sendSessionSuccess({ request, response, session: issuedSession, allowedOrigins, issueCookies: true })
+  } catch (error) {
+    logYoutubeManagerRouteFailure({ request, error, operation: "create-local-session" })
+    sendError({
+      request,
+      response,
+      statusCode: 503,
+      code: "SESSION_UNAVAILABLE",
+      message: "The local session could not be created.",
+      reason: resolveYoutubeManagerSafeFailureReason(error),
+      headers: corsHeaders({ origin: request.headers.origin, allowedOrigins }),
+    })
+  }
 }
-
-export async function handleSessionRequest({ request, response, resolveSession, allowedOrigins }) {
-  const session = await resolveAuthenticatedSession({ request,
-response,
-resolveSession,
-allowedOrigins })
-  if (!session) {return}
-  sendJson({
-    request,
-    response,
-    statusCode: 200,
-    headers: corsHeaders({ origin: request.headers.origin,
-allowedOrigins }),
-    body: { authenticated: true },
-  })
-}
-
 function sendLogoutFailure({ request, response, error, allowedOrigins } = {}) {
   logYoutubeManagerRouteFailure({
     request,
