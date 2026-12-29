@@ -708,7 +708,8 @@
         "src/strategies/coin-grabber/aggressive/use-cases/create-order-event-adapter.js",
         "src/strategies/coin-grabber/conservative/use-cases/create-order-event-adapter.js",
         "src/strategies/legacy-position-reducer/use-cases/create-order-event-adapter.js",
-        "src/use-cases/create-user-data-event-transition.js"
+        "src/use-cases/create-user-data-event-transition.js",
+        "src/use-cases/execution-fill-workflow.js"
       ],
       "tests": [
         {
@@ -775,6 +776,11 @@
           "path": "test/scenarios/legacy-position-reducer/buy-sell-buy/production-simple-cycle/execution.test.js",
           "name": "RS-005-016 executes the configured Legacy Position Reducer BUY-to-SELL-to-next-BUY production cycle through user-data event reconciliation",
           "kind": "integration"
+        },
+        {
+          "path": "src/bootstrap/create-harvester-order-event-context.test.js",
+          "name": "forwards Conservative execution-fill recorders through production order-event composition",
+          "kind": "normal"
         }
       ],
       "runtimeStatus": "active",
@@ -911,7 +917,8 @@
         "src/domain/fills/fill-fingerprint.js",
         "src/use-cases/create-user-data-event-transition.js",
         "src/strategies/coin-grabber/conservative/use-cases/create-trailing-buy-cancellation-workflow.js",
-        "src/bootstrap/create-harvester-order-event-context.js"
+        "src/bootstrap/create-harvester-order-event-context.js",
+        "src/use-cases/execution-fill-workflow.js"
       ],
       "integrationRequired": true,
       "tests": [
@@ -4640,6 +4647,7 @@
         "src/strategies/coin-grabber/aggressive/use-cases/update-trading-accounting.js",
         "src/use-cases/execute-strategy-decision.js",
         "src/use-cases/order-event-workflow.js",
+        "src/use-cases/execution-fill-workflow.js",
         "src/use-cases/execute-strategy-decision/execution-context.js",
         "src/use-cases/execute-strategy-decision/submission-outcome.js",
         "src/use-cases/execute-strategy-decision/submission-deferral.js",
@@ -4805,6 +4813,7 @@
         "src/bootstrap/harvester-trading-engine-composition.js",
         "src/strategies/coin-grabber/aggressive/use-cases/submit-grid-buy-plans.js",
         "src/use-cases/order-event-workflow.js",
+        "src/use-cases/execution-fill-workflow.js",
         "src/strategies/coin-grabber/aggressive/use-cases/submit-grid-sell-plans.js",
         "src/strategies/coin-grabber/aggressive/domain/strategy.js",
         "src/strategies/coin-grabber/aggressive/use-cases/create-stop-workflow.js",
@@ -5541,6 +5550,7 @@
         "src/strategies/legacy-position-reducer/use-cases/record-mixed-sell-reconciled.js",
         "src/strategies/legacy-position-reducer/use-cases/create-accounting-workflow.js",
         "src/use-cases/order-event-workflow.js",
+        "src/use-cases/execution-fill-workflow.js",
         "src/strategies/legacy-position-reducer/use-cases/submission-reservation.js",
         "src/strategies/legacy-position-reducer/use-cases/submission-execution.js"
       ],
@@ -5681,7 +5691,8 @@
         "src/strategies/legacy-position-reducer/domain/legacy-position.js",
         "src/strategies/legacy-position-reducer/domain/legacy-spot-allocation.js",
         "src/strategies/legacy-position-reducer/infrastructure/validate-mixed-sell-reconciled-fact.js",
-        "src/use-cases/order-event-workflow.js"
+        "src/use-cases/order-event-workflow.js",
+        "src/use-cases/execution-fill-workflow.js"
       ],
       "integrationRequired": true,
       "tests": [
@@ -6160,6 +6171,7 @@
         "src/strategies/legacy-position-reducer/domain/transition-error.js",
         "src/use-cases/create-user-data-event-transition.js",
         "src/use-cases/order-event-workflow.js",
+        "src/use-cases/execution-fill-workflow.js",
         "src/use-cases/reconcile-owned-orders.js",
         "src/strategies/coin-grabber/conservative/use-cases/create-engine-evaluation-context.js",
         "src/strategies/coin-grabber/conservative/use-cases/create-owned-order-management.js",
@@ -13730,6 +13742,15 @@
         "lines": 93.74,
         "branches": 88.54,
         "functions": 100
+      }
+    },
+    {
+      "path": "src/use-cases/execution-fill-workflow.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
       }
     },
     {
