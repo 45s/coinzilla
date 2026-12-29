@@ -8144,7 +8144,7 @@
         },
         {
           "path": "src/strategies/grid/bootstrap/create-runtime-composition.test.js",
-          "name": "fails startup when startup reconciliation throws",
+          "name": "fails closed when startup reconciliation throws",
           "kind": "failure"
         },
         {
