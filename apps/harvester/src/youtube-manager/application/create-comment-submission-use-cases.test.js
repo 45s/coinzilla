@@ -82,7 +82,9 @@ function createYoutubeApiFake({ calls, overrides }) {
       if (overrides.updateApiError) {
         throw overrides.updateApiError
       }
-      return { commentId: input.commentId }
+      return {
+    commentId: input.commentId,
+  }
     },
     async insertTopLevelComment(input) {
       calls.submit.push(input)
@@ -181,10 +183,12 @@ test("submits only the assigned draft account and records the confirmed result",
     errorCode: null,
     errorMessage: null,
   })
-  assert.deepEqual(calls.token, [{
-    ownerId: "owner",
-    accountId: "assigned-account",
-  }])
+  assert.deepEqual(calls.token, [
+    {
+      ownerId: "owner",
+      accountId: "assigned-account",
+    },
+  ])
   assert.deepEqual(calls.submit, [{
     accessToken: "ephemeral-access-token",
     videoId: "abcdefghijk",
@@ -316,7 +320,10 @@ test("edits only an existing successful comment using its persisted YouTube ID",
     submissionId: "submission-id",
     body: "edited comment body",
   })
-  assert.deepEqual(result, { id: "draft-id", body: "edited comment body" })
+  assert.deepEqual(result, {
+    id: "draft-id",
+    body: "edited comment body",
+  })
   assert.deepEqual(calls.token, [{
     ownerId: "owner",
     accountId: "assigned-account",
