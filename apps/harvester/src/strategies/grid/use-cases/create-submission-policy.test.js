@@ -1,6 +1,6 @@
 import test from "node:test"
 import assert from "node:assert/strict"
-import { createGridSubmissionPolicy } from "./create-grid-submission-policy.js"
+import { createGridSubmissionPolicy } from "./create-submission-policy.js"
 
 test("Grid submission policy blocks new orders while Harvester is stopping", () => {
   const policy = createGridSubmissionPolicy()

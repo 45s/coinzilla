@@ -1,7 +1,7 @@
 import test from "node:test"
 import assert from "node:assert/strict"
-import { createGridSettings } from "../domain/grid-settings.js"
-import { createGridRuntime } from "./grid-runtime.js"
+import { createGridSettings } from "../domain/settings.js"
+import { createGridRuntime } from "./runtime.js"
 
 function fixture({ submitLimitOrder } = {}) {
   const settings = createGridSettings({

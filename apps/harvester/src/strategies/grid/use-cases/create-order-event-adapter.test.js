@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import test from "node:test"
-import { createGridOrderEventAdapter } from "./create-grid-order-event-adapter.js"
+import { createGridOrderEventAdapter } from "./create-order-event-adapter.js"
 
 function createOwnedOrder(overrides = {}) {
   return {
