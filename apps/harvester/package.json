@@ -419,7 +419,10 @@
       "src/use-cases/errors/account-blocker-resolution-error.test.js",
       "src/use-cases/errors/strategy-decision-execution-error.test.js",
       "src/strategies/legacy-position-reducer/infrastructure/validate-strategy-facts.test.js",
-      "src/bootstrap/create-harvester-order-event-adapters.test.js"
+      "src/bootstrap/create-harvester-order-event-adapters.test.js",
+      "src/trading-console/architecture.test.js",
+      "src/trading-console/use-cases/create-futures-trading-console.test.js",
+      "src/trading-console/infrastructure/bitunix-futures-pending-order-reader.test.js"
     ]
   },
   "scripts": {
