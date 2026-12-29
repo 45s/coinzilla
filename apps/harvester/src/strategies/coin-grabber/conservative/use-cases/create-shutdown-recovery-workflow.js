@@ -70,7 +70,11 @@ function getShutdownRecoveryReplacementSkippedFailure({ replacement, symbol } = 
   return shutdownRecoveryError({
     code: "SHUTDOWN_RECOVERY_REPLACEMENT_SKIPPED",
     message: `Shutdown recovery SELL replacement was skipped for ${symbol}: ${reason}`,
-    context: { symbol, operation: "submit-recovery-sell-replacement", reason },
+    context: {
+      symbol,
+      operation: "submit-recovery-sell-replacement",
+      reason,
+    },
   })
 }
 
@@ -208,6 +212,34 @@ function createShutdownRecoveryCoverageIncompleteFailure({ symbol, assessment } 
   })
 }
 
+async function submitAndVerifyShutdownRecoveryReplacement({ dependencies, symbol } = {}) {
+  const replacement = await submitShutdownRecoveryReplacement({
+    dependencies,
+    symbol,
+  })
+  if (!replacement.ok) {
+    return replacement
+  }
+  const assessment = assessShutdownRecoverySellCoverage({
+    dependencies,
+    symbol,
+  })
+  if (!assessment.covered) {
+    return {
+      ok: false,
+      error: createShutdownRecoveryCoverageIncompleteFailure({
+        symbol,
+        assessment,
+      }),
+    }
+  }
+  return {
+    ok: true,
+    assessment,
+    replacedStaleSell: true,
+  }
+}
+
 async function reconcileRecoverySellForShutdownSymbol({ dependencies, symbol } = {}) {
   let assessment = assessShutdownRecoverySellCoverage({
     dependencies,
@@ -244,31 +276,10 @@ async function reconcileRecoverySellForShutdownSymbol({ dependencies, symbol } =
       canceledStaleSell: cancellation.canceledStaleSell,
     }
   }
-  const replacement = await submitShutdownRecoveryReplacement({
+  return submitAndVerifyShutdownRecoveryReplacement({
     dependencies,
     symbol,
   })
-  if (!replacement.ok) {
-    return replacement
-  }
-  assessment = assessShutdownRecoverySellCoverage({
-    dependencies,
-    symbol,
-  })
-  if (!assessment.covered) {
-    return {
-      ok: false,
-      error: createShutdownRecoveryCoverageIncompleteFailure({
-        symbol,
-        assessment,
-      }),
-    }
-  }
-  return {
-    ok: true,
-    assessment,
-    replacedStaleSell: true,
-  }
 }
 
 async function reconcileRecoverySellsForShutdown({ dependencies, symbols: requestedSymbols } = {}) {
