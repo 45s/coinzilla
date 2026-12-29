@@ -1,3 +1,4 @@
+import { createProjectionConvergenceReader } from "./ledger-projection-convergence.js"
 import assert from "node:assert/strict"
 import { it } from "node:test"
 import { createHash } from "node:crypto"
@@ -5,6 +6,7 @@ import { createOrderHistoryRecord } from "../../domain/order-history/order-histo
 import { createLedgerExecutionRepository } from "./ledger-execution-repository.js"
 import { createLedgerHistoryRepositories } from "./ledger-history-repositories.js"
 import { createLedgerStoreCoordinator } from "./ledger-store-coordinator.js"
+import { writeToAllStores } from "./ledger-store-write-operations.js"
 
 function createDatabase() {
   const collections = new Map()
@@ -338,6 +340,148 @@ it("fails closed when a configured store is unavailable during cursor reads", as
   }
 })
 
+
+async function createPartialOrderWriteFixture() {
+  const mongoDatabase = createDatabase()
+  const sqliteDatabase = createDatabase()
+  const mongoRepositories = createLedgerHistoryRepositories({
+    database: mongoDatabase,
+  })
+  const coordinator = createReturningStoreCoordinator({
+    mongoDatabase,
+    sqliteDatabase,
+    mongoRepositories,
+  })
+  const order = {
+    ...createPendingOrderData(),
+    brokerOrderId: "78",
+    clientOrderId: "client-ledger-partial-write",
+  }
+  const snapshot = createPendingOrderSnapshot({
+    order,
+    eventId: "event-ledger-partial-write",
+    timestamp: "2026-12-20T09:00:00.000Z",
+  })
+  const originalCreate = sqliteDatabase.create
+  const storeFailure = new TypeError("SQLite order persistence rejected the canonical record")
+  sqliteDatabase.create = async ({ record, ...input }) => {
+    if (record.id === snapshot.id) {
+      throw storeFailure
+    }
+    return originalCreate({
+      record,
+      ...input,
+    })
+  }
+  return {
+    coordinator,
+    sqliteDatabase,
+    originalCreate,
+    snapshot,
+    storeFailure,
+  }
+}
+
+function assertLedgerStoreWriteFailure({ error, storeFailure } = {}) {
+  assert.equal(error.code, "LEDGER_DUAL_STORE_PERSISTENCE_FAILED")
+  assert.equal(error.operation, "upsertHistorical")
+  assert.equal(error.cause?.name, "LedgerStoreOperationError")
+  assert.equal(error.cause?.storeName, "sqlite")
+  assert.equal(error.cause?.operation, "upsertHistorical")
+  assert.equal(error.cause?.cause, storeFailure,
+    "The original store TypeError must remain available as the cause, not be replaced by the coordinator wrapper.")
+  assert.deepEqual(error.storeFailures, [{
+    storeName: "sqlite",
+    operation: "upsertHistorical",
+    errorName: "TypeError",
+    errorCode: "LEDGER_STORE_OPERATION_FAILED",
+    message: storeFailure.message,
+  }])
+}
+
+async function assertPartialWriteRetryConverges({ coordinator, sqliteDatabase, originalCreate, snapshot } = {}) {
+  const providerIdentity = {
+    providerType: snapshot.providerIdentity.providerType,
+    providerInstanceId: snapshot.providerIdentity.providerInstanceId,
+    accountId: snapshot.providerIdentity.accountId,
+  }
+  const cursorInput = {
+    providerIdentity,
+    environment: snapshot.environment,
+    symbol: snapshot.symbol,
+  }
+  const cursorAfterPartialWrite = await coordinator.cursorRepository.get(cursorInput)
+  assert.equal(cursorAfterPartialWrite.lastOrderId, null,
+    "A partial order write must not advance the shared history cursor.")
+
+  const { stores } = coordinator
+  const mongoOrders = await stores.find((store) => store.name === "mongodb")
+    .orderRepository.listPendingOrders({
+      providerIdentity: snapshot.providerIdentity,
+      environment: snapshot.environment,
+    })
+  const sqliteOrders = await stores.find((store) => store.name === "sqlite")
+    .orderRepository.listPendingOrders({
+      providerIdentity: snapshot.providerIdentity,
+      environment: snapshot.environment,
+    })
+  assert.equal(mongoOrders.some((record) => record.id === snapshot.id), true,
+    "The successful peer write may remain and must be replay-safe.")
+  assert.equal(sqliteOrders.some((record) => record.id === snapshot.id), false,
+    "The failing store must not report the order as persisted.")
+
+  sqliteDatabase.create = originalCreate
+  await coordinator.orderRepository.upsertHistorical(snapshot)
+  const convergence = await coordinator.getProjectionConvergence({
+    providerIdentity: snapshot.providerIdentity,
+    environment: snapshot.environment,
+  })
+  assert.equal(convergence.state, "converged",
+    "Retrying the idempotent upsert must converge both stores before the caller can advance history coverage.")
+  const convergedOrders = await Promise.all(stores.map((store) =>
+    store.orderRepository.listPendingOrders({
+      providerIdentity: snapshot.providerIdentity,
+      environment: snapshot.environment,
+    })))
+  assert.equal(convergedOrders.every((orders) =>
+    orders.some((record) => record.id === snapshot.id)), true)
+}
+
+it("identifies the failing Ledger store and converges after an idempotent retry", async () => {
+  const fixture = await createPartialOrderWriteFixture()
+  await assert.rejects(
+    fixture.coordinator.orderRepository.upsertHistorical(fixture.snapshot),
+    (error) => {
+      assertLedgerStoreWriteFailure({
+        error,
+        storeFailure: fixture.storeFailure,
+      })
+      return true
+    },
+  )
+  await assertPartialWriteRetryConverges(fixture)
+})
+
+it("rejects a configured store that does not implement the requested persistence operation", async () => {
+  await assert.rejects(
+    writeToAllStores({
+      stores: [{
+        name: "sqlite",
+        repository: {},
+      }],
+      operation: "upsertHistorical",
+      input: {},
+    }),
+    (error) => {
+      assert.equal(error.code, "LEDGER_DUAL_STORE_PERSISTENCE_FAILED")
+      assert.equal(error.cause?.storeName, "sqlite")
+      assert.equal(error.cause?.cause?.name, "TypeError")
+      assert.match(error.cause?.cause?.message, /does not implement upsertHistorical/)
+      return true
+    },
+  )
+})
+
 it("keeps the composite cursor at the minimum after a peer cursor write fails", async () => {
   const { coordinator, sqliteDatabase, scope } = await createReturningStoreFixture()
   const cursorInput = {
@@ -439,4 +583,54 @@ it("reports divergent projections and the explicit single-store state", async ()
   })
   const single = await singleStore.getProjectionConvergence(fixture.scope)
   assert.equal(single.state, "single_store")
+})
+
+
+it("reports malformed projection identifiers explicitly instead of throwing a localeCompare TypeError", async () => {
+  const reader = createProjectionConvergenceReader({
+    stores: [
+      {
+        name: "mongodb",
+        positionRepository: {
+          listPositions: async () => [{
+            marketId: 1,
+            summary: {},
+          }],
+        },
+        orderRepository: {
+          listPendingOrders: async () => [],
+        },
+      },
+      {
+        name: "sqlite",
+        positionRepository: {
+          listPositions: async () => [{
+            marketId: 2,
+            summary: {},
+          }],
+        },
+        orderRepository: {
+          listPendingOrders: async () => [],
+        },
+      },
+    ],
+  })
+
+  await assert.rejects(
+    reader({
+      providerIdentity: {
+        providerType: "binance",
+        providerInstanceId: "test",
+        accountId: "account",
+      },
+      environment: "testnet",
+    }),
+    (error) => {
+      assert.equal(error.name, "LedgerProjectionRecordError")
+      assert.equal(error.code, "LEDGER_PROJECTION_RECORD_INVALID")
+      assert.equal(error.context.storeName, "mongodb")
+      assert.equal(error.context.field, "marketId")
+      return true
+    },
+  )
 })

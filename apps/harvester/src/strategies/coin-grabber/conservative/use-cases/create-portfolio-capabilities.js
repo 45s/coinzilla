@@ -5,6 +5,7 @@ import {
   createRecoveryLedgerLogSummary,
 } from "../../../../application/logging/trading-state-log-summary.js"
 import { createTradingAccountingWorkflow } from "./create-trading-accounting-workflow.js"
+import { assertConservativeAccountingProjection } from "./update-trading-accounting.js"
 import { createRecoveryCycleWorkflow } from "./create-recovery-cycle-workflow.js"
 
 function createConservativePortfolioState({ sharedState, initialRecoveryLedgers } = {}) {
@@ -28,6 +29,13 @@ function createConservativePortfolioState({ sharedState, initialRecoveryLedgers 
 function evaluateStrategyWithPortfolioState({ state, evaluateStrategy, logger, input = {} }) {
   const marketId = input.marketMetadata?.market?.id
   const recoveryLedger = marketId ? state.recoveryLedgers.get(marketId) : undefined
+  if (marketId) {
+    assertConservativeAccountingProjection({
+      portfolio: state.portfolio,
+      recoveryLedger,
+      marketId,
+    })
+  }
   logger.debug?.({
     message: "Strategy evaluation input",
     symbol: input.marketPrice?.symbol,

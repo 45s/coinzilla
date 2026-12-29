@@ -437,7 +437,8 @@
       "src/strategies/grid/use-cases/create-market-manager.test.js",
       "src/strategies/grid/use-cases/create-order-manager.test.js",
       "src/strategies/grid/use-cases/create-shutdown-manager.test.js",
-      "src/strategies/grid/use-cases/runtime-state.test.js"
+      "src/strategies/grid/use-cases/runtime-state.test.js",
+      "src/strategies/coin-grabber/conservative/use-cases/accounting-projection-invariant.test.js"
     ]
   },
   "scripts": {

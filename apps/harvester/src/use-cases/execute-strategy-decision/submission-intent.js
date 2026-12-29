@@ -124,7 +124,6 @@ async function persistPreparedSubmission({ context, candidate } = {}) {
       })
     }
   }
-  context.markCurrentProcessClientOrderId(candidate.pendingOrder.clientOrderId)
   return toResult({
     data: {
       ready: true,
@@ -198,6 +197,13 @@ message: "REASON: Pending order registration returned conflicting strategy owner
       reason: "SUBMISSION_OWNERSHIP_CONFLICT",
     })
   }
+  const preparedSubmission = await persistPreparedSubmission({
+    context,
+    candidate: submissionCandidate,
+  })
+  if (!preparedSubmission.ok || preparedSubmission.data?.ready !== true) {
+    return preparedSubmission
+  }
   const postRegistrationResult = await handlePostRegistrationDeferral({
     context,
     candidate: submissionCandidate,
@@ -212,10 +218,8 @@ message: "REASON: Pending order registration returned conflicting strategy owner
     })
     return postRegistrationResult
   }
-  return persistPreparedSubmission({
-    context,
-    candidate: submissionCandidate,
-  })
+  context.markCurrentProcessClientOrderId(submissionCandidate.pendingOrder.clientOrderId)
+  return preparedSubmission
 }
 
 

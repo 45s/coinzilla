@@ -2,6 +2,7 @@ import assert from "node:assert/strict"
 import test from "node:test"
 import { Asset, CanonicalOrder, Market, Money, Quantity } from "@coinzilla/entities"
 import { StrategyId } from "../../../shared/domain/strategy-ids.js"
+import { LEGACY_POSITION_REDUCER_TRANSITION_ERROR_CODES } from "../domain/transition-error.js"
 import { OrderRegistry } from "../../../domain/orders/order-registry.js"
 import { createLegacyPositionReducerExecutionCallbacks } from "./order-callbacks.js"
 
@@ -26,12 +27,12 @@ const ownership = {
   cycleId: "rs-cycle-1",
 }
 
-function createOrder({ status = "PENDING", brokerOrderId, clientOrderId = "rs-buy-1" } = {}) {
+function createOrder({ side = "BUY", status = "PENDING", brokerOrderId, clientOrderId = "rs-buy-1" } = {}) {
   return new CanonicalOrder({
     clientOrderId,
     ...(brokerOrderId === undefined ? {} : { brokerOrderId }),
     market,
-    side: "BUY",
+    side,
     type: "LIMIT_MAKER",
     limitPrice: new Money({
       amount: "2",
@@ -180,4 +181,56 @@ test("rejects pending LPR orders without complete strategy and cycle ownership",
   )
   assert.equal(state.orderRegistry.orders.length, 0,
     "Invalid LPR ownership must leave the canonical order registry unchanged.")
+})
+
+
+test("releases the exact SELL reservation for a known pre-broker deferral", async () => {
+  const state = { orderRegistry: OrderRegistry.empty() }
+  const sellOwnership = {
+    ...ownership,
+    purpose: "RECOVERY_SELL",
+  }
+  const sellOrder = createOrder({
+    side: "SELL",
+    clientOrderId: "rs-sell-not-sent",
+  })
+  let releaseCalls = 0
+  const callbacks = createLegacyPositionReducerExecutionCallbacks({
+    state,
+    rejectPendingSellSubmission: async ({ order, ownership: registeredOwnership }) => {
+      releaseCalls += 1
+      assert.equal(order.clientOrderId, sellOrder.clientOrderId)
+      assert.equal(registeredOwnership.cycleId, sellOwnership.cycleId)
+      const removal = state.orderRegistry.removePending({
+        clientOrderId: order.clientOrderId,
+      })
+      state.orderRegistry = removal.registry
+      return {
+        ok: true,
+        data: {
+          ...removal,
+          released: true,
+        },
+      }
+    },
+  })
+
+  callbacks.onPendingOrder({
+    order: sellOrder,
+    ownership: sellOwnership,
+  })
+  const result = await callbacks.onSubmissionFailure({
+    order: sellOrder,
+    outcome: "REJECTED",
+    errors: [{
+      code: LEGACY_POSITION_REDUCER_TRANSITION_ERROR_CODES.SUBMISSION_DEFERRED_BEFORE_BROKER,
+      outcomeUnknown: false,
+    }],
+  })
+
+  assert.equal(releaseCalls, 1)
+  assert.equal(result.removed, true)
+  assert.equal(result.released, true)
+  assert.equal(state.orderRegistry.getOrder({ clientOrderId: sellOrder.clientOrderId }), undefined)
+  assert.equal(state.orderRegistry.getOwnership({ clientOrderId: sellOrder.clientOrderId }), undefined)
 })

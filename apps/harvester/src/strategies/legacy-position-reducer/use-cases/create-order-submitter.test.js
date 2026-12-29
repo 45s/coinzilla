@@ -934,29 +934,34 @@ test("latches a durable STOP when the sole-SELL reservation acknowledgement is n
     "The unresolved STOP must identify the failed cycle-reservation boundary.")
 })
 
-function createRegisteredSellDeferralSubmitter({ workflow, deferredError, unresolved }) {
-  const callbacks = workflow.getExecutionCallbacks()
-  const workflowWithCallbacks = {
-    ...workflow,
-    getExecutionCallbacks: () => ({
-      ...callbacks,
-      onSubmissionDeferred: async () => {
-        throw deferredError
-      },
-    }),
-  }
+function createRegisteredSellDeferralSubmitter({
+  workflow,
+  unresolved,
+  durableOutcomes,
+  placeOrderCalls,
+}) {
   let gateCalls = 0
   return createLegacyPositionReducerOrderSubmitter({
-    broker: createBroker(),
-    legacyPositionReducerAccountingWorkflow: workflowWithCallbacks,
+    broker: createBroker({
+      onPlaceOrder: () => {
+        placeOrderCalls.count += 1
+      },
+    }),
+    legacyPositionReducerAccountingWorkflow: workflow,
     onDurableSubmissionIntent: async () => ({
       ok: true,
       data: { durable: true },
     }),
-    onDurableSubmissionOutcome: async () => ({
-      ok: true,
-      data: { durable: true },
-    }),
+    onDurableSubmissionOutcome: async ({ outcome }) => {
+      durableOutcomes.push(outcome)
+      return {
+        ok: true,
+        data: {
+          durable: true,
+          outcome,
+        },
+      }
+    },
     onUnresolvedSubmission: async (input) => {
       unresolved.push(input)
       return {
@@ -964,35 +969,35 @@ function createRegisteredSellDeferralSubmitter({ workflow, deferredError, unreso
         data: { durable: true },
       }
     },
-    onOrderValidationFailure: async () => {
-      throw new Error("The gate-deferral test must not enter the definite-filter recovery path.")
-    },
+    onOrderValidationFailure: async () => ({
+      ok: true,
+      data: { refreshed: true },
+    }),
     canSubmit: () => {
       gateCalls += 1
       return gateCalls === 1
         ? true
         : {
             allowed: false,
-            reason: "POST_REGISTRATION_GATE",
-            explanation: "REASON: LPR recovery SELL submission deferred because the post-registration submission gate returned allowed=false; the sole SELL reservation remains latched.",
+            reason: "MARKET_PRICE_STALE",
+            explanation: "REASON: Market price became stale after pending-order registration; the broker request was not attempted.",
           }
     },
-    onSellReserved: async () => ({
-      ok: true,
-      data: { durable: true },
-    }),
+    onSellReserved: (input) => workflow.reserveSellCycle(input),
   })
 }
 
-test("latches a registered SELL when the post-registration submission gate defers it", async () => {
+test("releases a registered SELL reservation when the post-registration gate defers before broker placement", async () => {
   const sharedState = createSharedState()
   const workflow = createLegacyPositionReducerAccountingWorkflow({ sharedState })
-  const deferredError = new Error("submission deferral callback failed")
   const unresolved = []
+  const durableOutcomes = []
+  const placeOrderCalls = { count: 0 }
   const submit = createRegisteredSellDeferralSubmitter({
     workflow,
-    deferredError,
     unresolved,
+    durableOutcomes,
+    placeOrderCalls,
   })
 
   const result = await submit({
@@ -1001,10 +1006,20 @@ test("latches a registered SELL when the post-registration submission gate defer
     marketMetadata,
   })
 
-  assert.equal(result.ok, false, "A deferred registered SELL must retain a failing callback result.")
-  assert.equal(result.errors[0], deferredError, "The original deferral callback failure must be preserved.")
-  assert.equal(unresolved[0].reason, "POST_REGISTRATION_GATE",
-    "A registered sole SELL must be latched with the exact deferral reason.")
+  assert.equal(result.ok, true, result.errors?.[0]?.message)
+  assert.equal(result.data.submitted, false)
+  assert.equal(result.data.deferred, true)
+  assert.deepEqual(durableOutcomes, ["REJECTED"],
+    "The durable submission intent must be closed with a known not-sent outcome.")
+  assert.equal(placeOrderCalls.count, 0, "The stale post-registration gate must prevent broker placement.")
+  assert.equal(unresolved.length, 0,
+    "A known-not-sent deferral must not create an unresolved broker outcome or durable STOP.")
+  assert.equal(workflow.getReservedSellCycleForMarket({ marketId: market.id }), undefined,
+    "The exact SELL reservation must be released after durable not-sent evidence.")
+  assert.equal(workflow.getCycleStateForMarket({ marketId: market.id }).status, "ACCUMULATING",
+    "The cycle must return to ACCUMULATING after the unsubmitted SELL reservation is released.")
+  assert.equal(workflow.getActiveOrders().length, 0,
+    "The registered but never-submitted PENDING order must be removed.")
 })
 
 test("latches unresolved SELL submission when the failure callback throws", async () => {
@@ -1713,3 +1728,4 @@ test("defers an LPR SELL before durable reservation when no profitable price int
     "A known no-intersection condition must not create a durable submission intent or consume the sole SELL reservation.")
   assert.equal(unresolved.length, 0)
 })
+
