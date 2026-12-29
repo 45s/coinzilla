@@ -155,7 +155,10 @@ describe('YouTubeManagerApi', () => {
     expect(request.request.method, 'Comment edits must use the dedicated PATCH endpoint.').toBe("PATCH");
     expect(request.request.body, 'The API must send only the edited comment body.').toEqual({ body: "edited comment" });
     expect(request.request.withCredentials, 'Comment edits must use the paired local session cookie.').toBe(true);
-    expect(request.request.headers.get("X-CSRF-Token"), 'Comment edits must carry the session CSRF token.').toBe("csrf-token-test-0123456789");
+    expect(
+      request.request.headers.get("X-CSRF-Token"),
+      'Comment edits must carry the session CSRF token.',
+    ).toBe("csrf-token-test-0123456789");
     request.flush({ comment: { id: "draft-1", body: "edited comment" } });
     await expect(result, 'The adapter must return the updated comment record after the PATCH succeeds.')
       .resolves.toEqual({ comment: { id: "draft-1", body: "edited comment" } });
