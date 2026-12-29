@@ -47,6 +47,11 @@ function throwChannelProfileResponseError({ response }) {
   })
 }
 
+function selectChannelAvatarUrl(thumbnails) {
+  const thumbnailUrls = [thumbnails.high?.url, thumbnails.medium?.url, thumbnails.default?.url]
+  return thumbnailUrls.find((value) => typeof value === "string" && /^https:\/\//i.test(value)) ?? null
+}
+
 function mapChannelProfile({ payload, response }) {
   const channels = Array.isArray(payload?.items) ? payload.items : []
   if (channels.length === 0) {
@@ -61,8 +66,7 @@ function mapChannelProfile({ payload, response }) {
     })
   }
   const thumbnails = channel.snippet?.thumbnails ?? {}
-  const thumbnailUrls = [thumbnails.high?.url, thumbnails.medium?.url, thumbnails.default?.url]
-  const avatarUrl = thumbnailUrls.find((value) => typeof value === "string" && /^https:\/\//i.test(value)) ?? null
+  const avatarUrl = selectChannelAvatarUrl(thumbnails)
   return Object.freeze({
     youtubeChannelId: channel.id,
     channelTitle: typeof channel.snippet?.title === "string" ? channel.snippet.title : null,
@@ -82,11 +86,17 @@ async function fetchMyChannelProfile({ fetchImpl, accessToken }) {
       cause,
     })
   }
-  const payload = await readResponsePayload({ response, operation: "fetch-channel-profile" })
+  const payload = await readResponsePayload({
+    response,
+    operation: "fetch-channel-profile",
+  })
   if (!response.ok) {
     throwChannelProfileResponseError({ response })
   }
-  return mapChannelProfile({ payload, response })
+  return mapChannelProfile({
+    payload,
+    response,
+  })
 }
 
 function validateCommentInput({ accessToken, videoId, commentText }) {
