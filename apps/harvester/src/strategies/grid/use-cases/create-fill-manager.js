@@ -148,6 +148,27 @@ accumulated }) {
   replacement }
 }
 
+function finalizeFilledOrder({
+  context,
+  ownedLevel,
+  ownedOrder,
+  orderKey,
+  clientOrderId,
+  executedOrder,
+  quantity,
+}) {
+  ownedLevel.orders = ownedLevel.orders.filter((order) =>
+    String(order.id) !== orderKey &&
+    (clientOrderId === undefined || order.clientOrderId !== clientOrderId))
+  clearFillState({ context, orderKey })
+  context.stats.update({
+    side: executedOrder.side,
+    price: Number(ownedOrder.price),
+    quantity,
+    interval: context.settings.interval,
+  })
+}
+
 async function processFilledOrder({ context,
 orderKey,
 executedOrder,
@@ -176,6 +197,22 @@ placeOrder }) {
     executedOrder,
     accumulated: context.accumulatedFills.get(orderKey),
   })
+  if (replacement.price === -1) {
+    finalizeFilledOrder({
+      context,
+      ownedLevel,
+      ownedOrder,
+      orderKey,
+      clientOrderId,
+      executedOrder,
+      quantity,
+    })
+    return {
+      matched: true,
+      boundary: true,
+      replacement,
+    }
+  }
   const replacementSubmission = await placeOrder(replacement)
   if (replacementSubmission === undefined) {
     return {
@@ -184,19 +221,19 @@ placeOrder }) {
       reason: "replacement-submission-not-acknowledged",
     }
   }
-  ownedLevel.orders = ownedLevel.orders.filter((order) =>
-    String(order.id) !== orderKey &&
-    (clientOrderId === undefined || order.clientOrderId !== clientOrderId))
-  clearFillState({ context,
-  orderKey })
-  context.stats.update({
-    side: executedOrder.side,
-    price: Number(ownedOrder.price),
+  finalizeFilledOrder({
+    context,
+    ownedLevel,
+    ownedOrder,
+    orderKey,
+    clientOrderId,
+    executedOrder,
     quantity,
-    interval: context.settings.interval,
   })
-  return { matched: true,
-  replacement }
+  return {
+    matched: true,
+    replacement,
+  }
 }
 
 async function processPendingFilledOrders({ context,

@@ -1,4 +1,5 @@
 import { GridStats } from "../domain/stats.js"
+import { resolveGridOrderLevel } from "../domain/calculations.js"
 
 export function createGridRuntimeState(options = {}) {
   const {
@@ -58,7 +59,11 @@ function createRestoredGridOrder({ context, order }) {
   const price = Number(order.price?.amount ?? order.price)
   const quantity = Number(order.quantity?.amount ?? order.quantity)
   const id = order.brokerOrderId ?? order.id ?? order.clientOrderId
-  const level = context.levelsInfo.get(price)
+  const level = resolveGridOrderLevel({
+    levelsInfo: context.levelsInfo,
+    side: order.side,
+    price,
+  })
   if (!level || !id || !["BUY", "SELL"].includes(order.side) ||
       !Number.isFinite(quantity) || quantity <= 0) {
     throw new Error("A restored Grid order does not match the configured grid levels or identity")

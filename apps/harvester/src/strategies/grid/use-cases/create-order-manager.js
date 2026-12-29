@@ -1,4 +1,5 @@
 import { StrategyId } from "../../../shared/domain/strategy-ids.js"
+import { resolveGridOrderLevel } from "../domain/calculations.js"
 
 function getOrderIdentity(order) {
   return order?.brokerOrderId ?? order?.orderId ?? order?.id
@@ -6,8 +7,9 @@ function getOrderIdentity(order) {
 
 function validateOrderRequest({ context,
 side,
-price }) {
-  if (context.stopped || context.submissionUnresolved || price === -1 || !Number.isFinite(price) || price <= 0) {
+price,
+level }) {
+  if (context.stopped || context.stopping || context.submissionUnresolved || price === -1 || !Number.isFinite(price) || price <= 0) {
     return false
   }
   if (side !== "BUY" && side !== "SELL") {
@@ -19,7 +21,7 @@ price }) {
   })) {
     return false
   }
-  if (!context.levelsInfo.has(price)) {
+  if (!level) {
     throw new RangeError(`Price ${price} is not a configured grid level`)
   }
   return true
@@ -107,13 +109,20 @@ export function createGridOrderManager({ context } = {}) {
   async function placeOrder({ side,
   price,
   quantity = context.settings.positionSize } = {}) {
-    if (!validateOrderRequest({ context,
-    side,
-    price })) {
+    const level = resolveGridOrderLevel({
+      levelsInfo: context.levelsInfo,
+      side,
+      price,
+    })
+    if (!validateOrderRequest({
+      context,
+      side,
+      price,
+      level,
+    })) {
       return undefined
     }
     const key = `${price}_${side}`
-    const level = context.levelsInfo.get(price)
     if (isDuplicateOrder({
       context,
       key,

@@ -8,6 +8,21 @@ precision }) {
   return Number(`${Math.round(shiftedValue)}e-${precision}`)
 }
 
+/** Resolve the configured level that owns an order price, including the upper SELL boundary. */
+export function resolveGridOrderLevel({ levelsInfo, side, price } = {}) {
+  if (!(levelsInfo instanceof Map)) {
+    throw new TypeError("levelsInfo must be a Map")
+  }
+  const exactLevel = levelsInfo.get(price)
+  if (exactLevel) {
+    return exactLevel
+  }
+  if (side !== "SELL") {
+    return undefined
+  }
+  return [...levelsInfo.values()].find((level) => level.sellPrice === price)
+}
+
 function validateReplacementInput({ executedOrder,
 settings }) {
   if (!executedOrder || !settings || !(settings.levelsInfo instanceof Map)) {
@@ -29,7 +44,11 @@ settings }) {
   if (commission !== undefined && (!Number.isFinite(commission) || commission < 0)) {
     throw new RangeError("Executed order commission must be non-negative")
   }
-  const levelInfo = settings.levelsInfo.get(price)
+  const levelInfo = resolveGridOrderLevel({
+    levelsInfo: settings.levelsInfo,
+    side,
+    price,
+  })
   if (!levelInfo) {
     throw new RangeError(`Executed price ${price} is not a configured grid level`)
   }

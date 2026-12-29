@@ -806,3 +806,34 @@ test("tracks the upper-boundary paired SELL and returns to the preceding BUY lev
   assert.deepEqual([submitted.at(-1).side, submitted.at(-1).price], ["BUY", 12],
     "The upper-boundary SELL must create the BUY at the previous configured level.")
 })
+
+test("completes a bottom-boundary SELL without submitting a BUY below the grid", async () => {
+  const { runtime, submitted } = fixture()
+  runtime.restoreOwnedOrders([{
+    brokerOrderId: "grid-bottom-sell",
+    side: "SELL",
+    price: 10,
+    quantity: 1,
+    type: "LIMIT",
+  }])
+
+  const result = await runtime.observeOrder({
+    executedOrder: {
+      symbol: "TESTUSDT",
+      status: "FILLED",
+      side: "SELL",
+      orderId: "grid-bottom-sell",
+      price: 10,
+      executedQuantity: { amount: "1" },
+    },
+    fill: createCanonicalGridFill({ id: "grid-bottom-sell-fill" }),
+  })
+
+  assert.equal(result.matched, true)
+  assert.equal(result.boundary, true,
+    "The -1 Farmzilla boundary means no replacement BUY is placed.")
+  assert.equal(submitted.length, 0,
+    "Grid must not submit an order below minRangePrice.")
+  assert.equal(runtime.getSnapshot().levels.get(10).orders.length, 0)
+  assert.deepEqual(runtime.getSnapshot().pendingFilledOrderIds, [])
+})
