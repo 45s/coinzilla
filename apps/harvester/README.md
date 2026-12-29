@@ -497,11 +497,10 @@ The local Dashboard Operator workspace reads status, markets, portfolio position
 
 The canonical feature contract is in the [Harvester-hosted YouTube Manager integration specification](./docs/youtube-manager-integration.md).
 
-The optional YouTube Manager is mounted on the existing Harvester loopback API listener at `/api/v1/youtube-manager`, default port `4201`. It owns an independent SQLite database and its own migration history, completely separate from trading-history SQLite and MongoDB Ledger. If its database or configuration fails, YouTube endpoints return HTTP 503 while Harvester trading and the existing API continue. For a custom fixed port, set `HARVESTER_API_PORT` and update the Dashboard `harvester-api-port` meta value to the same port; OAuth callbacks must remain exact loopback URLs.
+The optional YouTube Manager is mounted on the existing Harvester loopback API listener at `/api/v1/youtube-manager`, default port `4201`. It owns an independent SQLite database and its own migration history, completely separate from trading-history SQLite and MongoDB Ledger. If its database or configuration fails, YouTube endpoints return HTTP 503 while Harvester trading and the existing API continue. The first request from an exact configured loopback Dashboard origin automatically provisions that browser's local session; no pairing secret or enrollment step is required. For a custom fixed port, set `HARVESTER_API_PORT` and update the Dashboard `harvester-api-port` meta value to the same port; OAuth callbacks must remain exact loopback URLs.
 
 Configure the optional feature only when needed:
 
-- `YOUTUBE_MANAGER_PAIRING_CODE`: one-time local pairing secret (32–512 characters).
 - `YOUTUBE_MANAGER_CREDENTIAL_KEYS` and `YOUTUBE_MANAGER_ACTIVE_CREDENTIAL_KEY_VERSION`: optional together; leave both unset or blank to disable Google OAuth. When enabled, provide a JSON key ring of versioned 32-byte base64url AES keys and an active version naming one of those keys; partial configuration is rejected.
 - `YOUTUBE_MANAGER_GOOGLE_CLIENT_ID` and `YOUTUBE_MANAGER_GOOGLE_CLIENT_SECRET`: optional Google OAuth client credentials. The default callback is `http://127.0.0.1:4201/api/v1/youtube-manager/oauth/callback`; override only with an exact loopback callback on `HARVESTER_API_PORT`.
 - `YOUTUBE_MANAGER_DASHBOARD_ORIGINS`: comma-separated exact loopback Dashboard origins; defaults to `http://127.0.0.1:4200,http://localhost:4200,http://[::1]:4200`.
