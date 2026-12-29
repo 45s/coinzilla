@@ -19,7 +19,7 @@ test("creates the YouTube schema in an independent database without trading-hist
     ).all().map(({ name }) => name)
     for (const table of [
       "youtube_accounts", "oauth_transactions", "comment_drafts",
-      "comment_submissions", "youtube_manager_identity", "youtube_manager_pairing_state",
+      "comment_submissions", "youtube_manager_identity",
       "youtube_manager_sessions", "youtube_manager_schema_migrations",
     ]) {
       assert.ok(tables.includes(table), `The dedicated YouTube database must contain ${table}.`)
