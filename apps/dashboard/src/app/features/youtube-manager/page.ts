@@ -107,8 +107,25 @@ export class YouTubeManagerComponent {
   readonly unresolvedAccountVideos = signal<readonly string[]>([]);
   readonly errorMessage = signal<string | null>(null);
   readonly noticeMessage = signal<string | null>(null);
+  readonly videoTitle = signal<string | null>(null);
+  readonly videoTitleLoading = signal(false);
+  readonly videoTitleError = signal(false);
+  readonly accountOrder = signal<readonly string[]>(this.platform.loadAccountOrder());
+  private videoTitleRequest = 0;
+  private draggedAccountId: string | null = null;
 
-  readonly connectedAccounts = computed(() => connectedAccounts(this.accounts()));
+  readonly connectedAccounts = computed(() => {
+    const accounts = connectedAccounts(this.accounts());
+    const order = this.accountOrder();
+    return [...accounts].sort((left, right) => {
+      const leftIndex = order.indexOf(left.id);
+      const rightIndex = order.indexOf(right.id);
+      if (leftIndex < 0 && rightIndex < 0) return 0;
+      if (leftIndex < 0) return 1;
+      if (rightIndex < 0) return -1;
+      return leftIndex - rightIndex;
+    });
+  });
 
   constructor() {
     void this.initialize();
@@ -143,8 +160,64 @@ export class YouTubeManagerComponent {
   }
 
   updateVideoUrl(event: Event): void {
-    this.videoUrl.set((event.target as HTMLInputElement).value);
+    const videoUrl = (event.target as HTMLInputElement).value.trim();
+    this.videoUrl.set(videoUrl);
     this.commentBodies.set({});
+    void this.loadVideoTitle(videoUrl);
+  }
+
+  private async loadVideoTitle(videoUrl: string): Promise<void> {
+    const request = ++this.videoTitleRequest;
+    this.videoTitle.set(null);
+    this.videoTitleError.set(false);
+    if (!parseYouTubeVideoId(videoUrl)) {
+      this.videoTitleLoading.set(false);
+      return;
+    }
+    this.videoTitleLoading.set(true);
+    try {
+      const title = await this.platform.fetchVideoTitle(videoUrl);
+      if (request !== this.videoTitleRequest) return;
+      this.videoTitle.set(title);
+      this.videoTitleError.set(!title);
+    } catch {
+      if (request !== this.videoTitleRequest) return;
+      this.videoTitleError.set(true);
+    } finally {
+      if (request === this.videoTitleRequest) this.videoTitleLoading.set(false);
+    }
+  }
+
+  onAccountDragStart(accountId: string, event: DragEvent): void {
+    this.draggedAccountId = accountId;
+    if (event.dataTransfer) {
+      event.dataTransfer.effectAllowed = 'move';
+      event.dataTransfer.setData('text/plain', accountId);
+    }
+  }
+
+  onAccountDragOver(event: DragEvent): void {
+    event.preventDefault();
+    if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
+  }
+
+  onAccountDrop(targetAccountId: string, event: DragEvent): void {
+    event.preventDefault();
+    const sourceAccountId = this.draggedAccountId ?? event.dataTransfer?.getData('text/plain') ?? '';
+    this.draggedAccountId = null;
+    if (!sourceAccountId || sourceAccountId === targetAccountId) return;
+    const current = this.connectedAccounts().map((account) => account.id);
+    const sourceIndex = current.indexOf(sourceAccountId);
+    const targetIndex = current.indexOf(targetAccountId);
+    if (sourceIndex < 0 || targetIndex < 0) return;
+    current.splice(sourceIndex, 1);
+    current.splice(targetIndex, 0, sourceAccountId);
+    this.accountOrder.set(current);
+    this.platform.saveAccountOrder(current);
+  }
+
+  onAccountDragEnd(): void {
+    this.draggedAccountId = null;
   }
 
   updateCommentBody(accountId: string, event: Event): void {
