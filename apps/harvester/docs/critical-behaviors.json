@@ -8123,32 +8123,32 @@
           "kind": "failure"
         },
         {
-          "path": "src/strategies/grid/use-cases/create-runtime-composition.test.js",
+          "path": "src/strategies/grid/bootstrap/create-runtime-composition.test.js",
           "name": "submits initial Grid BUYs through the neutral strategy decision engine after warmup",
           "kind": "integration"
         },
         {
-          "path": "src/strategies/grid/use-cases/create-runtime-composition.test.js",
+          "path": "src/strategies/grid/bootstrap/create-runtime-composition.test.js",
           "name": "does not submit Grid orders before every host readiness gate is open",
           "kind": "failure"
         },
         {
-          "path": "src/strategies/grid/use-cases/create-runtime-composition.test.js",
+          "path": "src/strategies/grid/bootstrap/create-runtime-composition.test.js",
           "name": "keeps Grid submission unresolved when the neutral engine reports an unknown outcome",
           "kind": "failure"
         },
         {
-          "path": "src/strategies/grid/use-cases/create-runtime-composition.test.js",
+          "path": "src/strategies/grid/bootstrap/create-runtime-composition.test.js",
           "name": "fails startup when a restored FILLED Grid order has not been processed",
           "kind": "failure"
         },
         {
-          "path": "src/strategies/grid/use-cases/create-runtime-composition.test.js",
+          "path": "src/strategies/grid/bootstrap/create-runtime-composition.test.js",
           "name": "fails startup when startup reconciliation throws",
           "kind": "failure"
         },
         {
-          "path": "src/strategies/grid/use-cases/create-runtime-composition.test.js",
+          "path": "src/strategies/grid/bootstrap/create-runtime-composition.test.js",
           "name": "fails closed when a Grid-owned order cancellation is rejected",
           "kind": "failure"
         }
