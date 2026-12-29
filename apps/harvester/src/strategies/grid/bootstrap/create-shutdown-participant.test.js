@@ -36,3 +36,32 @@ test("classic grid shutdown participant rejects unresolved tracked orders", asyn
   await assert.rejects(() => participant.waitUntilSafe(),
   /terminal state/)
 })
+
+
+test("Grid shutdown participant stops every configured market runtime", async () => {
+  const stoppedSymbols = []
+  const createRuntime = (symbol) => ({
+    async stop() {
+      stoppedSymbols.push(symbol)
+    },
+    getSnapshot() {
+      return {
+        symbol,
+        stopped: true,
+        submissionUnresolved: false,
+        fillReconciliationPendingCount: 0,
+        levels: new Map(),
+      }
+    },
+  })
+  const runtimes = new Map([
+    ["BTCUSDT", createRuntime("BTCUSDT")],
+    ["ETHUSDT", createRuntime("ETHUSDT")],
+  ])
+  const participant = createGridShutdownParticipant({ runtimes })
+  await participant.beginShutdown()
+  const result = await participant.waitUntilSafe()
+  assert.deepEqual(stoppedSymbols.sort(), ["BTCUSDT", "ETHUSDT"])
+  assert.equal(result.snapshot.safeToShutdown, true)
+  assert.equal(result.snapshot.activeOrderCount, 0)
+})
