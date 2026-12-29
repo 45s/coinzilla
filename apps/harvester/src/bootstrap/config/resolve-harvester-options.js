@@ -6,6 +6,7 @@ import { selectConservativePairsForTradingMode } from "../../strategies/coin-gra
 import { StrategyId, normalizeStrategyId } from "../../shared/domain/strategy-ids.js"
 import { TRADING_ENVIRONMENTS } from "../../domain/trading-environment.js"
 import { EXTERNAL_ORDERS_POLICIES } from "../../domain/external-orders-policy.js"
+import { resolveLegacyPositionReducerPairs } from "./resolve-legacy-position-reducer-pairs.js"
 import {
   createEffectiveHarvesterConfigurationFingerprint,
   EffectiveConfigurationError,
@@ -146,42 +147,6 @@ executionSymbols } = {}) {
   }
 }
 
-function resolveLegacyPositionReducerPairs({ strategyConfig,
-tradingMode,
-executionSymbols } = {}) {
-  if (executionSymbols === undefined || executionSymbols.length === 0) {
-    return {}
-  }
-  if (strategyConfig?.enabled !== true) {
-    throw new Error("legacy-position-reducer strategy must be explicitly enabled before it can receive execution routes")
-  }
-  if (!strategyConfig.pairs || typeof strategyConfig.pairs !== "object" || Array.isArray(strategyConfig.pairs)) {
-    throw new TypeError("Legacy Position Reducer.pairs must be an object")
-  }
-  const selectedPairs = {}
-  for (const symbol of executionSymbols) {
-    const pair = strategyConfig.pairs[symbol]
-    if (!pair || pair.enabled !== true) {
-      throw new Error(`LPR execution route references market ${symbol}, which is not explicitly enabled`)
-    }
-    if (![TRADING_ENVIRONMENTS.TESTNET,
-    TRADING_ENVIRONMENTS.LIVE,
-    TRADING_ENVIRONMENTS.BOTH].includes(pair.tradingEnvironment)) {
-      throw new Error(`LPR market ${symbol} has an unsupported tradingEnvironment`)
-    }
-    if (pair.tradingEnvironment !== TRADING_ENVIRONMENTS.BOTH &&
-        pair.tradingEnvironment !== tradingMode) {
-      throw new Error(`LPR market ${symbol} is not enabled for TRADING_MODE=${tradingMode}`)
-    }
-    selectedPairs[symbol] = {
-      ...Object.fromEntries(
-        Object.entries(pair).filter(([key]) => key !== "tradingEnvironment"),
-      ),
-      externalOrdersPolicy: pair.externalOrdersPolicy ?? EXTERNAL_ORDERS_POLICIES.IGNORE,
-    }
-  }
-  return selectedPairs
-}
 
 function validateGridExecutionPair({
       pair,
