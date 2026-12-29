@@ -90,12 +90,17 @@
     "src/strategies/coin-grabber/conservative/domain/",
     "src/strategies/coin-grabber/conservative/use-cases/create-shutdown-recovery-workflow.js",
     "src/strategies/coin-grabber/conservative/use-cases/create-shutdown-safety.js",
+    "src/strategies/grid/bootstrap/",
+    "src/strategies/grid/domain/",
+    "src/strategies/grid/index.js",
+    "src/strategies/grid/infrastructure/",
+    "src/strategies/grid/infrastructure/validate-config.js",
+    "src/strategies/grid/use-cases/",
     "src/strategies/legacy-position-reducer/",
     "src/strategies/legacy-position-reducer/application/logging/create-lpr-order-trace-logger.js",
     "src/strategies/legacy-position-reducer/domain/",
     "src/strategies/legacy-position-reducer/use-cases/create-stop-workflow.js",
     "src/strategies/legacy-position-reducer/use-cases/resolve-stop.js",
-    "src/strategies/grid/infrastructure/validate-config.js",
     "src/use-cases/",
     "src/use-cases/audit-recovered-account-state.js",
     "src/use-cases/collect-owned-order-snapshots.js",
@@ -109,8 +114,7 @@
     "src/use-cases/resolve-offline-user-data-account-blockers.js",
     "src/use-cases/resolve-user-data-account-blockers.helpers.js",
     "src/use-cases/resolve-user-data-account-blockers.js",
-    "src/use-cases/synchronize-account-history/",
-    "src/strategies/grid/"
+    "src/use-cases/synchronize-account-history/"
   ],
   "behaviors": [
     {
@@ -7926,8 +7930,7 @@
         "src/bootstrap/start-harvester/service-startup.js",
         "src/bootstrap/start-harvester/shutdown-lifecycle.js",
         "src/strategies/grid/index.js",
-        "src/bootstrap/strategy-metadata.js",
-        "src/strategies/grid/README.md"
+        "src/bootstrap/strategy-metadata.js"
       ],
       "integrationRequired": true,
       "tests": [
