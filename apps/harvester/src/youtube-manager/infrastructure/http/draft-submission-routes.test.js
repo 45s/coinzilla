@@ -258,3 +258,32 @@ test("permits a same-site PATCH preflight only with the approved CSRF and conten
     },
   })
 })
+
+
+test("updates one owner-scoped published comment through a CSRF-protected route", async () => {
+  let updateInput
+  await withServer({
+    serverOptions: {
+      updatePublishedComment: async (input) => {
+        updateInput = input
+        return { id: "draft-1", body: input.body }
+      },
+    },
+    run: async (port) => {
+      const response = await fetch(`http://127.0.0.1:${port}/api/v1/youtube-manager/comments/submission-1`, {
+        method: "PATCH",
+        headers: mutationHeaders(),
+        body: JSON.stringify({ body: "edited published comment" }),
+      })
+      assert.equal(response.status, 200, "The paired owner may edit a known published comment.")
+      assert.deepEqual(await response.json(), {
+        comment: { id: "draft-1", body: "edited published comment" },
+      })
+      assert.deepEqual(updateInput, {
+        ownerId: "local-owner",
+        submissionId: "submission-1",
+        body: "edited published comment",
+      }, "The route must bind the edit to the authenticated owner and selected submission.")
+    },
+  })
+})
