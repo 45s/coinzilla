@@ -390,6 +390,7 @@ export function createGoogleAccountUseCases({
       oauthTransactions,
       googleOAuth,
       accounts,
+      youtubeApi,
       redirectUri,
     }),
   })
