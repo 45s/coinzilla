@@ -227,3 +227,28 @@ test("returns no channel profile when YouTube has not assigned a channel", async
   const api = createYoutubeDataApi({ fetchImpl: async () => new Response(JSON.stringify({ items: [] }), { status: 200 }) })
   assert.equal(await api.fetchMyChannelProfile({ accessToken: "token" }), null, "An empty channel response must remain an explicit missing profile, not fabricated identity data.")
 })
+
+
+test("preserves YouTube HTTP and provider diagnostics for forbidden comment requests", async () => {
+  const api = createYoutubeDataApi({
+    fetchImpl: async () => new Response(JSON.stringify({
+      error: {
+        code: 403,
+        message: "The caller does not have permission to comment on this video.",
+        errors: [{ domain: "youtube.commentThread", reason: "forbidden" }],
+      },
+    }), { status: 403 }),
+  })
+  await assert.rejects(
+    api.insertTopLevelComment({ accessToken: "token", videoId: "video", commentText: "hi" }),
+    (error) => error instanceof YouTubeDataApiError
+      && error.code === "youtube_forbidden"
+      && error.status === 403
+      && error.context.operation === "insert-top-level-comment"
+      && error.context.providerReason === "forbidden"
+      && error.message.includes("caller does not have permission")
+      && !error.message.includes("Bearer")
+      && error.outcome === "failed",
+    "A definite 403 must retain safe provider details and must not be misreported as a short-comment validation failure.",
+  )
+})
