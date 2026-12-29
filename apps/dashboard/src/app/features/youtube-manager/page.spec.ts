@@ -395,4 +395,22 @@ describe('YouTubeManagerComponent', () => {
         + 'REASON: The credential store could not be opened.',
     );
   });
+  
+  it('keeps account rows compact and shows only the applicable action', async () => {
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.textContent).not.toContain('Video comments by account');
+    expect(root.textContent).not.toContain('Every connected account has its own independent comment editor.');
+    expect(root.querySelector('.google-connect-button'), 'Google connect is beside the video URL.').not.toBeNull();
+    expect(root.querySelector('.account-comment-card .publish-comment-button'), 'A new comment has Publish only.').not.toBeNull();
+    expect(root.querySelector('.account-comment-card .update-comment-button'), 'A new comment must not also show Edit.').toBeNull();
+
+    api.listSubmissions.mockResolvedValue({ submissions: [succeededSubmission] });
+    await fixture.componentInstance.refreshData();
+    fixture.componentInstance.videoUrl.set('https://youtu.be/abcdefghijk');
+    fixture.detectChanges();
+
+    expect(root.querySelector('.account-comment-card .update-comment-button'), 'An existing comment has Edit only.').not.toBeNull();
+    expect(root.querySelector('.account-comment-card .publish-comment-button'), 'An existing comment must not also show Publish.').toBeNull();
+  });
+
 });
