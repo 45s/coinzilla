@@ -7,8 +7,10 @@ export class GridStats {
   constructor({ now = Date.now } = {}) {
     this.now = now
     this.startedAt = now()
-    this.executedOrders = { buy: 0, sell: 0 }
-    this.volume = { buy: 0, sell: 0 }
+    this.executedOrders = { buy: 0,
+    sell: 0 }
+    this.volume = { buy: 0,
+    sell: 0 }
     this.assetAmount = 0
     this.gridProfit = 0
   }
@@ -18,7 +20,8 @@ export class GridStats {
   }
 
   get value() {
-    const { buy, sell } = this.volume
+    const { buy,
+    sell } = this.volume
     const totalSpend = buy - sell
     const seconds = this.runningTimeInSeconds
     const hours = fix(seconds / 3600)
@@ -29,18 +32,26 @@ export class GridStats {
     else { runningTime = `${hours} h and ${minutes} mins` }
     return {
       runningTime,
-      totalSpend: fix(totalSpend, 2),
+      totalSpend: fix(totalSpend,
+      2),
       executedOrders: { ...this.executedOrders },
-      volume: Object.fromEntries(Object.entries(this.volume).map(([key, value]) => [key, fix(value, 2)])),
+      volume: Object.fromEntries(Object.entries(this.volume).map(([key,
+      value]) => [key,
+      fix(value,
+      2)])),
       assetAmount: fix(this.assetAmount),
       averagePrice: this.assetAmount ? fix(totalSpend / this.assetAmount) : 0,
       averageLevelProfit: this.gridProfit ? fix(this.gridProfit / this.executedOrders.sell) : 0,
       gridProfit: fix(this.gridProfit),
-      profit: fix(sell - buy, 2),
+      profit: fix(sell - buy,
+      2),
     }
   }
 
-  update({ side, price, quantity, interval } = {}) {
+  update({ side,
+  price,
+  quantity,
+  interval } = {}) {
     if (side !== "BUY" && side !== "SELL") { throw new TypeError("Grid stats side must be BUY or SELL") }
     const key = side.toLowerCase()
     this.volume[key] += price * quantity

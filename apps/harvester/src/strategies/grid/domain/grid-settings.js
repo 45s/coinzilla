@@ -20,8 +20,14 @@ export function createGridSettings({
   sizePrecision,
   settingsId,
 } = {}) {
-  const numericFields = { minRangePrice, maxRangePrice, levels, amount, precision, sizePrecision }
-  for (const [field, value] of Object.entries(numericFields)) {
+  const numericFields = { minRangePrice,
+  maxRangePrice,
+  levels,
+  amount,
+  precision,
+  sizePrecision }
+  for (const [field,
+  value] of Object.entries(numericFields)) {
     if (!Number.isFinite(value)) { throw new TypeError(`${field} must be a finite number`) }
   }
   if (minRangePrice <= 0 || maxRangePrice <= 0) { throw new RangeError("grid range prices must be greater than zero") }
@@ -35,18 +41,22 @@ export function createGridSettings({
 
   const resolvedSettingsId = settingsId ?? randomUUID()
   if (typeof resolvedSettingsId !== "string" || !resolvedSettingsId.trim()) { throw new TypeError("settingsId must be a non-empty string") }
-  const interval = precise((maxRangePrice - minRangePrice) / levels, precision)
+  const interval = precise((maxRangePrice - minRangePrice) / levels,
+  precision)
   const orderQuoteAmountPerLevel = amount / levels
   const lastBuyPrice = maxRangePrice - interval
-  const positionSize = precise(orderQuoteAmountPerLevel / lastBuyPrice, sizePrecision)
+  const positionSize = precise(orderQuoteAmountPerLevel / lastBuyPrice,
+  sizePrecision)
   if (!Number.isFinite(interval) || interval <= 0) { throw new RangeError("grid interval must be greater than zero at configured precision") }
   if (!Number.isFinite(positionSize) || positionSize <= 0) { throw new RangeError("grid position size must be greater than zero") }
   const levelsInfo = new Map()
-  const getPrice = (index) => precise(minRangePrice + interval * index, precision)
+  const getPrice = (index) => precise(minRangePrice + interval * index,
+  precision)
 
   for (let index = 0; index < levels; index += 1) {
     const price = getPrice(index)
-    levelsInfo.set(price, {
+    levelsInfo.set(price,
+    {
       orders: [],
       buyPrice: index === 0 ? -1 : getPrice(index - 1),
       sellPrice: getPrice(index + 1),
