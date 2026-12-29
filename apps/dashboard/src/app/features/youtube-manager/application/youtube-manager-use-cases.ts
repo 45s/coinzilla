@@ -97,7 +97,11 @@ export function createYouTubeManagerUseCases(api: YouTubeManagerApiPort) {
       return api.createDraft(validateDraftInput(input, accounts))
     },
 
-    async publishComment(input: DraftInput, accounts: readonly YouTubeAccount[], submissionKey: string) {
+    async publishComment({ input, accounts, submissionKey }: {
+      readonly input: DraftInput
+      readonly accounts: readonly YouTubeAccount[]
+      readonly submissionKey: string
+    }) {
       const validatedInput = validateDraftInput(input, accounts)
       if (!submissionKey || submissionKey.length > 128) {
         throw new Error("A unique submission key is required for each public comment.")
