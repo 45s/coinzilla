@@ -172,6 +172,7 @@ function createRecoveryReconciliationHarness({
     data: { submittedOrders: [] },
   }),
 } = {}) {
+  const stateRef = { current: null }
   const harness = createOwnedRecoveryCoverageHarness({
     activeOrders: [
       createRecoverySellOrder({
@@ -184,10 +185,11 @@ function createRecoveryReconciliationHarness({
     hasBlockingOpenOrdersForSymbol,
     evaluateLatestTransition,
     cancelAndReconcileRecoverySells: async () => {
-      harness.state.registry.orders.splice(0)
+      stateRef.current.registry.orders.splice(0)
       return { ok: true }
     },
   })
+  stateRef.current = harness.state
   return harness
 }
 nodeTest("rejects Recovery SELL reconciliation before shutdown has entered the stopping state", async () => {
@@ -417,6 +419,7 @@ nodeTest("reports incomplete coverage when the replacement response claims a SEL
 })
 
 nodeTest("accepts a reconciled stale Recovery SELL when cancellation leaves authoritative coverage", async () => {
+  const stateRef = { current: null }
   const harness = createOwnedRecoveryCoverageHarness({
     activeOrders: [
       createRecoverySellOrder({
@@ -426,10 +429,11 @@ nodeTest("accepts a reconciled stale Recovery SELL when cancellation leaves auth
       }),
     ],
     cancelAndReconcileRecoverySells: async () => {
-      harness.state.registry.orders[0].remainingQuantity = { amount: "9" }
+      stateRef.current.registry.orders[0].remainingQuantity = { amount: "9" }
       return { ok: true }
     },
   })
+  stateRef.current = harness.state
   const result = await harness.workflow.reconcileRecoverySellsForShutdown({
     symbols: ["ADAUSDT"],
   })
