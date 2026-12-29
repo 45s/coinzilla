@@ -44,7 +44,10 @@ export function createGridRuntime(options = {}) {
   const shutdown = createGridShutdownManager({ context })
   async function stop() {
     if (context.stopped) {
-      return { stopped: true, alreadyStopped: true }
+      return {
+        stopped: true,
+        alreadyStopped: true,
+      }
     }
     context.stopping = true
     const result = await shutdown.stop()
@@ -58,8 +61,10 @@ export function createGridRuntime(options = {}) {
     observePrice: marketManager.observePrice,
     observeOrder: fillManager.observeOrder,
     getSnapshot: () => createGridSnapshot(context),
-    restoreOwnedOrders: (orders) => restoreGridRuntimeOrders({ context,
-    orders }),
+    restoreOwnedOrders: (orders) => restoreGridRuntimeOrders({
+      context,
+      orders,
+    }),
     setRestoring: (restoring) => {
       context.restoring = restoring === true
     },

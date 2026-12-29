@@ -281,10 +281,13 @@ test("unresolved submission outcome blocks shutdown until owned-order reconcilia
     },
     cancelOwnedOrders: async (input) => {
       reconciliationInput = input
-      return { ok: true,
-      reconciled: true,
-      remainingOrders: [],
-      unresolvedOrders: [] }
+      return {
+        ok: true,
+        reconciled: true,
+        remainingOrders: [],
+        unresolvedOrders: [],
+        unresolvedSubmission: false,
+      }
     },
     logger: { info() {},
     warn() {},
@@ -517,7 +520,10 @@ test("fails closed during shutdown while canonical Grid fill evidence remains in
     },
   })
   await assert.rejects(runtime.stop(), /fill reconciliation/)
-  assert.equal(runtime.getSnapshot().stopped, true)
+  assert.equal(runtime.getSnapshot().stopped, false,
+    "A failed shutdown must not report the runtime as stopped.")
+  assert.equal(runtime.getSnapshot().stopping, true,
+    "A failed shutdown must keep the runtime closed to new trading activity.")
   assert.equal(runtime.getSnapshot().fillReconciliationPendingCount, 1)
 })
 

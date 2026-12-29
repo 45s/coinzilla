@@ -275,7 +275,7 @@ function publishExecutionFillOutcome({
   }
 }
 
-function attachOrderProviderIdentity({
+export function attachOrderProviderIdentity({
     order,
     fill,
   }) {

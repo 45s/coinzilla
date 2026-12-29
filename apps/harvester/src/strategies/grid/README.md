@@ -34,7 +34,7 @@ The composition supplies:
   policies;
 - canonical execution-fill events and terminal-order fill reconciliation;
 - strategy-scoped logging and market-data subscriptions;
-- fail-closed shutdown cancellation and reconciliation.
+- fail-closed shutdown cancellation and reconciliation. Shutdown remains blocked until every owned order is terminal, any unknown submission is matched to a terminal broker order, and canonical fill reconciliation is complete. A failed shutdown leaves the runtime in a stopping state and prevents further submissions.
 
 Grid settings IDs are deterministic for a market, configuration, and trading environment. Startup restores
 Grid-owned orders into their price levels and reconciles broker state before

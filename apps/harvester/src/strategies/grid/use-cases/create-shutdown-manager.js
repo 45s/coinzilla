@@ -15,7 +15,11 @@ function hasPendingWork({
     context.pendingFillReconciliation.size > 0
 }
 
-function isCancellationConfirmed(result, { requiresFillReconciliation, requiresSubmissionReconciliation }) {
+function isCancellationConfirmed({
+  result,
+  requiresFillReconciliation,
+  requiresSubmissionReconciliation,
+}) {
   return result?.ok === true &&
     result.reconciled === true &&
     Array.isArray(result.remainingOrders) &&
@@ -67,9 +71,11 @@ export function createGridShutdownManager({ context } = {}) {
       fillReconciliationPending: [...context.pendingFillReconciliation],
       pendingFilledOrders: [...context.pendingFilledOrders.keys()],
     })
-    const requiresFillReconciliation = context.pendingFillReconciliation.size > 0
+    const requiresFillReconciliation = context.pendingFillReconciliation.size > 0 ||
+      context.pendingFilledOrders.size > 0
     const requiresSubmissionReconciliation = context.submissionUnresolved
-    if (!isCancellationConfirmed(result, {
+    if (!isCancellationConfirmed({
+      result,
       requiresFillReconciliation,
       requiresSubmissionReconciliation,
     })) {
