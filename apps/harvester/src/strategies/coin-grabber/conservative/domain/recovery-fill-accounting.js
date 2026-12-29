@@ -28,19 +28,19 @@ export function calculateRecoveryFillAccounting({ market, fill } = {}) {
   }
 
   const { quantity, quoteQuantity } = fill
-  assertDecimalString({ value: quantity?.amount, field: "fill.quantity.amount" })
-  if (quantity.asset?.id !== market.baseAsset.id) {
-    throw new TypeError("Fill quantity must use the market base asset")
-  }
-  if (compareDecimal({ left: quantity.amount, right: "0" }) <= 0) {
-    throw new RangeError("Fill base quantity must be greater than zero")
-  }
   assertDecimalString({ value: quoteQuantity?.amount, field: "fill.quoteQuantity.amount" })
   if (quoteQuantity.asset?.id !== market.quoteAsset.id) {
     throw new TypeError("Fill quote quantity must use the market quote asset")
   }
   if (compareDecimal({ left: quoteQuantity.amount, right: "0" }) <= 0) {
     throw new RangeError("Fill quote quantity must be greater than zero")
+  }
+  assertDecimalString({ value: quantity?.amount, field: "fill.quantity.amount" })
+  if (quantity.asset?.id !== market.baseAsset.id) {
+    throw new TypeError("Fill quantity must use the market base asset")
+  }
+  if (compareDecimal({ left: quantity.amount, right: "0" }) <= 0) {
+    throw new RangeError("Fill base quantity must be greater than zero")
   }
 
   const { baseCommission, quoteCommission, thirdAssetQuoteValue } = validateFillCommissions({
