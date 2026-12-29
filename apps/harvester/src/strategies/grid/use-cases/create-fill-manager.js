@@ -237,6 +237,22 @@ function finalizeSubmittedFilledOrder({ context, ownedLevel, ownedOrder, orderKe
   return result
 }
 
+function findOwnedFilledOrderOrClearState({ context, orderKey, clientOrderId }) {
+  const ownedOrderState = resolveOwnedFilledOrder({
+    context,
+    orderKey,
+    clientOrderId,
+  })
+  if (ownedOrderState.ownedLevel && ownedOrderState.ownedOrder) {
+    return ownedOrderState
+  }
+  clearFillState({
+    context,
+    orderKey,
+  })
+  return undefined
+}
+
 async function processFilledOrder({
   context,
   orderKey,
@@ -251,18 +267,15 @@ async function processFilledOrder({
   if (deferred) {
     return deferred
   }
-  const { ownedLevel, ownedOrder } = resolveOwnedFilledOrder({
+  const ownedOrderState = findOwnedFilledOrderOrClearState({
     context,
     orderKey,
     clientOrderId,
   })
-  if (!ownedLevel || !ownedOrder) {
-    clearFillState({
-      context,
-      orderKey,
-    })
+  if (!ownedOrderState) {
     return undefined
   }
+  const { ownedLevel, ownedOrder } = ownedOrderState
   const { quantity, replacement } = calculateFilledOrderReplacement({
     context,
     ownedOrder,
