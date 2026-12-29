@@ -1,4 +1,5 @@
 import { isMarketDataFresh } from "../domain/market/is-market-data-fresh.js"
+import { createHash } from "node:crypto"
 import { StrategyId } from "../shared/domain/strategy-ids.js"
 import { createStopWorkflow as createAggressiveStopWorkflow,
 resolveAggressiveSellFillAllocations } from "../strategies/coin-grabber/aggressive/index.js"
@@ -303,6 +304,22 @@ function isGridTerminalOrder(order) {
   return ["FILLED", "CANCELED", "CANCELLED", "REJECTED", "EXPIRED"].includes(order?.status)
 }
 
+function createGridSettingsId({ symbol, pair }) {
+  const fingerprint = [
+    symbol,
+    pair.minRangePrice,
+    pair.maxRangePrice,
+    pair.levels,
+    pair.amount,
+    pair.makerFee,
+    pair.takerFee,
+    pair.precision,
+    pair.sizePrecision,
+  ].join("|")
+  const digest = createHash("sha256").update(fingerprint).digest("hex").slice(0, 16)
+  return `grid:${symbol}:${digest}`
+}
+
 function getGridOwnedOrders({ engine, symbol }) {
   return engine.getOrders()
     .filter((order) => order.market?.symbol === symbol)
@@ -407,8 +424,9 @@ function createGridRuntimeForMarket({ startup, resources, engine, symbol, pair }
   const settings = createGridSettings({
     ...pair,
     symbol,
-    settingsId: `grid:${symbol}`,
+    settingsId: createGridSettingsId({ symbol, pair }),
   })
+  startup.gridSettingsIds.set(symbol, settings.settingsId)
   const logger = createStrategyLogger({
     logger: startup.logger,
     strategyId: StrategyId.GRID,
@@ -430,6 +448,7 @@ function createGridRuntimeForMarket({ startup, resources, engine, symbol, pair }
 
 function createGridRuntimes({ startup, resources, engine }) {
   const runtimes = startup.gridRuntimes ?? new Map()
+  startup.gridSettingsIds = new Map()
   for (const [symbol, pair] of Object.entries(startup.gridPairs ?? {})) {
     runtimes.set(symbol, createGridRuntimeForMarket({
       startup,
@@ -442,11 +461,54 @@ function createGridRuntimes({ startup, resources, engine }) {
   startup.gridRuntimes = runtimes
 }
 
+function restoreGridOwnedOrders({ startup, engine }) {
+  for (const [symbol, runtime] of startup.gridRuntimes ?? []) {
+    const settingsId = startup.gridSettingsIds.get(symbol)
+    const ownedOrders = engine.getOrders().filter((order) => {
+      if (order.market?.symbol !== symbol) {
+        return false
+      }
+      return engine.getOrderOwnership({
+        clientOrderId: order.clientOrderId,
+        brokerOrderId: order.brokerOrderId,
+      })?.strategyId === StrategyId.GRID
+    })
+    for (const order of ownedOrders) {
+      const ownership = engine.getOrderOwnership({
+        clientOrderId: order.clientOrderId,
+        brokerOrderId: order.brokerOrderId,
+      })
+      if (ownership?.positionId !== settingsId) {
+        throw new Error(`Grid settings changed while owned orders remain for ${symbol}; reconcile the previous grid before enabling this configuration`)
+      }
+    }
+    runtime.restoreOwnedOrders(ownedOrders.filter((order) =>
+      !["CANCELED", "CANCELLED", "REJECTED", "EXPIRED"].includes(order.status)))
+  }
+}
+
+async function reconcileRestoredGridOrders({ startup, engine }) {
+  for (const symbol of startup.gridRuntimes?.keys() ?? []) {
+    const result = await engine.reconcileOwnedOrders({
+      symbol,
+      strategyId: StrategyId.GRID,
+      activeOnly: false,
+    })
+    if (result?.ok !== true) {
+      throw result?.errors?.[0] ?? new Error(`Grid owned-order restoration failed for ${symbol}`)
+    }
+    const snapshot = startup.gridRuntimes.get(symbol).getSnapshot()
+    if (snapshot.submissionUnresolved || snapshot.fillReconciliationPendingCount > 0) {
+      throw new Error(`Grid startup reconciliation is incomplete for ${symbol}`)
+    }
+  }
+}
+
 function createHarvesterTradingEngineActivator({ startup,
   portfolio,
   resources,
   freshness } = {}) {
-  return () => {
+  return async () => {
     startup.evaluateLegacyPositionReducerTransition?.setMarketPriceFreshness?.(freshness.isMarketPriceFresh)
     resources.tradingEngine = createHarvesterTradingEngine(
       createHarvesterTradingEngineOptions({
@@ -459,6 +521,14 @@ function createHarvesterTradingEngineActivator({ startup,
     createGridRuntimes({
       startup,
       resources,
+      engine: resources.tradingEngine,
+    })
+    restoreGridOwnedOrders({
+      startup,
+      engine: resources.tradingEngine,
+    })
+    await reconcileRestoredGridOrders({
+      startup,
       engine: resources.tradingEngine,
     })
     portfolio.processMarketPrice = resources.tradingEngine.processMarketPrice
