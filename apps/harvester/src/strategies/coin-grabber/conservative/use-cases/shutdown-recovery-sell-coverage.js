@@ -1,15 +1,31 @@
-import { addDecimal, compareDecimal, maxDecimal, subtractDecimal, toResult } from "@coinzilla/utils"
+import { addDecimal, compareDecimal, maxDecimal, subtractDecimal, SystemCustomError, toResult } from "@coinzilla/utils"
 import { StrategyId } from "../../../../shared/domain/strategy-ids.js"
 
-export function shutdownRecoveryError({ code, message } = {}) {
-  return Object.assign(new Error(message), { code })
+export class ShutdownRecoveryError extends SystemCustomError {
+  constructor({ code, message, context = {}, cause } = {}) {
+    super(message, {
+      code,
+      context,
+      ...(cause === undefined ? {} : { cause }),
+    })
+    this.name = "ShutdownRecoveryError"
+  }
+}
+
+export function shutdownRecoveryError({ code, message, context = {}, cause } = {}) {
+  return new ShutdownRecoveryError({ code, message, context, cause })
 }
 
 export function getShutdownRecoveryMetadata({ dependencies, symbol } = {}) {
   try {
     return dependencies.getCurrentMarketMetadata({ symbol })
-  } catch {
-    return undefined
+  } catch (cause) {
+    throw shutdownRecoveryError({
+      code: "SHUTDOWN_RECOVERY_MARKET_METADATA_LOOKUP_FAILED",
+      message: `Conservative shutdown recovery could not read market metadata for ${symbol}`,
+      context: { symbol, operation: "read-market-metadata" },
+      cause,
+    })
   }
 }
 
@@ -24,22 +40,39 @@ export function isConservativeOwnedSell({ state, order } = {}) {
     })
     return ownership?.strategyId === StrategyId.COIN_GRABBER &&
       ownership.purpose === "RECOVERY_SELL"
-  } catch {
-    return false
+  } catch (cause) {
+    throw shutdownRecoveryError({
+      code: "RECOVERY_SELL_OWNERSHIP_LOOKUP_FAILED",
+      message: "Conservative shutdown recovery could not verify SELL order ownership",
+      context: {
+        symbol: order.market?.symbol ?? null,
+        clientOrderId: order.clientOrderId ?? null,
+        brokerOrderId: order.brokerOrderId ?? null,
+        operation: "resolve-recovery-sell-ownership",
+      },
+      cause,
+    })
   }
 }
 
 export function getConservativeRecoverySellCancellationScope({ state, activeSells, symbol } = {}) {
-  const ownerships = activeSells.map((order) => {
-    try {
-      return state.registry.getOwnership?.({
-        clientOrderId: order.clientOrderId,
-        brokerOrderId: order.brokerOrderId,
-      })
-    } catch {
-      return undefined
+  let ownerships
+  try {
+    ownerships = activeSells.map((order) => state.registry.getOwnership?.({
+      clientOrderId: order.clientOrderId,
+      brokerOrderId: order.brokerOrderId,
+    }))
+  } catch (cause) {
+    return {
+      ok: false,
+      error: shutdownRecoveryError({
+        code: "RECOVERY_SELL_OWNERSHIP_LOOKUP_FAILED",
+        message: `Conservative shutdown recovery could not verify SELL ownership for ${symbol}`,
+        context: { symbol, operation: "resolve-recovery-sell-cancellation-scope" },
+        cause,
+      }),
     }
-  })
+  }
   const [first] = ownerships
   const sameScope = ownerships.length > 0 &&
     ownerships.every((ownership) =>
@@ -47,16 +80,13 @@ export function getConservativeRecoverySellCancellationScope({ state, activeSell
       ownership.purpose === "RECOVERY_SELL" &&
       ownership.positionId === first?.positionId)
   if (!sameScope || typeof first?.positionId !== "string" || !first.positionId.trim()) {
-    const error = Object.assign(
-      new Error("Conservative Recovery SELL cancellation requires one canonical strategy/position ownership scope"),
-      {
-        code: "RECOVERY_SELL_CANCELLATION_SCOPE_UNVERIFIED",
-        symbol,
-      },
-    )
     return {
       ok: false,
-      error,
+      error: shutdownRecoveryError({
+        code: "RECOVERY_SELL_CANCELLATION_SCOPE_UNVERIFIED",
+        message: "Conservative Recovery SELL cancellation requires one canonical strategy/position ownership scope",
+        context: { symbol, operation: "verify-recovery-sell-cancellation-scope" },
+      }),
     }
   }
   return {
@@ -442,75 +472,116 @@ function createNoRecoveryRequiredAssessment({ inventory, symbol, pairs } = {}) {
 }
 
 export function assessShutdownRecoverySellCoverage({ dependencies, symbol } = {}) {
-  const { pairs } = dependencies
-  const inventory = getShutdownRecoveryInventory({ dependencies,
-    symbol })
-  if (inventory.errorReason) {
-    return {
-      covered: false,
-      symbol,
-      reason: inventory.errorReason,
-      activeSellCount: inventory.activeSells.length,
+  try {
+    const { pairs } = dependencies
+    const inventory = getShutdownRecoveryInventory({ dependencies,
+      symbol })
+    if (inventory.errorReason) {
+      return {
+        covered: false,
+        symbol,
+        reason: inventory.errorReason,
+        activeSellCount: inventory.activeSells.length,
+      }
     }
-  }
-  if (inventory.noRecoveryRequired) {
-    return createNoRecoveryRequiredAssessment({
-      inventory,
+    if (inventory.noRecoveryRequired) {
+      return createNoRecoveryRequiredAssessment({
+        inventory,
+        symbol,
+        pairs,
+      })
+    }
+    if (!inventory.metadata?.market) {
+      return { covered: false,
+        symbol,
+        reason: "MARKET_METADATA_UNAVAILABLE" }
+    }
+    if (!inventory.requiresSell) {
+      return inventory.activeSells.length === 0
+        ? { covered: true,
+          ...inventory.common }
+        : { covered: false,
+          ...inventory.common,
+          reason: "RECOVERY_SELL_UNNECESSARY" }
+    }
+    const plan = getShutdownRecoverySellPlan({ dependencies,
       symbol,
-      pairs,
-    })
-  }
-  if (!inventory.metadata?.market) {
-    return { covered: false,
-      symbol,
-      reason: "MARKET_METADATA_UNAVAILABLE" }
-  }
-  if (!inventory.requiresSell) {
-    return inventory.activeSells.length === 0
-      ? { covered: true,
-        ...inventory.common }
-      : { covered: false,
+      inventory })
+    if (plan.reason) {
+      return {
+        covered: false,
         ...inventory.common,
-        reason: "RECOVERY_SELL_UNNECESSARY" }
-  }
-  const plan = getShutdownRecoverySellPlan({ dependencies,
-    symbol,
-    inventory })
-  if (plan.reason) {
+        reason: plan.reason,
+        error: plan.error,
+      }
+    }
+    return compareShutdownRecoverySell({
+      inventory: {
+        ...inventory,
+        inventoryDisposition: plan.inventoryDisposition,
+        decisionReasonCode: plan.decisionReasonCode,
+        decisionReason: plan.decisionReason,
+      },
+      plannedSell: plan.plannedSell,
+      state: dependencies.state,
+    })
+  } catch (error) {
+    if (!(error instanceof ShutdownRecoveryError)) {
+      throw error
+    }
+    const ownershipFailure = error.code === "RECOVERY_SELL_OWNERSHIP_LOOKUP_FAILED"
     return {
       covered: false,
-      ...inventory.common,
-      reason: plan.reason,
-      error: plan.error,
+      symbol,
+      reason: ownershipFailure
+        ? "RECOVERY_SELL_OWNERSHIP_UNVERIFIED"
+        : "MARKET_METADATA_LOOKUP_FAILED",
+      errorCode: error.code,
+      errorMessage: error.message,
+      errorContext: error.context,
     }
   }
-  return compareShutdownRecoverySell({
-    inventory: {
-      ...inventory,
-      inventoryDisposition: plan.inventoryDisposition,
-      decisionReasonCode: plan.decisionReasonCode,
-      decisionReason: plan.decisionReason,
-    },
-    plannedSell: plan.plannedSell,
-    state: dependencies.state,
-  })
 }
 
 export function isShutdownRecoveryInputUnavailable({ assessment } = {}) {
-  return ["MARKET_PRICE_UNAVAILABLE", "STALE_MARKET_PRICE", "MARKET_METADATA_UNAVAILABLE", "KEEP_QUANTITY_UNAVAILABLE", "RECOVERY_SELL_PLAN_UNAVAILABLE"].includes(assessment.reason)
+  return ["MARKET_PRICE_UNAVAILABLE", "STALE_MARKET_PRICE", "MARKET_METADATA_UNAVAILABLE", "MARKET_METADATA_LOOKUP_FAILED", "RECOVERY_SELL_OWNERSHIP_UNVERIFIED", "KEEP_QUANTITY_UNAVAILABLE", "RECOVERY_SELL_PLAN_UNAVAILABLE"].includes(assessment.reason)
 }
 
 export async function cancelStaleShutdownRecoverySells({ dependencies, symbol, assessment } = {}) {
   const { state, getCurrentMarketMetadata, cancelAndReconcileRecoverySells } = dependencies
-  const metadata = getCurrentMarketMetadata({
-    symbol,
-  })
-  const activeSells = state.registry.getActiveOrders({
-    marketId: metadata.market.id,
-  }).filter((order) => isConservativeOwnedSell({
-    state,
-    order,
-  }))
+  let metadata
+  let activeSells
+  try {
+    metadata = getShutdownRecoveryMetadata({ dependencies: { getCurrentMarketMetadata }, symbol })
+    if (!metadata?.market) {
+      return {
+        ok: false,
+        error: shutdownRecoveryError({
+          code: "SHUTDOWN_RECOVERY_MARKET_METADATA_UNAVAILABLE",
+          message: `Conservative shutdown recovery cannot resolve market metadata for ${symbol}`,
+          context: { symbol, operation: "resolve-recovery-sell-cancellation-market" },
+        }),
+      }
+    }
+    activeSells = state.registry.getActiveOrders({
+      marketId: metadata.market.id,
+    }).filter((order) => isConservativeOwnedSell({
+      state,
+      order,
+    }))
+  } catch (error) {
+    return {
+      ok: false,
+      error: error instanceof ShutdownRecoveryError
+        ? error
+        : shutdownRecoveryError({
+          code: "SHUTDOWN_RECOVERY_CANCELLATION_PRECONDITION_FAILED",
+          message: `Conservative shutdown recovery could not verify cancellation preconditions for ${symbol}`,
+          context: { symbol, operation: "verify-recovery-sell-cancellation-preconditions" },
+          cause: error,
+        }),
+    }
+  }
   if (activeSells.length === 0) {
     return { ok: true,
       assessment,
@@ -526,11 +597,24 @@ export async function cancelStaleShutdownRecoverySells({ dependencies, symbol, a
       error: cancellationScope.error,
     })
   }
-  const cancellation = await cancelAndReconcileRecoverySells({
-    symbol,
-    marketId: metadata.market.id,
-    ...cancellationScope.scope,
-  })
+  let cancellation
+  try {
+    cancellation = await cancelAndReconcileRecoverySells({
+      symbol,
+      marketId: metadata.market.id,
+      ...cancellationScope.scope,
+    })
+  } catch (cause) {
+    return {
+      ok: false,
+      error: shutdownRecoveryError({
+        code: "SHUTDOWN_RECOVERY_CANCELLATION_FAILED",
+        message: `Conservative shutdown recovery SELL cancellation failed for ${symbol}`,
+        context: { symbol, operation: "cancel-and-reconcile-recovery-sells" },
+        cause,
+      }),
+    }
+  }
   if (!cancellation?.ok || cancellation.data?.deferred === true) {
     return {
       ok: false,
@@ -538,6 +622,7 @@ export async function cancelStaleShutdownRecoverySells({ dependencies, symbol, a
         shutdownRecoveryError({
           code: "SHUTDOWN_RECOVERY_CANCELLATION_UNRESOLVED",
           message: `Shutdown recovery SELL cancellation is unresolved for ${symbol}`,
+          context: { symbol, operation: "cancel-and-reconcile-recovery-sells" },
         }),
     }
   }
