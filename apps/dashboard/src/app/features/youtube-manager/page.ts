@@ -7,7 +7,7 @@ import { YouTubeManagerBrowserPlatform } from './platform/youtube-manager-browse
 import type { CommentDraft, CommentSubmission, YouTubeAccount } from './contracts';
 import {
   accountLabel,
-  canCreateDraft,
+  canPublishComment,
   connectedAccounts,
   latestSubmissionForDraft,
   statusLabel,
@@ -107,7 +107,7 @@ export class YouTubeManagerComponent {
   readonly noticeMessage = signal<string | null>(null);
 
   readonly connectedAccounts = computed(() => connectedAccounts(this.accounts()));
-  readonly canPublishComment = computed(() => canCreateDraft({
+  readonly canPublishComment = computed(() => canPublishComment({
     accounts: this.accounts(),
     selectedAccountId: this.selectedAccountId(),
     videoUrl: this.videoUrl(),
