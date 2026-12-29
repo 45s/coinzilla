@@ -60,7 +60,27 @@ test("submits the previous empty BUY level on an exact price transition", async 
   ])
 })
 
-test("submits initial BUY orders sequentially and waits before the 100th order", async () => {
+function createRateLimitWait() {
+  let release
+  let signalStarted
+  const started = new Promise((resolve) => {
+    signalStarted = resolve
+  })
+  return {
+    started,
+    wait: async (milliseconds) => {
+      assert.equal(milliseconds, 10_000,
+        "Farmzilla's initial placement pacing must wait ten seconds.")
+      signalStarted()
+      await new Promise((resolve) => {
+        release = resolve
+      })
+    },
+    release: () => release(),
+  }
+}
+
+function createSequentialInitialOrderFixture() {
   const settings = createGridSettings({
     minRangePrice: 10,
     maxRangePrice: 111,
@@ -73,14 +93,7 @@ test("submits initial BUY orders sequentially and waits before the 100th order",
     quantityPrecision: 2,
     settingsId: "grid-sequential-initial-orders",
   })
-  let releaseRateLimitWait
-  let signalRateLimitWait
-  const rateLimitWaitStarted = new Promise((resolve) => {
-    signalRateLimitWait = resolve
-  })
-  const submittedPrices = []
-  let activeSubmissions = 0
-  let maximumConcurrentSubmissions = 0
+  const rateLimitWait = createRateLimitWait()
   const context = createGridRuntimeState({
     settings,
     submitLimitOrder: async () => undefined,
@@ -91,45 +104,51 @@ test("submits initial BUY orders sequentially and waits before the 100th order",
       unresolvedOrders: [],
     }),
     isTradingReady: () => true,
-    wait: async (milliseconds) => {
-      assert.equal(milliseconds, 10_000,
-        "Farmzilla's initial placement pacing must wait ten seconds.")
-      signalRateLimitWait()
-      await new Promise((resolve) => {
-        releaseRateLimitWait = resolve
-      })
-    },
+    wait: rateLimitWait.wait,
   })
   context.currentPrice = 112
+  const metrics = {
+    submittedPrices: [],
+    activeSubmissions: 0,
+    maximumConcurrentSubmissions: 0,
+  }
   const manager = createGridMarketManager({
     context,
     placeOrder: async ({ price }) => {
-      activeSubmissions += 1
-      maximumConcurrentSubmissions = Math.max(
-        maximumConcurrentSubmissions,
-        activeSubmissions,
+      metrics.activeSubmissions += 1
+      metrics.maximumConcurrentSubmissions = Math.max(
+        metrics.maximumConcurrentSubmissions,
+        metrics.activeSubmissions,
       )
-      submittedPrices.push(price)
+      metrics.submittedPrices.push(price)
       await Promise.resolve()
-      activeSubmissions -= 1
+      metrics.activeSubmissions -= 1
       return { id: "grid-order" }
     },
     processPendingFilledOrders: async () => {},
   })
+  return {
+    manager,
+    metrics,
+    rateLimitWait,
+  }
+}
 
-  const startPromise = manager.start()
-  await rateLimitWaitStarted
+test("submits initial BUY orders sequentially and waits before the 100th order", async () => {
+  const fixture = createSequentialInitialOrderFixture()
+  const startPromise = fixture.manager.start()
+  await fixture.rateLimitWait.started
 
-  assert.equal(submittedPrices.length, 99,
+  assert.equal(fixture.metrics.submittedPrices.length, 99,
     "Exactly 99 initial BUYs must be submitted before the 100th-order delay.")
-  assert.equal(maximumConcurrentSubmissions, 1,
+  assert.equal(fixture.metrics.maximumConcurrentSubmissions, 1,
     "Initial BUY submissions must be awaited sequentially, not launched concurrently.")
 
-  releaseRateLimitWait()
+  fixture.rateLimitWait.release()
   await startPromise
 
-  assert.equal(submittedPrices.length, 101,
+  assert.equal(fixture.metrics.submittedPrices.length, 101,
     "Every eligible initial BUY level must be submitted after the rate-limit wait.")
-  assert.equal(maximumConcurrentSubmissions, 1,
+  assert.equal(fixture.metrics.maximumConcurrentSubmissions, 1,
     "The initial order sequence must remain strictly sequential after the wait.")
 })
