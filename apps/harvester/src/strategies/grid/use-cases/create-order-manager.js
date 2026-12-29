@@ -166,11 +166,21 @@ async function placeGridOrder({ context, side, price, quantity }) {
     side,
     price,
   })
-  if (!validateOrderRequest({ context, side, price, level })) {
+  if (!validateOrderRequest({
+    context,
+    side,
+    price,
+    level,
+  })) {
     return undefined
   }
   const key = `${price}_${side}`
-  const duplicate = resolveDuplicateOrder({ context, key, level, side })
+  const duplicate = resolveDuplicateOrder({
+    context,
+    key,
+    level,
+    side,
+  })
   if (duplicate) {
     return duplicate
   }
@@ -190,7 +200,12 @@ async function placeGridOrder({ context, side, price, quantity }) {
 
 export function createGridOrderManager({ context } = {}) {
   async function placeOrder({ side, price, quantity = context.settings.positionSize } = {}) {
-    return placeGridOrder({ context, side, price, quantity })
+    return placeGridOrder({
+      context,
+      side,
+      price,
+      quantity,
+    })
   }
   return Object.freeze({ placeOrder })
 }
