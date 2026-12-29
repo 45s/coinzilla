@@ -157,11 +157,21 @@ async function updatePublishedComment({ submissions, drafts, googleAccounts, you
     }
     throw error
   }
-  await youtubeApi.updateTopLevelComment({
-    accessToken: token.accessToken,
-    commentId: submission.youtubeCommentId,
-    commentText: body.trim(),
-  })
+  try {
+    await youtubeApi.updateTopLevelComment({
+      accessToken: token.accessToken,
+      commentId: submission.youtubeCommentId,
+      commentText: body.trim(),
+    })
+  } catch (error) {
+    if (["reauthorization_required", "REAUTHORIZATION_REQUIRED"].includes(error?.code)) {
+      await googleAccounts.markAccountReauthorizationRequired({
+        ownerId,
+        accountId: submission.accountId,
+      })
+    }
+    throw error
+  }
   return drafts.updatePublishedComment({
     ownerId,
     draftId: draft.id,
