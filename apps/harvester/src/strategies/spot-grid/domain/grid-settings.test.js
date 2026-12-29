@@ -28,3 +28,13 @@ test("classic grid rejects invalid range and non-positive level count", () => {
     symbol: "TESTUSDT", makerFee: 0, takerFee: 0.1, precision: 4, sizePrecision: 2,
   }), /positive integer/, "grid level count must be positive")
 })
+
+
+test("classic grid rounds price levels to configured decimal places", () => {
+  const settings = createClassicSpotGridSettings({
+    minRangePrice: 0.406, maxRangePrice: 0.41, levels: 4, amount: 80,
+    symbol: "TESTUSDT", makerFee: 0, takerFee: 0.1, precision: 4, sizePrecision: 2,
+  })
+  assert.deepEqual(Array.from(settings.levelsInfo.keys()), [0.406, 0.407, 0.408, 0.409])
+  assert.equal(settings.interval, 0.001)
+})
