@@ -195,3 +195,22 @@ test("does not confirm an edit when YouTube returns a different comment body", a
     "A successful HTTP response must not persist an edit unless YouTube confirms the requested text for the exact comment.",
   )
 })
+
+test("reads the authenticated YouTube channel profile and selects its highest available HTTPS thumbnail", async () => {
+  let request
+  const api = createYoutubeDataApi({ fetchImpl: async (incoming) => {
+    request = incoming
+    return new Response(JSON.stringify({ items: [{ id: "channel-123", snippet: { title: "My Channel", thumbnails: { medium: { url: "https://yt3.example/medium.jpg" }, default: { url: "https://yt3.example/default.jpg" } } } }] }), { status: 200 })
+  } })
+  assert.deepEqual(await api.fetchMyChannelProfile({ accessToken: "short-lived-access-token" }), {
+    youtubeChannelId: "channel-123", channelTitle: "My Channel", avatarUrl: "https://yt3.example/medium.jpg",
+  }, "The API adapter must return channel identity and the best available channel avatar without persisting credentials.")
+  assert.equal(request.url, "https://youtube.googleapis.com/youtube/v3/channels?part=snippet&mine=true", "Profile lookup must target the authenticated YouTube channel, not Google account search.")
+  assert.equal(request.method, "GET", "Channel profile lookup must be read-only.")
+  assert.equal(request.headers.get("authorization"), "Bearer short-lived-access-token", "The ephemeral access token must be sent only in the authorization header.")
+})
+
+test("returns no channel profile when YouTube has not assigned a channel", async () => {
+  const api = createYoutubeDataApi({ fetchImpl: async () => new Response(JSON.stringify({ items: [] }), { status: 200 }) })
+  assert.equal(await api.fetchMyChannelProfile({ accessToken: "token" }), null, "An empty channel response must remain an explicit missing profile, not fabricated identity data.")
+})
