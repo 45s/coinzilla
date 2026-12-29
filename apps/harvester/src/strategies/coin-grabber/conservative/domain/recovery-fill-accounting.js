@@ -6,7 +6,7 @@ import {
 } from "@coinzilla/utils"
 import { validateFillCommissions } from "../../../../domain/fills/validate-fill-commissions.js"
 
-function assertCanonicalFillAmounts({ market, fill } = {}) {
+function assertCanonicalFillIdentity({ market, fill } = {}) {
   if (!market || !fill) {
     throw new TypeError("calculateRecoveryFillAccounting requires market and fill")
   }
@@ -16,7 +16,9 @@ function assertCanonicalFillAmounts({ market, fill } = {}) {
   if (fill.side !== "BUY" && fill.side !== "SELL") {
     throw new TypeError("Fill side must be BUY or SELL")
   }
+}
 
+function assertPositiveFillAmounts({ market, fill } = {}) {
   const { quantity, quoteQuantity } = fill
   assertDecimalString({
     value: quoteQuantity?.amount,
@@ -32,10 +34,16 @@ function assertCanonicalFillAmounts({ market, fill } = {}) {
   if (quantity.asset?.id !== market.baseAsset.id) {
     throw new TypeError("Fill quantity must use the market base asset")
   }
-  if (compareDecimal({ left: quoteQuantity.amount, right: "0" }) <= 0) {
+  if (compareDecimal({
+    left: quoteQuantity.amount,
+    right: "0",
+  }) <= 0) {
     throw new RangeError("Fill quote quantity must be greater than zero")
   }
-  if (compareDecimal({ left: quantity.amount, right: "0" }) <= 0) {
+  if (compareDecimal({
+    left: quantity.amount,
+    right: "0",
+  }) <= 0) {
     throw new RangeError("Fill base quantity must be greater than zero")
   }
   return { quantity, quoteQuantity }
@@ -57,7 +65,12 @@ function calculateNetBaseQuantityDelta({ fill, quantity, baseCommission } = {}) 
   })
 }
 
-function createBuyRecoveryAccounting({ quoteQuantity, quoteCommission, thirdAssetQuoteValue, netBaseQuantityDelta } = {}) {
+function createBuyRecoveryAccounting({
+  quoteQuantity,
+  quoteCommission,
+  thirdAssetQuoteValue,
+  netBaseQuantityDelta,
+} = {}) {
   return Object.freeze({
     buyCost: addDecimal({
       left: quoteQuantity.amount,
@@ -71,7 +84,12 @@ function createBuyRecoveryAccounting({ quoteQuantity, quoteCommission, thirdAsse
   })
 }
 
-function createSellRecoveryAccounting({ quoteQuantity, quoteCommission, thirdAssetQuoteValue, netBaseQuantityDelta } = {}) {
+function createSellRecoveryAccounting({
+  quoteQuantity,
+  quoteCommission,
+  thirdAssetQuoteValue,
+  netBaseQuantityDelta,
+} = {}) {
   const netSellProceeds = subtractDecimal({
     left: quoteQuantity.amount,
     right: addDecimal({
@@ -79,7 +97,10 @@ function createSellRecoveryAccounting({ quoteQuantity, quoteCommission, thirdAss
       right: thirdAssetQuoteValue,
     }),
   })
-  if (compareDecimal({ left: netSellProceeds, right: "0" }) < 0) {
+  if (compareDecimal({
+    left: netSellProceeds,
+    right: "0",
+  }) < 0) {
     throw new RangeError("Quote commission exceeds SELL quote proceeds")
   }
   return Object.freeze({
@@ -100,11 +121,18 @@ function createSellRecoveryAccounting({ quoteQuantity, quoteCommission, thirdAss
  * @returns {{ buyCost: string, netSellProceeds: string, netBaseQuantityDelta: string }}
  */
 export function calculateRecoveryFillAccounting({ market, fill } = {}) {
-  const { quantity, quoteQuantity } = assertCanonicalFillAmounts({
+  assertCanonicalFillIdentity({
     market,
     fill,
   })
-  const commissions = validateFillCommissions({ market, fill })
+  const { quantity, quoteQuantity } = assertPositiveFillAmounts({
+    market,
+    fill,
+  })
+  const commissions = validateFillCommissions({
+    market,
+    fill,
+  })
   const netBaseQuantityDelta = calculateNetBaseQuantityDelta({
     fill,
     quantity,
