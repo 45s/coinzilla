@@ -3,6 +3,7 @@ import { Injectable, computed, inject, signal } from "@angular/core"
 import {
   createInitialTradingConsoleState,
   createTradingConsoleController,
+  type FuturesTradingSettingsView,
   type TradingBroker,
   type TradingConsoleState,
   type TradingMarketType,
@@ -50,6 +51,11 @@ export class TradingConsoleFacade {
   readonly price = computed(() => this.state().price)
   readonly effect = computed(() => this.state().effect)
   readonly diagnostics = computed(() => this.state().diagnostics)
+  readonly sizingMessage = computed(() => this.state().sizingMessage)
+  readonly futuresSettings = computed<FuturesTradingSettingsView | null>(() => {
+    this.state()
+    return this.controller.futuresSettings()
+  })
   readonly canSubmitOrder = computed(() => {
     this.state()
     return this.controller.canSubmitOrder()
@@ -77,6 +83,10 @@ export class TradingConsoleFacade {
 
   setOrderType(value: TradingOrderType): void {
     this.controller.setOrderType(value)
+  }
+
+  setBalancePercentage(value: number): void {
+    this.controller.setBalancePercentage(value)
   }
 
   setQuantity(value: string): void {

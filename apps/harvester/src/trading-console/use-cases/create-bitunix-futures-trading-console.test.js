@@ -217,6 +217,29 @@ test("uses a structured operation error when a failed read omits provider error 
   await console.close()
 })
 
+test("startup diagnostics redact authorization headers and bearer tokens", async () => {
+  const fixture = createBroker()
+  fixture.broker.getFuturesPositions = async () => ({
+    ok: false,
+    errors: [{
+      code: "PRIVATE_READ_FAILED",
+      message: "Private read rejected Authorization: Bearer abc.def.ghi; token=private-token",
+    }],
+  })
+  const console = createBitunixFuturesTradingConsole({
+    broker: fixture.broker,
+    allowLiveOrderMutations: true,
+  })
+
+  assert.equal(await console.start(), false)
+  const { message } = console.getStatus().startupError
+  assert.equal(message.includes("abc.def.ghi"), false)
+  assert.equal(message.includes("private-token"), false)
+  assert.match(message, /Authorization: \[REDACTED\]/)
+  assert.match(message, /token=\[REDACTED\]/)
+  await console.close()
+})
+
 test("does not dispatch a live order when the independent mutation opt-in is disabled", async () => {
   const fixture = createBroker()
   const console = createBitunixFuturesTradingConsole({
@@ -365,6 +388,74 @@ test("workspace retains partial failures and redacts credential-shaped text", as
   await console.close()
 })
 
+const usdtBalanceDto = {
+  asset: {
+    id: "usdt",
+    code: "USDT",
+  },
+  free: {
+    amount: "123.4500",
+    asset: {
+      id: "usdt",
+      code: "USDT",
+    },
+  },
+  locked: {
+    amount: "1.25",
+    asset: {
+      id: "usdt",
+      code: "USDT",
+    },
+  },
+  total: {
+    amount: "124.7000",
+    asset: {
+      id: "usdt",
+      code: "USDT",
+    },
+  },
+}
+
+const plainBtcBalanceDto = {
+  asset: {
+    id: "btc",
+    code: "BTC",
+  },
+  free: {
+    amount: "0.5",
+    asset: {
+      id: "btc",
+      code: "BTC",
+    },
+  },
+}
+
+function createBalanceDtoFixture() {
+  const fixture = createBroker()
+  fixture.broker.getBalances = async () => ({
+    ok: true,
+    data: [
+      {
+        get value() {
+          return usdtBalanceDto
+        },
+      },
+      plainBtcBalanceDto,
+    ],
+  })
+  return fixture
+}
+
+test("workspace serializes canonical Futures Balance values into JSON-safe account DTOs", async () => {
+  const fixture = createBalanceDtoFixture()
+  const console = createBitunixFuturesTradingConsole({ broker: fixture.broker })
+  await console.start()
+
+  const workspace = await console.getWorkspace()
+  assert.deepEqual(workspace.data.data.balances.data[0], usdtBalanceDto)
+  assert.deepEqual(workspace.data.data.balances.data[1], plainBtcBalanceDto)
+  await console.close()
+})
 test("a thrown order dispatch is latched as reconciliation-required", async () => {
   const fixture = createBroker()
   fixture.broker.createFuturesOrder = async () => {

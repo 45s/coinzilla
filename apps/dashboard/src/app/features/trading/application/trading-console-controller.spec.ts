@@ -19,7 +19,7 @@ const workspace: TradingConsoleWorkspace = {
   userDataReady: true,
   allowLiveOrderMutations: true,
   orderMutationState: "READY",
-  observedAt: "2026-12-18T00:00:00.000Z",
+  observedAt: new Date().toISOString(),
   data: { markets: { ok: true, data: [{ symbol: "XAGUSDT" }] } },
 }
 
@@ -40,9 +40,10 @@ function createFixture(input: {
   let state: TradingConsoleState = createInitialTradingConsoleState(
     capabilities.getDefaultSelection(),
   )
+  const initialWorkspace = input.workspace ?? workspace
   const api: TradingConsoleApi = {
     getWorkspace: input.getWorkspace
-      ?? vi.fn(async () => ({ ok: true, data: input.workspace ?? workspace })),
+      ?? vi.fn(async () => ({ ok: true, data: initialWorkspace })),
     reconcile: vi.fn(async () => ({ ok: true, data: { reconciled: true } })),
     placeOrder: vi.fn(async () => ({
       ok: true,
@@ -50,7 +51,7 @@ function createFixture(input: {
       orderOutcome: "ACCEPTED",
     })),
   }
-  let time = 100
+  let time = Date.now()
   const runtime: TradingConsoleRuntime = {
     now: () => {
       time += 5
@@ -153,6 +154,248 @@ describe("Trading Console application controller", () => {
 
     expect(fixture.controller.canSubmitOrder()).toBe(false)
     expect(fixture.api.placeOrder).not.toHaveBeenCalled()
+  })
+
+  it("reads private-session startup diagnostics from the top-level workspace status contract", async () => {
+    const fixture = createFixture({
+      workspace: {
+        ...workspace,
+        userDataReady: false,
+        orderMutationState: "RECONCILIATION_REQUIRED",
+        status: {
+          available: true,
+          connected: true,
+          userDataReady: false,
+          orderMutationState: "RECONCILIATION_REQUIRED",
+          startupError: {
+            code: "BITUNIX_FUTURES_PRIVATE_SESSION_FAILED",
+            message: "Private user-data subscription failed: invalid API key permissions.",
+          },
+        },
+      },
+    })
+    await fixture.controller.refresh()
+
+    expect(fixture.controller.orderSubmissionBlockers()).toContain(
+      "Private user-data session is not ready: BITUNIX_FUTURES_PRIVATE_SESSION_FAILED: Private user-data subscription failed: invalid API key permissions.",
+    )
+  })
+
+  it("surfaces sanitized private-session startup failures in order blockers", async () => {
+    const fixture = createFixture({
+      workspace: {
+        ...workspace,
+        userDataReady: false,
+        orderMutationState: "RECONCILIATION_REQUIRED",
+        status: {
+          startupError: {
+              code: "BITUNIX_FUTURES_PRIVATE_SESSION_FAILED",
+              message: "Bitunix private WebSocket authentication failed (code 10004).",
+          },
+        },
+      },
+    })
+    await fixture.controller.refresh()
+
+    expect(fixture.controller.orderSubmissionBlockers()).toContain(
+      "Private user-data session is not ready: BITUNIX_FUTURES_PRIVATE_SESSION_FAILED: Bitunix private WebSocket authentication failed (code 10004).",
+    )
+    expect(fixture.controller.canSubmitOrder()).toBe(false)
+    await fixture.controller.placeOrder()
+    expect(fixture.api.placeOrder).not.toHaveBeenCalled()
+  })
+
+  it("redacts credentials from private-session startup failure blockers", async () => {
+    const fixture = createFixture({
+      workspace: {
+        ...workspace,
+        userDataReady: false,
+        status: {
+          startupError: {
+              message: "Private session rejected apiSecret=do-not-show-this-value",
+          },
+        },
+      },
+    })
+    await fixture.controller.refresh()
+
+    const blocker = fixture.controller.orderSubmissionBlockers().find((item) =>
+      item.startsWith("Private user-data session is not ready:"),
+    )
+    expect(blocker).toContain("apiSecret=[REDACTED]")
+    expect(blocker).not.toContain("do-not-show-this-value")
+  })
+
+  it("redacts authorization headers and bearer tokens from private-session blockers", async () => {
+    const fixture = createFixture({
+      workspace: {
+        ...workspace,
+        userDataReady: false,
+        status: {
+          startupError: {
+              message: "Private session rejected Authorization: Bearer abc.def.ghi; token=private-token",
+          },
+        },
+      },
+    })
+    await fixture.controller.refresh()
+
+    const blocker = fixture.controller.orderSubmissionBlockers().find((item) =>
+      item.startsWith("Private user-data session is not ready:"),
+    )
+    expect(blocker).not.toContain("abc.def.ghi")
+    expect(blocker).not.toContain("private-token")
+    expect(blocker).toContain("Authorization: [REDACTED]")
+    expect(blocker).toContain("token=[REDACTED]")
+  })
+
+  it("surfaces private WebSocket authentication and recovery status when no startup error exists", async () => {
+    const fixture = createFixture({
+      workspace: {
+        ...workspace,
+        userDataReady: false,
+        userDataStatus: {
+          state: "open",
+          authenticated: false,
+          recoveryRequired: true,
+        },
+      },
+    })
+    await fixture.controller.refresh()
+
+    expect(fixture.controller.orderSubmissionBlockers()).toContain(
+      "Private user-data session is not ready: WebSocket state=open; authentication not acknowledged; recovery required.",
+    )
+  })
+
+  it("keeps generic reconciliation guidance when no startup failure is reported", async () => {
+    const fixture = createFixture({
+      workspace: { ...workspace, userDataReady: false },
+    })
+    await fixture.controller.refresh()
+
+    expect(fixture.controller.orderSubmissionBlockers()).toContain(
+      "Private user-data session must be reconciled.",
+    )
+  })
+
+  it("fails closed when workspace or verified Futures symbol metadata is unavailable", async () => {
+    const emptyFixture = createFixture()
+    emptyFixture.controller.setBalancePercentage(10)
+    expect(emptyFixture.getState().sizingMessage).toContain("Futures account data is unavailable")
+
+    const incompleteFixture = createFixture({
+      workspace: { ...workspace, observedAt: new Date().toISOString() },
+    })
+    await incompleteFixture.controller.refresh()
+    incompleteFixture.controller.setBalancePercentage(10)
+    expect(incompleteFixture.getState().qty).toBe("")
+    expect(incompleteFixture.getState().sizingMessage).toContain("Verified symbol precision")
+  })
+
+  it("sets quantity from a verified available-balance percentage using current leverage and metadata", async () => {
+    const sizingWorkspace: TradingConsoleWorkspace = {
+      ...workspace,
+      observedAt: new Date().toISOString(),
+      data: {
+        ...workspace.data,
+        balances: { ok: true, data: [{ free: { amount: "100.00", asset: { code: "USDT" } } }] },
+        prices: { ok: true, data: { symbol: "XAGUSDT", price: "100", markPrice: "100" } },
+        symbolFilters: { ok: true, data: { basePrecision: 3, minTradeVolume: "0.001" } },
+        tradingSettings: { ok: true, data: [{ symbol: "XAGUSDT", leverage: 10, longLeverage: 10, shortLeverage: 5, marginMode: "CROSS" }] },
+      },
+    }
+    const fixture = createFixture({ workspace: sizingWorkspace })
+    await fixture.controller.refresh()
+    fixture.controller.setBalancePercentage(25)
+
+    expect(fixture.getState().qty).toBe("2.5")
+    expect(fixture.getState().sizingMessage).toContain("25% of available USDT balance (25 USDT initial-margin budget) at 10x")
+  })
+
+  it("recalculates percentage sizing when limit price and order type change", async () => {
+    const sizingWorkspace: TradingConsoleWorkspace = {
+      ...workspace,
+      observedAt: new Date().toISOString(),
+      data: {
+        ...workspace.data,
+        balances: { ok: true, data: [{ free: { amount: "100", asset: { code: "USDT" } } }] },
+        prices: { ok: true, data: { markPrice: "100" } },
+        symbolFilters: { ok: true, data: { basePrecision: 3, minTradeVolume: "0.001" } },
+        tradingSettings: { ok: true, data: [{ symbol: "XAGUSDT", leverage: 10, marginMode: "CROSS" }] },
+      },
+    }
+    const fixture = createFixture({ workspace: sizingWorkspace })
+    await fixture.controller.refresh()
+    fixture.controller.setBalancePercentage(10)
+    expect(fixture.getState().qty).toBe("1")
+    expect(fixture.getState().sizingMessage).toContain("current market-price estimate")
+
+    fixture.controller.setPrice("200")
+    expect(fixture.getState().qty).toBe("0.5")
+    expect(fixture.getState().sizingMessage).toContain("entered limit price")
+
+    fixture.controller.setOrderType("MARKET")
+    expect(fixture.getState().qty).toBe("1")
+  })
+
+  it("recalculates a selected percentage after the available balance refreshes", async () => {
+    const createSizingWorkspace = (balance: string): TradingConsoleWorkspace => ({
+      ...workspace,
+      observedAt: new Date().toISOString(),
+      data: {
+        ...workspace.data,
+        balances: { ok: true, data: [{ free: { amount: balance, asset: { code: "USDT" } } }] },
+        prices: { ok: true, data: { markPrice: "100" } },
+        symbolFilters: { ok: true, data: { basePrecision: 3, minTradeVolume: "0.001" } },
+        tradingSettings: { ok: true, data: [{ symbol: "XAGUSDT", leverage: 10, marginMode: "CROSS" }] },
+      },
+    })
+    let currentWorkspace = createSizingWorkspace("100")
+    const fixture = createFixture({
+      getWorkspace: async () => ({ ok: true, data: currentWorkspace }),
+    })
+    await fixture.controller.refresh()
+    fixture.controller.setBalancePercentage(25)
+    expect(fixture.getState().qty).toBe("2.5")
+
+    currentWorkspace = createSizingWorkspace("200")
+    await fixture.controller.refresh()
+    expect(fixture.getState().qty).toBe("5")
+    expect(fixture.getState().sizingMessage).toContain("50 USDT initial-margin budget")
+  })
+
+  it("uses the short-side leverage and rejects a stale workspace for percentage sizing", async () => {
+    const sizingWorkspace: TradingConsoleWorkspace = {
+      ...workspace,
+      data: {
+        ...workspace.data,
+        balances: { ok: true, data: [{ free: { amount: "100", asset: { code: "USDT" } } }] },
+        prices: { ok: true, data: { markPrice: "100" } },
+        symbolFilters: { ok: true, data: { basePrecision: 3, minTradeVolume: "0.001" } },
+        tradingSettings: { ok: true, data: [{ symbol: "XAGUSDT", leverage: 10, longLeverage: 10, shortLeverage: 5, marginMode: "ISOLATION" }] },
+      },
+    }
+    const fixture = createFixture({ workspace: sizingWorkspace })
+    await fixture.controller.refresh()
+    fixture.controller.setBalancePercentage(10)
+    expect(fixture.getState().qty).toBe("1")
+    fixture.controller.setSide("SELL")
+    expect(fixture.getState().qty).toBe("0.5")
+    expect(fixture.controller.futuresSettings()).toEqual({
+      leverage: 10,
+      longLeverage: 10,
+      shortLeverage: 5,
+      marginMode: "ISOLATION",
+    })
+
+    const staleFixture = createFixture({
+      workspace: { ...sizingWorkspace, observedAt: "2020-01-01T00:00:00.000Z" },
+    })
+    await staleFixture.controller.refresh()
+    staleFixture.controller.setBalancePercentage(10)
+    expect(staleFixture.getState().qty).toBe("")
+    expect(staleFixture.getState().sizingMessage).toContain("snapshot is stale")
   })
 
   it("submits exact decimal input directly and refreshes the workspace", async () => {

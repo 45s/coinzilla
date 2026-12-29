@@ -63,7 +63,30 @@
             <option value="MARKET">Market</option>
           </select>
         </label>
-        <label>Quantity (contract units)
+        @if (broker() === 'bitunix' && marketType() === 'futures') {
+        <section class="futures-account-settings" aria-label="Current Futures account settings">
+          <div><span>LEVERAGE</span><strong>
+            @if (futuresSettings()?.longLeverage && futuresSettings()?.shortLeverage
+              && futuresSettings()?.longLeverage !== futuresSettings()?.shortLeverage) {
+              LONG {{futuresSettings()?.longLeverage}}x / SHORT {{futuresSettings()?.shortLeverage}}x
+            } @else {
+              {{futuresSettings()?.leverage ?? futuresSettings()?.longLeverage ?? '—'}}x
+            }
+          </strong></div>
+          <div><span>MARGIN MODE</span><strong>{{futuresSettings()?.marginMode ?? '—'}}</strong></div>
+        </section>
+        <div class="balance-sizing">
+          <span>SIZE BY AVAILABLE USDT BALANCE</span>
+          <div class="sizing-presets" aria-label="Initial margin percentage presets">
+            @for (percentage of [1, 2, 5, 10, 25, 50, 100]; track percentage) {
+              <button type="button" (click)="setBalancePercentage(percentage)">{{percentage}}%</button>
+            }
+          </div>
+          <small>Percentages allocate initial margin; leverage converts the budget to estimated contract quantity. Exchange filters remain authoritative; Bitunix does not publish a separate quantity step size.</small>
+          @if (sizingMessage()) { <p role="status">{{sizingMessage()}}</p> }
+        </div>
+        }
+        <label>Quantity (base coin)
           <input [value]="qty()" (input)="setQuantity($any($event.target).value)" inputmode="decimal" placeholder="Exact decimal, e.g. 1">
         </label>
         @if (orderType() === 'LIMIT') {

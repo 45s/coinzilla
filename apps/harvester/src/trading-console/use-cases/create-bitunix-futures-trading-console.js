@@ -1,129 +1,15 @@
-import { SystemCustomError } from "@coinzilla/utils"
-
-class BitunixFuturesTradingConsoleOperationError extends SystemCustomError {
-  constructor({ operation, cause } = {}) {
-    super(`Bitunix Futures ${operation} did not complete successfully`, {
-      code: "HARVESTER_BITUNIX_FUTURES_CONSOLE_OPERATION_FAILED",
-      ...(cause === undefined ? {} : { cause }),
-      context: { operation },
-    })
-  }
-}
+import { createOrderSubmitter } from "./create-futures-order-submitter.js"
+import { readAllPendingOrders, readAllPendingTpSlOrders } from "./read-pending-futures-orders.js"
+import { resultError, safeMessage, sanitizeResult } from "./trading-console-result-utils.js"
 
 const SYMBOL_PATTERN = /^[A-Z0-9]{2,30}$/
 const TERMINAL_ORDER_STATUSES = new Set(["FILLED", "CANCELED", "EXPIRED"])
-const RECONCILIATION_PAGE_SIZE = 100
-const MAX_RECONCILIATION_PAGES = 100
 const REQUIRED_RECONCILIATION_READS = Object.freeze([
   ["balances", (broker) => broker.getBalances({ marginCoin: "USDT" })],
   ["positions", (broker) => broker.getFuturesPositions()],
   ["orders", readAllPendingOrders],
   ["tpSlOrders", readAllPendingTpSlOrders],
 ])
-
-function failedRead(message) {
-  return {
-    ok: false,
-    errors: [new Error(message)],
-  }
-}
-
-async function readAllPendingOrders(broker) {
-  const orders = []
-  let expectedTotal
-  let skip = 0
-  for (let page = 0; page < MAX_RECONCILIATION_PAGES; page += 1) {
-    const result = await broker.getFuturesPendingOrders({
-      limit: RECONCILIATION_PAGE_SIZE,
-      skip,
-    })
-    if (result?.ok !== true) {
-      return result
-    }
-    const pageData = result.data
-    if (!Array.isArray(pageData?.orders)
-      || !Number.isSafeInteger(pageData.total)
-      || pageData.total < 0
-      || pageData.orders.length > RECONCILIATION_PAGE_SIZE) {
-      return failedRead("Bitunix Futures pending-order reconciliation returned an invalid page.")
-    }
-    if (expectedTotal === undefined) {
-      expectedTotal = pageData.total
-    } else if (pageData.total !== expectedTotal) {
-      return failedRead("Bitunix Futures pending-order count changed during account reconciliation.")
-    }
-    orders.push(...pageData.orders)
-    if (orders.length > expectedTotal) {
-      return failedRead("Bitunix Futures pending-order pages exceeded the reported account total.")
-    }
-    if (orders.length === expectedTotal) {
-      return {
-        ok: true,
-        data: orders,
-      }
-    }
-    if (pageData.orders.length === 0) {
-      return failedRead("Bitunix Futures pending-order pages ended before the reported account total.")
-    }
-    skip += pageData.orders.length
-  }
-  return failedRead("Bitunix Futures pending-order reconciliation exceeded its bounded page limit.")
-}
-
-async function readAllPendingTpSlOrders(broker) {
-  const orders = []
-  let skip = 0
-  for (let page = 0; page < MAX_RECONCILIATION_PAGES; page += 1) {
-    const result = await broker.getFuturesPendingTpSlOrders({
-      limit: RECONCILIATION_PAGE_SIZE,
-      skip,
-    })
-    if (result?.ok !== true) {
-      return result
-    }
-    if (!Array.isArray(result.data) || result.data.length > RECONCILIATION_PAGE_SIZE) {
-      return failedRead("Bitunix Futures pending TP/SL reconciliation returned an invalid page.")
-    }
-    orders.push(...result.data)
-    if (result.data.length < RECONCILIATION_PAGE_SIZE) {
-      return {
-        ok: true,
-        data: orders,
-      }
-    }
-    skip += result.data.length
-  }
-  return failedRead("Bitunix Futures pending TP/SL reconciliation exceeded its bounded page limit.")
-}
-
-function safeMessage(value) {
-  return String(value ?? "Bitunix Futures operation failed").replace(
-    /(api[_-]?key|api[_-]?secret|signature|secret)\s*[:=]\s*[^\s,;]+/gi,
-    "$1=[REDACTED]",
-  )
-}
-
-function sanitizeResult(result) {
-  if (!Array.isArray(result?.errors)) {
-    return result
-  }
-  return {
-    ...result,
-    errors: result.errors.map((error) => ({
-      name: error?.name ?? "Error",
-      code: error?.code ?? "BITUNIX_FUTURES_REQUEST_FAILED",
-      message: safeMessage(error?.message),
-    })),
-  }
-}
-
-function resultError({ result, operation }) {
-  return result?.errors?.[0]
-    ?? new BitunixFuturesTradingConsoleOperationError({
-      operation,
-      cause: result?.error,
-    })
-}
 
 function createState() {
   return {
@@ -443,10 +329,27 @@ function recordReadFailure({
   })
 }
 
+function serializeWorkspaceResource({ name, result }) {
+  const sanitized = sanitizeResult(result)
+  if (name !== "balances" || result?.ok !== true || !Array.isArray(result.data)) {
+    return sanitized
+  }
+  return {
+    ...sanitized,
+    data: result.data.map((balance) => {
+      const value = balance?.value
+      return value && typeof value === "object" && !Array.isArray(value) ? value : balance
+    }),
+  }
+}
+
 async function readWorkspaceResource({ name, read, data, errors }) {
   try {
     const result = await read()
-    data[name] = sanitizeResult(result)
+    data[name] = serializeWorkspaceResource({
+      name,
+      result,
+    })
     if (result?.ok !== true) {
       errors.push({
         operation: name,
@@ -569,143 +472,6 @@ function createWorkspaceReader({
     }
   }
   return getWorkspace
-}
-
-function hasValidOrderIdentity({ input, state }) {
-  return typeof input?.symbol === "string"
-    && input.symbol === state.selectedSymbol
-    && state.availableSymbols.includes(input.symbol)
-    && input?.tradeSide === "OPEN"
-    && input?.reduceOnly !== true
-}
-
-function hasValidOrderDetails(input) {
-  return ["BUY", "SELL"].includes(input?.side)
-    && ["MARKET", "LIMIT"].includes(input?.orderType)
-    && typeof input?.qty === "string"
-    && /^\d+(?:\.\d+)?$/.test(input.qty)
-    && typeof input?.clientId === "string"
-    && /^[-A-Za-z0-9_]{1,32}$/.test(input.clientId)
-}
-
-function hasValidOrderFields({ input, state }) {
-  return hasValidOrderIdentity({
-    input,
-    state,
-  }) && hasValidOrderDetails(input)
-}
-
-function hasValidLimitOrder(input) {
-  return input.orderType !== "LIMIT"
-    || (
-      typeof input.price === "string"
-      && /^\d+(?:\.\d+)?$/.test(input.price)
-      && ["GTC", "IOC", "FOK", "POST_ONLY"].includes(input.effect)
-    )
-}
-
-function validateOrder({ input, state }) {
-  if (!hasValidOrderFields({
-    input,
-    state,
-  })) {
-    return {
-      code: "BITUNIX_FUTURES_ORDER_INPUT_INVALID",
-      message: "Only the currently selected, exchange-tradable Futures market supports OPEN orders with valid side, type, exact quantity and client ID.",
-    }
-  }
-  if (!hasValidLimitOrder(input)) {
-    return {
-      code: "BITUNIX_FUTURES_LIMIT_ORDER_INPUT_INVALID",
-      message: "LIMIT orders require an exact decimal price and supported time-in-force.",
-    }
-  }
-  return null
-}
-
-function normalizeOrder(input) {
-  return {
-    symbol: input.symbol,
-    side: input.side,
-    orderType: input.orderType,
-    tradeSide: "OPEN",
-    qty: input.qty,
-    clientId: input.clientId,
-    reduceOnly: false,
-    ...(input.orderType === "LIMIT"
-      ? {
-        price: input.price,
-        effect: input.effect,
-      }
-      : {}),
-  }
-}
-
-function notSent(error) {
-  return {
-    ok: false,
-    mutationOutcome: "NOT_SENT",
-    orderOutcome: "NOT_SENT",
-    errors: [error],
-  }
-}
-
-function createOrderSubmitter({
-    broker,
-    state,
-    allowLiveOrderMutations,
-  }) {
-  return async function placeOrder(input) {
-    const validationError = validateOrder({
-      input,
-      state,
-    })
-    if (validationError) {
-      return notSent(validationError)
-    }
-    if (!allowLiveOrderMutations) {
-      return notSent({
-        code: "BITUNIX_FUTURES_LIVE_ORDER_MUTATIONS_DISABLED",
-        message: "Live order mutations are disabled by the Harvester process configuration.",
-      })
-    }
-    if (!state.connected || broker.isUserDataReady !== true) {
-      return notSent({
-        code: "BITUNIX_FUTURES_USER_DATA_NOT_READY",
-        message: "The private user-data session is not active and reconciled.",
-      })
-    }
-    if (state.orderMutationState !== "READY") {
-      const submitting = state.orderMutationState === "SUBMITTING"
-      return notSent({
-        code: submitting
-          ? "BITUNIX_FUTURES_ORDER_SUBMISSION_IN_PROGRESS"
-          : "BITUNIX_FUTURES_ORDER_RECONCILIATION_REQUIRED",
-        message: submitting
-          ? "An order submission is already in progress."
-          : "A previous order attempt must be reconciled before another order can be submitted.",
-      })
-    }
-    state.orderMutationState = "SUBMITTING"
-    state.unresolvedOrderClientId = input.clientId
-    state.unresolvedOrderSymbol = input.symbol
-    try {
-      const result = await broker.createFuturesOrder(normalizeOrder(input))
-      const definitelyNotAccepted = result?.mutationOutcome === "REJECTED"
-        || (result?.mutationOutcome === "NOT_SENT" && result?.orderOutcome === "NOT_SENT")
-      if (definitelyNotAccepted) {
-        state.unresolvedOrderClientId = undefined
-        state.unresolvedOrderSymbol = undefined
-        state.orderMutationState = "READY"
-      } else {
-        state.orderMutationState = "RECONCILIATION_REQUIRED"
-      }
-      return result
-    } catch (error) {
-      state.orderMutationState = "RECONCILIATION_REQUIRED"
-      throw error
-    }
-  }
 }
 
 function createLifecycle({ broker, state, ensurePrivateSession, reconcile }) {

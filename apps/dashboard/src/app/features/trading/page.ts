@@ -36,6 +36,8 @@ export class TradingComponent implements OnInit {
   readonly price = this.console.price
   readonly effect = this.console.effect
   readonly diagnostics = this.console.diagnostics
+  readonly sizingMessage = this.console.sizingMessage
+  readonly futuresSettings = this.console.futuresSettings
   readonly canSubmitOrder = this.console.canSubmitOrder
   readonly orderSubmissionBlockers = this.console.orderSubmissionBlockers
   readonly marketQuery = signal("")
@@ -97,6 +99,10 @@ export class TradingComponent implements OnInit {
 
   setOrderType(value: string): void {
     this.console.setOrderType(value as TradingOrderType)
+  }
+
+  setBalancePercentage(value: number): void {
+    this.console.setBalancePercentage(value)
   }
 
   setQuantity(value: string): void {
