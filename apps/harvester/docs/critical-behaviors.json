@@ -5600,57 +5600,32 @@
       "id": "LEGACY_POSITION_REDUCER_ORDER_SUBMISSION_OWNERSHIP",
       "title": "Legacy Position Reducer order callbacks preserve canonical strategy, Position and cycle ownership",
       "sourceModules": [
-        "src/domain/orders/order-registry.js",
-        "src/domain/orders/order-ownership.js",
-        "src/strategies/legacy-position-reducer/use-cases/create-action-authorizer.js",
-        "src/strategies/legacy-position-reducer/use-cases/create-order-submitter.js",
-        "src/strategies/legacy-position-reducer/use-cases/order-callbacks.js",
-        "src/shared/domain/orders/strategy-submission-ownership.js",
         "src/bootstrap/create-harvester-strategy-submission-ownership-validator.js",
+        "src/domain/orders/order-ownership.js",
+        "src/domain/orders/order-registry.js",
+        "src/shared/domain/orders/strategy-submission-ownership.js",
         "src/strategies/coin-grabber/conservative/domain/submission-ownership.js",
         "src/strategies/legacy-position-reducer/domain/submission-ownership.js",
         "src/strategies/legacy-position-reducer/index.js",
-        "src/strategies/legacy-position-reducer/use-cases/latch-submission-failure.js",
-        "src/strategies/legacy-position-reducer/use-cases/create-submission-rejection-handler.js",
-        "src/use-cases/record-order-submission-intent.js",
-        "src/strategies/legacy-position-reducer/use-cases/record-mixed-sell-reconciled.js",
         "src/strategies/legacy-position-reducer/use-cases/create-accounting-workflow.js",
-        "src/use-cases/order-event-workflow.js",
-        "src/use-cases/execution-fill-workflow.js",
+        "src/strategies/legacy-position-reducer/use-cases/create-action-authorizer.js",
+        "src/strategies/legacy-position-reducer/use-cases/create-order-submitter.js",
+        "src/strategies/legacy-position-reducer/use-cases/create-submission-rejection-handler.js",
+        "src/strategies/legacy-position-reducer/use-cases/latch-submission-failure.js",
+        "src/strategies/legacy-position-reducer/use-cases/order-callbacks.js",
+        "src/strategies/legacy-position-reducer/use-cases/record-mixed-sell-reconciled.js",
+        "src/strategies/legacy-position-reducer/use-cases/submission-execution.js",
         "src/strategies/legacy-position-reducer/use-cases/submission-reservation.js",
-        "src/strategies/legacy-position-reducer/use-cases/submission-execution.js"
+        "src/use-cases/execution-fill-workflow.js",
+        "src/use-cases/order-event-workflow.js",
+        "src/use-cases/record-order-submission-intent.js"
       ],
       "integrationRequired": false,
       "tests": [
         {
-          "path": "src/strategies/legacy-position-reducer/use-cases/order-callbacks.test.js",
-          "name": "registers pending LPR order ownership and preserves it through broker acknowledgement",
+          "path": "src/strategies/legacy-position-reducer/domain/position-identity.test.js",
+          "name": "normalizes a historical LPR owner alias without rewriting its stable Position key",
           "kind": "normal"
-        },
-        {
-          "path": "src/strategies/legacy-position-reducer/use-cases/order-callbacks.test.js",
-          "name": "retains UNKNOWN submission outcomes and their ownership for reconciliation",
-          "kind": "failure"
-        },
-        {
-          "path": "src/strategies/legacy-position-reducer/use-cases/order-callbacks.test.js",
-          "name": "removes a rejected pending LPR order and its ownership without retaining a false active order",
-          "kind": "normal"
-        },
-        {
-          "path": "src/strategies/legacy-position-reducer/use-cases/order-callbacks.test.js",
-          "name": "distinguishes an unregistered deferral from a registered pending-order deferral",
-          "kind": "normal"
-        },
-        {
-          "path": "src/strategies/legacy-position-reducer/use-cases/order-callbacks.test.js",
-          "name": "rejects pending LPR orders without complete strategy and cycle ownership",
-          "kind": "failure"
-        },
-        {
-          "path": "test/scenarios/legacy-position-reducer/runtime/rs-runtime-sell-submission-001-production-recovery-seller-runtime-submits-one/execution.test.js",
-          "name": "RS-RUNTIME-SELL-SUBMISSION-001 executes its canonical production Legacy Position Reducer runtime behavior through HSR",
-          "kind": "integration"
         },
         {
           "path": "src/strategies/legacy-position-reducer/domain/submission-ownership.test.js",
@@ -5663,9 +5638,9 @@
           "kind": "failure"
         },
         {
-          "path": "src/strategies/legacy-position-reducer/domain/position-identity.test.js",
-          "name": "normalizes a historical LPR owner alias without rewriting its stable Position key",
-          "kind": "normal"
+          "path": "src/strategies/legacy-position-reducer/domain/submission-ownership.test.js",
+          "name": "reports LPR submission ownership violations as structured domain errors",
+          "kind": "failure"
         },
         {
           "path": "src/strategies/legacy-position-reducer/infrastructure/project-journal-recovery-ownership.test.js",
@@ -5673,33 +5648,8 @@
           "kind": "normal"
         },
         {
-          "path": "src/strategies/legacy-position-reducer/use-cases/latch-submission-failure.test.js",
-          "name": "fails closed when the durable global STOP workflow is unavailable",
-          "kind": "failure"
-        },
-        {
-          "path": "src/strategies/legacy-position-reducer/use-cases/latch-submission-failure.test.js",
-          "name": "latches durable STOP with immutable order identity and diagnostic reason",
-          "kind": "normal"
-        },
-        {
-          "path": "src/strategies/legacy-position-reducer/use-cases/latch-submission-failure.test.js",
-          "name": "explains LPR intent persistence failure before reservation and broker placement",
-          "kind": "failure"
-        },
-        {
-          "path": "src/use-cases/record-order-submission-intent.test.js",
-          "name": "classifies a TypeError returned by the durable store as persistence failure, never validation",
-          "kind": "failure"
-        },
-        {
-          "path": "test/scenarios/legacy-position-reducer/runtime/rs-runtime-sell-intent-persistence-failure-001-production-recovery-seller-fails-closed-when-s/execution.test.js",
-          "name": "RS-RUNTIME-SELL-INTENT-PERSISTENCE-FAILURE-001 executes its canonical production LPR runtime behavior through HSR",
-          "kind": "integration"
-        },
-        {
-          "path": "test/scenarios/legacy-position-reducer/runtime/rs-runtime-sell-intent-validation-failure-001-production-lpr-rejects-invalid-ownership/execution.test.js",
-          "name": "RS-RUNTIME-SELL-INTENT-VALIDATION-FAILURE-001 executes its canonical production LPR runtime behavior through HSR",
+          "path": "src/strategies/legacy-position-reducer/use-cases/create-accounting-workflow.test.js",
+          "name": "applies LPR BUY fills to the registered Position exactly once and rejects mismatched order identity",
           "kind": "integration"
         },
         {
@@ -5713,13 +5663,68 @@
           "kind": "normal"
         },
         {
-          "path": "src/strategies/legacy-position-reducer/domain/submission-ownership.test.js",
-          "name": "reports LPR submission ownership violations as structured domain errors",
+          "path": "src/strategies/legacy-position-reducer/use-cases/latch-submission-failure.test.js",
+          "name": "explains LPR intent persistence failure before reservation and broker placement",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/use-cases/latch-submission-failure.test.js",
+          "name": "fails closed when the durable global STOP workflow is unavailable",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/use-cases/latch-submission-failure.test.js",
+          "name": "latches durable STOP with immutable order identity and diagnostic reason",
+          "kind": "normal"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/use-cases/order-callbacks.test.js",
+          "name": "distinguishes an unregistered deferral from a registered pending-order deferral",
+          "kind": "normal"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/use-cases/order-callbacks.test.js",
+          "name": "registers pending LPR order ownership and preserves it through broker acknowledgement",
+          "kind": "normal"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/use-cases/order-callbacks.test.js",
+          "name": "rejects pending LPR orders without complete strategy and cycle ownership",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/use-cases/order-callbacks.test.js",
+          "name": "removes a rejected pending LPR order and its ownership without retaining a false active order",
+          "kind": "normal"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/use-cases/order-callbacks.test.js",
+          "name": "retains UNKNOWN submission outcomes and their ownership for reconciliation",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/record-order-submission-intent.test.js",
+          "name": "classifies a TypeError returned by the durable store as persistence failure, never validation",
           "kind": "failure"
         },
         {
           "path": "test/scenarios/legacy-position-reducer/runtime/rs-runtime-full-cycle-001-production-lpr-completes-buy-to-sell-cycle/execution.test.js",
           "name": "RS-RUNTIME-FULL-CYCLE-001 executes the complete production LPR BUY-to-SELL lifecycle through HSR",
+          "kind": "integration"
+        },
+        {
+          "path": "test/scenarios/legacy-position-reducer/runtime/rs-runtime-sell-intent-persistence-failure-001-production-recovery-seller-fails-closed-when-s/execution.test.js",
+          "name": "RS-RUNTIME-SELL-INTENT-PERSISTENCE-FAILURE-001 executes its canonical production LPR runtime behavior through HSR",
+          "kind": "integration"
+        },
+        {
+          "path": "test/scenarios/legacy-position-reducer/runtime/rs-runtime-sell-intent-validation-failure-001-production-lpr-rejects-invalid-ownership/execution.test.js",
+          "name": "RS-RUNTIME-SELL-INTENT-VALIDATION-FAILURE-001 executes its canonical production LPR runtime behavior through HSR",
+          "kind": "integration"
+        },
+        {
+          "path": "test/scenarios/legacy-position-reducer/runtime/rs-runtime-sell-submission-001-production-recovery-seller-runtime-submits-one/execution.test.js",
+          "name": "RS-RUNTIME-SELL-SUBMISSION-001 executes its canonical production Legacy Position Reducer runtime behavior through HSR",
           "kind": "integration"
         },
         {
