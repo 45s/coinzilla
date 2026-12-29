@@ -326,11 +326,24 @@ function createGoogleAccountUseCaseOperations({
     async listAccounts({ ownerId }) {
       const current = accounts.list({ ownerId })
       for (const account of current) {
-        if (account.youtubeChannelId || account.status !== "connected") continue
+        if (account.youtubeChannelId || account.status !== "connected") {
+          continue
+        }
         try {
-          const token = await getAccessToken({ ownerId, accountId: account.id, googleOAuth, accounts })
+          const token = await getAccessToken({
+            ownerId,
+            accountId: account.id,
+            googleOAuth,
+            accounts,
+          })
           const profile = await youtubeApi.fetchMyChannelProfile({ accessToken: token.accessToken })
-          if (profile) accounts.updateChannelProfile({ ownerId, accountId: account.id, profile })
+          if (profile) {
+            accounts.updateChannelProfile({
+              ownerId,
+              accountId: account.id,
+              profile,
+            })
+          }
         } catch {
           // Keep account listing available; missing metadata is retried on the next refresh.
         }
