@@ -8063,6 +8063,11 @@
           "kind": "normal"
         },
         {
+          "path": "src/strategies/grid/bootstrap/create-runtime-composition.test.js",
+          "name": "isolates Grid order restoration by effective trading mode and exchange price precision",
+          "kind": "failure"
+        },
+        {
           "path": "src/strategies/grid/domain/stats.test.js",
           "name": "classic grid stats expose valid zero-valued snapshots before the first fill",
           "kind": "failure"
@@ -8116,6 +8121,11 @@
           "path": "src/strategies/grid/use-cases/create-market-manager.test.js",
           "name": "submits initial BUY orders sequentially and waits before order 100",
           "kind": "normal"
+        },
+        {
+          "path": "src/strategies/grid/use-cases/create-market-manager.test.js",
+          "name": "does not mark Grid startup running when an initial BUY submission is unacknowledged",
+          "kind": "failure"
         },
         {
           "path": "src/strategies/grid/infrastructure/validate-config.test.js",
