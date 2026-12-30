@@ -10,13 +10,13 @@ export interface RefreshTokenHealth {
 /** Estimates the seven-day Google Testing refresh-token lifetime. */
 export function refreshTokenHealth(input: {
   readonly refreshTokenUpdatedAt: string | null;
-  readonly now?: number;
+  readonly now: number;
 }): RefreshTokenHealth | null {
   if (typeof input.refreshTokenUpdatedAt !== "string" || input.refreshTokenUpdatedAt.trim() === "") {
     return null;
   }
   const lastUpdatedAt = Date.parse(input.refreshTokenUpdatedAt);
-  const now = input.now ?? Date.now();
+  const now = input.now;
   if (!Number.isFinite(lastUpdatedAt) || !Number.isFinite(now)) return null;
 
   const remainingPercent = Math.max(
