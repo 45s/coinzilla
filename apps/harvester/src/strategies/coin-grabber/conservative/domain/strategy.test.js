@@ -451,13 +451,13 @@ marketMetadata,
   assert.equal(decision.actions.some((action) => action.side === "BUY"), false)
 })
 
-function assertInvestmentCapScenario({ investment }) {
+function assertInvestmentCapScenario({ investmentLimit }) {
   const { portfolio, recoveryLedger } = makeBoughtState()
   const decision = evaluateConservativeStrategy({
     marketPrice,
     pairConfig: {
       ...pairConfig,
-      investment,
+      investmentLimit,
     },
     settings,
     portfolio,
@@ -1802,4 +1802,28 @@ test("explains successful actions and no-action decisions with their actual elig
   for (const decision of [buyDecision, sellDecision, waitingDecision]) {
     assert.match(decision.reason, /^REASON: /)
   }
+})
+
+
+test("includes the higher ordinary LIMIT fee reserve in the Conservative BUY investment cap", () => {
+  const decision = evaluateConservativeStrategy({
+    marketPrice,
+    pairConfig: {
+      ...pairConfig,
+      investmentLimit: "9.91",
+      fees: {
+        makerRate: "0.001",
+        takerRate: "0.002",
+      },
+    },
+    settings,
+    portfolio: new Portfolio(),
+    marketMetadata: {
+      ...marketMetadata,
+      orderType: "LIMIT",
+    },
+  })
+
+  assert.equal(decision.actions.some((action) => action.side === "BUY"), false,
+    "The 9.9 quote notional plus the 0.002 estimated fee reserve must exceed the 9.91 pair investment cap.")
 })
