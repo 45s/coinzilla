@@ -668,6 +668,10 @@ button:focus-visible {
   align-items: center;
 }
 
+.google-connect-button {
+  align-self: flex-start;
+}
+
 .page-video-target {
   position: relative;
   display: block;
