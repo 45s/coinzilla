@@ -1,4 +1,5 @@
-import { assertDecimalString, compareDecimal } from "@coinzilla/utils"
+import { assertDecimalString,
+ compareDecimal } from "@coinzilla/utils"
 import { findGridBuyPriceLevels } from "../domain/calculations.js"
 import {
   createGridRuntimeError,
