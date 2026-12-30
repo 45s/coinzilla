@@ -445,3 +445,12 @@ Use this when the branch is badly diverged, polluted by unrelated changes, or it
 - The final PR diff contains only intended task scope; unrelated current-develop behavior and files remain intact.
 - Relevant docs, tests, critical-behavior evidence and roadmap are synchronized.
 - All required checks pass on the exact final head SHA. Leave the PR open for user review; never merge or enable auto-merge.
+
+
+## Functional ownership and consolidated issue tracking — mandatory
+
+Before creating or implementing a non-trivial task, identify its functional owner using [Domain Ownership](docs/engineering/DOMAIN_OWNERSHIP.md). Search the existing open master issues and use the one matching the behavior's owner. The task issue/PR must link to that master. Do not create parallel issue trees for the same strategy, application, package, or lifecycle.
+
+For a cross-domain request, follow [Cross-domain Requests](docs/engineering/CROSS_DOMAIN_REQUESTS.md): the consumer records the required capability and evidence; the provider owner accepts/defers/rejects it; accepted implementation stays with the provider; consumer integration stays with the consumer. Use explicit ports/public APIs and a composition root. A shared caller or shared persistence mechanism does not make business rules generic.
+
+At completion, update the owning master issue with the verified current state, remaining work, relevant PRs and evidence. Close a child issue only after its scope and disposition are represented in the master. Preserve historical issue/PR records and unknown incident outcomes; never close unresolved work as completed just to consolidate the list. If a new independent issue is justified, explain why it cannot be tracked as part of an existing functional backlog.
