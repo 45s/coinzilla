@@ -191,14 +191,20 @@ function normalizeCommentUpdateResult({ payload, response, expectedCommentId, ex
   return Object.freeze({ commentId: payload.id })
 }
 
-function normalizeProviderDiagnostic(value, maxLength) {
+function replaceProviderDiagnosticControlCharacters(value) {
+  return Array.from(value, (character) => {
+    const codePoint = character.charCodeAt(0)
+    return codePoint < 32 || codePoint === 127 ? " " : character
+  }).join("")
+}
+
+function normalizeProviderDiagnostic({ value, maxLength }) {
   if (typeof value !== "string") {
     return ""
   }
-  return value
-    .replace(/[\u0000-\u001f\u007f]/g, " ")
+  return replaceProviderDiagnosticControlCharacters(value)
     .replace(/\s+/g, " ")
-    .replace(/\bBearer\s+[A-Za-z0-9._~+\/-]+=*/gi, "Bearer [REDACTED]")
+    .replace(/\bBearer\s+[-A-Za-z0-9._~+/]+=*/gi, "Bearer [REDACTED]")
     .replace(/\b(authorization|proxy-authorization)\s*[:=]\s*[^,;]+/gi, "$1: [REDACTED]")
     .replace(/\b(access_token|refresh_token|client_secret|api_key)\s*[:=]\s*["']?[^"'&\s,;]+/gi, "$1=[REDACTED]")
     .replace(/\bya29\.[A-Za-z0-9._-]+/g, "[REDACTED]")
@@ -210,11 +216,16 @@ function normalizeProviderDiagnostic(value, maxLength) {
 }
 
 function readProviderError({ payload }) {
-  const providerMessage = normalizeProviderDiagnostic(payload?.error?.message, 500)
-    || "YouTube returned no diagnostic message."
+  const providerMessage = normalizeProviderDiagnostic({
+    value: payload?.error?.message,
+    maxLength: 500,
+  }) || "YouTube returned no diagnostic message."
   const providerReasons = Array.isArray(payload?.error?.errors)
     ? payload.error.errors
-      .map((item) => normalizeProviderDiagnostic(item?.reason, 80))
+      .map((item) => normalizeProviderDiagnostic({
+        value: item?.reason,
+        maxLength: 80,
+      }))
       .filter(Boolean)
       .slice(0, 5)
     : []
@@ -264,7 +275,6 @@ function mapGoogleError({ status, providerMessage, reasons }) {
 function throwRejectedResponse({ payload, response, operation }) {
   const provider = readProviderError({ payload })
   const code = mapGoogleError({
-    payload,
     status: response.status,
     providerMessage: provider.providerMessage,
     reasons: provider.reasons,
