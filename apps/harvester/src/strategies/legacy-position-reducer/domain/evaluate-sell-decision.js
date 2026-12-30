@@ -242,11 +242,7 @@ function createStoppedResult({
   })
 }
 
-function validateSellPolicyContext({
-  pairConfig,
-  marketMetadata,
-  cycleState
-}) {
+function validateSellPolicyPairConfig(pairConfig) {
   if (!pairConfig || typeof pairConfig !== "object" || Array.isArray(pairConfig)) {
     throw new TypeError("Legacy Position Reducer SELL policy requires pairConfig")
   }
@@ -261,6 +257,9 @@ function validateSellPolicyContext({
       throw new TypeError(`pairConfig.fees.${field} must be an exact decimal string`)
     }
   }
+}
+
+function validateSellPolicyMarketMetadata(marketMetadata) {
   if (!Array.isArray(marketMetadata?.tradingRules?.constraints)) {
     throw new LegacyPositionReducerSellPolicyTradingRulesUnavailableError()
   }
@@ -269,6 +268,15 @@ function validateSellPolicyContext({
       marketMetadata.tradingRules.market?.id !== marketMetadata.market.id) {
     throw new TypeError("Legacy Position Reducer SELL policy requires matching market metadata and TradingRules")
   }
+}
+
+function validateSellPolicyContext({
+  pairConfig,
+  marketMetadata,
+  cycleState,
+}) {
+  validateSellPolicyPairConfig(pairConfig)
+  validateSellPolicyMarketMetadata(marketMetadata)
   assertLegacyPositionReducerCycleState({
     state: cycleState,
   })
