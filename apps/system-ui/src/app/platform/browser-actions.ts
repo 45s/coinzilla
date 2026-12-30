@@ -29,10 +29,30 @@ export function createBrowserActions(document: Document): BrowserActions {
 
     async copyText(text: string): Promise<void> {
       const clipboard = document.defaultView?.navigator.clipboard;
-      if (!clipboard) {
-        throw new Error('Clipboard API unavailable.');
+      if (clipboard) {
+        try {
+          await clipboard.writeText(text);
+          return;
+        } catch {
+          // Fall through to the document-scoped compatibility path.
+        }
       }
-      await clipboard.writeText(text);
+
+      const field = document.createElement('textarea');
+      field.value = text;
+      field.setAttribute('readonly', '');
+      field.style.position = 'fixed';
+      field.style.opacity = '0';
+      document.body.appendChild(field);
+      try {
+        field.select();
+        field.setSelectionRange(0, field.value.length);
+        if (!document.execCommand('copy')) {
+          throw new Error('Clipboard copy was rejected by the browser.');
+        }
+      } finally {
+        field.remove();
+      }
     },
 
     downloadText(fileName: string, content: string, mimeType = 'application/json'): void {

@@ -118,6 +118,7 @@ export interface TradingConsoleState {
   readonly diagnostics: readonly string[]
   readonly sizingMessage: string | null
   readonly sizingPercentage: number | null
+  readonly orderInputsTouched: boolean
 }
 
 export interface TradingConsoleControllerOptions {
@@ -184,6 +185,7 @@ export function createInitialTradingConsoleState(
     diagnostics: [],
     sizingMessage: null,
     sizingPercentage: null,
+    orderInputsTouched: false,
   }
 }
 
@@ -332,6 +334,15 @@ function privateSessionStartupError(workspace: TradingConsoleWorkspace): string 
   return "WebSocket state=" + state + "; " + authentication + "; " + recovery + "."
 }
 
+function isPositiveDecimal(value: string): boolean {
+  if (!/^\d+(?:\.\d+)?$/.test(value)) return false
+  try {
+    return BigInt(value.replace(".", "")) > 0n
+  } catch {
+    return false
+  }
+}
+
 function orderSubmissionBlockers(state: TradingConsoleState, capabilities: TradingConsoleCapabilities): readonly string[] {
   const blockers: string[] = []
   if (!isSupportedSelection(state, capabilities)) return ["This broker and market type are not supported for manual orders."]
@@ -350,8 +361,10 @@ function orderSubmissionBlockers(state: TradingConsoleState, capabilities: Tradi
     if (workspace.orderMutationState !== "READY") blockers.push("Order gate is " + workspace.orderMutationState + "; reconcile the private session.")
   }
   if (!state.symbol.trim() || !state.availableSymbols.includes(state.symbol)) blockers.push("Select a market from the verified live exchange catalog.")
-  if (!state.qty.trim()) blockers.push("Enter a positive contract quantity.")
-  if (state.orderType === "LIMIT" && !state.price.trim()) blockers.push("Enter a positive limit price.")
+  if (state.orderInputsTouched) {
+    if (!isPositiveDecimal(state.qty.trim())) blockers.push("Enter a positive contract quantity.")
+    if (state.orderType === "LIMIT" && !isPositiveDecimal(state.price.trim())) blockers.push("Enter a positive limit price.")
+  }
   return blockers
 }
 
@@ -662,7 +675,7 @@ function createSelectionActions({
   }
   return {
     selectBroker(value) {
-      stateManager.update({ broker: value, symbol: "", workspace: null, availableSymbols: [], qty: "", sizingPercentage: null, sizingMessage: null })
+      stateManager.update({ broker: value, symbol: "", workspace: null, availableSymbols: [], qty: "", sizingPercentage: null, sizingMessage: null, orderInputsTouched: false })
       refreshIfSupported()
     },
     selectMarketType(value) {
@@ -744,9 +757,9 @@ export function createTradingConsoleController(
       const percentage = stateManager.getState().sizingPercentage
       if (percentage !== null) setBalancePercentage({ percentage, stateManager, runtime: options.runtime, capabilities: options.capabilities })
     },
-    setQuantity: (value: string) => stateManager.update({ qty: value, sizingMessage: null, sizingPercentage: null }),
+    setQuantity: (value: string) => stateManager.update({ qty: value, sizingMessage: null, sizingPercentage: null, orderInputsTouched: true }),
     setPrice: (value: string) => {
-      stateManager.update({ price: value })
+      stateManager.update({ price: value, orderInputsTouched: true })
       const percentage = stateManager.getState().sizingPercentage
       if (percentage !== null) setBalancePercentage({ percentage, stateManager, runtime: options.runtime, capabilities: options.capabilities })
     },

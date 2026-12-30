@@ -137,6 +137,7 @@
           <div><small>REQUEST / RESPONSE TRACE</small><h2>Debug console</h2><p>Request inputs, outputs, errors and elapsed time.</p></div>
           <button type="button" (click)="copyAll()" [disabled]="!diagnostics().length">Copy all</button>
         </div>
+        @if (copyFeedback()) { <p class="copy-feedback" role="status">{{copyFeedback()}}</p> }
         @for (entry of diagnostics(); track $index) { <article><pre>{{entry}}</pre><button type="button" (click)="copy(entry)">Copy</button></article> }
         @if (!diagnostics().length) { <p class="hint">No requests recorded yet.</p> }
       </section>
