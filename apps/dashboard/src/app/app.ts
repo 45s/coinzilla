@@ -1,15 +1,11 @@
 import { DOCUMENT } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
-import { filter } from 'rxjs';
+import { RouterLink, RouterOutlet } from '@angular/router';
 
 import {
   DASHBOARD_NAVIGATION_ITEMS,
   getDashboardActiveLabel,
   getDashboardHistoryResource,
-  getDashboardPageUrl,
-  getDashboardSectionUrl,
   getDashboardSecondaryNavigationItems,
   getDashboardSectionNavigationItems,
   isDashboardPrimaryTabActive,
@@ -33,6 +29,7 @@ import { ScenarioRunnerComponent } from './features/scenario-runner/page';
 import { LedgerComponent } from './features/ledger/page';
 import { YouTubeManagerComponent } from './features/youtube-manager/page';
 import { createBrowserDashboardThemePort } from './platform/dashboard-theme';
+import { DashboardRouterAdapter } from './platform/dashboard-router';
 import { HarvesterAvailabilityService } from './harvester-availability.service';
 import { isHarvesterDependentPage, shouldShowHarvesterNavigation } from './harvester-availability';
 
@@ -62,7 +59,7 @@ import { isHarvesterDependentPage, shouldShowHarvesterNavigation } from './harve
 export class AppComponent {
   private readonly themePort = createBrowserDashboardThemePort(inject(DOCUMENT));
   private readonly harvesterAvailability = inject(HarvesterAvailabilityService);
-  private readonly router = inject(Router);
+  private readonly dashboardRouter = inject(DashboardRouterAdapter);
 
   readonly navigationItems = computed(() => shouldShowHarvesterNavigation(this.harvesterAvailability.state())
     ? DASHBOARD_NAVIGATION_ITEMS
@@ -82,8 +79,8 @@ export class AppComponent {
     }),
   );
   readonly theme = signal<DashboardTheme>('light');
-  readonly activePage = signal<DashboardPage>('overview');
-  readonly activeSection = signal<DashboardSection>('overview');
+  readonly activePage = this.dashboardRouter.activePage;
+  readonly activeSection = this.dashboardRouter.activeSection;
   readonly activeLabel = computed(() => getDashboardActiveLabel({
     section: this.activeSection(),
     page: this.activePage(),
@@ -93,37 +90,20 @@ export class AppComponent {
   constructor() {
     this.theme.set(this.themePort.readSavedTheme());
     effect(() => this.themePort.apply(this.theme()));
-    this.router.events.pipe(
-      filter((event): event is NavigationEnd => event instanceof NavigationEnd),
-      takeUntilDestroyed(),
-    ).subscribe(() => this.syncRouteState());
-    this.syncRouteState();
     effect(() => {
       if (!shouldShowHarvesterNavigation(this.harvesterAvailability.state())
         && isHarvesterDependentPage(this.activePage())) {
-        void this.router.navigateByUrl('/overview', { replaceUrl: true });
+        this.dashboardRouter.navigateToOverview();
       }
     });
   }
 
-  private syncRouteState(): void {
-    let route = this.router.routerState.snapshot.root;
-    while (route.firstChild) route = route.firstChild;
-    const data = route.data as {
-      readonly section?: DashboardSection;
-      readonly page?: DashboardPage;
-    };
-    if (!data.section || !data.page) return;
-    this.activeSection.set(data.section);
-    this.activePage.set(data.page);
-  }
-
   sectionUrl(section: DashboardSection): string {
-    return getDashboardSectionUrl(section);
+    return this.dashboardRouter.sectionUrl(section);
   }
 
   pageUrl(page: DashboardPage): string {
-    return getDashboardPageUrl(this.activeSection(), page);
+    return this.dashboardRouter.pageUrl(page);
   }
 
   setTheme(value: string): void {
@@ -140,7 +120,7 @@ export class AppComponent {
     const selection = selectDashboardSection(section);
     if (isHarvesterDependentPage(selection.page)
       && !shouldShowHarvesterNavigation(this.harvesterAvailability.state())) return;
-    void this.router.navigateByUrl(getDashboardSectionUrl(selection.section));
+    this.dashboardRouter.navigateToSection(selection.section);
   }
 
   isPrimaryTabActive(item: DashboardSectionNavigationItem): boolean {
@@ -154,6 +134,6 @@ export class AppComponent {
   selectSubPage(page: DashboardPage): void {
     if (isHarvesterDependentPage(page)
       && !shouldShowHarvesterNavigation(this.harvesterAvailability.state())) return;
-    void this.router.navigateByUrl(getDashboardPageUrl(this.activeSection(), page));
+    this.dashboardRouter.navigateToPage(page);
   }
 }
