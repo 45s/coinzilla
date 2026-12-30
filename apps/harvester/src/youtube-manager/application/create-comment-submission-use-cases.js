@@ -36,37 +36,50 @@ const SUBMISSION_FAILURE_MESSAGES = Object.freeze({
     + "Verify the existing comment before taking another action.",
 })
 
-function resolveSubmissionFailureMessage(error) {
-  let message
+function resolveBaseSubmissionFailureMessage(error) {
   if (typeof error?.code === "string" && Object.hasOwn(SUBMISSION_FAILURE_MESSAGES, error.code)) {
-    message = SUBMISSION_FAILURE_MESSAGES[error.code]
-  } else if (error?.outcome === "unknown") {
-    message = SUBMISSION_FAILURE_MESSAGES.youtube_outcome_unknown
-  } else {
-    message = "The comment was not confirmed as posted. Review the Harvester diagnostic before taking another action."
+    return SUBMISSION_FAILURE_MESSAGES[error.code]
   }
+  if (error?.outcome === "unknown") {
+    return SUBMISSION_FAILURE_MESSAGES.youtube_outcome_unknown
+  }
+  return "The comment was not confirmed as posted. Review the Harvester diagnostic before taking another action."
+}
 
-  const context = error?.context
-  const providerDiagnostics = []
+function isSafeProviderErrorCode(value) {
+  if (typeof value === "number" && Number.isFinite(value)) {
+    return true
+  }
+  return typeof value === "string" && /^[A-Za-z0-9_.-]{1,80}$/.test(value)
+}
+
+function resolveYouTubeProviderSubmissionDiagnostics(context) {
+  const diagnostics = []
   if (Number.isInteger(context?.status) && context.status >= 100 && context.status <= 599) {
-    providerDiagnostics.push(`HTTP status: ${context.status}`)
+    diagnostics.push(`HTTP status: ${context.status}`)
   }
   if (typeof context?.operation === "string" && /^[a-z0-9-]{1,80}$/i.test(context.operation)) {
-    providerDiagnostics.push(`Operation: ${context.operation}`)
+    diagnostics.push(`Operation: ${context.operation}`)
   }
-  if ((typeof context?.providerCode === "number" && Number.isFinite(context.providerCode))
-    || (typeof context?.providerCode === "string" && /^[A-Za-z0-9_.-]{1,80}$/.test(context.providerCode))) {
-    providerDiagnostics.push(`Provider code: ${context.providerCode}`)
+  if (isSafeProviderErrorCode(context?.providerCode)) {
+    diagnostics.push(`Provider code: ${context.providerCode}`)
   }
   if (typeof context?.providerMessage === "string" && context.providerMessage.trim()) {
-    providerDiagnostics.push(`Provider message: ${context.providerMessage.slice(0, 500)}`)
+    diagnostics.push(`Provider message: ${context.providerMessage.slice(0, 500)}`)
   }
   if (typeof context?.providerReason === "string" && context.providerReason.trim()) {
-    providerDiagnostics.push(`Provider reason: ${context.providerReason.slice(0, 400)}`)
+    diagnostics.push(`Provider reason: ${context.providerReason.slice(0, 400)}`)
   }
-  return providerDiagnostics.length > 0
-    ? `${message} ${providerDiagnostics.join(". ")}.`
-    : message
+  return diagnostics
+}
+
+function resolveSubmissionFailureMessage(error) {
+  const message = resolveBaseSubmissionFailureMessage(error)
+  const diagnostics = resolveYouTubeProviderSubmissionDiagnostics(error?.context)
+  if (diagnostics.length === 0) {
+    return message
+  }
+  return `${message} ${diagnostics.join(". ")}.`
 }
 
 async function submitWithAccessToken({
