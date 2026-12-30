@@ -8,7 +8,7 @@ const baseInput = {
   pairConfig: {
     priceStepPercent: "0.5",
     orderQuantity: "2",
-    investment: "1000",
+    investmentLimit: "1000",
     gridDepth: 20,
   },
   activeBuyCostBasis: "100",
@@ -68,7 +68,7 @@ test("uses a fixed anchor and linear percentage-point offsets for every bounded 
     pairConfig: {
       ...baseInput.pairConfig,
       priceStepPercent: "1.5",
-      investment: "100000",
+      investmentLimit: "100000",
       gridDepth: 3,
     },
   })
@@ -96,7 +96,7 @@ test("does not exceed investment and never shrinks configured order quantity", (
     ...baseInput,
     pairConfig: {
       ...baseInput.pairConfig,
-      investment: "300",
+      investmentLimit: "300",
     },
     activeBuyCostBasis: "100",
     reservedQuote: "0",
@@ -157,7 +157,7 @@ test("fails closed when active basis and existing reservations already exceed bu
     ...baseInput,
     pairConfig: {
       ...baseInput.pairConfig,
-      investment: "100",
+      investmentLimit: "100",
     },
     activeBuyCostBasis: "80",
     reservedQuote: "30",
@@ -293,7 +293,7 @@ test("stops adding lower levels when exchange minimum notional is no longer met"
       priceStepPercent: "40",
       gridDepth: 2,
       orderQuantity: "1",
-      investment: "100",
+      investmentLimit: "100",
     },
     activeBuyCostBasis: "0",
     reservedQuote: "0",
@@ -319,7 +319,7 @@ test("stops safely when the next price rounds to zero", () => {
       priceStepPercent: "99.9",
       gridDepth: 1,
       orderQuantity: "1",
-      investment: "100",
+      investmentLimit: "100",
     },
     activeBuyCostBasis: "0",
     reservedQuote: "0",
@@ -364,7 +364,7 @@ test("does not create levels beyond the configured gridDepth", () => {
     ...baseInput,
     pairConfig: {
       ...baseInput.pairConfig,
-      investment: "100000",
+      investmentLimit: "100000",
       gridDepth: 2,
     },
   })
