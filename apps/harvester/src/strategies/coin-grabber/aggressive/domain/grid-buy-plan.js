@@ -268,6 +268,7 @@ function createGridOrderForLevel({
       level,
       price,
       quantity,
+      quoteFeeRate: feeRate,
       quoteCommitment,
     }),
     nextBudget: subtractDecimal({
