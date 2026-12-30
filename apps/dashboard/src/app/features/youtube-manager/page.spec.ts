@@ -18,6 +18,7 @@ const account: YouTubeAccount = {
   scopes: ['openid', 'https://www.googleapis.com/auth/youtube.force-ssl'],
   createdAt: '2026-12-18T00:00:00.000Z',
   updatedAt: '2026-12-18T00:00:00.000Z',
+  refreshTokenUpdatedAt: '2026-12-18T00:00:00.000Z',
   disconnectedAt: null,
 };
 
@@ -72,6 +73,7 @@ describe('YouTubeManagerComponent', () => {
   };
   let platform: {
     createSubmissionKey: ReturnType<typeof vi.fn>;
+    startInterval: ReturnType<typeof vi.fn>;
     navigate: ReturnType<typeof vi.fn>;
     readOAuthCallbackResult: ReturnType<typeof vi.fn>;
     fetchVideoTitle: ReturnType<typeof vi.fn>;
@@ -94,6 +96,7 @@ describe('YouTubeManagerComponent', () => {
     };
     platform = {
       createSubmissionKey: vi.fn().mockReturnValue('00000000-0000-4000-8000-000000000001'),
+      startInterval: vi.fn(() => () => undefined),
       navigate: vi.fn(),
       readOAuthCallbackResult: vi.fn().mockReturnValue(null),
       fetchVideoTitle: vi.fn().mockResolvedValue('Video title'),
@@ -480,6 +483,22 @@ describe('YouTubeManagerComponent', () => {
     await vi.waitFor(() => expect(component.videoTitleError()).toBe(true));
     expect(component.videoTitleLoading()).toBe(false);
     expect(component.videoTitle()).toBeNull();
+  });
+
+  it('renders a visual-only token lifetime bar beneath each account identity', () => {
+    fixture.componentInstance.healthNow.set(Date.parse("2026-12-30T00:00:00.000Z"));
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+    const identity = root.querySelector('.account-comment-card .account-identity');
+    const health = identity?.querySelector('.account-token-health');
+    const fill = health?.querySelector<HTMLElement>('.account-token-health-fill');
+    expect(health, "Each connected account card must show its refresh-token lifetime bar.").not.toBeNull();
+    expect(fill, "The token lifetime bar must contain a proportional fill element.").not.toBeNull();
+    expect(fill?.getAttribute('role'), "The token bar must expose progressbar semantics.").toBe("progressbar");
+    expect(fill?.getAttribute('aria-label'), "The visual bar must be accessible without visible status copy.").toBe("Google refresh token lifetime");
+    expect(fill?.classList.contains('health-red'), "An expired seven-day token must use the red threshold.").toBe(true);
+    expect(Number.parseFloat(fill?.style.width ?? ''), "An expired token must render an empty bar.").toBe(0);
+    expect(health?.textContent?.trim(), "The health indicator must not show textual status or remaining time.").toBe("");
   });
 
 });

@@ -11,6 +11,7 @@ export interface YouTubeAccount {
   readonly scopes: readonly string[];
   readonly createdAt: string;
   readonly updatedAt: string;
+  readonly refreshTokenUpdatedAt: string | null;
   readonly disconnectedAt: string | null;
 }
 
