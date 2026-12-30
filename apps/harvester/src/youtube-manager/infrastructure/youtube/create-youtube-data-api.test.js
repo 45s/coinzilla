@@ -326,7 +326,11 @@ test("redacts credentials echoed by provider diagnostics", async () => {
     }), { status: 403 }),
   })
   await assert.rejects(
-    api.insertTopLevelComment({ accessToken: "secret-access-token", videoId: "video", commentText: "comment" }),
+    api.insertTopLevelComment({
+      accessToken: "secret-access-token",
+      videoId: "video",
+      commentText: "comment",
+    }),
     (error) => error instanceof YouTubeDataApiError
       && !error.context.providerMessage.includes("ya29.example-secret-value")
       && !error.context.providerMessage.includes("secret-access-token")
