@@ -367,15 +367,15 @@ describe("Dashboard shell boundaries", () => {
   it("keeps navigation and theme policies pure and browser effects in the platform adapter", () => {
     const app = readFileSync(resolve(appRoot, "app.ts"), "utf8");
     const model = readFileSync(resolve(appRoot, "app-model.ts"), "utf8");
-    const themeAdapter = readFileSync(resolve(appRoot, "platform/dashboard-theme.ts"), "utf8");
+    const themeAdapter = readFileSync(resolve(appRoot, "platform/system-ui-theme.ts"), "utf8");
 
-    assert.match(app, /getDashboardActiveLabel/, "The shell must delegate navigation projections.");
-    assert.match(app, /selectDashboardSection/, "The shell must delegate section transitions.");
-    assert.match(app, /createBrowserDashboardThemePort/, "The shell must delegate browser theme effects.");
-    assert.match(model, /export function getDashboardHistoryResource/, "History resource routing must live outside Angular.");
-    assert.match(model, /export function isDashboardPrimaryTabActive/, "Navigation tab activation must live outside Angular.");
+    assert.match(app, /getSystemUiActiveLabel/, "The shell must delegate navigation projections.");
+    assert.match(app, /selectSystemUiSection/, "The shell must delegate section transitions.");
+    assert.match(app, /createBrowserSystemUiThemePort/, "The shell must delegate browser theme effects.");
+    assert.match(model, /export function getSystemUiHistoryResource/, "History resource routing must live outside Angular.");
+    assert.match(model, /export function isSystemUiPrimaryTabActive/, "Navigation tab activation must live outside Angular.");
     assert.doesNotMatch(app, /window|document|localStorage|Storage/, "The root Angular component must not access browser APIs directly.");
-    assert.match(themeAdapter, /export function createBrowserDashboardThemePort/, "Theme persistence and DOM updates must live in infrastructure.");
+    assert.match(themeAdapter, /export function createBrowserSystemUiThemePort/, "Theme persistence and DOM updates must live in infrastructure.");
   });
 });
 

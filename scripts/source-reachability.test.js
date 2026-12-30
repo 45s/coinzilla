@@ -12,8 +12,8 @@ import test from "node:test"
 
 import { createSourceReachabilityReport } from "./source-reachability.js"
 
-const system UIRequire = createRequire(new URL("../apps/system-ui/package.json", import.meta.url))
-const typescript = system UIRequire("typescript")
+const systemUiRequire = createRequire(new URL("../apps/system-ui/package.json", import.meta.url))
+const typescript = systemUiRequire("typescript")
 
 function writeFixtureFile({ root, path, content }) {
   const absolutePath = join(root, ...path.split("/"))
@@ -37,7 +37,7 @@ function createRootFixtureFiles() {
   }
 }
 
-function createSystem UIFixtureFiles() {
+function createSystemUiFixtureFiles() {
   return {
     "apps/system-ui/package.json": JSON.stringify({
       name: "@coinzilla/system-ui",
@@ -47,7 +47,7 @@ function createSystem UIFixtureFiles() {
     }),
     "apps/system-ui/angular.json": JSON.stringify({
       projects: {
-        system UI: {
+        "system-ui": {
           architect: {
             build: {
               options: {
@@ -89,7 +89,7 @@ function createSystem UIFixtureFiles() {
   }
 }
 
-function createSystem UIRuntimeFixtureFiles() {
+function createSystemUiRuntimeFixtureFiles() {
   return {
     "apps/system-ui/src/app/app.config.ts": "export const appConfig = Object.freeze({})\n",
     "apps/system-ui/src/app/features/scenario-runner/json-tree.component.ts": "export class JsonTreeComponent {}\n",
@@ -199,8 +199,8 @@ function createWorkflowFixtureFiles() {
 function createFixtureFiles() {
   return {
     ...createRootFixtureFiles(),
-    ...createSystem UIFixtureFiles(),
-    ...createSystem UIRuntimeFixtureFiles(),
+    ...createSystemUiFixtureFiles(),
+    ...createSystemUiRuntimeFixtureFiles(),
     ...createRegistryFixtureFiles(),
     ...createWorkspacePackageFixtureFiles(),
     ...createWorkflowFixtureFiles(),
