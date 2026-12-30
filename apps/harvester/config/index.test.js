@@ -45,7 +45,7 @@ test("provides disabled TESTNET Grid presets for BTC and ETH without enabling tr
       `${symbol} preset must be TESTNET-only by default.`)
     assert.equal(pair.levels, 20,
       `${symbol} preset must use the documented 20-level grid.`)
-    assert.equal(pair.gridQuoteSizingAmount, expectedAmountBySymbol[symbol],
+    assert.equal(pair.gridQuoteSizingAmount, String(expectedAmountBySymbol[symbol]),
       `${symbol} preset must use its documented Farmzilla amount input.`)
     assert.equal(Object.hasOwn(pair, "sizePrecision"), false,
       `${symbol} quantity precision must come from token-specification.json.`)

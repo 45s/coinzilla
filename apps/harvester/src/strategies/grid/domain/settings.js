@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto"
-import { ensure } from "@coinzilla/utils"
+import { assertDecimalString, compareDecimal, ensure } from "@coinzilla/utils"
 import {
   createGridSettingsError,
   GRID_SETTINGS_ERROR_CODES,
@@ -20,7 +20,6 @@ function validateNumericSettings(settings) {
     minRangePrice: settings.minRangePrice,
     maxRangePrice: settings.maxRangePrice,
     levels: settings.levels,
-    gridQuoteSizingAmount: settings.gridQuoteSizingAmount,
     pricePrecision: settings.pricePrecision,
     quantityPrecision: settings.quantityPrecision,
   }
@@ -59,7 +58,29 @@ gridQuoteSizingAmount }) {
       context: { field: "levels" },
     })
   }
-  if (gridQuoteSizingAmount <= 0) {
+  if (typeof gridQuoteSizingAmount !== "string") {
+    throw createGridSettingsError({
+      code: GRID_SETTINGS_ERROR_CODES.INVALID_NUMBER,
+      message: "gridQuoteSizingAmount must be an exact decimal string",
+      context: { field: "gridQuoteSizingAmount" },
+    })
+  }
+  try {
+    assertDecimalString({
+      value: gridQuoteSizingAmount,
+      field: "gridQuoteSizingAmount",
+    })
+  } catch {
+    throw createGridSettingsError({
+      code: GRID_SETTINGS_ERROR_CODES.INVALID_AMOUNT,
+      message: "gridQuoteSizingAmount must be a valid decimal string",
+      context: { field: "gridQuoteSizingAmount" },
+    })
+  }
+  if (compareDecimal({
+    left: gridQuoteSizingAmount,
+    right: "0",
+  }) <= 0) {
     throw createGridSettingsError({
       code: GRID_SETTINGS_ERROR_CODES.INVALID_AMOUNT,
       message: "gridQuoteSizingAmount must be greater than zero",

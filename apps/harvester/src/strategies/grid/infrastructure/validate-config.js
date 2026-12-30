@@ -1,3 +1,4 @@
+import { assertDecimalString, compareDecimal } from "@coinzilla/utils"
 import { StrategyId } from "../../../shared/domain/strategy-ids.js"
 import { BROKER_IDS } from "../../../shared/domain/broker-identifiers.js"
 import { TRADING_ENVIRONMENTS } from "../../../domain/trading-environment.js"
@@ -69,7 +70,6 @@ function validateGridPairNumbers({
     "minRangePrice",
     "maxRangePrice",
     "levels",
-    "gridQuoteSizingAmount",
     "pricePrecision",
     "quantityPrecision",
   ]
@@ -87,10 +87,10 @@ function validateGridPairNumbers({
       expectation: "a positive range where minRangePrice is below maxRangePrice",
     })
   }
-  if (!Number.isInteger(pair.levels) || pair.levels < 1 || pair.gridQuoteSizingAmount <= 0) {
+  if (!Number.isInteger(pair.levels) || pair.levels < 1) {
     fail({
       path,
-      expectation: "a positive level count and quote sizing amount",
+      expectation: "a positive level count",
     })
   }
   if (!Number.isInteger(pair.pricePrecision) || pair.pricePrecision < 0 || pair.pricePrecision > 100) {
@@ -98,6 +98,17 @@ function validateGridPairNumbers({
       path: `${path}.pricePrecision`,
       expectation: "an integer from 0 to 100 exchange price precision from token specifications",
     })
+  }
+  if (typeof pair.gridQuoteSizingAmount !== "string") {
+    fail({ path: `${path}.gridQuoteSizingAmount`, expectation: "an exact quote-asset decimal string" })
+  }
+  try {
+    assertDecimalString({ value: pair.gridQuoteSizingAmount, field: `${path}.gridQuoteSizingAmount` })
+  } catch {
+    fail({ path: `${path}.gridQuoteSizingAmount`, expectation: "a valid exact quote-asset decimal string" })
+  }
+  if (compareDecimal({ left: pair.gridQuoteSizingAmount, right: "0" }) <= 0) {
+    fail({ path: `${path}.gridQuoteSizingAmount`, expectation: "a positive quote-asset sizing amount" })
   }
   if (!Number.isInteger(pair.quantityPrecision) || pair.quantityPrecision < 0 || pair.quantityPrecision > 100) {
     fail({

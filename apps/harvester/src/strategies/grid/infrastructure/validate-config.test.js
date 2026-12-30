@@ -10,7 +10,7 @@ function createPair(overrides = {}) {
     minRangePrice: 10,
     maxRangePrice: 14,
     levels: 4,
-    gridQuoteSizingAmount: 80,
+    gridQuoteSizingAmount: "80",
     pricePrecision: 2,
     quantityPrecision: 5,
     ...overrides,
@@ -125,7 +125,7 @@ test("rejects invalid range, level count and gridQuoteSizingAmount", () => {
     pair: createPair({ levels: 0 }),
   })), /positive level count/)
   assert.throws(() => validateGridConfiguration(createConfig({
-    pair: createPair({ gridQuoteSizingAmount: 0 }),
+    pair: createPair({ gridQuoteSizingAmount: "0" }),
   })), /positive level count/)
 })
 

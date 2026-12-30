@@ -1,6 +1,7 @@
 import {
   DECIMAL_ROUNDING_MODES,
   ensure,
+  assertDecimalString,
   addDecimal,
   divideDecimal,
   multiplyDecimal,
@@ -9,6 +10,13 @@ import {
 } from "@coinzilla/utils"
 
 function asDecimalString({ value, field }) {
+  if (typeof value === "string") {
+    assertDecimalString({
+      value,
+      field,
+    })
+    return value
+  }
   return String(ensure.number({
     value,
     name: field,
