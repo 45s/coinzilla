@@ -52,7 +52,6 @@ Keep this file limited to repository-wide navigation and invariants. Put detaile
 
 Keep user-facing updates short, concrete and factual. Report decisions, completed work, exact status, blockers and verified results; avoid routine tool narration and unsupported claims.
 
-
 ## Functional ownership and issue hygiene — mandatory
 
 Every agent MUST preserve the repository's functional boundaries. Before implementation, identify the single owning bounded context from [Domain Ownership](docs/engineering/DOMAIN_OWNERSHIP.md), then read that owner's instructions and roadmap. A file's current location, a caller's convenience, or a shared technical dependency does not transfer business ownership.
