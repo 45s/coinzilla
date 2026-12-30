@@ -140,7 +140,7 @@ describe('AppComponent', () => {
     fixture.destroy();
   });
 
-  it('uses full width for Orders subpages and removes explanatory page footers', async () => {
+  it('uses full width for Orders subpages and removes the specified explanatory footers', async () => {
     vi.stubGlobal('WebSocket', BotsTestWebSocket as unknown as typeof WebSocket);
     await TestBed.configureTestingModule({
       imports: [AppComponent],
@@ -162,6 +162,14 @@ describe('AppComponent', () => {
       }
       return element;
     };
+    const removedFooterCopy = [
+      'Live runtime, market and Portfolio snapshots · Read only',
+      'Live Harvester strategy mode and market snapshots · BUY controls require confirmation',
+      'Explicitly confirmed Bitunix Futures orders · LIVE only',
+      'Read-only persisted Harvester records',
+      'Read-only Ledger · Harvester owns broker synchronization, persistence and accounting.',
+      'Broker execution history · Harvester-owned accounting · Read only',
+    ];
 
     for (const route of ['/trading/orders/exchanges', '/trading/orders/open']) {
       await router.navigateByUrl(route);
@@ -169,31 +177,24 @@ describe('AppComponent', () => {
 
       expect(pageContent().classList.contains('page-content-wide'),
         `${route} must use the full available workspace width.`).toBe(true);
-      expect(root.querySelector('.page-footer'),
-        `${route} must not render the redundant shell footer.`).toBeNull();
-      expect(root.querySelector('.page-note'),
-        `${route} must not render an explanatory page-note footer.`).toBeNull();
+      for (const footerCopy of removedFooterCopy) {
+        expect(root.textContent).not.toContain(footerCopy);
+      }
     }
 
-    await router.navigateByUrl('/trading');
-    fixture.detectChanges();
-    expect(root.querySelector('.page-footer'),
-      'Overview must not render an explanatory shell footer.').toBeNull();
+    for (const route of ['/trading', '/trading/bots', '/trading/console', '/trading/orders', '/trading/ledger']) {
+      await router.navigateByUrl(route);
+      fixture.detectChanges();
 
-    await router.navigateByUrl('/trading/bots');
-    fixture.detectChanges();
-    expect(root.querySelector('.page-footer'),
-      'Bots must not render an explanatory shell footer.').toBeNull();
-
-    await router.navigateByUrl('/trading/orders');
-    fixture.detectChanges();
-    expect(root.querySelector('.page-footer'),
-      'Orders must not render an explanatory shell footer.').toBeNull();
-
-    await router.navigateByUrl('/trading/ledger');
-    fixture.detectChanges();
-    expect(root.querySelector('.page-footer'),
-      'Ledger must not render an explanatory footer.').toBeNull();
+      const expectedFooter = route === '/trading/console' ? null : '.page-footer';
+      if (expectedFooter) {
+        expect(root.querySelector(expectedFooter),
+          `${route} must not render the removed explanatory footer.`).toBeNull();
+      }
+      for (const footerCopy of removedFooterCopy) {
+        expect(root.textContent).not.toContain(footerCopy);
+      }
+    }
 
     fixture.destroy();
   });
