@@ -180,7 +180,6 @@ See [the mandatory AI-agent workflow](../../AI_AGENT_WORKFLOW.md) for request, b
 
 Harvester strategy-local helpers remain owned by their strategy even when they operate on shared Portfolio, Position, or canonical-order values. Other strategies must not import another strategy's private helpers. Cross-strategy reuse belongs in genuinely shared Domain/Application contracts, not in a strategy-local helper or a technical abstraction.
 
-
 ## Functional ownership operating rules — mandatory for agents
 
 The table above is the ownership map. Apply it to behavior, not just directories:
