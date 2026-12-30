@@ -12,7 +12,10 @@ function createPair(overrides = {}) {
     orderQuantity: "1",
     minProfit: 0.2,
     priceStepPercent: 0.3,
-    fees: { makerRate: "0.001", takerRate: "0.001" },
+    fees: {
+      makerRate: "0.001",
+      takerRate: "0.001"
+    },
     investmentLimit: "100",
     legacyPosition: {
       invested: 100,
@@ -25,7 +28,10 @@ function createPair(overrides = {}) {
   }
 }
 
-function createConfig({ strategy, pairs } = {}) {
+function createConfig({
+  strategy,
+  pairs
+} = {}) {
   return {
     strategies: {
       "legacy-position-reducer": strategy === undefined ? {
@@ -110,8 +116,14 @@ test("rejects unsupported trading quantities, profitability, price steps, fees a
     { orderQuantity: "0" },
     { minProfit: 0 },
     { priceStepPercent: 100 },
-    { fees: { makerRate: "1", takerRate: "0.001" } },
-    { fees: { makerRate: "0.001", takerRate: "-0.001" } },
+    { fees: {
+      makerRate: "1",
+      takerRate: "0.001"
+    } },
+    { fees: {
+      makerRate: "0.001",
+      takerRate: "-0.001"
+    } },
     { investmentLimit: "0" },
   ]) {
     assert.throws(

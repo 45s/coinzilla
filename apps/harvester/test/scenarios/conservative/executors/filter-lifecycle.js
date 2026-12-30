@@ -39,10 +39,16 @@ const pairConfig = Object.freeze({
   orderQuantity: "100",
   keepQuantity: 1,
   minProfit: 0.01,
-  fees: { makerRate: "0", takerRate: "0.00075" },
+  fees: {
+    makerRate: "0",
+    takerRate: "0.00075"
+  },
 })
 
-function createMarketMetadata({ metadataVersion, capturedAt }) {
+function createMarketMetadata({
+  metadataVersion,
+  capturedAt
+}) {
   return Object.freeze({
     market,
     orderType: "LIMIT_MAKER",
@@ -122,7 +128,11 @@ function createExistingRecoverySell() {
   })
 }
 
-function evaluateProductionStrategy({ metadata, recoveryState, activeSell }) {
+function evaluateProductionStrategy({
+  metadata,
+  recoveryState,
+  activeSell
+}) {
   return evaluateConservativeStrategy({
     marketPrice: {
       symbol: SYMBOL,
@@ -180,7 +190,14 @@ function createScenarioContext() {
   })
 }
 
-function createTraceStep({ id, kind, source, label, inputs, outputs }) {
+function createTraceStep({
+  id,
+  kind,
+  source,
+  label,
+  inputs,
+  outputs
+}) {
   return Object.freeze({
     id,
     kind,
@@ -191,7 +208,11 @@ function createTraceStep({ id, kind, source, label, inputs, outputs }) {
   })
 }
 
-function createAssertion({ name, actual, expected }) {
+function createAssertion({
+  name,
+  actual,
+  expected
+}) {
   return Object.freeze({
     name,
     passed: isDeepStrictEqual(actual, expected),
@@ -217,7 +238,10 @@ function assertNotAborted({ signal }) {
   }
 }
 
-async function evaluateStartupMetadata({ context, signal }) {
+async function evaluateStartupMetadata({
+  context,
+  signal
+}) {
   const normalResult = await context.cache.refreshMarketMetadata({
     symbol: SYMBOL,
     pairConfig,
@@ -241,7 +265,12 @@ async function evaluateStartupMetadata({ context, signal }) {
   })
 }
 
-function recordStartupEvaluation({ context, startup, trace, assertions }) {
+function recordStartupEvaluation({
+  context,
+  startup,
+  trace,
+  assertions
+}) {
   const refreshRequests = context.getRefreshRequests()
   trace.push(createTraceStep({
     id: "normal-evaluation",
@@ -297,7 +326,12 @@ function recordStartupEvaluation({ context, startup, trace, assertions }) {
   }))
 }
 
-async function runStartupEvaluation({ context, trace, assertions, signal }) {
+async function runStartupEvaluation({
+  context,
+  trace,
+  assertions,
+  signal
+}) {
   const startup = await evaluateStartupMetadata({
     context,
     signal,
@@ -311,7 +345,11 @@ async function runStartupEvaluation({ context, trace, assertions, signal }) {
   return startup
 }
 
-function classifyBrokerRejection({ context, trace, assertions }) {
+function classifyBrokerRejection({
+  context,
+  trace,
+  assertions
+}) {
   const brokerRejection = Object.freeze({
     code: "DEFINITE_EXCHANGE_FILTER_REJECTED",
     outcomeUnknown: false,
@@ -357,7 +395,12 @@ function classifyBrokerRejection({ context, trace, assertions }) {
   return brokerRejection
 }
 
-async function refreshRejectedMarket({ context, brokerRejection, trace, signal }) {
+async function refreshRejectedMarket({
+  context,
+  brokerRejection,
+  trace,
+  signal
+}) {
   const pauses = []
   const refresh = await refreshFiltersAfterDefiniteBrokerRejection({
     order: context.activeSell,
@@ -414,7 +457,12 @@ async function refreshRejectedMarket({ context, brokerRejection, trace, signal }
   })
 }
 
-function recordRejectionRefreshAssertion({ context, assertions, refresh, pauses }) {
+function recordRejectionRefreshAssertion({
+  context,
+  assertions,
+  refresh,
+  pauses
+}) {
   assertions.push(createAssertion({
     name: "definite broker filter rejection refreshes only the rejected symbol once",
     actual: {
@@ -432,7 +480,12 @@ function recordRejectionRefreshAssertion({ context, assertions, refresh, pauses 
   }))
 }
 
-async function runDefiniteRejectionRefresh({ context, trace, assertions, signal }) {
+async function runDefiniteRejectionRefresh({
+  context,
+  trace,
+  assertions,
+  signal
+}) {
   const brokerRejection = classifyBrokerRejection({
     context,
     trace,
@@ -461,7 +514,13 @@ async function runDefiniteRejectionRefresh({ context, trace, assertions, signal 
   })
 }
 
-async function runSubsequentEvaluation({ context, rejectionRefresh, trace, assertions, signal }) {
+async function runSubsequentEvaluation({
+  context,
+  rejectionRefresh,
+  trace,
+  assertions,
+  signal
+}) {
   const result = await context.cache.refreshMarketMetadata({
     symbol: SYMBOL,
     pairConfig,
@@ -495,7 +554,10 @@ async function runSubsequentEvaluation({ context, rejectionRefresh, trace, asser
   return result
 }
 
-function appendAssertionTrace({ trace, assertions }) {
+function appendAssertionTrace({
+  trace,
+  assertions
+}) {
   for (const assertion of assertions) {
     trace.push(createTraceStep({
       id: `assertion-${trace.length + 1}`,
@@ -507,7 +569,16 @@ function appendAssertionTrace({ trace, assertions }) {
   }
 }
 
-function createScenarioResult({ runId, input, context, startup, rejection, subsequent, trace, assertions }) {
+function createScenarioResult({
+  runId,
+  input,
+  context,
+  startup,
+  rejection,
+  subsequent,
+  trace,
+  assertions
+}) {
   return Object.freeze({
     runId,
     strategyId: "CG-conservative",
@@ -543,7 +614,12 @@ function createScenarioResult({ runId, input, context, startup, rejection, subse
   })
 }
 
-export async function executeConservativeRunnerScenario({ runId, scenarioId, input, signal } = {}) {
+export async function executeConservativeRunnerScenario({
+  runId,
+  scenarioId,
+  input,
+  signal
+} = {}) {
   assertNotAborted({ signal })
   if (scenarioId !== SCENARIO_ID) {
     throw new Error(`Conservative scenario "${scenarioId}" is not supported by the current isolated adapter.`)
