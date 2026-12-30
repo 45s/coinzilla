@@ -9,8 +9,8 @@ import { createGridRuntimeState, restoreGridRuntimeOrders } from "./runtime-stat
 
 function createState() {
   const settings = createGridSettings({
-    minRangePrice: 10,
-    maxRangePrice: 14,
+    minRangePrice: "10",
+    maxRangePrice: "14",
     levels: 4,
     amount: 80,
     symbol: "TESTUSDT",
@@ -40,15 +40,15 @@ test("creates isolated runtime state and restores broker-owned orders to their c
     orders: [{
       brokerOrderId: "buy-11",
       side: "BUY",
-      price: 11,
-      quantity: 1,
+      price: "11",
+      quantity: "1",
       type: "LIMIT",
     }],
   })
 
   assert.equal(result.restoredOrders, 1)
-  assert.equal(context.levelsInfo.get(11).orders[0].id, "buy-11")
-  assert.equal(context.levelsInfo.get(11).orders[0].settingsId, "grid-state-test")
+  assert.equal(context.levelsInfo.get("11").orders[0].id, "buy-11")
+  assert.equal(context.levelsInfo.get("11").orders[0].settingsId, "grid-state-test")
 })
 
 test("fails closed when a restored order has no matching level or broker identity", () => {
@@ -58,8 +58,8 @@ test("fails closed when a restored order has no matching level or broker identit
     orders: [{
       brokerOrderId: "buy-outside",
       side: "BUY",
-      price: 99,
-      quantity: 1,
+      price: "99",
+      quantity: "1",
     }],
   }), (error) => error instanceof GridRuntimeError
     && error.code === GRID_RUNTIME_ERROR_CODES.RESTORED_ORDER_MISMATCH)
@@ -69,8 +69,8 @@ test("fails closed when a restored order has no matching level or broker identit
     orders: [{
       id: "unowned",
       side: "BUY",
-      price: 11,
-      quantity: 1,
+      price: "11",
+      quantity: "1",
     }],
   })
   assert.equal(unresolved.restoredOrders, 1)
@@ -84,15 +84,15 @@ test("restores an upper-boundary SELL into the top configured Grid level", () =>
     orders: [{
       brokerOrderId: "sell-at-upper-boundary",
       side: "SELL",
-      price: 14,
-      quantity: 1,
+      price: "14",
+      quantity: "1",
       type: "LIMIT",
     }],
   })
 
   assert.equal(result.restoredOrders, 1,
     "The restored upper-boundary SELL must be accepted as a Grid-owned order.")
-  assert.equal(context.levelsInfo.get(13).orders[0].id, "sell-at-upper-boundary",
+  assert.equal(context.levelsInfo.get("13").orders[0].id, "sell-at-upper-boundary",
     "The maxRangePrice SELL must be tracked by the top level that owns its sellPrice.")
 })
 
@@ -112,14 +112,14 @@ test("restoring the same broker order more than once is idempotent", () => {
     brokerOrderId: "duplicate-order",
     clientOrderId: "duplicate-client",
     side: "BUY",
-    price: 11,
-    quantity: 1,
+    price: "11",
+    quantity: "1",
   }
   restoreGridRuntimeOrders({
     context,
     orders: [order, { ...order }],
   })
-  assert.equal(context.levelsInfo.get(11).orders.length, 1)
+  assert.equal(context.levelsInfo.get("11").orders.length, 1)
 })
 
 test("runtime state requires all ownership-aware ports and rejects malformed restored orders", () => {
@@ -135,8 +135,8 @@ test("runtime state requires all ownership-aware ports and rejects malformed res
       orders: [{
         brokerOrderId: "bad-side",
         side: "HOLD",
-        price: 11,
-        quantity: 1,
+        price: "11",
+        quantity: "1",
       }],
     }),
     /does not match the configured grid levels or identity/,
@@ -147,8 +147,8 @@ test("runtime state requires all ownership-aware ports and rejects malformed res
       orders: [{
         brokerOrderId: "bad-quantity",
         side: "BUY",
-        price: 11,
-        quantity: 0,
+        price: "11",
+        quantity: "0",
       }],
     }),
     /does not match the configured grid levels or identity/,

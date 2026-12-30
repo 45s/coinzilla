@@ -9,13 +9,13 @@ import {
 test("classic grid stats track filled volume, inventory, profit and order counts", () => {
   const stats = new GridStats({ now: () => 12_000 })
   stats.update({ side: "BUY",
-  price: 10,
-  quantity: 2,
-  interval: 1 })
+  price: "10",
+  quantity: "2",
+  interval: "1" })
   stats.update({ side: "SELL",
-  price: 11,
-  quantity: 2,
-  interval: 1 })
+  price: "11",
+  quantity: "2",
+  interval: "1" })
   assert.deepEqual(stats.value,
   {
     runningTime: "0 secs",
@@ -60,9 +60,9 @@ test("classic grid stats expose valid zero-valued snapshots before the first fil
 test("classic grid stats reject unknown execution sides", () => {
   const stats = new GridStats()
   assert.throws(() => stats.update({ side: "CANCEL",
-  price: 10,
-  quantity: 1,
-  interval: 1 }),
+  price: "10",
+  quantity: "1",
+  interval: "1" }),
   (error) => error instanceof GridCalculationError
     && error.code === GRID_CALCULATION_ERROR_CODES.INVALID_ORDER_SIDE)
 })
