@@ -73,6 +73,7 @@ describe('YouTubeManagerComponent', () => {
   };
   let platform: {
     createSubmissionKey: ReturnType<typeof vi.fn>;
+    startInterval: ReturnType<typeof vi.fn>;
     navigate: ReturnType<typeof vi.fn>;
     readOAuthCallbackResult: ReturnType<typeof vi.fn>;
     fetchVideoTitle: ReturnType<typeof vi.fn>;
