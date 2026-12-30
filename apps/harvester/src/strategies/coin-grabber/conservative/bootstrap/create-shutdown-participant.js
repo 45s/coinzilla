@@ -1,7 +1,7 @@
 import { StrategyId } from "../../../../shared/domain/strategy-ids.js"
 import { awaitWithShutdownSignal, throwIfShutdownAborted, updateStageDiagnostics, runStage } from "./shutdown/stage-execution.js"
 import { drainUserData } from "./shutdown/user-data-drain.js"
-import { CONSERVATIVE_SHUTDOWN_PRICE_REFRESH_TIMEOUT_MS, MAX_CONSERVATIVE_SHUTDOWN_SAFETY_PASSES_WITHOUT_SIGNAL } from "./shutdown/shutdown-limits.js"
+import { CONSERVATIVE_SHUTDOWN_PRICE_REFRESH_TIMEOUT_MS, MAX_CONSERVATIVE_SHUTDOWN_SAFETY_PASSES_WITHOUT_SIGNAL, MAX_CONSERVATIVE_SHUTDOWN_SAFETY_PASSES_WITH_SIGNAL } from "./shutdown/shutdown-limits.js"
 import { createMarketSafetyError, secureMarket } from "./shutdown/market-safety.js"
 
 
@@ -23,7 +23,7 @@ export const RETRYABLE_CONSERVATIVE_SHUTDOWN_FAILURE_PREFIXES = Object.freeze([
   "OWNED_BUY_CANCELLATION:",
   "FINAL_OWNED_ORDER_RECONCILIATION:",
   "POST_RECOVERY_OWNED_ORDER_RECONCILIATION:",
-  "RECOVERY_SELL_COVERAGE:",
+  "RECOVERY_SELL_COVERAGE:LATE_BUY_FILL_INVALIDATED_RECOVERY_COVERAGE",
   "LATE_BUY_FILL_INVALIDATED_RECOVERY_COVERAGE",
   "LATE_MARKET_PRICE_INVALIDATED_RECOVERY_COVERAGE",
   "LATE_MARKET_PRICE_EVIDENCE",
@@ -42,7 +42,10 @@ export function isRetryableConservativeShutdownFailure({ failedMarkets } = {}) {
   }
   const isRetryableRecoveryPriceRefreshFailure = (blocker) =>
     typeof blocker === "string" &&
-    blocker.startsWith("RECOVERY_SELL_RECONCILIATION:SHUTDOWN_RECOVERY_INPUT_UNAVAILABLE:MARKET_PRICE_REFRESH_TIMEOUT:") &&
+    (
+      blocker.startsWith("RECOVERY_SELL_RECONCILIATION:SHUTDOWN_RECOVERY_INPUT_UNAVAILABLE:MARKET_PRICE_REFRESH_TIMEOUT:") ||
+      blocker.startsWith("RECOVERY_SELL_COVERAGE:MARKET_PRICE_REFRESH_TIMEOUT:")
+    ) &&
     blocker.includes(":retryable=true")
   const isNonRetryableRecoveryCoverageRefreshFailure = (blocker) =>
     typeof blocker === "string" &&
@@ -253,8 +256,11 @@ export async function waitForConservativeMarkets({
   })
   let snapshot = engine.getShutdownSafetySnapshot()
   let failedMarkets = []
+  // Both direct and signal-driven proof use a finite pass budget. The coordinator's
+  // shared deadline remains an outer time bound, not permission to repeat transient
+  // failures indefinitely. Exhaustion fails closed with the last market evidence.
   const maxPasses = signal
-    ? Number.POSITIVE_INFINITY
+    ? MAX_CONSERVATIVE_SHUTDOWN_SAFETY_PASSES_WITH_SIGNAL
     : MAX_CONSERVATIVE_SHUTDOWN_SAFETY_PASSES_WITHOUT_SIGNAL
   for (let pass = 0; pass < maxPasses; pass += 1) {
     throwIfShutdownAborted(signal)
