@@ -134,6 +134,7 @@ export function selectSystemUiSection(section: SystemUiSection): { readonly sect
 export function isSystemUiPrimaryTabActive(input: {
   readonly section: SystemUiSection; readonly page: SystemUiPage; readonly item: SystemUiSectionNavigationItem;
 }): boolean {
+  if (input.item.page === 'bots') return input.page === 'bots' || input.page === 'operator';
   if (input.item.page === 'orders') return input.page === 'orders' || input.page === 'open-orders' || input.page === 'exchanges';
   if (input.item.page === 'ledger') return input.page === 'ledger' || input.page === 'fills' || input.page === 'commissions';
   return input.item.page === input.page;
@@ -153,7 +154,7 @@ export function getSystemUiSectionUrl(section: SystemUiSection): string {
 export function getSystemUiPageUrl(section: SystemUiSection, page: SystemUiPage): string {
   if (section === 'trading') {
     const urls: Partial<Record<SystemUiPage, string>> = {
-      overview: '/trading', bots: '/trading/bots', markets: '/trading/markets',
+      overview: '/trading', bots: '/trading/bots', operator: '/trading/bots/operators', markets: '/trading/markets',
       trading: '/trading/console', orders: '/trading/orders', 'open-orders': '/trading/orders/open',
       exchanges: '/trading/orders/exchanges', ledger: '/trading/ledger',
       fills: '/trading/ledger/history/fills', commissions: '/trading/ledger/history/commissions',
