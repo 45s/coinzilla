@@ -12,7 +12,10 @@ import {
   GRID_CALCULATION_ERROR_CODES,
 } from "./calculation-error.js"
 
-function fix({ value, precision = 4 }) {
+function fix({
+  value,
+  precision = 4,
+}) {
   return Number(rescaleDecimal({
     value: String(value),
     scale: precision,
@@ -40,7 +43,10 @@ export class GridStats {
   get value() {
     const { buy,
  sell } = this.volume
-    const totalSpend = subtractDecimal({ left: buy, right: sell })
+    const totalSpend = subtractDecimal({
+      left: buy,
+      right: sell,
+    })
     const seconds = this.runningTimeInSeconds
     const hours = fix({ value: seconds / 3600 })
     const minutes = fix({ value: (seconds - hours * 3600) / 60 })
@@ -66,24 +72,38 @@ export class GridStats {
       })
     return {
       runningTime,
-      totalSpend: fix({ value: totalSpend, precision: 2 }),
+      totalSpend: fix({
+        value: totalSpend,
+        precision: 2,
+      }),
       executedOrders: { ...this.executedOrders },
       volume: Object.fromEntries(Object.entries(this.volume).map(([key, value]) => [
         key,
-        fix({ value, precision: 2 }),
+        fix({
+          value,
+          precision: 2,
+        }),
       ])),
       assetAmount: fix({ value: this.assetAmount }),
       averagePrice: fix({ value: averagePrice }),
       averageLevelProfit: fix({ value: averageLevelProfit }),
       gridProfit: fix({ value: this.gridProfit }),
       profit: fix({
-        value: subtractDecimal({ left: sell, right: buy }),
+        value: subtractDecimal({
+          left: sell,
+          right: buy,
+        }),
         precision: 2,
       }),
     }
   }
 
-  update({ side, price, quantity, interval } = {}) {
+  update({
+    side,
+    price,
+    quantity,
+    interval,
+  } = {}) {
     if (side !== "BUY" && side !== "SELL") {
       throw createGridCalculationError({
         code: GRID_CALCULATION_ERROR_CODES.INVALID_ORDER_SIDE,
@@ -92,9 +112,18 @@ export class GridStats {
       })
     }
     try {
-      assertDecimalString({ value: price, field: "price" })
-      assertDecimalString({ value: quantity, field: "quantity" })
-      assertDecimalString({ value: interval, field: "interval" })
+      assertDecimalString({
+        value: price,
+        field: "price",
+      })
+      assertDecimalString({
+        value: quantity,
+        field: "quantity",
+      })
+      assertDecimalString({
+        value: interval,
+        field: "interval",
+      })
     } catch {
       throw createGridCalculationError({
         code: GRID_CALCULATION_ERROR_CODES.INVALID_ORDER_QUANTITY,
@@ -105,16 +134,28 @@ export class GridStats {
     const key = side.toLowerCase()
     this.volume[key] = addDecimal({
       left: this.volume[key],
-      right: multiplyDecimal({ left: price, right: quantity }),
+      right: multiplyDecimal({
+        left: price,
+        right: quantity,
+      }),
     })
     this.assetAmount = side === "BUY"
-      ? addDecimal({ left: this.assetAmount, right: quantity })
-      : subtractDecimal({ left: this.assetAmount, right: quantity })
+      ? addDecimal({
+        left: this.assetAmount,
+        right: quantity,
+      })
+      : subtractDecimal({
+        left: this.assetAmount,
+        right: quantity,
+      })
     this.executedOrders[key] += 1
     if (side === "SELL") {
       this.gridProfit = addDecimal({
         left: this.gridProfit,
-        right: multiplyDecimal({ left: interval, right: quantity }),
+        right: multiplyDecimal({
+          left: interval,
+          right: quantity,
+        }),
       })
     }
   }
