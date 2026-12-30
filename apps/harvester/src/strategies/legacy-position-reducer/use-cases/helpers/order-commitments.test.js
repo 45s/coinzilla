@@ -135,7 +135,13 @@ test("counts only remaining BUY commitments owned by the requested LPR cycle", (
   assert.equal(calculateLegacyPositionReducerPendingBuyCommitment({
     activeOrders,
     cycleId: "cycle-1",
-  }), "10")
+    pairConfig: {
+      fees: {
+        makerRate: "0.001",
+        takerRate: "0.002",
+      },
+    },
+  }), "10.02")
 })
 
 test("calculates remaining legacy SELL allocation proportionally to canonical execution", () => {
