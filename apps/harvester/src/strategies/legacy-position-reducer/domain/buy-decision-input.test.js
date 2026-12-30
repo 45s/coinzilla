@@ -13,6 +13,10 @@ const pairConfig = {
   orderQuantity: "5",
   priceStepPercent: "0.05",
   investmentLimit: "100",
+  fees: {
+    makerRate: "0",
+    takerRate: "0.001",
+  },
 }
 
 const constraints = [
