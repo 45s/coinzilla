@@ -85,7 +85,7 @@
     </header>
 
     @if (sectionNavigationItems().length > 0) {
-      <nav class="section-nav" [attr.aria-label]="'Bots navigation'">
+      <nav class="section-nav" [attr.aria-label]="activeSection() === 'trading' ? 'Trading navigation' : 'Bots navigation'">
         @for (item of sectionNavigationItems(); track item.label) {
           @if (item.enabled && item.page) {
             <a
@@ -105,7 +105,7 @@
     @if (secondaryNavigationItems().length > 0) {
       <nav
         class="context-subnav"
-        [attr.aria-label]="activePage() === 'fills' || activePage() === 'commissions' ? 'History navigation' : 'Orders navigation'"
+        [attr.aria-label]="activePage() === 'fills' || activePage() === 'commissions' ? 'Ledger history navigation' : 'Orders navigation'"
       >
         @for (item of secondaryNavigationItems(); track item.page) {
           <a
