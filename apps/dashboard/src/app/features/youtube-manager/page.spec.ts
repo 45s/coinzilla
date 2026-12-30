@@ -501,4 +501,40 @@ describe('YouTubeManagerComponent', () => {
     expect(health?.textContent?.trim(), "The health indicator must not show textual status or remaining time.").toBe("");
   });
 
+  it('clears the selected video URL and its dependent preview state from the header control', async () => {
+    const component = fixture.componentInstance;
+    component.updateVideoUrl({ target: { value: 'https://youtu.be/abcdefghijk' } } as unknown as Event);
+    component.updateCommentBody(account.id, { target: { value: 'comment text' } } as unknown as Event);
+    await vi.waitFor(() => expect(component.videoTitle()).toBe('Video title'));
+    fixture.detectChanges();
+
+    const root = fixture.nativeElement as HTMLElement;
+    const clearButton = root.querySelector<HTMLButtonElement>('.clear-video-url-button');
+    expect(clearButton, 'A non-empty video URL must expose a dedicated clear control.').not.toBeNull();
+    clearButton?.click();
+    fixture.detectChanges();
+
+    expect(component.videoUrl(), 'Clear must empty the selected video URL.').toBe('');
+    expect(component.videoTitle(), 'Clear must remove the previous video title preview.').toBeNull();
+    expect(component.videoTitleLoading(), 'Clear must stop the previous title loading state.').toBe(false);
+    expect(component.videoTitleError(), 'Clear must remove the previous title error state.').toBe(false);
+    expect(component.commentBodies(), 'Changing the selected video must clear account-specific comment text.').toEqual({});
+    expect(root.querySelector('.clear-video-url-button'), 'The clear control must disappear when the field is empty.').toBeNull();
+  });
+
+  it('uses distinct visual action classes for publishing and editing comments', async () => {
+    const root = fixture.nativeElement as HTMLElement;
+    const publish = root.querySelector<HTMLButtonElement>('.publish-comment-button');
+    expect(publish?.classList.contains('action-publish'), 'New comments must use the publish action color.').toBe(true);
+
+    api.listSubmissions.mockResolvedValue({ submissions: [succeededSubmission] });
+    await fixture.componentInstance.refreshData();
+    fixture.componentInstance.videoUrl.set('https://youtu.be/abcdefghijk');
+    fixture.detectChanges();
+
+    const edit = root.querySelector<HTMLButtonElement>('.update-comment-button');
+    expect(edit?.classList.contains('action-edit'), 'Existing comments must use a distinct edit action color.').toBe(true);
+    expect(edit?.classList.contains('action-publish'), 'Edit must not reuse the publish action color.').toBe(false);
+  });
+
 });
