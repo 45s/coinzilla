@@ -166,6 +166,34 @@ function createInitialAllocationState(context) {
   }
 }
 
+function calculateBuyQuoteCommitment({ action }) {
+  const notional = multiplyDecimal({
+    left: action.price,
+    right: action.quantity,
+  })
+  const quoteFeeRate = action.quoteFeeRate ?? "0"
+  assertDecimalString({
+    value: quoteFeeRate,
+    field: "action.quoteFeeRate",
+  })
+  if (compareDecimal({
+    left: quoteFeeRate,
+    right: "0",
+  }) < 0 || compareDecimal({
+    left: quoteFeeRate,
+    right: "1",
+  }) >= 0) {
+    throw new RangeError("Strategy BUY quoteFeeRate must be in the range [0, 1)")
+  }
+  return addDecimal({
+    left: notional,
+    right: multiplyDecimal({
+      left: notional,
+      right: quoteFeeRate,
+    }),
+  })
+}
+
 function applyAllocationAction({ action, state } = {}) {
   if (!action || typeof action !== "object" || Array.isArray(action)) {
     throw new TypeError("Each strategy action must be an object")
@@ -184,9 +212,8 @@ field: "action.price" })
 right: "0" }) <= 0) {
       throw new RangeError("Strategy BUY price must be positive")
     }
-    const requiredQuote = multiplyDecimal({
-      left: action.price,
-      right: action.quantity,
+    const requiredQuote = calculateBuyQuoteCommitment({
+      action,
     })
     if (compareDecimal({ left: requiredQuote,
 right: state.remainingQuoteBalance }) > 0) {
