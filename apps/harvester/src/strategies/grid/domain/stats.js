@@ -12,7 +12,7 @@ import {
   GRID_CALCULATION_ERROR_CODES,
 } from "./calculation-error.js"
 
-function fix({
+function fixDecimal({
   value,
   precision = 4,
 }) {
@@ -21,6 +21,14 @@ function fix({
     scale: precision,
     rounding: DECIMAL_ROUNDING_MODES.HALF_UP,
   })
+}
+
+function fixTime({ value }) {
+  return Number(rescaleDecimal({
+    value: String(value),
+    scale: 4,
+    rounding: DECIMAL_ROUNDING_MODES.HALF_UP,
+  }))
 }
 
 function validateGridStatsUpdate({ side, price, quantity, interval }) {
@@ -80,8 +88,8 @@ export class GridStats {
       right: sell,
     })
     const seconds = this.runningTimeInSeconds
-    const hours = fix({ value: seconds / 3600 })
-    const minutes = fix({ value: (seconds - hours * 3600) / 60 })
+    const hours = fixTime({ value: seconds / 3600 })
+    const minutes = fixTime({ value: (seconds - hours * 3600) / 60 })
     let runningTime
     if (!minutes && !hours) { runningTime = `${seconds} secs` }
     else if (!hours) { runningTime = `${minutes} mins` }
@@ -104,23 +112,23 @@ export class GridStats {
       })
     return {
       runningTime,
-      totalSpend: fix({
+      totalSpend: fixDecimal({
         value: totalSpend,
         precision: 2,
       }),
       executedOrders: { ...this.executedOrders },
       volume: Object.fromEntries(Object.entries(this.volume).map(([key, value]) => [
         key,
-        fix({
+        fixDecimal({
           value,
           precision: 2,
         }),
       ])),
-      assetAmount: fix({ value: this.assetAmount }),
-      averagePrice: fix({ value: averagePrice }),
-      averageLevelProfit: fix({ value: averageLevelProfit }),
-      gridProfit: fix({ value: this.gridProfit }),
-      profit: fix({
+      assetAmount: fixDecimal({ value: this.assetAmount }),
+      averagePrice: fixDecimal({ value: averagePrice }),
+      averageLevelProfit: fixDecimal({ value: averageLevelProfit }),
+      gridProfit: fixDecimal({ value: this.gridProfit }),
+      profit: fixDecimal({
         value: subtractDecimal({
           left: sell,
           right: buy,
