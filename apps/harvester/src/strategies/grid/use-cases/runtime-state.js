@@ -1,4 +1,5 @@
-import { assertDecimalString, compareDecimal } from "@coinzilla/utils"
+import { assertDecimalString,
+ compareDecimal } from "@coinzilla/utils"
 import { GridStats } from "../domain/stats.js"
 import { resolveGridOrderLevel } from "../domain/calculations.js"
 import {
