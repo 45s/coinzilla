@@ -25,6 +25,7 @@ export const scenario = makeBuyCase({
           price: "1.999",
           quantity: "5",
           notional: "9.995",
+          quoteFeeRate: "0",
           reason: "INITIAL_BUY",
         },
         stopStatus: "CLEAR",
