@@ -30,7 +30,7 @@ The complete recursive Git tree at the audited commit contains 1,954 tracked fil
 The current `pnpm run report:module-graph` implementation is not an unused-code proof:
 
 - `scripts/repository-module-discovery.js` inventories only production `.js` files under `apps/`, `packages/` and `scripts/`; it intentionally excludes test, fixture, generated, mock, vendor and support directories.
-- Dashboard production code is TypeScript; the 142 `.ts` files are outside this graph.
+- System UI production code is TypeScript; the 142 `.ts` files are outside this graph.
 - `scripts/module-import-analysis.js` records static imports, re-exports, literal dynamic imports and literal CommonJS `require`, while `scripts/module-import-resolution.js` resolves only relative JavaScript paths.
 - The graph reports modules, resolved relative edges and cycles. It does not compute reachability from application bootstraps, package `main`/`exports`, package scripts, workspace commands or CI workflows; it does not identify unused named exports or resolve computed dynamic imports and package/bare specifiers.
 - Package manifests were reviewed for their declared public entry points and executable scripts. In particular, Harvester exposes many operational scripts that must be treated as entry points even when no source file imports them.
@@ -58,7 +58,7 @@ The Phase 5 inventory is recorded in [Workspace artifact audit](engineering/WORK
 
 - Rechecked all 11 root/workspace package manifests on `develop` after Phase 4 merged: 32 direct dependencies (16 workspace edges and 16 external dependencies) and 95 declared package scripts.
 - Every literal local JavaScript target found in package scripts resolves to a tracked file. The Harvester targeted-test list contains 204 unique paths, all present in the tree; its runner is exercised by the targeted-tests workflow.
-- Dashboard Angular build metadata and Harvester targeted-test configuration are active inputs. Existing workspace dependency-policy and dependency-audit workflows remain in place.
+- System UI Angular build metadata and Harvester targeted-test configuration are active inputs. Existing workspace dependency-policy and dependency-audit workflows remain in place.
 - No dependency, script, configuration or asset was proven obsolete, so none was removed. Uncertain external/operator entry points remain retained; this is not a claim that static inspection proves every possible external invocation.
 
 ### Phase 7 source candidate ownership review — 2026-12-02
@@ -99,7 +99,7 @@ The 2026-11-26 cleanup reduced active roadmap/status pages to concise owner, pri
 
 - [Root roadmap](../ROADMAP.md): cross-workspace priorities and ownership links.
 - [Harvester roadmap](../apps/harvester/ROADMAP.md): current safety/correctness priorities.
-- [Dashboard](../apps/dashboard/ROADMAP.md), [Database](../packages/db/ROADMAP.md), [Entities](../packages/entities/ROADMAP.md), and [Notifiers](../packages/notifiers/ROADMAP.md): active owner/status indexes.
+- [System UI](../apps/system-ui/ROADMAP.md), [Database](../packages/db/ROADMAP.md), [Entities](../packages/entities/ROADMAP.md), and [Notifiers](../packages/notifiers/ROADMAP.md): active owner/status indexes.
 - [Brokers](../packages/brokers/ROADMAP.md), [Event Bus](../packages/event-bus/ROADMAP.md), [Journal](../packages/journal/ROADMAP.md), and [Utils](../packages/utils/ROADMAP.md): active priorities and canonical contracts.
 - [Harvester Journal integration](../apps/harvester/docs/JOURNAL_INTEGRATION_ROADMAP.md): active Step 8 closeout index. [Strategy-extensibility audit](../apps/harvester/docs/architecture/strategy-extensibility-audit-roadmap.md): historical pointer; its full discussion is archived. [Trading history](../apps/harvester/docs/persistence/trading-history-roadmap.md): retained canonical phased plan; only tracking/status references were corrected.
 - [This inventory](REPOSITORY_DOCUMENTATION_INVENTORY.md): current canonical map and tree-specific count.
@@ -111,8 +111,8 @@ The follow-up content review corrected stale Harvester architecture-index descri
 
 ## Next audit tasks
 
-1. Review covered 17 roadmap/planning documents (excluding archived audit/history files): 11 were reduced to concise owner/status indexes, five specialized plans were retained while their work remains active, and the completed strategy-extensibility discussion was converted to a historical pointer. Retain the five specialized plans while their work remains active: [Scenario Runner](../apps/dashboard/docs/features/scenario-runner/RUNNER_ROADMAP.md), [Bitunix Spot](../packages/brokers/docs/ROADMAP.md), [legacy position reducer implementation](../apps/harvester/docs/domain/legacy-position-reducer-implementation-roadmap.md), [trading history](../apps/harvester/docs/persistence/trading-history-roadmap.md), and [indicators](../packages/indicators/ROADMAP.md). These are scoped implementation plans, not duplicate package-wide roadmaps. The completed strategy-extensibility discussion is now a short historical pointer; its full text is in the [consolidated archive](archive/roadmap-history-2026-11-26.md#strategy-extensibility-architecture-discussion).
-2. Reviewed root and scoped `AGENTS.md` files. Retained domain ownership, architecture and safety constraints; removed redundant repository-wide Preflight, branch/PR lifecycle and remote-execution rules from Dashboard/Harvester instructions, which now defer to the root canonical workflow. Other scoped instructions remain where they express genuine domain-specific requirements. Do not remove domain safety text merely to reduce length.
+1. Review covered 17 roadmap/planning documents (excluding archived audit/history files): 11 were reduced to concise owner/status indexes, five specialized plans were retained while their work remains active, and the completed strategy-extensibility discussion was converted to a historical pointer. Retain the five specialized plans while their work remains active: [Scenario Runner](../apps/system-ui/docs/features/scenario-runner/RUNNER_ROADMAP.md), [Bitunix Spot](../packages/brokers/docs/ROADMAP.md), [legacy position reducer implementation](../apps/harvester/docs/domain/legacy-position-reducer-implementation-roadmap.md), [trading history](../apps/harvester/docs/persistence/trading-history-roadmap.md), and [indicators](../packages/indicators/ROADMAP.md). These are scoped implementation plans, not duplicate package-wide roadmaps. The completed strategy-extensibility discussion is now a short historical pointer; its full text is in the [consolidated archive](archive/roadmap-history-2026-11-26.md#strategy-extensibility-architecture-discussion).
+2. Reviewed root and scoped `AGENTS.md` files. Retained domain ownership, architecture and safety constraints; removed redundant repository-wide Preflight, branch/PR lifecycle and remote-execution rules from System UI/Harvester instructions, which now defer to the root canonical workflow. Other scoped instructions remain where they express genuine domain-specific requirements. Do not remove domain safety text merely to reduce length.
 3. Large audit/session/history documents remain evidence-bearing records. Retain source commit, limitations, and unique evidence; consolidate only demonstrably duplicated summaries after checking inbound references. The repository-engineering audit brief and audit report have different purposes and are not interchangeable.
 4. Check inbound links before any later file deletion or rename; update the inventory only after the tree and link checks pass.
 5. Refresh the Markdown count from a recursive tree at the commit being audited. Do not reuse prior checkpoint counts as current.
@@ -139,7 +139,7 @@ No package source, public API, tests, README, domain specification, or ADR was c
 
 Additional active roadmap pages were reduced to concise owner/status/next-action indexes; full prior contents were preserved in the consolidated archive:
 
-- [Dashboard roadmap history](archive/roadmap-history-2026-11-26.md#dashboard-roadmap) — feature-specific Scenario Runner decisions remain in its dedicated roadmap.
+- [System UI roadmap history](archive/roadmap-history-2026-11-26.md#dashboard-roadmap) — feature-specific Scenario Runner decisions remain in its dedicated roadmap.
 - [Database roadmap history](archive/roadmap-history-2026-11-26.md#database-roadmap) — completed infrastructure delivery and provider-neutral contract notes.
 - [Entities roadmap history](archive/roadmap-history-2026-11-26.md#entities-roadmap) — detailed FR contract execution notes.
 - [Notifiers roadmap history](archive/roadmap-history-2026-11-26.md#notifiers-roadmap) — completed phases and validation records.

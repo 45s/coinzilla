@@ -1,5 +1,5 @@
 import { SystemCustomError } from "@coinzilla/utils"
-import { isLocalDashboardOrigin } from "./is-local-dashboard-origin.js"
+import { isLocalSystemUiOrigin } from "./is-local-system-ui-origin.js"
 
 export const API_PREFIX = "/api/v1/trading"
 
@@ -91,7 +91,7 @@ export function createResponseHeaders({ origin } = {}) {
     "Content-Type": "application/json; charset=utf-8",
     "X-Content-Type-Options": "nosniff",
   }
-  if (isLocalDashboardOrigin(origin)) {
+  if (isLocalSystemUiOrigin(origin)) {
     headers["Access-Control-Allow-Origin"] = origin
     headers.Vary = "Origin"
   }

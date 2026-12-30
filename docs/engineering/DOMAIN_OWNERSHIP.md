@@ -5,7 +5,7 @@ Coinzilla is a monorepo with independently maintained application and package do
 | Domain | Owned path | Responsibility |
 | --- | --- | --- |
 | Harvester | `apps/harvester/` | Portfolio/position workflows, strategies, use cases and application composition |
-| Dashboard | `apps/dashboard/` | Angular web client, presentation state, typed API clients and dashboard documentation; no trading or persistence authority |
+| System UI | `apps/system-ui/` | Angular web client, presentation state, typed API clients and system UI documentation; no trading or persistence authority |
 | Google Services | `packages/google-services/` | Reusable Google OAuth 2.0 transport and Google Sheets API adapters; no application identity, account ownership or credential persistence |
 | Entities | `packages/entities/` | Exchange-neutral domain entities, identity, exact value contracts, lifecycle/value semantics |
 | Brokers | `packages/brokers/` | Broker contracts/adapters, exchange API integration, normalization, market/account/order I/O |
@@ -27,7 +27,7 @@ This map records the actual top-level source layout at the S-1 audit baseline. I
 | Domain | Current source layout | Representative production entry/file |
 | --- | --- | --- |
 | Harvester | `apps/harvester/src` | `src/use-cases/execute-strategy-decision.js`; `src/strategies/legacy-position-reducer/domain/evaluate-buy-decision.js` |
-| Dashboard | `apps/dashboard/src` | `src/app/app.ts`; `src/app/features/overview/overview.ts` |
+| System UI | `apps/system-ui/src` | `src/app/app.ts`; `src/app/features/overview/overview.ts` |
 | Google Services | `packages/google-services/src` | `src/index.js`; `src/oauth/create-google-oauth-provider.js`; `src/sheets/create-google-sheets-client.js` |
 | Brokers | `packages/brokers/src` plus public facade | `src/application/user-data-session.js`; `src/infrastructure/binance/spot/user-data-client-adapter.js`; `src/index.js` |
 | DB | `packages/db/src` plus provider entrypoints | `src/application/ports/database-provider.js`; `src/infrastructure/` adapters |
@@ -47,7 +47,7 @@ The workspace dependency graph is intentionally one-way: the Harvester applicati
 | Consumer | Allowed direct workspace dependencies |
 | --- | --- |
 | `@coinzilla/harvester` | `@coinzilla/brokers`, `@coinzilla/db`, `@coinzilla/entities`, `@coinzilla/event-bus`, `@coinzilla/google-services`, `@coinzilla/indicators`, `@coinzilla/journal`, `@coinzilla/notifiers`, `@coinzilla/utils` |
-| `@coinzilla/dashboard` | None |
+| `@coinzilla/system-ui` | None |
 | `@coinzilla/google-services` | None |
 | `@coinzilla/brokers` | `@coinzilla/entities`, `@coinzilla/utils` |
 | `@coinzilla/db` | `@coinzilla/utils` |

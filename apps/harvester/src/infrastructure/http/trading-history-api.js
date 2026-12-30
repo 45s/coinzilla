@@ -1,4 +1,4 @@
-import { isLocalDashboardOrigin } from "./is-local-dashboard-origin.js"
+import { isLocalSystemUiOrigin } from "./is-local-system-ui-origin.js"
 import { handleEarlyRequestRoutes } from "./trading-history-api-auxiliary-routes.js"
 import {
   API_PREFIX,
@@ -250,7 +250,7 @@ function createRequestHandler({ queries,
       response,
       logger,
     })
-    response.tradingHistoryOrigin = isLocalDashboardOrigin(request.headers.origin) ? request.headers.origin : undefined
+    response.tradingHistoryOrigin = isLocalSystemUiOrigin(request.headers.origin) ? request.headers.origin : undefined
     response.scenarioRunnerOrigin = response.tradingHistoryOrigin
     try {
       if (typeof additionalRequestHandler === "function" && await additionalRequestHandler({

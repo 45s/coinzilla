@@ -1,4 +1,4 @@
-import { isLocalDashboardOrigin } from "./is-local-dashboard-origin.js"
+import { isLocalSystemUiOrigin } from "./is-local-system-ui-origin.js"
 
 const ACTOR = Object.freeze({
   id: "local-dashboard",
@@ -183,7 +183,7 @@ function parseCommand({ body } = {}) {
 
 function validateCommandOrigin({ request, response } = {}) {
   const { origin } = request.headers
-  if (!origin || isLocalDashboardOrigin(origin)) {
+  if (!origin || isLocalSystemUiOrigin(origin)) {
     return true
   }
   sendFailure({

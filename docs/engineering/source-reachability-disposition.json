@@ -328,139 +328,139 @@
   ],
   "unusedNamedExportCandidates": [
     {
-      "file": "apps/dashboard/src/app/features/exchanges/api.ts",
+      "file": "apps/system-ui/src/app/features/exchanges/api.ts",
       "name": "ExchangeAccountData",
       "disposition": "retain-unresolved",
       "reason": "Unresolved static named-export candidate only. The analyzer cannot prove absence of local invocation, type/HTTP contracts, namespace or reflection access, test-only usage, dynamic registry access, or external consumers; retain pending owner review."
     },
     {
-      "file": "apps/dashboard/src/app/features/exchanges/api.ts",
+      "file": "apps/system-ui/src/app/features/exchanges/api.ts",
       "name": "ExchangeAccountMetadata",
       "disposition": "retain-unresolved",
       "reason": "Unresolved static named-export candidate only. The analyzer cannot prove absence of local invocation, type/HTTP contracts, namespace or reflection access, test-only usage, dynamic registry access, or external consumers; retain pending owner review."
     },
     {
-      "file": "apps/dashboard/src/app/features/exchanges/api.ts",
+      "file": "apps/system-ui/src/app/features/exchanges/api.ts",
       "name": "ExchangeAccountReadErrors",
       "disposition": "retain-unresolved",
       "reason": "Unresolved static named-export candidate only. The analyzer cannot prove absence of local invocation, type/HTTP contracts, namespace or reflection access, test-only usage, dynamic registry access, or external consumers; retain pending owner review."
     },
     {
-      "file": "apps/dashboard/src/app/features/exchanges/api.ts",
+      "file": "apps/system-ui/src/app/features/exchanges/api.ts",
       "name": "ExchangeAccountSnapshot",
       "disposition": "retain-unresolved",
       "reason": "Unresolved static named-export candidate only. The analyzer cannot prove absence of local invocation, type/HTTP contracts, namespace or reflection access, test-only usage, dynamic registry access, or external consumers; retain pending owner review."
     },
     {
-      "file": "apps/dashboard/src/app/features/github-prs/api.ts",
+      "file": "apps/system-ui/src/app/features/github-prs/api.ts",
       "name": "GitHubMergedPullRequestsSnapshot",
       "disposition": "retain-unresolved",
       "reason": "Unresolved static named-export candidate only. The analyzer cannot prove absence of local invocation, type/HTTP contracts, namespace or reflection access, test-only usage, dynamic registry access, or external consumers; retain pending owner review."
     },
     {
-      "file": "apps/dashboard/src/app/features/github-prs/api.ts",
+      "file": "apps/system-ui/src/app/features/github-prs/api.ts",
       "name": "GitHubPullRequestsSnapshot",
       "disposition": "retain-unresolved",
       "reason": "Unresolved static named-export candidate only. The analyzer cannot prove absence of local invocation, type/HTTP contracts, namespace or reflection access, test-only usage, dynamic registry access, or external consumers; retain pending owner review."
     },
     {
-      "file": "apps/dashboard/src/app/features/github-prs/label-store.ts",
+      "file": "apps/system-ui/src/app/features/github-prs/label-store.ts",
       "name": "LABEL_STORAGE_KEY",
       "disposition": "retain-unresolved",
       "reason": "Unresolved static named-export candidate only. The analyzer cannot prove absence of local invocation, type/HTTP contracts, namespace or reflection access, test-only usage, dynamic registry access, or external consumers; retain pending owner review."
     },
     {
-      "file": "apps/dashboard/src/app/features/github-prs/label-store.ts",
+      "file": "apps/system-ui/src/app/features/github-prs/label-store.ts",
       "name": "DEFAULT_LABEL_COLOR",
       "disposition": "retain-unresolved",
       "reason": "Unresolved static named-export candidate only. The analyzer cannot prove absence of local invocation, type/HTTP contracts, namespace or reflection access, test-only usage, dynamic registry access, or external consumers; retain pending owner review."
     },
     {
-      "file": "apps/dashboard/src/app/features/operator/api.ts",
+      "file": "apps/system-ui/src/app/features/operator/api.ts",
       "name": "OperatorCommandRequest",
       "disposition": "retain-unresolved",
       "reason": "Unresolved static named-export candidate only. The analyzer cannot prove absence of local invocation, type/HTTP contracts, namespace or reflection access, test-only usage, dynamic registry access, or external consumers; retain pending owner review."
     },
     {
-      "file": "apps/dashboard/src/app/features/operator/api.ts",
+      "file": "apps/system-ui/src/app/features/operator/api.ts",
       "name": "OperatorEnvelope",
       "disposition": "retain-unresolved",
       "reason": "Unresolved static named-export candidate only. The analyzer cannot prove absence of local invocation, type/HTTP contracts, namespace or reflection access, test-only usage, dynamic registry access, or external consumers; retain pending owner review."
     },
     {
-      "file": "apps/dashboard/src/app/features/operator/application/submit-operator-command.ts",
+      "file": "apps/system-ui/src/app/features/operator/application/submit-operator-command.ts",
       "name": "createOperatorCommandRequestId",
       "disposition": "retain-unresolved",
       "reason": "Unresolved static named-export candidate only. The analyzer cannot prove absence of local invocation, type/HTTP contracts, namespace or reflection access, test-only usage, dynamic registry access, or external consumers; retain pending owner review."
     },
     {
-      "file": "apps/dashboard/src/app/features/trading-history/api.ts",
+      "file": "apps/system-ui/src/app/features/trading-history/api.ts",
       "name": "CommissionRecord",
       "disposition": "retain-unresolved",
       "reason": "Unresolved static named-export candidate only. The analyzer cannot prove absence of local invocation, type/HTTP contracts, namespace or reflection access, test-only usage, dynamic registry access, or external consumers; retain pending owner review."
     },
     {
-      "file": "apps/dashboard/src/app/features/trading-history/api.ts",
+      "file": "apps/system-ui/src/app/features/trading-history/api.ts",
       "name": "FillCommission",
       "disposition": "retain-unresolved",
       "reason": "Unresolved static named-export candidate only. The analyzer cannot prove absence of local invocation, type/HTTP contracts, namespace or reflection access, test-only usage, dynamic registry access, or external consumers; retain pending owner review."
     },
     {
-      "file": "apps/dashboard/src/app/features/trading-history/api.ts",
+      "file": "apps/system-ui/src/app/features/trading-history/api.ts",
       "name": "TradingEnvironment",
       "disposition": "retain-unresolved",
       "reason": "Unresolved static named-export candidate only. The analyzer cannot prove absence of local invocation, type/HTTP contracts, namespace or reflection access, test-only usage, dynamic registry access, or external consumers; retain pending owner review."
     },
     {
-      "file": "apps/dashboard/src/app/features/trading-history/api.ts",
+      "file": "apps/system-ui/src/app/features/trading-history/api.ts",
       "name": "TradingHistoryDetail",
       "disposition": "retain-unresolved",
       "reason": "Unresolved static named-export candidate only. The analyzer cannot prove absence of local invocation, type/HTTP contracts, namespace or reflection access, test-only usage, dynamic registry access, or external consumers; retain pending owner review."
     },
     {
-      "file": "apps/dashboard/src/app/features/trading-history/api.ts",
+      "file": "apps/system-ui/src/app/features/trading-history/api.ts",
       "name": "TradingHistoryMetadata",
       "disposition": "retain-unresolved",
       "reason": "Unresolved static named-export candidate only. The analyzer cannot prove absence of local invocation, type/HTTP contracts, namespace or reflection access, test-only usage, dynamic registry access, or external consumers; retain pending owner review."
     },
     {
-      "file": "apps/dashboard/src/app/features/trading-history/api.ts",
+      "file": "apps/system-ui/src/app/features/trading-history/api.ts",
       "name": "TradingHistoryPage",
       "disposition": "retain-unresolved",
       "reason": "Unresolved static named-export candidate only. The analyzer cannot prove absence of local invocation, type/HTTP contracts, namespace or reflection access, test-only usage, dynamic registry access, or external consumers; retain pending owner review."
     },
     {
-      "file": "apps/dashboard/src/app/features/trading-history/api.ts",
+      "file": "apps/system-ui/src/app/features/trading-history/api.ts",
       "name": "TradingHistoryRecord",
       "disposition": "retain-unresolved",
       "reason": "Unresolved static named-export candidate only. The analyzer cannot prove absence of local invocation, type/HTTP contracts, namespace or reflection access, test-only usage, dynamic registry access, or external consumers; retain pending owner review."
     },
     {
-      "file": "apps/dashboard/src/app/features/trading-history/api.ts",
+      "file": "apps/system-ui/src/app/features/trading-history/api.ts",
       "name": "TradingHistoryResource",
       "disposition": "retain-unresolved",
       "reason": "Unresolved static named-export candidate only. The analyzer cannot prove absence of local invocation, type/HTTP contracts, namespace or reflection access, test-only usage, dynamic registry access, or external consumers; retain pending owner review."
     },
     {
-      "file": "apps/dashboard/src/app/features/trading-history/api.ts",
+      "file": "apps/system-ui/src/app/features/trading-history/api.ts",
       "name": "TradingHistoryPagination",
       "disposition": "retain-unresolved",
       "reason": "Unresolved static named-export candidate only. The analyzer cannot prove absence of local invocation, type/HTTP contracts, namespace or reflection access, test-only usage, dynamic registry access, or external consumers; retain pending owner review."
     },
     {
-      "file": "apps/dashboard/src/app/features/trading-history/api.ts",
+      "file": "apps/system-ui/src/app/features/trading-history/api.ts",
       "name": "OrderRecord",
       "disposition": "retain-unresolved",
       "reason": "Unresolved static named-export candidate only. The analyzer cannot prove absence of local invocation, type/HTTP contracts, namespace or reflection access, test-only usage, dynamic registry access, or external consumers; retain pending owner review."
     },
     {
-      "file": "apps/dashboard/src/app/features/trading-history/api.ts",
+      "file": "apps/system-ui/src/app/features/trading-history/api.ts",
       "name": "FillRecord",
       "disposition": "retain-unresolved",
       "reason": "Unresolved static named-export candidate only. The analyzer cannot prove absence of local invocation, type/HTTP contracts, namespace or reflection access, test-only usage, dynamic registry access, or external consumers; retain pending owner review."
     },
     {
-      "file": "apps/dashboard/src/app/features/trading-history/api.ts",
+      "file": "apps/system-ui/src/app/features/trading-history/api.ts",
       "name": "FillDetail",
       "disposition": "retain-unresolved",
       "reason": "Unresolved static named-export candidate only. The analyzer cannot prove absence of local invocation, type/HTTP contracts, namespace or reflection access, test-only usage, dynamic registry access, or external consumers; retain pending owner review."

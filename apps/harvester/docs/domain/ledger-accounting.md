@@ -1,6 +1,6 @@
 # Ledger accounting contract
 
-The Ledger is a read-side accounting projection owned by Harvester. Canonical confirmed broker fills are its source of truth. Orders, current balances, strategy state and Dashboard view models are not substitutes for execution history.
+The Ledger is a read-side accounting projection owned by Harvester. Canonical confirmed broker fills are its source of truth. Orders, current balances, strategy state and System UI view models are not substitutes for execution history.
 
 ## Scope and identity
 
@@ -36,7 +36,7 @@ A fully closed market remains in historical summaries with realized P/L intact, 
 
 ## Boundaries
 
-Harvester owns ingestion, account/environment scoping, persistence, idempotency, accounting, synchronization status and all projections. The Dashboard receives versioned read DTOs and synchronization commands only. The database package remains a generic persistence provider package and contains no Ledger schemas or trading concepts.
+Harvester owns ingestion, account/environment scoping, persistence, idempotency, accounting, synchronization status and all projections. The System UI receives versioned read DTOs and synchronization commands only. The database package remains a generic persistence provider package and contains no Ledger schemas or trading concepts.
 
 This document defines the accounting method; API and persistence implementation details remain in their owning contracts.
 

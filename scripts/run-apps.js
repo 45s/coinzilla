@@ -4,24 +4,26 @@ import { resolveAppProcessCommand } from './lib/process/resolve-app-process-comm
 
 const commands = {
   server: ['--filter', '@coinzilla/harvester', 'dev'],
-  client: ['--filter', '@coinzilla/dashboard', 'start'],
+  client: ['--filter', '@coinzilla/system-ui', 'start'],
+  'system-ui': ['--filter', '@coinzilla/system-ui', 'start'],
   'server:prod': ['--filter', '@coinzilla/harvester', 'start'],
-  'client:prod': ['--filter', '@coinzilla/dashboard', 'build'],
+  'client:prod': ['--filter', '@coinzilla/system-ui', 'build'],
+  'system-ui:prod': ['--filter', '@coinzilla/system-ui', 'build'],
 }
 
 const [, , requested] = process.argv
 let selected
 
 if (requested === 'app') {
-  selected = ['server', 'client']
+  selected = ['server', 'system-ui']
 } else if (requested === 'app:prod') {
-  selected = ['server:prod', 'client:prod']
+  selected = ['server:prod', 'system-ui:prod']
 } else {
   selected = [requested]
 }
 
 if (!selected.every((name) => Object.hasOwn(commands, name))) {
-  process.stderr.write('Usage: pnpm run server | client | app | app:prod\n')
+  process.stderr.write('Usage: pnpm run server | system-ui (client alias) | app | app:prod\n')
   process.exit(1)
 }
 
@@ -77,7 +79,7 @@ for (const name of selected) {
       childName: name,
       code,
       signal,
-      stopOnSuccessfulExit: selected.length > 1 && name !== 'client:prod',
+      stopOnSuccessfulExit: selected.length > 1 && name !== 'system-ui:prod',
     })
   })
 }

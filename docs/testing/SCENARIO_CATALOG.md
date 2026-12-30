@@ -29,18 +29,18 @@ The catalog is a navigation and traceability layer. Domain specifications, accep
 
 ## Quick scenario index
 
-### Harvester — Dashboard operator and real-time monitoring
+### Harvester — System UI operator and real-time monitoring
 
 ### OPS-001 — Live Bots snapshots remain authoritative across updates and reconnects
 
 **Status:** TEST-MAPPED — all mapped regression cases pass on PR #1812 source head `dbdecc978eb4de5a81bbc289ba67179a55374aff`; this remains PR-branch evidence until merge to `develop`.
 
-**Behavior:** The Dashboard Bots workspace receives a complete, versioned view of Harvester runtime status, configured markets, and Portfolio positions over the existing local WebSocket. Relevant application/runtime events produce newer complete snapshots. A reconnect always synchronizes current state without replaying missed deltas.
+**Behavior:** The System UI Bots workspace receives a complete, versioned view of Harvester runtime status, configured markets, and Portfolio positions over the existing local WebSocket. Relevant application/runtime events produce newer complete snapshots. A reconnect always synchronizes current state without replaying missed deltas.
 
 **Given / preconditions:**
 
 - Harvester is running with its existing operator application facade and shared local HTTP/WebSocket listener.
-- The Dashboard connects to `/api/v1/trading/events`.
+- The System UI connects to `/api/v1/trading/events`.
 - The application read models remain authoritative for runtime, market readiness/operator BUY gates, and Portfolio accounting.
 
 **Input / example:**
@@ -59,7 +59,7 @@ The catalog is a navigation and traceability layer. Domain specifications, accep
 - A reconnect receives a newly sampled complete snapshot; clients do not depend on event replay.
 - A failed resource read is explicit in `bots.snapshot.unavailable`; no failed read becomes an invented empty array.
 - Successful operator BUY-control events distinguish `MARKET` plus symbol from `GLOBAL` without symbol and distinguish `PAUSE` from `RESUME`.
-- The Dashboard separates WebSocket health from snapshot freshness, rejects stale revisions, retains last complete values as stale, and disables commands until a complete snapshot is fresh.
+- The System UI separates WebSocket health from snapshot freshness, rejects stale revisions, retains last complete values as stale, and disables commands until a complete snapshot is fresh.
 - Confirmed commands continue through the existing HTTP operator facade.
 
 **Must not happen:**
@@ -87,8 +87,8 @@ The catalog is a navigation and traceability layer. Domain specifications, accep
 - `apps/harvester/src/infrastructure/http/trading-history-websocket.js`
 - `apps/harvester/src/application/operator/create-harvester-operator.js`
 - `apps/harvester/src/application/events/event-names.js`
-- `apps/dashboard/src/app/features/bots/page.ts`
-- `apps/dashboard/src/app/features/bots/realtime.ts`
+- `apps/system-ui/src/app/features/bots/page.ts`
+- `apps/system-ui/src/app/features/bots/realtime.ts`
 
 **Automated tests:**
 
@@ -104,13 +104,13 @@ The catalog is a navigation and traceability layer. Domain specifications, accep
   - `publishes market-scoped pause and resume events only after successful BUY transitions`
   - `publishes global BUY-control events without inventing a market symbol`
   - `does not publish a BUY-control completion event when the engine rejects the transition`
-- [Dashboard protocol validation](../../apps/dashboard/src/app/features/bots/realtime.spec.ts)
+- [System UI protocol validation](../../apps/system-ui/src/app/features/bots/realtime.spec.ts)
   - Rejects malformed envelopes, numeric market prices, and numeric Portfolio recovery values
-- [Dashboard Bots stream behavior](../../apps/dashboard/src/app/features/bots/page.spec.ts)
+- [System UI Bots stream behavior](../../apps/system-ui/src/app/features/bots/page.spec.ts)
   - `reconnects and accepts a new server revision epoch after Harvester restarts`
   - `confirms a global BUY pause through the existing HTTP operator command`
 
-**Evidence note:** This scenario is mapped to the deterministic Harvester and Dashboard regression cases listed above. CI evidence is exact-head scoped; use the current PR #1812 checks and linked issue #1813 for the latest verification result rather than treating an older commit SHA as current. The optional read-only Binance TESTNET integration job is skipped by workflow configuration. The scenario remains `TEST-MAPPED` until this PR is merged to `develop`.
+**Evidence note:** This scenario is mapped to the deterministic Harvester and System UI regression cases listed above. CI evidence is exact-head scoped; use the current PR #1812 checks and linked issue #1813 for the latest verification result rather than treating an older commit SHA as current. The optional read-only Binance TESTNET integration job is skipped by workflow configuration. The scenario remains `TEST-MAPPED` until this PR is merged to `develop`.
 
 ## Harvester — shared account, order, and portfolio behavior
 
@@ -118,7 +118,7 @@ The catalog is a navigation and traceability layer. Domain specifications, accep
 - [HARV-ACC-002 — Canonical fill idempotency and conflict rejection](#harv-acc-002--canonical-fills-are-applied-once-and-conflicting-replays-are-rejected)
 - [HARV-MKT-001 — Exchange trading-rule boundaries](#harv-mkt-001--exchange-trading-constraints-are-enforced-at-exact-boundaries)
 
-### Harvester — Dashboard operator and real-time monitoring
+### Harvester — System UI operator and real-time monitoring
 
 - [OPS-001 — Live Bots snapshots remain authoritative across updates and reconnects](#ops-001--live-bots-snapshots-remain-authoritative-across-updates-and-reconnects)
 
@@ -181,7 +181,7 @@ The catalog is a navigation and traceability layer. Domain specifications, accep
 - Mismatched market metadata is rejected without replacing the last validated snapshot.
 - No filter refresh for ambiguous or unrelated broker failures.
 
-**Dashboard Scenario Runner:** `CG-conservative` → `CON-FILTER-002` (executable in isolated simulation; the worker reuses the production Conservative evaluator, metadata cache, rejection classifier and definite-rejection refresh handler. It does not access live broker/account state or production persistence).
+**System UI Scenario Runner:** `CG-conservative` → `CON-FILTER-002` (executable in isolated simulation; the worker reuses the production Conservative evaluator, metadata cache, rejection classifier and definite-rejection refresh handler. It does not access live broker/account state or production persistence).
 
 **Implementation:**
 
@@ -241,7 +241,7 @@ The catalog is a navigation and traceability layer. Domain specifications, accep
 
 **Lifecycle boundary:** This scenario invokes the production bootstrap user-data event handler, including its `reevaluate: true` follow-up. The scenario replaces only the persistence boundary with a run-local simulated Operational State Store port; production fact recorders and the production projector remain in use. A fresh adapter instance reads the isolated backing to exercise projection. This is not proof of production persistence, a real process restart, or Portfolio restoration; those require separate persistence/startup acceptance. Startup restoration remains a separate acceptance path.
 
-**Dashboard Scenario Runner:** `CG-conservative` → `CON-SELL-002` (canonical executable scenario; DSR host acceptance invokes the registered worker).
+**System UI Scenario Runner:** `CG-conservative` → `CON-SELL-002` (canonical executable scenario; DSR host acceptance invokes the registered worker).
 
 **Implementation:**
 
@@ -356,7 +356,7 @@ This map is deliberately incomplete. It gives the reader a starting point across
 | Notifiers | Bounded delivery, malformed events, transport failure, redaction and shutdown | SPECIFIED / mapping incomplete | [Notifiers roadmap](../../packages/notifiers/ROADMAP.md) |
 | Utils | Exact decimal primitives, validation, structured logging and bounded async helpers | SPECIFIED / mapping incomplete | [Utils roadmap](../../packages/utils/ROADMAP.md) |
 | Indicators | Candle validation, contiguous history, ATR/NATR and invalid-history behavior | SPECIFIED / mapping incomplete | [Indicators package](../../packages/indicators/README.md) |
-| Dashboard / Market Simulator | UI behavior and simulator behavior | Discovery not started | [Domain ownership map](../engineering/DOMAIN_OWNERSHIP.md) |
+| System UI / Market Simulator | UI behavior and simulator behavior | Discovery not started | [Domain ownership map](../engineering/DOMAIN_OWNERSHIP.md) |
 
 The repository-wide method for designing domain scenarios is being established separately in [issue #1779](https://github.com/45s/coinzilla/issues/1779). Strategy-specific rules and scenario matrices belong to their owning domains and issues.
 
@@ -856,7 +856,7 @@ This map is deliberately incomplete. It gives the reader a starting point across
 | Notifiers | Bounded delivery, malformed events, transport failure, redaction and shutdown | SPECIFIED / mapping incomplete | [Notifiers roadmap](../../packages/notifiers/ROADMAP.md) |
 | Utils | Exact decimal primitives, validation, structured logging and bounded async helpers | SPECIFIED / mapping incomplete | [Utils roadmap](../../packages/utils/ROADMAP.md) |
 | Indicators | Candle validation, contiguous history, ATR/NATR and invalid-history behavior | SPECIFIED / mapping incomplete | [Indicators package](../../packages/indicators/README.md) |
-| Dashboard / Market Simulator | UI behavior and simulator behavior | Discovery not started | [Domain ownership map](../engineering/DOMAIN_OWNERSHIP.md) |
+| System UI / Market Simulator | UI behavior and simulator behavior | Discovery not started | [Domain ownership map](../engineering/DOMAIN_OWNERSHIP.md) |
 
 The repository-wide method for designing domain scenarios is being established separately in [issue #1779](https://github.com/45s/coinzilla/issues/1779). Strategy-specific rules and scenario matrices belong to their owning domains and issues.
 

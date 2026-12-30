@@ -20,13 +20,13 @@ Event-driven spot-trading application. Owns Conservative strategy workflows, Por
 - Roadmap: [apps/harvester/ROADMAP.md](../apps/harvester/ROADMAP.md)
 - Operational guide: [apps/harvester/README.md](../apps/harvester/README.md)
 
-### `apps/dashboard/` — `@coinzilla/dashboard`
+### `apps/system-ui/` — `@coinzilla/system-ui`
 
-Angular + TypeScript web client for the Coinzilla operational dashboard. The initial Overview screen is demo-only and has no backend or exchange connection. The dashboard must remain a client of authenticated application APIs and must not own trading decisions, direct database access or broker integration.
+Angular + TypeScript web client for the Coinzilla operational system UI. The initial Overview screen is demo-only and has no backend or exchange connection. The system UI must remain a client of authenticated application APIs and must not own trading decisions, direct database access or broker integration.
 
-- README: [Dashboard application guide](../apps/dashboard/README.md)
-- Roadmap: [Dashboard roadmap](../apps/dashboard/ROADMAP.md)
-- Agent instructions: [Dashboard AGENTS](../apps/dashboard/AGENTS.md)
+- README: [System UI application guide](../apps/system-ui/README.md)
+- Roadmap: [System UI roadmap](../apps/system-ui/ROADMAP.md)
+- Agent instructions: [System UI AGENTS](../apps/system-ui/AGENTS.md)
 
 ## Shared packages
 
