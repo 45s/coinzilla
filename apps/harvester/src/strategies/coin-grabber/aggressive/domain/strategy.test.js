@@ -104,7 +104,8 @@ test("is the active Aggressive policy and blocks unsafe initial grid assumptions
       fees: {
         makerRate: "0",
         takerRate: "0",
-      },      orderQuantity: "0.01",
+      },
+      orderQuantity: "0.01",
     
     },
     portfolio: new Portfolio(),
@@ -153,7 +154,8 @@ test("treats zero active quantity with retained free inventory as no active Posi
       fees: {
         makerRate: "0",
         takerRate: "0",
-      },      orderQuantity: "0.01",
+      },
+      orderQuantity: "0.01",
     
     },
     portfolio: portfolioWithFreeInventory,
@@ -228,7 +230,8 @@ test("resolves recovery mode from reconciled per-BUY cost basis", () => {
       fees: {
         makerRate: "0",
         takerRate: "0",
-      },      investmentLimit: "9",
+      },
+      investmentLimit: "9",
     
     },
     portfolio,
@@ -258,7 +261,8 @@ test("exposes a per-BUY fee-aware SELL plan while keeping execution blocked", ()
       fees: {
         makerRate: "0",
         takerRate: "0",
-      },      investmentLimit: "20",
+      },
+      investmentLimit: "20",
       minProfit: "1",
     
     },
@@ -321,7 +325,8 @@ test("fails closed when the per-BUY basis ledger does not reconcile to Portfolio
       fees: {
         makerRate: "0",
         takerRate: "0",
-      },      investmentLimit: "100",
+      },
+      investmentLimit: "100",
     
     },
     portfolio,
@@ -339,7 +344,8 @@ test("keeps recovery sticky without authoritative completion", () => {
       fees: {
         makerRate: "0",
         takerRate: "0",
-      },      investmentLimit: "100",
+      },
+      investmentLimit: "100",
     
     },
     portfolio: new Portfolio(),
@@ -366,7 +372,8 @@ test("exposes one consolidated recovery SELL plan instead of per-BUY grid SELLs"
       fees: {
         makerRate: "0",
         takerRate: "0",
-      },      investmentLimit: "9",
+      },
+      investmentLimit: "9",
       minProfit: "1",
       keepQuantity: 0,
     
@@ -407,7 +414,8 @@ test("blocks a recovery SELL whose reserved quantity rounds to exchange dust", (
       fees: {
         makerRate: "0",
         takerRate: "0",
-      },      investmentLimit: "9",
+      },
+      investmentLimit: "9",
       minProfit: "1",
       keepQuantity: 0.5,
     
