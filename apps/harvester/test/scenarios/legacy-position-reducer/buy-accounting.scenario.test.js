@@ -109,11 +109,6 @@ function evaluateBuyPolicyCase({ overrides }) {
   const pairConfigOverrides = overrides.pairConfig ?? {}
   const result = evaluateLegacyPositionReducerBuyDecision({
     stopState: createLegacyPositionReducerStopState(),
-    marketPrice: {
-      symbol: "ZROUSDT",
-      price: "2",
-    },
-    marketMetadata: buyPolicyMarketMetadata,
     activeOrders: [],
     cycleState: createLegacyPositionReducerCycleState({
       cycleId: "rs-policy-cycle",
@@ -122,6 +117,11 @@ function evaluateBuyPolicyCase({ overrides }) {
     cumulativeNetSellProceeds: "0",
     pendingBuyCommitment: "0",
     ...overrides,
+    marketPrice: overrides.marketPrice ?? {
+      symbol: "ZROUSDT",
+      price: "2",
+    },
+    marketMetadata: overrides.marketMetadata ?? buyPolicyMarketMetadata,
     strategyStopped: overrides.strategyStopped ?? false,
     marketPaused: overrides.marketPaused ?? false,
     reconciliationComplete: overrides.reconciliationComplete ?? true,
