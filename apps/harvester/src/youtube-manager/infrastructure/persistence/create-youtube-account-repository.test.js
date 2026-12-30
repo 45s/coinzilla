@@ -100,7 +100,11 @@ test("resets the credential timestamp only when Google supplies a replacement re
   await withRepository(async ({ database, repository }) => {
     const accountId = await repository.upsertAuthorizedAccount({
       ownerId: "owner-a",
-      identity: { subject: "google-subject-rotation", email: null, displayName: null },
+      identity: {
+        subject: "google-subject-rotation",
+        email: null,
+        displayName: null,
+      },
       scopes: ["openid"],
       refreshToken: "initial-refresh-token",
     })
@@ -115,8 +119,16 @@ test("resets the credential timestamp only when Google supplies a replacement re
     const [account] = repository.list({ ownerId: "owner-a" })
     assert.notEqual(account.refreshTokenUpdatedAt, oldTimestamp,
       "Persisting a replacement Google refresh token must reset its seven-day lifetime anchor.")
-    assert.equal(repository.getRefreshToken({ ownerId: "owner-a", accountId }), "rotated-refresh-token")
-    assert.equal(repository.markReauthorizationRequired({ ownerId: "owner-a", accountId }), true)
+    assert.equal(
+      repository.getRefreshToken({ ownerId: "owner-a", accountId }),
+      "rotated-refresh-token",
+      "The repository must return the newly encrypted refresh credential after rotation.",
+    )
+    assert.equal(
+      repository.markReauthorizationRequired({ ownerId: "owner-a", accountId }),
+      true,
+      "The owner-scoped account must transition to reauthorization-required when its refresh credential is removed.",
+    )
     assert.equal(repository.list({ ownerId: "owner-a" })[0].refreshTokenUpdatedAt, null,
       "Removing the refresh credential must clear its lifetime timestamp.")
   })
