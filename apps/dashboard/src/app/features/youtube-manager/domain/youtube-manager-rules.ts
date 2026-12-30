@@ -76,14 +76,6 @@ export function validateDraftInput(input: DraftInput, accounts: readonly YouTube
   return normalized
 }
 
-export function validatePairingCode(value: string): string {
-  const code = value.trim()
-  if (code.length < 32 || code.length > 512) {
-    throw new Error("Enter the one-time pairing code supplied by the local service operator.")
-  }
-  return code
-}
-
 export function publishedCommentForAccount(input: {
   readonly accountId: string
   readonly videoId: string

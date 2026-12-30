@@ -17,16 +17,6 @@ function resolveApiPort(env) {
   return port
 }
 
-function resolvePairingCode(env) {
-  const pairingCode = env.YOUTUBE_MANAGER_PAIRING_CODE ?? null
-  const invalid = pairingCode !== null
-    && (typeof pairingCode !== "string" || pairingCode.length < 32 || pairingCode.length > 512)
-  if (invalid) {
-    throw new TypeError("YOUTUBE_MANAGER_PAIRING_CODE must contain 32–512 characters.")
-  }
-  return pairingCode
-}
-
 function isCredentialKeyValid({ version, value }) {
   return /^[A-Za-z0-9._-]{1,64}$/.test(version)
     && typeof value === "string"
@@ -170,7 +160,7 @@ export function resolveSafeDashboardOrigins({ env = {} } = {}) {
  * Resolve the YouTube Manager listener and persistence configuration.
  *
  * @param {{ env?: Record<string, unknown> }} [options]
- * @returns {{ port: number, pairingCode: string | null, dashboardOrigins: string[], credentialKeyRing: { keys: Record<string, string>, activeKeyVersion: string } | null, googleOAuth: { clientId: string, clientSecret: string, redirectUri: string } | null }}
+ * @returns {{ port: number, dashboardOrigins: string[], credentialKeyRing: { keys: Record<string, string>, activeKeyVersion: string } | null, googleOAuth: { clientId: string, clientSecret: string, redirectUri: string } | null }}
  */
 export function resolveServerConfig({ env = {} } = {}) {
   if (env === null || typeof env !== "object" || Array.isArray(env)) {
@@ -180,7 +170,6 @@ export function resolveServerConfig({ env = {} } = {}) {
   const credentialKeyRing = resolveCredentialKeyRing(env)
   return Object.freeze({
     port,
-    pairingCode: resolvePairingCode(env),
     dashboardOrigins: resolveDashboardOrigins(env),
     credentialKeyRing,
     googleOAuth: resolveGoogleOAuthConfig({ env,

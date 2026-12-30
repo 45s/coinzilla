@@ -16,7 +16,7 @@ import {
   statusLabel,
 } from './domain/youtube-manager-rules';
 
-type PairingState = 'checking' | 'unpaired' | 'authenticated' | 'unavailable';
+type SessionState = 'checking' | 'authenticated' | 'unavailable';
 
 function getErrorStatus(error: unknown): number | null {
   if (typeof error !== 'object' || error === null) return null;
@@ -95,8 +95,7 @@ export class YouTubeManagerComponent {
   private readonly useCases = createYouTubeManagerUseCases(this.api);
   private readonly platform = inject(YouTubeManagerBrowserPlatform);
 
-  readonly pairingState = signal<PairingState>('checking');
-  readonly pairingCode = signal('');
+  readonly sessionState = signal<SessionState>('checking');
   readonly accounts = signal<readonly YouTubeAccount[]>([]);
   readonly drafts = signal<readonly CommentDraft[]>([]);
   readonly submissions = signal<readonly CommentSubmission[]>([]);
@@ -119,27 +118,19 @@ export class YouTubeManagerComponent {
     try {
       const session = await this.useCases.getSession();
       if (!session.authenticated) {
-        this.pairingState.set('unpaired');
+        this.sessionState.set('unavailable');
+        this.errorMessage.set('The local YouTube Manager did not establish a browser session. Reload the page and check the Harvester API logs.');
         this.showOAuthCallbackResult(callbackResult);
         return;
       }
-      this.pairingState.set('authenticated');
+      this.sessionState.set('authenticated');
       await this.refreshData();
       this.showOAuthCallbackResult(callbackResult);
     } catch (error) {
-      if (getErrorStatus(error) === 401) {
-        this.pairingState.set('unpaired');
-        this.showOAuthCallbackResult(callbackResult);
-        return;
-      }
-      this.pairingState.set('unavailable');
+      this.sessionState.set('unavailable');
       this.errorMessage.set(getErrorMessage(error, "The Harvester-hosted YouTube Manager endpoint could not be checked."));
       this.showOAuthCallbackResult(callbackResult);
     }
-  }
-
-  updatePairingCode(event: Event): void {
-    this.pairingCode.set((event.target as HTMLInputElement).value);
   }
 
   updateVideoUrl(event: Event): void {
@@ -152,24 +143,8 @@ export class YouTubeManagerComponent {
     this.commentBodies.update((current) => ({ ...current, [accountId]: body }));
   }
 
-  async pair(): Promise<void> {
-    this.saving.set(true);
-    this.errorMessage.set(null);
-    try {
-      await this.useCases.pair(this.pairingCode());
-      this.pairingCode.set('');
-      this.pairingState.set('authenticated');
-      await this.refreshData();
-      this.noticeMessage.set('This Dashboard is paired with the local YouTube Manager.');
-    } catch (error) {
-      this.errorMessage.set(getErrorMessage(error, "Pairing failed. Check the one-time code and Harvester configuration."));
-    } finally {
-      this.saving.set(false);
-    }
-  }
-
   async refreshData(): Promise<boolean> {
-    if (this.pairingState() !== 'authenticated') return false;
+    if (this.sessionState() !== 'authenticated') return false;
     this.loading.set(true);
     this.errorMessage.set(null);
     try {
@@ -389,7 +364,8 @@ export class YouTubeManagerComponent {
       this.commentBodies.set({});
       this.unresolvedAccountVideos.set([]);
       this.videoUrl.set('');
-      this.pairingState.set('unpaired');
+      this.sessionState.set('checking');
+      await this.initialize();
       this.noticeMessage.set('The local Dashboard session was revoked.');
     } catch (error) {
       this.errorMessage.set(getErrorMessage(error, 'The local session could not be revoked.'));
