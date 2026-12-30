@@ -126,7 +126,7 @@ test("rejects invalid range, level count and gridQuoteSizingAmount", () => {
   })), /positive level count/)
   assert.throws(() => validateGridConfiguration(createConfig({
     pair: createPair({ gridQuoteSizingAmount: "0" }),
-  })), /positive level count/)
+  })), /positive quote-asset sizing amount/)
 })
 
 test("rejects invalid exchange precision values and operator-owned legacy precision", () => {
