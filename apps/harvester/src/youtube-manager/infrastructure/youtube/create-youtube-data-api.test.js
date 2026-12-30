@@ -326,3 +326,30 @@ test("redacts credentials echoed by provider diagnostics", async () => {
       && !error.message.includes("ya29.example-secret-value"),
   )
 })
+
+
+test("preserves provider diagnostics and the update operation for rejected comment edits", async () => {
+  const api = createYoutubeDataApi({
+    fetchImpl: async () => new Response(JSON.stringify({
+      error: {
+        code: 403,
+        message: "The caller is not allowed to comment on this video.",
+        errors: [{ reason: "forbidden" }],
+      },
+    }), { status: 403 }),
+  })
+  await assert.rejects(
+    api.updateTopLevelComment({
+      accessToken: "secret-access-token",
+      commentId: "existing-comment",
+      commentText: "updated comment",
+    }),
+    (error) => error instanceof YouTubeDataApiError
+      && error.code === "video_comment_restricted"
+      && error.context.operation === "update-top-level-comment"
+      && error.context.status === 403
+      && error.context.providerCode === 403
+      && error.context.providerReason === "forbidden"
+      && error.context.providerMessage.includes("not allowed to comment"),
+  )
+})
