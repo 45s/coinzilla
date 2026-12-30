@@ -27,6 +27,10 @@ const pairConfig = {
   orderQuantity: "5",
   priceStepPercent: "0.05",
   investmentLimit: "100",
+  fees: {
+    makerRate: "0",
+    takerRate: "0.001",
+  },
 }
 
 const marketMetadata = {
@@ -195,6 +199,7 @@ test("plans the initial BUY using Conservative cadence, tranche size and downwar
     price: "1.999",
     quantity: "5",
     notional: "9.995",
+    quoteFeeRate: "0",
     reason: "INITIAL_BUY",
   }, "The initial tranche must reuse the established percentage-below-market BUY price and configured orderQuantity.")
   assert.equal(result.stopState.status, "CLEAR",
@@ -805,4 +810,44 @@ test("blocks another BUY until a distinct cycle follows a closed profitable SELL
     "A closed cycle must block a new BUY until the next cycle is explicitly created.")
   assert.equal(result.decision.reasonCode, "CYCLE_CLOSED",
     "The normal closed-cycle gate must retain its stable reason code.")
+})
+
+
+test("reserves the higher maker/taker estimate for an ordinary LIMIT recovery BUY", () => {
+  const result = evaluate({
+    pairConfig: {
+      ...pairConfig,
+      investmentLimit: "10.01",
+      fees: {
+        makerRate: "0.001",
+        takerRate: "0.002",
+      },
+    },
+    marketMetadata: {
+      ...marketMetadata,
+      orderType: "LIMIT",
+    },
+  })
+
+  assert.equal(result.decision.reasonCode, "INVESTMENT_LIMIT_REACHED")
+  assert.equal(result.action, undefined,
+    "The 0.002 taker estimate must be included in the 9.995 quote notional before checking the 10.01 recovery budget.")
+})
+
+test("publishes the exact quote fee reserve on an eligible recovery BUY action", () => {
+  const result = evaluate({
+    pairConfig: {
+      ...pairConfig,
+      fees: {
+        makerRate: "0.001",
+        takerRate: "0.002",
+      },
+    },
+    marketMetadata: {
+      ...marketMetadata,
+      orderType: "LIMIT",
+    },
+  })
+
+  assert.equal(result.action.quoteFeeRate, "0.002")
 })
