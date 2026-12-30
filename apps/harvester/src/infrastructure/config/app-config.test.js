@@ -260,7 +260,7 @@ test("accepts independent minimum-profit thresholds for each market", () => {
   strategyConfig.pairs.ZROFDUSD.minProfit = 0.01
   strategyConfig.pairs.LINKUSDT = {
     ...strategyConfig.pairs.ZROFDUSD,
-    investment: 200,
+    investmentLimit: "200",
     orderQuantity: 2,
     keepQuantity: 0,
     minProfit: 0.1,
