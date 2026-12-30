@@ -53,8 +53,11 @@ export function readSavedSystemUiTheme(storage: SystemUiThemeStorageReader | nul
 }
 
 export function getSystemUiSectionNavigationItems(
-  section: SystemUiSection, _harvesterAvailable = true,
+  section: SystemUiSection, harvesterAvailable = true,
 ): readonly SystemUiSectionNavigationItem[] {
+  if (section === 'trading' && !harvesterAvailable) return [
+    { label: 'Overview', page: 'overview', enabled: true },
+  ];
   if (section === 'trading') return [
     { label: 'Overview', page: 'overview', enabled: true },
     { label: 'Bots', page: 'bots', enabled: true },
