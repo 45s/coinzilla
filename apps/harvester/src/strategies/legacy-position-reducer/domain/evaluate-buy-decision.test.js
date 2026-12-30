@@ -225,7 +225,7 @@ test("blocks the next BUY when the LPR per-pair investment limit would be exceed
   const result = evaluate({
     pairConfig: {
       ...pairConfig,
-      investment: "15",
+      investmentLimit: "15",
     },
     recoveryPosition: {
       positionId: "rs-position-1",
