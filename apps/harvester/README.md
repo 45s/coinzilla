@@ -127,7 +127,7 @@ Harvester exposes one application-wide named `appConfig` export from `config/ind
 
 Each pair must explicitly use `TRADING_ENVIRONMENTS.TESTNET`, `.LIVE`, or `.BOTH` from `src/domain/trading-environment.js`. `TRADING_MODE=testnet` includes TESTNET and BOTH; `TRADING_MODE=live` includes LIVE and BOTH. The serialized values remain `"testnet"`, `"live"`, and `"both"`. Non-matching pairs are excluded, and `tradingEnvironment` is removed from the effective runtime pair config. There is no default or fallback. If no pair matches (or no matching pair is enabled), startup fails before broker connection. The pair's `enabled` flag remains independent of its environment.
 
-Conservative pair fields remain under `CG_COIN_GRABBER_CONFIG.pairs.<SYMBOL>` (the source module currently exports this map as `tradingPairs`); Legacy Position Reducer fields remain under `legacyPositionReducerPairs.<SYMBOL>`. Conservative fields include `enabled`, `enableVolatilityProtection`, `externalOrdersPolicy`, `investment`, `orderQuantity`, `keepQuantity`, `minProfit`, and fee settings. Precision is not operator-owned pair configuration: it is resolved from `token-specification.json` by exact market symbol when `loadAppConfig` builds the effective runtime config. The external pair module uses `externalOrdersPolicy: EXTERNAL_ORDERS_POLICIES.IGNORE` (or `.BLOCK`) from `src/domain/external-orders-policy.js`; the serialized values remain `"ignore"` and `"block"`. Validation still allows the policy to be omitted and defaults it to ignore. Every unmatched startup order follows this policy regardless of client-order ID prefix: IGNORE leaves the order external without blocking strategy evaluation, while BLOCK restricts only that symbol. An unmatched `h-` order is classified against the current process's generated order-ID namespace: a prior-session namespace is external and follows the configured external-order policy; an unmatched ID in the current namespace remains fail-closed. A generic `h-` prefix alone never proves current-session ownership.
+Conservative pair fields remain under `CG_COIN_GRABBER_CONFIG.pairs.<SYMBOL>` (the source module currently exports this map as `tradingPairs`); Legacy Position Reducer fields remain under `legacyPositionReducerPairs.<SYMBOL>`. Conservative fields include `enabled`, `enableVolatilityProtection`, `externalOrdersPolicy`, `investmentLimit`, `orderQuantity`, `keepQuantity`, `minProfit`, and fee settings. Precision is not operator-owned pair configuration: it is resolved from `token-specification.json` by exact market symbol when `loadAppConfig` builds the effective runtime config. The external pair module uses `externalOrdersPolicy: EXTERNAL_ORDERS_POLICIES.IGNORE` (or `.BLOCK`) from `src/domain/external-orders-policy.js`; the serialized values remain `"ignore"` and `"block"`. Validation still allows the policy to be omitted and defaults it to ignore. Every unmatched startup order follows this policy regardless of client-order ID prefix: IGNORE leaves the order external without blocking strategy evaluation, while BLOCK restricts only that symbol. An unmatched `h-` order is classified against the current process's generated order-ID namespace: a prior-session namespace is external and follows the configured external-order policy; an unmatched ID in the current namespace remains fail-closed. A generic `h-` prefix alone never proves current-session ownership.
 
 **Runtime environment contract:** `TRADING_MODE` accepts exactly `testnet` or `live` and remains the compatibility selector for the legacy single-Binance configuration. `NODE_ENV` never selects an exchange environment. When `brokers.instances` is configured, each account entry selects its own explicit `environment`; the runtime passes that value into the provider adapter and account-scoped process lock.
 
@@ -148,17 +148,17 @@ export const legacyPositionReducerPairs = {
       quantity: 25000,
     },
     sellQuantity: 10,
-    investment: 100,
-    orderQuantity: 7000,
+    investmentLimit: "100",
+    orderQuantity: "7000",
     minProfit: 0.01,
     priceStepPercent: 0.5,
-    makerPercent: 0.1,
-    takerPercent: 0.1,
+    fees: { makerRate: "0.001",
+    takerRate: "0.001" },
   },
 }
 ```
 
-`legacyPosition.invested` is the operator-declared original quote investment; `legacyPosition.quantity` is the corresponding original base quantity. LPR derives the fixed historical average cost from those values. `sellQuantity` is the additive legacy base quantity for a cycle SELL and cannot exceed the declared original quantity. The optional `investment` is the independent LPR recovery BUY budget; it is not the legacy historical investment. The existing per-pair `minProfit` floor is 0.01 quote units. Price/quantity precision comes only from `token-specification.json`.
+`legacyPosition.invested` is the operator-declared original quote investment; `legacyPosition.quantity` is the corresponding original base quantity. LPR derives the fixed historical average cost from those values. `sellQuantity` is the additive legacy base quantity for a cycle SELL and cannot exceed the declared original quantity. The optional `investmentLimit` is the independent LPR recovery BUY budget; it is not the legacy historical investment. The existing per-pair `minProfit` floor is 0.01 quote units. Price/quantity precision comes only from `token-specification.json`.
 
 Configuration is authorization and historical-basis input only. It does not seed legacy inventory into Portfolio, prove Spot custody, or make EARN-held assets sellable. Before each SELL, runtime must verify Spot availability and account-wide reservations independently. Missing or invalid basis fails startup validation; LPR is enabled in the default configuration and must retain at least one explicitly enabled market; each market's `tradingEnvironment` independently determines whether it is eligible for the selected `TRADING_MODE`.
 
@@ -226,7 +226,7 @@ Startup validates broker market identity, all eight canonical trading-rule const
 
 Synchronization is read-only: it never places, cancels or modifies orders. Before writing, startup re-reads the canonical registry and preserves existing entries—including manually maintained precision—without refreshing or overwriting them. New metadata is validated in a uniquely named temporary file beside the registry, then committed with an atomic same-directory rename. The temporary file is cleaned after handled success or failure; no separate market-specification lock file or retry subsystem is maintained. A broker/API failure, unsupported market, mismatched identity, malformed metadata, or incomplete required constraints fails startup with an actionable market-specific diagnostic. There is no separate generator command.
 
-`investment` is the maximum quote-currency capital allocated to that pair. It is denominated in the quote asset named by the symbol: `ZROUSDT` uses USDT, while `ZROFDUSD` uses FDUSD. It is a per-pair allocation limit, not an order size. `orderQuantity` is the base-asset size of each individual order; multiple orders can be placed over time while staying within the pair's total investment allocation. `keepQuantity` remains the retained base-asset quantity; `minProfit` is the minimum net profit in that pair's quote asset.
+`investmentLimit` is the maximum quote-currency capital allocated to that pair. It is denominated in the quote asset named by the symbol: `ZROUSDT` uses USDT, while `ZROFDUSD` uses FDUSD. It is a per-pair allocation limit, not an order size. `orderQuantity` is the base-asset size of each individual order; multiple orders can be placed over time while staying within the pair's total investment allocation. `keepQuantity` remains the retained base-asset quantity; `minProfit` is the minimum net profit in that pair's quote asset.
 
 **Important — `keepQuantity` is retained per completed recovery cycle, not a total-balance cap.** Harvester sells all legally sellable strategy inventory above this amount, then retains the configured quantity when that recovery cycle completes. Each later completed cycle retains another `keepQuantity`, so the free/retained balance accumulates. Example: with `keepQuantity = 0.01 LINK`, four completed cycles retain 0.04 LINK in total; 100 cycles retain 1.00 LINK, assuming no dust bonus. Validated exchange-constrained dust is retained in addition to that cycle's `keepQuantity`. See the [canonical Conservative specification](./docs/domain/CONSERVATIVE_DOMAIN_SPECIFICATION.md) for the full rule and completion conditions. On startup, enabled pairs are checked against exchange metadata and actual tick/step/notional filters. `pricePrecision` and `quantityPrecision` are derived precision counts only; actual exchange increments and notional limits remain authoritative. All enabled markets are subscribed before startup requests any missing initial ticker snapshot through Binance WebSocket API `ticker.price` or waits for an initial strategy evaluation; a slow first market must not delay market-data intake for later enabled pairs. The bootstrap verifies that every enabled pair has a successful market-price subscription before startup proceeds.
 
@@ -255,13 +255,13 @@ export const appConfig = {
         ZROUSDT: {
           enabled: true,
           enableVolatilityProtection: true,
-          investment: 100,
-          orderQuantity: 5,
+          investmentLimit: "100",
+          orderQuantity: "5",
           keepQuantity: 0.01,
           minProfit: 0.01,
           priceStepPercent: 0.05,
-          makerPercent: 0.1,
-          takerPercent: 0.1,
+          fees: { makerRate: "0.001",
+          takerRate: "0.001" },
         },
       },
     },
@@ -269,7 +269,7 @@ export const appConfig = {
 };
 ```
 
-`makerPercent` and `takerPercent` are percentage values in the range 0 inclusive to 100 exclusive (for example, `0.1` means 0.1%). Startup validation rejects negative, non-finite, and 100-or-higher values. The current pair entries are maintained in `cg-coin-grabber.js`: enabled TESTNET markets are `LINKUSDT`, `ZROUSDT`, `DOGEUSDT`, and `ADAUSDT`; disabled TESTNET market `SOLFDUSD` remains disabled. Enabled LIVE markets are `LINKFDUSD`, `ZROFDUSD`, and `WLDFDUSD`; LIVE `ADAFDUSD` remains disabled. Every TESTNET entry, including disabled `SOLFDUSD`, uses 0.1% maker / 0.1% taker. LIVE rates remain unchanged: 0% maker / 0.075% taker for `LINKFDUSD`, `ADAFDUSD`, and `WLDFDUSD`, and 0% maker / 0.1% taker for `ZROFDUSD`. These are configuration assumptions, not exchange-side fee evidence, and this configuration is not authorization for a TESTNET or LIVE session. The controlled runbook remains CLOSED / PAUSED until the pair scope is reconciled. Conservative SELL planning reserves the higher configured maker/taker rate because maker execution is not guaranteed.
+`fees.makerRate` and `fees.takerRate` are fractional decimal rates from 0 inclusive to 1 exclusive (for example, `"0.001"` means 0.1%). Startup validation rejects negative, non-finite, and 100-or-higher values. The current pair entries are maintained in `cg-coin-grabber.js`: enabled TESTNET markets are `LINKUSDT`, `ZROUSDT`, `DOGEUSDT`, and `ADAUSDT`; disabled TESTNET market `SOLFDUSD` remains disabled. Enabled LIVE markets are `LINKFDUSD`, `ZROFDUSD`, and `WLDFDUSD`; LIVE `ADAFDUSD` remains disabled. Every TESTNET entry, including disabled `SOLFDUSD`, uses 0.1% maker / 0.1% taker. LIVE rates remain unchanged: 0% maker / 0.075% taker for `LINKFDUSD`, `ADAFDUSD`, and `WLDFDUSD`, and 0% maker / 0.1% taker for `ZROFDUSD`. These are configuration assumptions, not exchange-side fee evidence, and this configuration is not authorization for a TESTNET or LIVE session. The controlled runbook remains CLOSED / PAUSED until the pair scope is reconciled. Conservative SELL planning reserves the higher configured maker/taker rate because maker execution is not guaranteed.
 
 The named `appConfig` export in `config/index.js` contains strategy configuration under `strategies`; exchange selection is separate and comes from `TRADING_MODE`. `testnet` selects Binance Spot TESTNET and `live` selects Binance Spot LIVE. Trading is enabled in either mode. The runtime resolver reads only `TRADING_MODE`; `NODE_ENV` does not select the exchange.
 
