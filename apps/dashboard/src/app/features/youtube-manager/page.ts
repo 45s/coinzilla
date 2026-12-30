@@ -139,8 +139,7 @@ export class YouTubeManagerComponent {
 
   refreshTokenHealth(account: YouTubeAccount) {
     return calculateRefreshTokenHealth({
-      createdAt: account.createdAt,
-      updatedAt: account.updatedAt,
+      refreshTokenUpdatedAt: account.refreshTokenUpdatedAt,
       now: this.healthNow(),
     });
   }
