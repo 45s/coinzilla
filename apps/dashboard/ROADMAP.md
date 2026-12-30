@@ -6,6 +6,8 @@
 
 ## Active priorities
 
+- **Markets full-width layout:** [#2328](https://github.com/45s/coinzilla/issues/2328) / [PR #2342](https://github.com/45s/coinzilla/pull/2342) removes the shared centered content-width cap from the Markets Screener so its filters and market table use the available viewport width, retaining responsive outer gutters. Dashboard presentation only; no market-data or trading behavior changes.
+
 - **Markets screener sorting:** [#2337](https://github.com/45s/coinzilla/issues/2337) / [PR #2338](https://github.com/45s/coinzilla/pull/2338) adds client-side ascending/descending sorting by 24h price change, last price and 24h quote volume. Favorites-first remains the default; missing/non-finite values sort last. No Harvester or trading behavior changes.
 
 - **Shareable Dashboard navigation:** [#2333](https://github.com/45s/coinzilla/issues/2333) / [PR #2334](https://github.com/45s/coinzilla/pull/2334) adds stable Angular Router paths for every workspace and subpage, direct deep links, and browser Back/Forward synchronization. Follow-up [#2339](https://github.com/45s/coinzilla/issues/2339) / [PR #2340](https://github.com/45s/coinzilla/pull/2340) fixes refresh-time route loss by preserving deep links during initial Harvester `checking`, while retaining the fail-closed Overview redirect after a confirmed outage.

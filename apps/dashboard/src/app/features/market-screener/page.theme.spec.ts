@@ -25,6 +25,15 @@ describe('market screener theme contract', () => {
     expect(sectionNav).not.toContain('var(--panel, #fff)');
   });
 
+  it('uses the available viewport width for the Markets workspace at desktop and mobile sizes', () => {
+    const fullWidthLayout = shellStyles.match(/\.page-content:has\(app-market-screener\) \{([^}]*)\}/)?.[1];
+
+    expect(fullWidthLayout, 'Markets must opt out of the shared 1440px centered page cap.').toBeDefined();
+    expect(fullWidthLayout, 'Markets must fill the main panel width.').toContain('width: 100%;');
+    expect(fullWidthLayout, 'Markets must not inherit a maximum content width.').toContain('max-width: none;');
+    expect(fullWidthLayout, 'Markets must retain comfortable horizontal gutters.').toContain('padding: 18px 24px 14px;');
+  });
+
   it('does not hardcode the legacy dark panel colors in the Markets stylesheet', () => {
     expect(marketStyles).not.toContain('#111a27');
     expect(marketStyles).not.toContain('#151e2b');

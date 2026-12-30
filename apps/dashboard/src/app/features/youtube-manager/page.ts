@@ -1,4 +1,3 @@
-import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
 
 import { createYouTubeManagerUseCases } from './application/youtube-manager-use-cases';
@@ -86,7 +85,6 @@ function getErrorMessage(error: unknown, fallback: string): string {
 @Component({
   selector: 'app-youtube-manager',
   standalone: true,
-  imports: [DatePipe],
   templateUrl: './page.html',
   styleUrl: './page.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
