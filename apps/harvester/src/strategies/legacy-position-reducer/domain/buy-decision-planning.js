@@ -78,7 +78,7 @@ function createBuyPlan({ marketPrice, pairConfig, marketMetadata, rules, hasReco
     marketMetadata,
   })
   const buyQuoteCommitment = addDecimal({
-    left: buyQuoteCommitment,
+    left: buyNotional,
     right: multiplyDecimal({
       left: buyNotional,
       right: quoteFeeRate,
@@ -185,7 +185,7 @@ function isInvestmentLimitExceeded({ investmentLimit, recoverySpent, cumulativeN
   })
   const proposedExposure = addDecimal({
     left: committedExposure,
-    right: buyNotional,
+    right: buyQuoteCommitment,
   })
   return compareDecimal({
     left: proposedExposure,
