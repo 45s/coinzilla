@@ -649,14 +649,26 @@ describe("Trading Console application controller", () => {
   it("reports missing quantity and limit price without weakening authorization", async () => {
     const fixture = createFixture()
     await fixture.controller.refresh()
-    expect(fixture.controller.orderSubmissionBlockers(), "Missing required order inputs must be explained before submission.").toEqual([
-      "Enter a positive contract quantity.",
-      "Enter a positive limit price.",
-    ])
+    expect(fixture.controller.orderSubmissionBlockers(), "Empty order fields must not be shown as errors before the operator starts entering an order.").not.toContain("Enter a positive contract quantity.")
+    expect(fixture.controller.orderSubmissionBlockers()).not.toContain("Enter a positive limit price.")
     fixture.controller.setQuantity("1")
+    expect(fixture.controller.orderSubmissionBlockers()).toContain("Enter a positive limit price.")
     fixture.controller.setPrice("25")
     expect(fixture.controller.orderSubmissionBlockers(), "A fully configured and authorized workspace must have no order submission blockers.") .toEqual([])
     expect(fixture.controller.canSubmitOrder(), "The order submission gate must remain open only when all requirements are satisfied.").toBe(true)
+  })
+
+  it("rejects zero and malformed order quantities and limit prices", async () => {
+    const fixture = createFixture()
+    await fixture.controller.refresh()
+    fixture.controller.setQuantity("0")
+    fixture.controller.setPrice("0")
+    expect(fixture.controller.orderSubmissionBlockers()).toContain("Enter a positive contract quantity.")
+    expect(fixture.controller.orderSubmissionBlockers()).toContain("Enter a positive limit price.")
+    fixture.controller.setQuantity("0.001")
+    fixture.controller.setPrice("25.50")
+    expect(fixture.controller.orderSubmissionBlockers()).not.toContain("Enter a positive contract quantity.")
+    expect(fixture.controller.orderSubmissionBlockers()).not.toContain("Enter a positive limit price.")
   })
 
   it("submits a configured BUY or SELL directly without an intermediate review action", async () => {
