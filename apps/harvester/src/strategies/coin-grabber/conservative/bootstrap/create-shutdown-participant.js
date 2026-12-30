@@ -42,7 +42,10 @@ export function isRetryableConservativeShutdownFailure({ failedMarkets } = {}) {
   }
   const isRetryableRecoveryPriceRefreshFailure = (blocker) =>
     typeof blocker === "string" &&
-    blocker.startsWith("RECOVERY_SELL_RECONCILIATION:SHUTDOWN_RECOVERY_INPUT_UNAVAILABLE:MARKET_PRICE_REFRESH_TIMEOUT:") &&
+    (
+      blocker.startsWith("RECOVERY_SELL_RECONCILIATION:SHUTDOWN_RECOVERY_INPUT_UNAVAILABLE:MARKET_PRICE_REFRESH_TIMEOUT:") ||
+      blocker.startsWith("RECOVERY_SELL_COVERAGE:MARKET_PRICE_REFRESH_TIMEOUT:")
+    ) &&
     blocker.includes(":retryable=true")
   const isNonRetryableRecoveryCoverageRefreshFailure = (blocker) =>
     typeof blocker === "string" &&
