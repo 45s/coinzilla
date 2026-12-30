@@ -30,18 +30,20 @@ const appConfig = {
           tradingEnvironment: "testnet",
           enableVolatilityProtection: false,
           externalOrdersPolicy: "ignore",
-          investment: 200,
-          orderQuantity: 100,
-          keepQuantity: 0,
-          minProfit: 0.05,
-          priceStepPercent: 0.3,
+          investmentLimit: "200",
+          orderQuantity: "100",
+          keepQuantity: "0",
+          minProfit: "0.05",
+          priceStepPercent: "0.3",
           pricePrecision: 4,
           quantityPrecision: 1,
           // The two archived BUY executions below are replayed as partial fills of one pre-existing order.
           // This preserves their execution economics without creating a new BUY during recovery.
           // Actual fill commissions are supplied explicitly.
-          makerPercent: 0.075,
-          takerPercent: 0.075,
+          fees: {
+            makerRate: "0.075",
+            takerRate: "0.075",
+          },
         },
       },
     },
