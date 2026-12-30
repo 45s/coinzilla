@@ -26,7 +26,10 @@ const GRID_PAIR_FIELDS = new Set([
   "externalOrdersPolicy",
 ])
 
-function validateGridPairShape({ pair, path }) {
+function validateGridPairShape({
+  pair,
+  path,
+}) {
   requireRecord({
     value: pair,
     path,
@@ -56,7 +59,10 @@ function validateGridPairShape({ pair, path }) {
   }
 }
 
-function validateGridBroker({ pair, path }) {
+function validateGridBroker({
+  pair,
+  path,
+}) {
   if (pair.broker !== BROKER_IDS.BINANCE) {
     fail({
       path: `${path}.broker`,
@@ -65,7 +71,10 @@ function validateGridBroker({ pair, path }) {
   }
 }
 
-function validateGridNumericFields({ pair, path }) {
+function validateGridNumericFields({
+  pair,
+  path,
+}) {
   for (const field of [
     "levels",
     "pricePrecision",
@@ -80,7 +89,10 @@ function validateGridNumericFields({ pair, path }) {
   }
 }
 
-function validateGridPriceRange({ pair, path }) {
+function validateGridPriceRange({
+  pair,
+  path,
+}) {
   for (const field of ["minRangePrice", "maxRangePrice"]) {
     if (typeof pair[field] !== "string") {
       fail({
@@ -97,8 +109,14 @@ function validateGridPriceRange({ pair, path }) {
       })
     }
   }
-  if (compareDecimal({ left: pair.minRangePrice, right: "0" }) <= 0 ||
-      compareDecimal({ left: pair.maxRangePrice, right: pair.minRangePrice }) <= 0) {
+  if (compareDecimal({
+    left: pair.minRangePrice,
+    right: "0",
+  }) <= 0 ||
+      compareDecimal({
+        left: pair.maxRangePrice,
+        right: pair.minRangePrice,
+      }) <= 0) {
     fail({
       path,
       expectation: "a positive range where minRangePrice is below maxRangePrice",
@@ -106,7 +124,10 @@ function validateGridPriceRange({ pair, path }) {
   }
 }
 
-function validateGridLevelCount({ pair, path }) {
+function validateGridLevelCount({
+  pair,
+  path,
+}) {
   if (!Number.isInteger(pair.levels) || pair.levels < 1) {
     fail({
       path,
@@ -115,7 +136,10 @@ function validateGridLevelCount({ pair, path }) {
   }
 }
 
-function validateGridPrecision({ pair, path }) {
+function validateGridPrecision({
+  pair,
+  path,
+}) {
   for (const [field, label] of [
     ["pricePrecision", "price"],
     ["quantityPrecision", "quantity"],
@@ -129,7 +153,10 @@ function validateGridPrecision({ pair, path }) {
   }
 }
 
-function validateGridQuoteSizingAmount({ pair, path }) {
+function validateGridQuoteSizingAmount({
+  pair,
+  path,
+}) {
   const fieldPath = `${path}.gridQuoteSizingAmount`
   if (typeof pair.gridQuoteSizingAmount !== "string") {
     fail({
@@ -159,7 +186,10 @@ function validateGridQuoteSizingAmount({ pair, path }) {
   }
 }
 
-function validateGridPairNumbers({ pair, path }) {
+function validateGridPairNumbers({
+  pair,
+  path,
+}) {
   validateGridBroker({
     pair,
     path,
@@ -186,7 +216,10 @@ function validateGridPairNumbers({ pair, path }) {
   })
 }
 
-function validateGridPairPolicies({ pair, path }) {
+function validateGridPairPolicies({
+  pair,
+  path,
+}) {
   if (pair.enableVolatilityProtection !== undefined) {
     requireBoolean({
       value: pair.enableVolatilityProtection,
@@ -202,7 +235,10 @@ function validateGridPairPolicies({ pair, path }) {
   }
 }
 
-function validateGridPair({ pair, path }) {
+function validateGridPair({
+  pair,
+  path,
+}) {
   validateGridPairShape({
     pair,
     path,
