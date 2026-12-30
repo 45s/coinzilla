@@ -256,11 +256,10 @@ export async function waitForConservativeMarkets({
   })
   let snapshot = engine.getShutdownSafetySnapshot()
   let failedMarkets = []
-  // Signal-driven reproof is bounded by the coordinator's shared shutdown deadline.
-  // Retry classification below must admit only explicitly transient blockers.
-  const maxPasses = signal
-    ? Number.POSITIVE_INFINITY
-    : MAX_CONSERVATIVE_SHUTDOWN_SAFETY_PASSES_WITHOUT_SIGNAL
+  // Both direct and signal-driven proof use a finite pass budget. The coordinator's
+  // shared deadline remains an outer time bound, not permission to repeat transient
+  // failures indefinitely. Exhaustion fails closed with the last market evidence.
+  const maxPasses = MAX_CONSERVATIVE_SHUTDOWN_SAFETY_PASSES_WITHOUT_SIGNAL
   for (let pass = 0; pass < maxPasses; pass += 1) {
     throwIfShutdownAborted(signal)
     const result = await secureUnsafeMarkets({
