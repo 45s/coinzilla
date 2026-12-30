@@ -152,13 +152,12 @@ export const legacyPositionReducerPairs = {
     orderQuantity: "7000",
     minProfit: 0.01,
     priceStepPercent: 0.5,
-    fees: { makerRate: "0.001",
-    takerRate: "0.001" },
+    fees: { makerRate: "0.001", takerRate: "0.001" },
   },
 }
 ```
 
-`legacyPosition.invested` is the operator-declared original quote investment; `legacyPosition.quantity` is the corresponding original base quantity. LPR derives the fixed historical average cost from those values. `sellQuantity` is the additive legacy base quantity for a cycle SELL and cannot exceed the declared original quantity. The optional `investmentLimit` is the independent LPR recovery BUY budget; it is not the legacy historical investment. The existing per-pair `minProfit` floor is 0.01 quote units. Price/quantity precision comes only from `token-specification.json`.
+`legacyPosition.invested` is the operator-declared original quote investment; `legacyPosition.quantity` is the corresponding original base quantity. LPR derives the fixed historical average cost from those values. `sellQuantity` is the additive legacy base quantity for a cycle SELL and cannot exceed the declared original quantity. `investmentLimit` is the independent LPR recovery BUY budget; it is not the legacy historical investment. The existing per-pair `minProfit` floor is 0.01 quote units. Price/quantity precision comes only from `token-specification.json`.
 
 Configuration is authorization and historical-basis input only. It does not seed legacy inventory into Portfolio, prove Spot custody, or make EARN-held assets sellable. Before each SELL, runtime must verify Spot availability and account-wide reservations independently. Missing or invalid basis fails startup validation; LPR is enabled in the default configuration and must retain at least one explicitly enabled market; each market's `tradingEnvironment` independently determines whether it is eligible for the selected `TRADING_MODE`.
 
@@ -269,7 +268,7 @@ export const appConfig = {
 };
 ```
 
-`fees.makerRate` and `fees.takerRate` are fractional decimal rates from 0 inclusive to 1 exclusive (for example, `"0.001"` means 0.1%). Startup validation rejects negative, non-finite, and 100-or-higher values. The current pair entries are maintained in `cg-coin-grabber.js`: enabled TESTNET markets are `LINKUSDT`, `ZROUSDT`, `DOGEUSDT`, and `ADAUSDT`; disabled TESTNET market `SOLFDUSD` remains disabled. Enabled LIVE markets are `LINKFDUSD`, `ZROFDUSD`, and `WLDFDUSD`; LIVE `ADAFDUSD` remains disabled. Every TESTNET entry, including disabled `SOLFDUSD`, uses 0.1% maker / 0.1% taker. LIVE rates remain unchanged: 0% maker / 0.075% taker for `LINKFDUSD`, `ADAFDUSD`, and `WLDFDUSD`, and 0% maker / 0.1% taker for `ZROFDUSD`. These are configuration assumptions, not exchange-side fee evidence, and this configuration is not authorization for a TESTNET or LIVE session. The controlled runbook remains CLOSED / PAUSED until the pair scope is reconciled. Conservative SELL planning reserves the higher configured maker/taker rate because maker execution is not guaranteed.
+`fees.makerRate` and `fees.takerRate` are fractional decimal rates from 0 inclusive to 1 exclusive (for example, `"0.001"` means 0.1%). Startup validation requires exact decimal strings and rejects negative rates or rates greater than or equal to 1. The current pair entries are maintained in `cg-coin-grabber.js`: enabled TESTNET markets are `LINKUSDT`, `ZROUSDT`, `DOGEUSDT`, and `ADAUSDT`; disabled TESTNET market `SOLFDUSD` remains disabled. Enabled LIVE markets are `LINKFDUSD`, `ZROFDUSD`, and `WLDFDUSD`; LIVE `ADAFDUSD` remains disabled. Every TESTNET entry, including disabled `SOLFDUSD`, uses 0.1% maker / 0.1% taker. LIVE rates remain unchanged: 0% maker / 0.075% taker for `LINKFDUSD`, `ADAFDUSD`, and `WLDFDUSD`, and 0% maker / 0.1% taker for `ZROFDUSD`. These are configuration assumptions, not exchange-side fee evidence, and this configuration is not authorization for a TESTNET or LIVE session. The controlled runbook remains CLOSED / PAUSED until the pair scope is reconciled. Conservative SELL planning reserves the higher configured maker/taker rate because maker execution is not guaranteed.
 
 The named `appConfig` export in `config/index.js` contains strategy configuration under `strategies`; exchange selection is separate and comes from `TRADING_MODE`. `testnet` selects Binance Spot TESTNET and `live` selects Binance Spot LIVE. Trading is enabled in either mode. The runtime resolver reads only `TRADING_MODE`; `NODE_ENV` does not select the exchange.
 
