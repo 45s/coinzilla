@@ -12,6 +12,13 @@ export type YouTubeManagerOAuthCallbackResult =
 export class YouTubeManagerBrowserPlatform {
   private readonly document = inject(DOCUMENT);
 
+  startInterval(callback: () => void, intervalMs: number): () => void {
+    const view = this.document.defaultView;
+    if (!view) return () => undefined;
+    const handle = view.setInterval(callback, intervalMs);
+    return () => view.clearInterval(handle);
+  }
+
   createSubmissionKey(): string | null {
     const crypto = this.document.defaultView?.crypto;
     return crypto?.randomUUID?.() ?? null;
