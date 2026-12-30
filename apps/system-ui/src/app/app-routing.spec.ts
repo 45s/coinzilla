@@ -18,9 +18,10 @@ function nestedRouteAt(paths: readonly string[]) {
 }
 
 describe('SystemUi deep-link routes', () => {
-  it('groups trading destinations under one availability-gated workspace', () => {
+  it('groups trading destinations while keeping Overview available during outages', () => {
     const trading = routeAt('trading');
-    expect(trading?.canActivate, 'Trading must retain Harvester availability gating.').toBeDefined();
+    expect(trading?.canActivate, 'The Trading shell must not block its read-only Overview landing page.').toBeUndefined();
+    expect(nestedRouteAt(['trading', 'bots'])?.canActivate, 'Bots must remain gated by Harvester availability.').toBeDefined();
     expect(trading?.children?.map((route) => route.path)).toEqual([
       '', 'bots', 'markets', 'console', 'orders', 'ledger',
     ]);
@@ -46,10 +47,10 @@ describe('SystemUi deep-link routes', () => {
 
   it('redirects legacy trading bookmarks to the new grouped routes', () => {
     expect(routeAt('overview')?.redirectTo).toBe('trading');
-    expect(routeAt('bots')?.redirectTo).toBe('trading/bots');
+    expect(routeAt('bots')?.children?.find((route) => route.path === '')?.redirectTo).toBe('/trading/bots');
     expect(routeAt('markets')?.redirectTo).toBe('trading/markets');
     expect(routeAt('trading-console')?.redirectTo).toBe('trading/console');
-    expect(routeAt('orders')?.redirectTo).toBe('trading/orders');
+    expect(routeAt('orders')?.children?.find((route) => route.path === '')?.redirectTo).toBe('/trading/orders');
     expect(routeAt('ledger')?.children?.find((route) => route.path === '')?.redirectTo).toBe('/trading/ledger');
     expect(routeAt('history')?.children?.find((route) => route.path === 'fills')?.redirectTo).toBe('/trading/ledger/history/fills');
     expect(routeAt('history')?.children?.find((route) => route.path === 'commissions')?.redirectTo).toBe('/trading/ledger/history/commissions');
