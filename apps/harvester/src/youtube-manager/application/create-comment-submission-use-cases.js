@@ -53,24 +53,49 @@ function isSafeProviderErrorCode(value) {
   return typeof value === "string" && /^[A-Za-z0-9_.-]{1,80}$/.test(value)
 }
 
-function resolveYouTubeProviderSubmissionDiagnostics(context) {
-  const diagnostics = []
+function resolveHttpStatusDiagnostic(context) {
   if (Number.isInteger(context?.status) && context.status >= 100 && context.status <= 599) {
-    diagnostics.push(`HTTP status: ${context.status}`)
+    return `HTTP status: ${context.status}`
   }
+  return null
+}
+
+function resolveOperationDiagnostic(context) {
   if (typeof context?.operation === "string" && /^[a-z0-9-]{1,80}$/i.test(context.operation)) {
-    diagnostics.push(`Operation: ${context.operation}`)
+    return `Operation: ${context.operation}`
   }
+  return null
+}
+
+function resolveProviderErrorCodeDiagnostic(context) {
   if (isSafeProviderErrorCode(context?.providerCode)) {
-    diagnostics.push(`Provider code: ${context.providerCode}`)
+    return `Provider code: ${context.providerCode}`
   }
+  return null
+}
+
+function resolveProviderMessageDiagnostic(context) {
   if (typeof context?.providerMessage === "string" && context.providerMessage.trim()) {
-    diagnostics.push(`Provider message: ${context.providerMessage.slice(0, 500)}`)
+    return `Provider message: ${context.providerMessage.slice(0, 500)}`
   }
+  return null
+}
+
+function resolveProviderReasonDiagnostic(context) {
   if (typeof context?.providerReason === "string" && context.providerReason.trim()) {
-    diagnostics.push(`Provider reason: ${context.providerReason.slice(0, 400)}`)
+    return `Provider reason: ${context.providerReason.slice(0, 400)}`
   }
-  return diagnostics
+  return null
+}
+
+function resolveYouTubeProviderSubmissionDiagnostics(context) {
+  return [
+    resolveHttpStatusDiagnostic(context),
+    resolveOperationDiagnostic(context),
+    resolveProviderErrorCodeDiagnostic(context),
+    resolveProviderMessageDiagnostic(context),
+    resolveProviderReasonDiagnostic(context),
+  ].filter(Boolean)
 }
 
 function resolveSubmissionFailureMessage(error) {
