@@ -95,7 +95,7 @@ displayName: "New Name" },
     assert.equal(repository.list({ ownerId: "owner-a" })[0].refreshTokenUpdatedAt, originalCredentialTimestamp,
       "A reconnect that omits a replacement refresh token must preserve the original seven-day lifetime anchor.")
     assert.equal(repository.getRefreshToken({ ownerId: "owner-a",
-accountId: firstId }), "existing-refresh-token")
+accountId: firstId }), "existing-refresh-token", "Reauthorization without a replacement must retain the original encrypted refresh token.")
   })
 })
 
