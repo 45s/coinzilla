@@ -25,7 +25,7 @@ const SUBMISSION_FAILURE_MESSAGES = Object.freeze({
   comments_disabled: "Comments are disabled for this video.",
   video_comment_restricted: "YouTube restricts commenting on this video. Review the video's comment restrictions; reconnecting the Google account will not resolve this.",
   youtube_request_rejected: "YouTube rejected the comment. Check the video and comment requirements.",
-  youtube_forbidden: "YouTube rejected this comment operation with HTTP 403. The response does not establish an OAuth permission failure; do not reconnect solely because of this response.",
+  youtube_forbidden: "YouTube rejected this comment operation with HTTP 403. The response does not establish an OAuth permission failure. Check the provider reason and video-level restrictions before changing account authorization.",
   youtube_network_outcome_unknown: "The YouTube request outcome is unknown. YouTube may have accepted the comment; do not retry this draft automatically.",
   youtube_outcome_unknown: "YouTube did not confirm whether the comment was accepted. Do not retry this draft automatically.",
   youtube_response_invalid: "YouTube returned an invalid response. The comment outcome cannot be confirmed; do not retry automatically.",
