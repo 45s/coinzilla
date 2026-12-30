@@ -179,7 +179,7 @@ describe('AppComponent', () => {
     http.expectOne('http://127.0.0.1:4201/api/v1/trading/operator/status')
       .flush({ ok: true, data: createBotsSnapshot().data.status.data });
     await fixture.whenStable();
-    const botsButton = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('a.nav-item'))
+    const botsButton = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('a.section-nav-item'))
       .find((button) => button.textContent?.includes('Bots')) as HTMLAnchorElement | undefined;
     expect(botsButton, 'The primary navigation must expose Bots as a separate workspace.').toBeDefined();
     if (!botsButton) return;
@@ -222,7 +222,7 @@ describe('AppComponent', () => {
     fixture.detectChanges();
 
     const root = fixture.nativeElement as HTMLElement;
-    const ordersButton = Array.from(root.querySelectorAll('a.nav-item'))
+    const ordersButton = Array.from(root.querySelectorAll('a.section-nav-item'))
       .find((button) => button.textContent?.includes('Orders')) as HTMLAnchorElement;
     ordersButton.click();
     await fixture.whenStable();
@@ -230,7 +230,7 @@ describe('AppComponent', () => {
     expect(fixture.nativeElement.textContent).toContain('Persisted history unavailable');
     expect(fixture.nativeElement.textContent).toContain('Orders');
 
-    const historyButton = Array.from(root.querySelectorAll('a.nav-item'))
+    const historyButton = Array.from(root.querySelectorAll('a.section-nav-item'))
       .find((button) => button.textContent?.includes('History')) as HTMLAnchorElement;
     historyButton.click();
     await fixture.whenStable();
@@ -348,19 +348,19 @@ describe('AppComponent', () => {
       githubButton?.querySelector('svg.nav-icon-github'),
       'The GitHub destination must render a recognizable GitHub mark instead of a Unicode branch glyph.',
     ).not.toBeNull();
-    expect(labels).toEqual(['◫Overview', '◉Bots', '◈Markets', '⇧Trading', '⇄Orders', '◷History', '▤Ledger', 'GitHub', '▶Scenario Runner', 'YTYouTube Manager']);
+    expect(labels).toEqual(['⇧Trading', 'GitHub', '▶Scenario Runner', 'YTYouTube Manager']);
     expect(labels.some((label) => label?.includes('Brokers'))).toBe(false);
 
-    const botsButton = Array.from(root.querySelectorAll('a.nav-item'))
+    const botsButton = Array.from(root.querySelectorAll('a.section-nav-item'))
       .find((button) => button.textContent?.includes('Bots')) as HTMLAnchorElement;
     botsButton.click();
     await fixture.whenStable();
     fixture.detectChanges();
     const botTabs = Array.from(root.querySelectorAll('.section-nav-item'));
     expect(botTabs.map((tab) => tab.textContent?.trim())).toEqual([
-      'Operators', 'Orders', 'Positions SOON', 'Portfolio',
+      'Overview', 'Bots', 'Markets', 'Trading Console', 'Orders', 'Ledger', 'History',
     ]);
-    expect(botTabs[2]?.getAttribute('aria-disabled')).toBe('true');
+    expect(botTabs[6]?.getAttribute('aria-current')).toBeNull();
     fixture.destroy();
   });
 
