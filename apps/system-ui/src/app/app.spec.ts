@@ -363,6 +363,7 @@ describe('AppComponent', () => {
 
     const manualRefresh = root.querySelector<HTMLButtonElement>('.floating-refresh-button');
     expect(manualRefresh, 'The manual Refresh button must remain available as a backup.').not.toBeNull();
+    await vi.waitFor(() => expect(manualRefresh?.disabled, 'The automatic revisit refresh must finish before exercising the manual backup.').toBe(false));
     manualRefresh?.click();
     const manualOpenRequest = http.expectOne(openPullRequestsUrl, 'The manual backup button must still request current open PR data.');
     expect(manualOpenRequest.request.method, 'Manual refresh must remain a read-only GET.').toBe('GET');
