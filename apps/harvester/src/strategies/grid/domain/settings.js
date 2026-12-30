@@ -44,8 +44,7 @@ gridQuoteSizingAmount }) {
       code: GRID_SETTINGS_ERROR_CODES.INVALID_NUMBER,
       message: "minRangePrice and maxRangePrice must be exact decimal strings",
       context: {
-        field: "minRangePrice,
-        maxRangePrice",
+        field: "minRangePrice,maxRangePrice",
       },
     })
   }
