@@ -32,7 +32,7 @@ describe('SystemUi navigation policies', () => {
     expect(getSystemUiActiveLabel({ section: 'trading', page: 'commissions' })).toBe('Commissions');
     expect(getSystemUiActiveLabel({ section: 'bots', page: 'operator' })).toBe('Operators');
     expect(getSystemUiActiveLabel({ section: 'overview', page: 'overview' })).toBe('Overview');
-    expect(getSystemUiActiveLabel({ section: 'ledger', page: 'ledger' })).toBe('Ledger');
+    expect(getSystemUiActiveLabel({ section: 'trading', page: 'ledger' })).toBe('Ledger');
     expect(getSystemUiHistoryResource('scenario-runner')).toBe('orders');
     expect(getSystemUiHistoryResource('trading')).toBe('orders');
     expect(getSystemUiHistoryResource('youtube-manager')).toBeNull();
