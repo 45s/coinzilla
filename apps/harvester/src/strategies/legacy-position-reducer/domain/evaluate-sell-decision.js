@@ -3,7 +3,6 @@ import {
   compareDecimal,
   maxDecimal,
   multiplyDecimal,
-  percentageToRate,
   roundDecimalToIncrement,
 } from "@coinzilla/utils"
 import { calculateLegacyPositionReducerSellPlan } from "./calculate-sell-plan.js"
@@ -88,36 +87,16 @@ function resolveExchangeFilters({ marketMetadata }) {
 }
 
 function resolveSellFeePolicy({ pairConfig, marketMetadata }) {
-  const makerPercent = String(pairConfig.makerPercent)
-  const takerPercent = String(pairConfig.takerPercent)
-  for (const [field, value] of Object.entries({
-    makerPercent,
-    takerPercent,
-  })) {
-    assertDecimalString({
-      value,
-      field,
-    })
-    if (compareDecimal({
-      left: value,
-      right: "0",
-    }) < 0 || compareDecimal({
-      left: value,
-      right: "100",
-    }) >= 0) {
-      throw new RangeError(`${field} must be from 0 inclusive to 100 exclusive`)
+  const { makerRate, takerRate } = pairConfig.fees
+  for (const [field, value] of Object.entries({ makerRate, takerRate })) {
+    assertDecimalString({ value, field })
+    if (compareDecimal({ left: value, right: "0" }) < 0 || compareDecimal({ left: value, right: "1" }) >= 0) {
+      throw new RangeError(`${field} must be a fractional fee rate from 0 inclusive to 1 exclusive`)
     }
   }
-  const postOnly = pairConfig.makerPercent === 0
-  const reservedPercent = postOnly
-    ? makerPercent
-    : maxDecimal({
-      left: makerPercent,
-      right: takerPercent,
-    })
-  const feeRate = percentageToRate({
-    percent: reservedPercent,
-  })
+  const postOnly = compareDecimal({ left: makerRate, right: "0" }) === 0
+  const reservedRole = postOnly || compareDecimal({ left: makerRate, right: takerRate }) >= 0 ? "MAKER" : "TAKER"
+  const feeRate = reservedRole === "MAKER" ? makerRate : maxDecimal({ left: makerRate, right: takerRate })
   const feeAsset = pairConfig.sellFeeAsset ??
     (marketMetadata.market.venue === "binance" ? "QUOTE" : undefined)
   if (feeAsset === "THIRD") {
@@ -132,12 +111,7 @@ function resolveSellFeePolicy({ pairConfig, marketMetadata }) {
   }
   return Object.freeze({
     orderType: postOnly ? "LIMIT_MAKER" : "LIMIT",
-    reservedRole: postOnly || compareDecimal({
-      left: makerPercent,
-      right: takerPercent,
-    }) >= 0
-      ? "MAKER"
-      : "TAKER",
+    reservedRole,
     feeRate,
     feeAsset,
     quoteFeeRate: feeAsset === "QUOTE" ? feeRate : "0",

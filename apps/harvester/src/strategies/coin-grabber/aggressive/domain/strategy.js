@@ -38,7 +38,7 @@ function resolveAggressiveModeState({
   currentMode,
   recoveryCycleCompleted,
 } = {}) {
-  if (pairConfig.investment === undefined) {
+  if (pairConfig.investmentLimit === undefined) {
     return undefined
   }
   const activeBaseQuantity = position?.baseQuantity.amount ?? "0"
@@ -75,7 +75,7 @@ function resolveAggressiveModeState({
   const mode = resolveAggressiveMode({
     currentMode,
     activeBuyCostBasis: snapshot.activeBuyCostBasis,
-    investmentBudget: pairConfig.investment,
+    investmentBudget: pairConfig.investmentLimit,
     recoveryCycleCompleted,
   })
   return Object.freeze({
@@ -360,7 +360,7 @@ function resolveAggressiveGridBuyPlanBlocker({
   if (
     pairConfig.priceStepPercent === undefined ||
     pairConfig.orderQuantity === undefined ||
-    pairConfig.investment === undefined
+    pairConfig.investmentLimit === undefined
   ) {
     return "AGGRESSIVE_GRID_CONFIGURATION_REQUIRED"
   }
