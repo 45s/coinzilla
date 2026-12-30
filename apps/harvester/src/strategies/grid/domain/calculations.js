@@ -1,4 +1,7 @@
 import {
+  assertDecimalString,
+  compareDecimal,
+  maxDecimal,
   createGridCalculationError,
   GRID_CALCULATION_ERROR_CODES,
 } from "./calculation-error.js"
@@ -49,21 +52,42 @@ function validateReplacementOrderValues({
       context: { field: "side" },
     })
   }
-  if (!Number.isFinite(price) || price <= 0) {
+  if (typeof price !== "string" || typeof quantity !== "string" ||
+      (commission !== undefined && typeof commission !== "string")) {
+    throw createGridCalculationError({
+      code: GRID_CALCULATION_ERROR_CODES.INVALID_ORDER_PRICE,
+      message: "Executed order price, quantity and commission must be exact decimal strings",
+      context: { field: "price" },
+    })
+  }
+  try {
+    assertDecimalString({ value: price, field: "price" })
+    assertDecimalString({ value: quantity, field: "quantity" })
+    if (commission !== undefined) {
+      assertDecimalString({ value: commission, field: "commission" })
+    }
+  } catch {
+    throw createGridCalculationError({
+      code: GRID_CALCULATION_ERROR_CODES.INVALID_ORDER_PRICE,
+      message: "Executed order financial values must be valid decimal strings",
+      context: { field: "price" },
+    })
+  }
+  if (compareDecimal({ left: price, right: "0" }) <= 0) {
     throw createGridCalculationError({
       code: GRID_CALCULATION_ERROR_CODES.INVALID_ORDER_PRICE,
       message: "Executed order price must be greater than zero",
       context: { field: "price" },
     })
   }
-  if (!Number.isFinite(quantity) || quantity <= 0) {
+  if (compareDecimal({ left: quantity, right: "0" }) <= 0) {
     throw createGridCalculationError({
       code: GRID_CALCULATION_ERROR_CODES.INVALID_ORDER_QUANTITY,
       message: "Executed order quantity must be greater than zero",
       context: { field: "quantity" },
     })
   }
-  if (commission !== undefined && (!Number.isFinite(commission) || commission < 0)) {
+  if (commission !== undefined && compareDecimal({ left: commission, right: "0" }) < 0) {
     throw createGridCalculationError({
       code: GRID_CALCULATION_ERROR_CODES.INVALID_ORDER_COMMISSION,
       message: "Executed order commission must be non-negative",
@@ -113,7 +137,7 @@ function validateReplacementInput({ executedOrder, settings }) {
   })
   return {
     side,
-    commission: commission ?? 0,
+    commission: commission ?? "0",
     price,
     quantity,
     levelInfo,
@@ -129,7 +153,7 @@ quantityPrecision }) {
     subtrahend: commission,
     precision: quantityPrecision,
   })
-  if (!Number.isFinite(adjustedQuantity) || adjustedQuantity <= 0) {
+  if (compareDecimal({ left: adjustedQuantity, right: "0" }) <= 0) {
     throw createGridCalculationError({
       code: GRID_CALCULATION_ERROR_CODES.NET_QUANTITY_NOT_POSITIVE,
       message: "Executed quantity after commission must be greater than zero",
@@ -153,7 +177,7 @@ function calculateReplacementPrice({
 }) {
   const { buyPrice,
   sellPrice } = levelInfo
-  if (commission === 0) {
+  if (compareDecimal({ left: commission, right: "0" }) === 0) {
     return side === "BUY" ? sellPrice : boundaryBuyPrice ?? buyPrice
   }
   logger.warn({
@@ -169,8 +193,10 @@ function calculateReplacementPrice({
     divisor: adjustedQuantity,
     precision: pricePrecision,
   })
-  return Math.max(sellPrice,
-  breakEvenPrice)
+  return maxDecimal({
+    left: sellPrice,
+    right: breakEvenPrice,
+  })
 }
 
 /** Farmzilla parity: opposite side at the paired level; deduct base commission. */
@@ -206,11 +232,11 @@ levelsInfo } = {}) {
   if (!(levelsInfo instanceof Map)) {
     throw new TypeError("levelsInfo must be a Map")
   }
+  assertDecimalString({ value: currentPrice, field: "currentPrice" })
   const prices = []
   for (const configuredPrice of [...levelsInfo.keys()].reverse()) {
-    const price = Number(configuredPrice)
-    if (price < currentPrice) {
-      prices.push(price)
+    if (compareDecimal({ left: configuredPrice, right: currentPrice }) < 0) {
+      prices.push(configuredPrice)
     }
   }
   return prices
