@@ -235,12 +235,19 @@ test("preserves YouTube HTTP and provider diagnostics for forbidden comment requ
       error: {
         code: 403,
         message: "The caller does not have permission to comment on this video.",
-        errors: [{ domain: "youtube.commentThread", reason: "forbidden" }],
+        errors: [{
+          domain: "youtube.commentThread",
+          reason: "forbidden",
+        }],
       },
     }), { status: 403 }),
   })
   await assert.rejects(
-    api.insertTopLevelComment({ accessToken: "token", videoId: "video", commentText: "hi" }),
+    api.insertTopLevelComment({
+      accessToken: "token",
+      videoId: "video",
+      commentText: "hi",
+    }),
     (error) => error instanceof YouTubeDataApiError
       && error.code === "youtube_forbidden"
       && error.status === 403
