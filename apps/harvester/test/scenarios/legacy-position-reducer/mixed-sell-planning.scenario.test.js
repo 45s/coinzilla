@@ -553,7 +553,7 @@ function allocateReservationScenario({ context, quantity }) {
     portfolio: context.portfolio,
     activeOrders: context.activeOrders,
     pairConfig: {
-      investment: 1000,
+      investmentLimit: "1000",
     },
     activeBaseQuantity: "1.01",
     outstandingRecoveryAmount: "0",
