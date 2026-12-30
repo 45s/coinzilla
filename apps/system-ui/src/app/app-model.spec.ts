@@ -13,7 +13,9 @@ describe('SystemUi navigation policies', () => {
       'overview', 'github-prs', 'scenario-runner', 'youtube-manager',
     ]);
     expect(SYSTEM_UI_NAVIGATION_ITEMS.map((item) => item.label)).not.toContain('Brokers');
-    expect(getSystemUiSectionNavigationItems('trading').map((item) => item.label))\n      .toEqual(['Overview', 'Bots', 'Markets', 'Trading Console', 'Orders', 'Ledger', 'History']);\n    expect(getSystemUiSectionNavigationItems('bots').map((item) => item.label))
+    expect(getSystemUiSectionNavigationItems('trading').map((item) => item.label))
+      .toEqual(['Overview', 'Bots', 'Markets', 'Trading Console', 'Orders', 'Ledger', 'History']);
+    expect(getSystemUiSectionNavigationItems('bots').map((item) => item.label))
       .toEqual(['Operators', 'Orders', 'Positions', 'Portfolio']);
     expect(getSystemUiSectionNavigationItems('markets')).toEqual([]);
     expect(getSystemUiSecondaryNavigationItems({ section: 'trading', page: 'orders' }).map((item) => item.page))
