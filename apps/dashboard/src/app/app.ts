@@ -91,7 +91,7 @@ export class AppComponent {
     this.theme.set(this.themePort.readSavedTheme());
     effect(() => this.themePort.apply(this.theme()));
     effect(() => {
-      if (!shouldShowHarvesterNavigation(this.harvesterAvailability.state())
+      if (this.harvesterAvailability.state() === 'unavailable'
         && isHarvesterDependentPage(this.activePage())) {
         this.dashboardRouter.navigateToOverview();
       }
