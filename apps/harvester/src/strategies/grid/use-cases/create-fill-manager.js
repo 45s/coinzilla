@@ -1,4 +1,8 @@
 import { calculateGridReplacementOrder } from "../domain/calculations.js"
+import {
+  createGridCalculationError,
+  GRID_CALCULATION_ERROR_CODES,
+} from "../domain/calculation-error.js"
 import { StrategyId } from "../../../shared/domain/strategy-ids.js"
 
 function addPendingCommission({ context,
@@ -36,7 +40,11 @@ function sumBaseCommission(fill) {
     }
     const amount = Number(commission.amount.amount)
     if (!Number.isFinite(amount) || amount < 0) {
-      throw new TypeError("Grid requires valid base-asset commission amounts")
+      throw createGridCalculationError({
+        code: GRID_CALCULATION_ERROR_CODES.INVALID_ORDER_COMMISSION,
+        message: "Grid requires valid base-asset commission amounts",
+        context: { field: "commission" },
+      })
     }
     total += amount
   }
@@ -65,7 +73,11 @@ fill }) {
   }
   const quantity = Number(fill.quantity?.amount ?? fill.quantity ?? 0)
   if (!Number.isFinite(quantity) || quantity <= 0) {
-    throw new TypeError("Grid requires positive canonical fill quantity")
+    throw createGridCalculationError({
+      code: GRID_CALCULATION_ERROR_CODES.INVALID_ORDER_QUANTITY,
+      message: "Grid requires positive canonical fill quantity",
+      context: { field: "quantity" },
+    })
   }
   const accumulated = context.accumulatedFills.get(orderKey) ?? {
     quantity: 0,

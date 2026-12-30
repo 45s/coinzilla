@@ -23,7 +23,7 @@ function fixture({ submitLimitOrder, cancelOwnedOrders } = {}) {
     symbol: "TESTUSDT",
     makerFee: 0,
     takerFee: 0.1,
-    precision: 4,
+    pricePrecision: 4,
     quantityPrecision: 2,
     settingsId: "grid-test",
   })
@@ -192,7 +192,7 @@ test("requires an ownership-aware submission port", () => {
   symbol: "TESTUSDT",
   makerFee: 0,
   takerFee: 0.1,
-  precision: 4,
+  pricePrecision: 4,
   quantityPrecision: 2 })
   assert.throws(() => createGridRuntime({ settings }),
   /ownership-aware submitLimitOrder/)
@@ -208,7 +208,7 @@ test("waits for user-data readiness warm-up before initial placement", async () 
   symbol: "TESTUSDT",
   makerFee: 0,
   takerFee: 0.1,
-  precision: 4,
+  pricePrecision: 4,
   quantityPrecision: 2 })
   const submitted = []
   const runtime = createGridRuntime({
@@ -278,7 +278,7 @@ test("unresolved submission outcome blocks shutdown until owned-order reconcilia
   symbol: "TESTUSDT",
   makerFee: 0,
   takerFee: 0.1,
-  precision: 4,
+  pricePrecision: 4,
   quantityPrecision: 2 })
   let reconciliationInput
   const runtime = createGridRuntime({
@@ -382,7 +382,7 @@ test("runtime does not latch running before readiness and a market price are ava
   symbol: "TESTUSDT",
   makerFee: 0,
   takerFee: 0.1,
-  precision: 4,
+  pricePrecision: 4,
   quantityPrecision: 2 })
   const submitted = []
   const runtime = createGridRuntime({
@@ -459,7 +459,7 @@ test("initial placement preserves Farmzilla's single wait before the 100th BUY",
     symbol: "TESTUSDT",
     makerFee: 0,
     takerFee: 0.1,
-    precision: 4,
+    pricePrecision: 4,
     quantityPrecision: 2,
   })
   const submitted = []
@@ -495,7 +495,7 @@ test("runtime requires an authoritative readiness port", () => {
   symbol: "TESTUSDT",
   makerFee: 0,
   takerFee: 0.1,
-  precision: 4,
+  pricePrecision: 4,
   quantityPrecision: 2 })
   assert.throws(() => createGridRuntime({
     settings,
@@ -546,7 +546,7 @@ test("runtime fails shutdown closed when cancellation cannot prove reconciliatio
   symbol: "TESTUSDT",
   makerFee: 0,
   takerFee: 0.1,
-  precision: 4,
+  pricePrecision: 4,
   quantityPrecision: 2 })
   const runtime = createGridRuntime({
     settings,

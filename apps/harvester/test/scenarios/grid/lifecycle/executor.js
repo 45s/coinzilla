@@ -46,7 +46,7 @@ function createGridScenarioSettings({ definition }) {
     amount: definition.given.amount,
     makerFee: 0.001,
     takerFee: 0.001,
-    precision: 5,
+    pricePrecision: 5,
     quantityPrecision: 2,
     settingsId: "grid-lifecycle-scenario",
   })

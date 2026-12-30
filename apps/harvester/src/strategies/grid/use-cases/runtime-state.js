@@ -1,5 +1,9 @@
 import { GridStats } from "../domain/stats.js"
 import { resolveGridOrderLevel } from "../domain/calculations.js"
+import {
+  createGridRuntimeError,
+  GRID_RUNTIME_ERROR_CODES,
+} from "../domain/runtime-error.js"
 
 export function createGridRuntimeState(options = {}) {
   const {
@@ -66,7 +70,11 @@ function createRestoredGridOrder({ context, order }) {
   })
   if (!level || !id || !["BUY", "SELL"].includes(order.side) ||
       !Number.isFinite(quantity) || quantity <= 0) {
-    throw new Error("A restored Grid order does not match the configured grid levels or identity")
+    throw createGridRuntimeError({
+      code: GRID_RUNTIME_ERROR_CODES.RESTORED_ORDER_MISMATCH,
+      message: "A restored Grid order does not match the configured grid levels or identity",
+      context: { symbol: context.settings.symbol },
+    })
   }
   if (!order.brokerOrderId) {
     context.submissionUnresolved = true

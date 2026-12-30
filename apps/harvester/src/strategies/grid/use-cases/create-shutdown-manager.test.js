@@ -12,7 +12,7 @@ function createContext(overrides = {}) {
     symbol: "TESTUSDT",
     makerFee: 0,
     takerFee: 0.001,
-    precision: 4,
+    pricePrecision: 4,
     quantityPrecision: 2,
     settingsId: "grid-manager-test",
   })

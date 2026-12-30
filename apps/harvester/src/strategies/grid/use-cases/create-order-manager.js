@@ -1,5 +1,9 @@
 import { StrategyId } from "../../../shared/domain/strategy-ids.js"
 import { resolveGridOrderLevel } from "../domain/calculations.js"
+import {
+  createGridCalculationError,
+  GRID_CALCULATION_ERROR_CODES,
+} from "../domain/calculation-error.js"
 
 function getOrderIdentity(order) {
   return order?.brokerOrderId ?? order?.orderId ?? order?.id
@@ -13,7 +17,14 @@ level }) {
     return false
   }
   if (side !== "BUY" && side !== "SELL") {
-    throw new TypeError("Grid order side must be BUY or SELL")
+    throw createGridCalculationError({
+      code: GRID_CALCULATION_ERROR_CODES.INVALID_ORDER_SIDE,
+      message: "Grid order side must be BUY or SELL",
+      context: {
+        field: "side",
+        symbol: context.settings.symbol,
+      },
+    })
   }
   if (!context.isTradingReady({
     symbol: context.settings.symbol,
@@ -22,7 +33,14 @@ level }) {
     return false
   }
   if (!level) {
-    throw new RangeError(`Price ${price} is not a configured grid level`)
+    throw createGridCalculationError({
+      code: GRID_CALCULATION_ERROR_CODES.ORDER_LEVEL_NOT_CONFIGURED,
+      message: `Price ${price} is not a configured grid level`,
+      context: {
+        price,
+        symbol: context.settings.symbol,
+      },
+    })
   }
   return true
 }
