@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   SYSTEM_UI_NAVIGATION_ITEMS, SYSTEM_UI_THEMES, getSystemUiActiveLabel, getSystemUiHistoryResource,
   getSystemUiSecondaryNavigationItems, getSystemUiTertiaryNavigationItems, getSystemUiSectionNavigationItems, getSystemUiPageUrl,
-  getSystemUiSectionUrl, isSystemUiPrimaryTabActive, isSystemUiSecondaryTabActive,
+  getSystemUiSectionUrl, isSystemUiSecondaryTabActive,
   isSystemUiTheme, readSavedSystemUiTheme, selectSystemUiSection,
 } from './app-model';
 
@@ -70,13 +70,11 @@ describe('SystemUi navigation policies', () => {
     expect(selectSystemUiSection('ledger')).toEqual({ section: 'ledger', page: 'ledger' });
     expect(selectSystemUiSection('scenario-runner')).toEqual({ section: 'scenario-runner', page: 'scenario-runner' });
     expect(selectSystemUiSection('youtube-manager')).toEqual({ section: 'youtube-manager', page: 'youtube-manager' });
-    const ordersTab = getSystemUiSecondaryNavigationItems({ section: 'orders', page: 'open-orders' })
-      .find((item) => item.label === 'Orders');
-    expect(ordersTab).toBeDefined();
-    if (!ordersTab) throw new Error('Expected Orders context tab.');
-    expect(isSystemUiPrimaryTabActive({
-      section: 'orders', page: 'open-orders', item: { label: ordersTab.label, page: ordersTab.page, enabled: true },
-    })).toBe(false);
+    const openOrdersTab = getSystemUiSecondaryNavigationItems({ section: 'trading', page: 'open-orders' })
+      .find((item) => item.label === 'Open Orders');
+    expect(openOrdersTab, 'Orders must expose Open Orders as a contextual subpage.').toBeDefined();
+    if (!openOrdersTab) throw new Error('Expected Open Orders context tab.');
+    expect(isSystemUiSecondaryTabActive('open-orders', openOrdersTab), 'The selected Open Orders subpage must be active.').toBe(true);
     const historyTab = getSystemUiSecondaryNavigationItems({ section: 'trading', page: 'commissions' })
       .find((item) => item.label === 'History');
     expect(historyTab, 'Ledger must expose History as a nested tab.').toBeDefined();
