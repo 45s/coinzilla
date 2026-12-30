@@ -2409,12 +2409,14 @@ test("reconciles a late partial BUY fill and repeats Recovery SELL coverage befo
   let safetyAudits = 0
   engine.auditShutdownSafety = async (options) => {
     safetyAudits += 1
+    const result = await audit(options)
     if (safetyAudits === 1) {
       order.status = "PARTIALLY_FILLED"
       order.executedQuantity.amount = "0.5"
       engine.invalidate("DOGEUSDT")
+      result.data.markets[0].blockers = ["LATE_BUY_FILL_INVALIDATED_RECOVERY_COVERAGE"]
     }
-    return audit(options)
+    return result
   }
   const participant = createParticipant({ engine, calls })
   participant.beginShutdown()
