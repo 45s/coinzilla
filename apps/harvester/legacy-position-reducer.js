@@ -9,8 +9,7 @@ const commonLegacyPositionReducerFields = {
   enableVolatilityProtection: false,
   externalOrdersPolicy: EXTERNAL_ORDERS_POLICIES.IGNORE,
   minProfit: 0.01,
-  makerPercent: 0.1,
-  takerPercent: 0.1,
+  fees: { makerRate: "0.001", takerRate: "0.001" },
 };
 
 /**
@@ -27,8 +26,8 @@ export const legacyPositionReducerPairs = {
       quantity: 25000,
     },
     sellQuantity: 10,
-    investment: 100,
-    orderQuantity: 7000,
+    investmentLimit: "100",
+    orderQuantity: "7000",
     priceStepPercent: 0.5,
   },
   ARBUSDT: {
@@ -38,8 +37,8 @@ export const legacyPositionReducerPairs = {
       quantity: 400,
     },
     sellQuantity: 0.1,
-    investment: 100,
-    orderQuantity: 100,
+    investmentLimit: "100",
+    orderQuantity: "100",
     priceStepPercent: 0.3,
   },
   ADAUSDT: {
@@ -49,8 +48,8 @@ export const legacyPositionReducerPairs = {
       quantity: 100,
     },
     sellQuantity: 0.1,
-    investment: 100,
-    orderQuantity: 100,
+    investmentLimit: "100",
+    orderQuantity: "100",
     priceStepPercent: 0.3,
   },
 };
