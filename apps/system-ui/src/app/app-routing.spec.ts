@@ -6,36 +6,54 @@ function routeAt(path: string) {
   return SYSTEM_UI_ROUTES.find((route) => route.path === path);
 }
 
+function nestedRouteAt(paths: readonly string[]) {
+  let routes = SYSTEM_UI_ROUTES;
+  let match = undefined as (typeof SYSTEM_UI_ROUTES)[number] | undefined;
+  for (const path of paths) {
+    match = routes.find((route) => route.path === path);
+    if (!match) return undefined;
+    routes = match.children ?? [];
+  }
+  return match;
+}
+
 describe('SystemUi deep-link routes', () => {
-  it('defines every first-level workspace and its route metadata', () => {
-    for (const [path, section, page] of [
-      ['overview', 'overview', 'overview'],
-      ['markets', 'markets', 'markets'],
-      ['trading-console', 'trading', 'trading'],
-      ['ledger', 'ledger', 'ledger'],
-      ['github', 'github', 'github-prs'],
-      ['scenario-runner', 'scenario-runner', 'scenario-runner'],
-      ['youtube-manager', 'youtube-manager', 'youtube-manager'],
-    ]) {
-      expect(routeAt(path)?.data).toMatchObject({ section, page });
-    }
+  it('groups trading destinations under one availability-gated workspace', () => {
+    const trading = routeAt('trading');
+    expect(trading?.canActivate, 'Trading must retain Harvester availability gating.').toBeDefined();
+    expect(trading?.children?.map((route) => route.path)).toEqual([
+      '', 'bots', 'markets', 'console', 'orders', 'ledger',
+    ]);
+    expect(nestedRouteAt(['trading', '']).data).toMatchObject({ section: 'trading', page: 'overview' });
+    expect(nestedRouteAt(['trading', 'bots']).data).toMatchObject({ section: 'trading', page: 'bots' });
+    expect(nestedRouteAt(['trading', 'markets']).data).toMatchObject({ section: 'trading', page: 'markets' });
+    expect(nestedRouteAt(['trading', 'console']).data).toMatchObject({ section: 'trading', page: 'trading' });
+    expect(nestedRouteAt(['trading', 'ledger', '']).data).toMatchObject({ section: 'trading', page: 'ledger' });
   });
 
-  it('defines distinct child routes for every contextual subpage', () => {
-    const children = (path: string) => routeAt(path)?.children ?? [];
-    expect(children('bots').map((route) => [route.path, route.data?.['page']])).toEqual([
-      ['', 'bots'], ['operators', 'operator'], ['orders', 'orders'], ['portfolio', undefined],
-    ]);
-    expect(children('orders').map((route) => [route.path, route.data?.['page']])).toEqual([
-      ['', 'orders'], ['open', 'open-orders'], ['exchanges', 'exchanges'],
-    ]);
-    expect(children('history').map((route) => [route.path, route.data?.['page']])).toEqual([
-      ['fills', 'fills'], ['commissions', 'commissions'], ['', undefined],
-    ]);
+  it('nests Orders and Ledger History under Trading', () => {
+    expect(nestedRouteAt(['trading', 'orders', 'open']).data).toMatchObject({ section: 'trading', page: 'open-orders' });
+    expect(nestedRouteAt(['trading', 'orders', 'exchanges']).data).toMatchObject({ section: 'trading', page: 'exchanges' });
+    expect(nestedRouteAt(['trading', 'ledger', 'history', 'fills']).data).toMatchObject({ section: 'trading', page: 'fills' });
+    expect(nestedRouteAt(['trading', 'ledger', 'history', 'commissions']).data).toMatchObject({ section: 'trading', page: 'commissions' });
   });
 
-  it('redirects the root and unknown paths to Overview', () => {
-    expect(routeAt('')?.redirectTo).toBe('overview');
-    expect(routeAt('**')?.redirectTo).toBe('overview');
+  it('keeps independent tools as separate first-level destinations', () => {
+    expect(routeAt('github')?.data).toMatchObject({ section: 'github', page: 'github-prs' });
+    expect(routeAt('scenario-runner')?.data).toMatchObject({ section: 'scenario-runner', page: 'scenario-runner' });
+    expect(routeAt('youtube-manager')?.data).toMatchObject({ section: 'youtube-manager', page: 'youtube-manager' });
+  });
+
+  it('redirects legacy trading bookmarks to the new grouped routes', () => {
+    expect(routeAt('overview')?.redirectTo).toBe('trading');
+    expect(routeAt('bots')?.redirectTo).toBe('trading/bots');
+    expect(routeAt('markets')?.redirectTo).toBe('trading/markets');
+    expect(routeAt('trading-console')?.redirectTo).toBe('trading/console');
+    expect(routeAt('orders')?.redirectTo).toBe('trading/orders');
+    expect(routeAt('ledger')?.redirectTo).toBe('trading/ledger');
+    expect(routeAt('history/fills')?.redirectTo).toBe('trading/ledger/history/fills');
+    expect(routeAt('history/commissions')?.redirectTo).toBe('trading/ledger/history/commissions');
+    expect(routeAt('')?.redirectTo).toBe('trading');
+    expect(routeAt('**')?.redirectTo).toBe('trading');
   });
 });
