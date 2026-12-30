@@ -119,7 +119,7 @@ describe('AppComponent', () => {
     state.set('unavailable');
     await fixture.whenStable();
     fixture.detectChanges();
-    expect(router.url, 'a confirmed Harvester outage must retain the fail-closed Overview redirect').toBe('/overview');
+    expect(router.url, 'a confirmed Harvester outage must retain the fail-closed Overview redirect').toBe('/trading');
 
     fixture.destroy();
   });
@@ -268,7 +268,7 @@ describe('AppComponent', () => {
     const fixture = TestBed.createComponent(AppComponent);
     fixture.detectChanges();
     const root = fixture.nativeElement as HTMLElement;
-    const ordersTab = Array.from(root.querySelectorAll('a.nav-item'))
+    const ordersTab = Array.from(root.querySelectorAll('a.section-nav-item'))
       .find((button) => button.textContent?.includes('Orders')) as HTMLAnchorElement;
     ordersTab.click();
     await fixture.whenStable();
@@ -432,7 +432,7 @@ describe('AppComponent', () => {
     const root = fixture.nativeElement as HTMLElement;
     const labels = Array.from(root.querySelectorAll('a.nav-item')).map((button) => button.textContent?.replace(/\s+/g, ' ').trim());
     expect(labels, 'offline navigation must retain only workspaces independent of Harvester').toEqual([
-      '◫Overview', 'GitHub',
+      '⇧Trading', 'GitHub',
     ]);
 
     fixture.componentInstance.selectSubPage('orders');
@@ -462,7 +462,7 @@ describe('AppComponent', () => {
       .expectOne('http://127.0.0.1:4201/api/v1/trading/operator/status')
       .flush({ ok: true, data: createBotsSnapshot().data.status.data });
 
-    const bots = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('a.nav-item'))
+    const bots = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('a.section-nav-item'))
       .find((button) => button.textContent?.includes('Bots')) as HTMLAnchorElement;
     bots.click();
     await fixture.whenStable();
@@ -477,12 +477,12 @@ describe('AppComponent', () => {
       Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('a.nav-item'))
         .map((button) => button.textContent?.replace(/\s+/g, ' ').trim()),
       'offline primary navigation must hide all Harvester-dependent workspaces',
-    ).toEqual(['◫Overview', 'GitHub']);
+    ).toEqual(['⇧Trading', 'GitHub']);
 
     state.set('available');
     fixture.detectChanges();
     expect(
-      Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('a.nav-item'))
+      Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('a.section-nav-item'))
         .some((button) => button.textContent?.includes('Bots')),
       'a successful recovery must restore the Bots navigation entry',
     ).toBe(true);
