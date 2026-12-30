@@ -649,3 +649,110 @@ button:focus-visible {
     align-items: stretch;
   }
 }
+
+
+/* Keep the video URL control on the same visual axis as the page title. */
+.page-heading {
+  align-items: center;
+}
+
+.page-title {
+  display: flex;
+  min-height: 38px;
+  flex-direction: column;
+  justify-content: center;
+  transform: translateY(-7px);
+}
+
+.page-actions {
+  align-items: center;
+}
+
+.page-video-target {
+  position: relative;
+  display: block;
+  align-self: center;
+  padding: 0 0 14px;
+}
+
+.page-video-target input {
+  display: block;
+  height: 38px;
+}
+
+.page-video-target .video-title-preview {
+  position: absolute;
+  top: 42px;
+  right: 0;
+  left: 0;
+}
+
+/* The lifetime indicator sits directly below the avatar and account identity. */
+.account-identity {
+  display: grid;
+  grid-template-columns: 12px 34px minmax(0, 1fr);
+  grid-template-rows: auto 4px;
+  align-items: center;
+  column-gap: 9px;
+  row-gap: 5px;
+}
+
+.account-drag-handle {
+  grid-column: 1;
+  grid-row: 1;
+}
+
+.account-avatar {
+  grid-column: 2;
+  grid-row: 1;
+}
+
+.account-main {
+  grid-column: 3;
+  grid-row: 1;
+}
+
+.account-token-health {
+  grid-column: 2 / -1;
+  grid-row: 2;
+  display: block;
+  width: 100%;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--line);
+}
+
+.account-token-health-fill {
+  display: block;
+  height: 100%;
+  min-width: 0;
+  border-radius: inherit;
+  transition: width 300ms linear, background-color 300ms ease;
+}
+
+.account-token-health-fill.health-red {
+  background: #ef4444;
+}
+
+.account-token-health-fill.health-orange {
+  background: #f59e0b;
+}
+
+.account-token-health-fill.health-lime {
+  background: #a3e635;
+}
+
+.account-token-health-fill.health-green {
+  background: #22c55e;
+}
+
+@media (max-width: 760px) {
+  .page-title {
+    transform: none;
+  }
+
+  .page-video-target {
+    padding-bottom: 14px;
+  }
+}
