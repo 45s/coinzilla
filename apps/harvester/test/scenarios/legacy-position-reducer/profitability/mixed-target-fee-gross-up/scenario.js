@@ -10,8 +10,10 @@ const sellDecisionInput = Object.freeze({
   ...BASE_SELL_DECISION_INPUT,
   pairConfig: Object.freeze({
     ...BASE_SELL_DECISION_INPUT.pairConfig,
-    makerPercent: 0.1,
-    takerPercent: 0.2,
+    fees: Object.freeze({
+      makerRate: "0.001",
+      takerRate: "0.002",
+    }),
     sellFeeAsset: "QUOTE",
   }),
 })
@@ -36,8 +38,8 @@ export const scenario = defineScenario({
   layer: "DOMAIN",
   configFields: [
     "RS_PAIR.minProfit",
-    "RS_PAIR.makerPercent",
-    "RS_PAIR.takerPercent",
+    "RS_PAIR.fees.makerRate",
+    "RS_PAIR.fees.takerRate",
   ],
   covers: {
     rules: [
