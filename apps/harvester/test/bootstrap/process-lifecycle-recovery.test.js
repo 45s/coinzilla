@@ -199,13 +199,15 @@ async function createLegacyPositionReducerStartupConfig() {
     legacyPositionReducerPairs: {
       BTCUSDT: {
         enabled: true,
-        investment: 100,
-        orderQuantity: 0.01,
+        investmentLimit: "100",
+        orderQuantity: "0.01",
         sellQuantity: 0.001,
         minProfit: 0.01,
         priceStepPercent: 0.05,
-        makerPercent: 0,
-        takerPercent: 0,
+        fees: {
+          makerRate: "0",
+          takerRate: "0",
+        },
         legacyPosition: {
           invested: 65,
           quantity: 0.001,
