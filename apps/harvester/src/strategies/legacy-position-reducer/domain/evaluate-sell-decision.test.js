@@ -211,7 +211,7 @@ test("selects ordinary LIMIT and the higher configured fee when makerRate is non
   assert.equal(result.decision.outcome, "SUBMIT",
     "A valid ordinary LIMIT recovery SELL must remain eligible when all filters pass.")
   assert.equal(result.orderIntent.type, "LIMIT",
-    "A non-zero makerPercent must select ordinary LIMIT exactly as Conservative does.")
+    "A non-zero makerRate must select ordinary LIMIT exactly as Conservative does.")
   assert.equal(result.orderIntent.quoteFeeRate, "0.002",
     "An ordinary LIMIT SELL must reserve the higher configured maker/taker fee.")
   assert.equal(result.orderIntent.baseFeeRate, "0",
@@ -558,11 +558,11 @@ test("latches STOP when pair fee rates or minProfit violate their validated type
     })
 
     assert.equal(result.decision.outcome, "BLOCK",
-      "Pair policy values must be finite numbers from the validated app configuration.")
+      "Pair fee rates must be exact decimal strings and minProfit must be numeric.")
     assert.equal(result.stopState.status, "STOPPED",
-      "A non-numeric pair policy value must latch the global LPR STOP.")
+      "A malformed fee rate or minProfit must latch the global LPR STOP.")
     assert.equal(result.orderIntent, undefined,
-      "A non-numeric pair policy value must never produce a SELL intent.")
+      "A malformed fee rate or minProfit must never produce a SELL intent.")
   }
 })
 

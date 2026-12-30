@@ -250,9 +250,15 @@ function validateSellPolicyContext({
   if (!pairConfig || typeof pairConfig !== "object" || Array.isArray(pairConfig)) {
     throw new TypeError("Legacy Position Reducer SELL policy requires pairConfig")
   }
-  for (const field of ["minProfit", "makerPercent", "takerPercent"]) {
-    if (typeof pairConfig[field] !== "number" || !Number.isFinite(pairConfig[field])) {
-      throw new TypeError(`pairConfig.${field} must be a finite number`)
+  if (typeof pairConfig.minProfit !== "number" || !Number.isFinite(pairConfig.minProfit)) {
+    throw new TypeError("pairConfig.minProfit must be a finite number")
+  }
+  if (!pairConfig.fees || typeof pairConfig.fees !== "object" || Array.isArray(pairConfig.fees)) {
+    throw new TypeError("pairConfig.fees must contain makerRate and takerRate")
+  }
+  for (const field of ["makerRate", "takerRate"]) {
+    if (typeof pairConfig.fees[field] !== "string") {
+      throw new TypeError(`pairConfig.fees.${field} must be an exact decimal string`)
     }
   }
   if (!Array.isArray(marketMetadata?.tradingRules?.constraints)) {
@@ -448,7 +454,7 @@ function createSellOrderIntent({
  * This pure policy never submits, retries, adjusts or splits an exchange order.
  *
  * @param {object} input
- * @param {object} input.pairConfig Existing per-pair makerPercent/takerPercent and optional sellFeeAsset (QUOTE or BASE). Third-asset commission valuation is blocked until an authoritative quote source is approved.
+ * @param {object} input.pairConfig Existing per-pair fees.makerRate/fees.takerRate and optional sellFeeAsset (QUOTE or BASE). Third-asset commission valuation is blocked until an authoritative quote source is approved.
  * Binance Spot defaults to QUOTE for SELL commissions; other venues require an explicit policy.
  * @param {object} input.marketMetadata Canonical Market, TradingRules and supported order types.
  * @param {object} input.cycleState Current LPR cycle state.
