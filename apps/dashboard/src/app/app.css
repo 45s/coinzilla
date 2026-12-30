@@ -423,6 +423,7 @@
 
 .section-nav-item {
   position: relative;
+  text-decoration: none;
   display: inline-flex;
   min-height: 52px;
   flex: 0 0 auto;
@@ -506,6 +507,7 @@
 
 .context-subnav-item {
   position: relative;
+  text-decoration: none;
   display: inline-flex;
   min-height: 42px;
   flex: 0 0 auto;

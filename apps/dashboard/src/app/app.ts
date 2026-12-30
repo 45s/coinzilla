@@ -1,10 +1,15 @@
 import { DOCUMENT } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
+import { filter } from 'rxjs';
 
 import {
   DASHBOARD_NAVIGATION_ITEMS,
   getDashboardActiveLabel,
   getDashboardHistoryResource,
+  getDashboardPageUrl,
+  getDashboardSectionUrl,
   getDashboardSecondaryNavigationItems,
   getDashboardSectionNavigationItems,
   isDashboardPrimaryTabActive,
@@ -47,6 +52,8 @@ import { isHarvesterDependentPage, shouldShowHarvesterNavigation } from './harve
     ScenarioRunnerComponent,
     LedgerComponent,
     YouTubeManagerComponent,
+    RouterLink,
+    RouterOutlet,
   ],
   templateUrl: './app.html',
   styleUrl: './app.css',
@@ -55,6 +62,7 @@ import { isHarvesterDependentPage, shouldShowHarvesterNavigation } from './harve
 export class AppComponent {
   private readonly themePort = createBrowserDashboardThemePort(inject(DOCUMENT));
   private readonly harvesterAvailability = inject(HarvesterAvailabilityService);
+  private readonly router = inject(Router);
 
   readonly navigationItems = computed(() => shouldShowHarvesterNavigation(this.harvesterAvailability.state())
     ? DASHBOARD_NAVIGATION_ITEMS
@@ -85,13 +93,37 @@ export class AppComponent {
   constructor() {
     this.theme.set(this.themePort.readSavedTheme());
     effect(() => this.themePort.apply(this.theme()));
+    this.router.events.pipe(
+      filter((event): event is NavigationEnd => event instanceof NavigationEnd),
+      takeUntilDestroyed(),
+    ).subscribe(() => this.syncRouteState());
+    this.syncRouteState();
     effect(() => {
       if (!shouldShowHarvesterNavigation(this.harvesterAvailability.state())
         && isHarvesterDependentPage(this.activePage())) {
-        this.activeSection.set('overview');
-        this.activePage.set('overview');
+        void this.router.navigateByUrl('/overview', { replaceUrl: true });
       }
     });
+  }
+
+  private syncRouteState(): void {
+    let route = this.router.routerState.snapshot.root;
+    while (route.firstChild) route = route.firstChild;
+    const data = route.data as {
+      readonly section?: DashboardSection;
+      readonly page?: DashboardPage;
+    };
+    if (!data.section || !data.page) return;
+    this.activeSection.set(data.section);
+    this.activePage.set(data.page);
+  }
+
+  sectionUrl(section: DashboardSection): string {
+    return getDashboardSectionUrl(section);
+  }
+
+  pageUrl(page: DashboardPage): string {
+    return getDashboardPageUrl(this.activeSection(), page);
   }
 
   setTheme(value: string): void {
@@ -108,8 +140,7 @@ export class AppComponent {
     const selection = selectDashboardSection(section);
     if (isHarvesterDependentPage(selection.page)
       && !shouldShowHarvesterNavigation(this.harvesterAvailability.state())) return;
-    this.activeSection.set(selection.section);
-    this.activePage.set(selection.page);
+    void this.router.navigateByUrl(getDashboardSectionUrl(selection.section));
   }
 
   isPrimaryTabActive(item: DashboardSectionNavigationItem): boolean {
@@ -123,6 +154,6 @@ export class AppComponent {
   selectSubPage(page: DashboardPage): void {
     if (isHarvesterDependentPage(page)
       && !shouldShowHarvesterNavigation(this.harvesterAvailability.state())) return;
-    this.activePage.set(page);
+    void this.router.navigateByUrl(getDashboardPageUrl(this.activeSection(), page));
   }
 }

@@ -1,12 +1,16 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { signal } from '@angular/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { AppComponent } from './app';
 import { HarvesterAvailabilityService } from './harvester-availability.service';
 import { readSavedDashboardTheme } from './app-model';
+import { DASHBOARD_ROUTES } from './app-routing';
+
+
 
 class BotsTestWebSocket extends EventTarget {
   static instances: BotsTestWebSocket[] = [];
@@ -98,7 +102,7 @@ describe('AppComponent', () => {
       imports: [AppComponent],
       providers: [
         { provide: HarvesterAvailabilityService, useValue: { state: signal<'available'>('available') } },
-        provideHttpClient(), provideHttpClientTesting(),
+        provideHttpClient(), provideHttpClientTesting(), provideRouter(DASHBOARD_ROUTES),
       ],
     }).compileComponents();
 
@@ -137,7 +141,7 @@ describe('AppComponent', () => {
       imports: [AppComponent],
       providers: [
         { provide: HarvesterAvailabilityService, useValue: { state: signal<'available'>('available') } },
-        provideHttpClient(), provideHttpClientTesting(),
+        provideHttpClient(), provideHttpClientTesting(), provideRouter(DASHBOARD_ROUTES),
       ],
     }).compileComponents();
 
@@ -147,12 +151,13 @@ describe('AppComponent', () => {
     http.expectOne('http://127.0.0.1:4201/api/v1/trading/operator/status')
       .flush({ ok: true, data: createBotsSnapshot().data.status.data });
     await fixture.whenStable();
-    const botsButton = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('button.nav-item'))
-      .find((button) => button.textContent?.includes('Bots')) as HTMLButtonElement | undefined;
+    const botsButton = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('a.nav-item'))
+      .find((button) => button.textContent?.includes('Bots')) as HTMLAnchorElement | undefined;
     expect(botsButton, 'The primary navigation must expose Bots as a separate workspace.').toBeDefined();
     if (!botsButton) return;
 
     botsButton.click();
+    await fixture.whenStable();
     fixture.detectChanges();
     const socket = BotsTestWebSocket.instances.at(-1);
     if (!socket) throw new Error('Bots workspace did not open its WebSocket connection.');
@@ -181,7 +186,7 @@ describe('AppComponent', () => {
       imports: [AppComponent],
       providers: [
         { provide: HarvesterAvailabilityService, useValue: { state: signal<'available'>('available') } },
-        provideHttpClient(),
+        provideHttpClient(), provideRouter(DASHBOARD_ROUTES),
       ],
     }).compileComponents();
 
@@ -189,27 +194,31 @@ describe('AppComponent', () => {
     fixture.detectChanges();
 
     const root = fixture.nativeElement as HTMLElement;
-    const ordersButton = Array.from(root.querySelectorAll('button.nav-item'))
-      .find((button) => button.textContent?.includes('Orders')) as HTMLButtonElement;
+    const ordersButton = Array.from(root.querySelectorAll('a.nav-item'))
+      .find((button) => button.textContent?.includes('Orders')) as HTMLAnchorElement;
     ordersButton.click();
+    await fixture.whenStable();
     fixture.detectChanges();
-    expect(fixture.nativeElement.textContent).toContain('Connecting to Harvester');
+    expect(fixture.nativeElement.textContent).toContain('Persisted history unavailable');
     expect(fixture.nativeElement.textContent).toContain('Orders');
 
-    const historyButton = Array.from(root.querySelectorAll('button.nav-item'))
-      .find((button) => button.textContent?.includes('History')) as HTMLButtonElement;
+    const historyButton = Array.from(root.querySelectorAll('a.nav-item'))
+      .find((button) => button.textContent?.includes('History')) as HTMLAnchorElement;
     historyButton.click();
+    await fixture.whenStable();
     fixture.detectChanges();
 
-    const fillsButton = Array.from(root.querySelectorAll('button.context-subnav-item'))
-      .find((button) => button.textContent?.includes('Fills')) as HTMLButtonElement;
+    const fillsButton = Array.from(root.querySelectorAll('a.context-subnav-item'))
+      .find((button) => button.textContent?.includes('Fills')) as HTMLAnchorElement;
     fillsButton.click();
+    await fixture.whenStable();
     fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('Fills');
 
-    const commissionsButton = Array.from(root.querySelectorAll('button.context-subnav-item'))
-      .find((button) => button.textContent?.includes('Commissions')) as HTMLButtonElement;
+    const commissionsButton = Array.from(root.querySelectorAll('a.context-subnav-item'))
+      .find((button) => button.textContent?.includes('Commissions')) as HTMLAnchorElement;
     commissionsButton.click();
+    await fixture.whenStable();
     fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('Commissions');
   });
@@ -224,21 +233,23 @@ describe('AppComponent', () => {
       imports: [AppComponent],
       providers: [
         { provide: HarvesterAvailabilityService, useValue: { state: signal<'available'>('available') } },
-        provideHttpClient(),
+        provideHttpClient(), provideRouter(DASHBOARD_ROUTES),
       ],
     }).compileComponents();
 
     const fixture = TestBed.createComponent(AppComponent);
     fixture.detectChanges();
     const root = fixture.nativeElement as HTMLElement;
-    const ordersTab = Array.from(root.querySelectorAll('button.nav-item'))
-      .find((button) => button.textContent?.includes('Orders')) as HTMLButtonElement;
+    const ordersTab = Array.from(root.querySelectorAll('a.nav-item'))
+      .find((button) => button.textContent?.includes('Orders')) as HTMLAnchorElement;
     ordersTab.click();
+    await fixture.whenStable();
     fixture.detectChanges();
-    const openOrdersButton = Array.from(root.querySelectorAll('button.context-subnav-item'))
-      .find((button) => button.textContent?.includes('Open Orders')) as HTMLButtonElement;
+    const openOrdersButton = Array.from(root.querySelectorAll('a.context-subnav-item'))
+      .find((button) => button.textContent?.includes('Open Orders')) as HTMLAnchorElement;
     expect(openOrdersButton).toBeDefined();
     openOrdersButton.click();
+    await fixture.whenStable();
     fixture.detectChanges();
 
     expect(fixture.nativeElement.textContent).toContain('Open Orders');
@@ -254,17 +265,18 @@ describe('AppComponent', () => {
       imports: [AppComponent],
       providers: [
         { provide: HarvesterAvailabilityService, useValue: { state: signal<'available'>('available') } },
-        provideHttpClient(), provideHttpClientTesting(),
+        provideHttpClient(), provideHttpClientTesting(), provideRouter(DASHBOARD_ROUTES),
       ],
     }).compileComponents();
 
     const fixture = TestBed.createComponent(AppComponent);
     fixture.detectChanges();
     const root = fixture.nativeElement as HTMLElement;
-    const githubButton = Array.from(root.querySelectorAll('button.nav-item'))
-      .find((button) => button.textContent?.includes('GitHub')) as HTMLButtonElement;
+    const githubButton = Array.from(root.querySelectorAll('a.nav-item'))
+      .find((button) => button.textContent?.includes('GitHub')) as HTMLAnchorElement;
     expect(githubButton).toBeDefined();
     githubButton.click();
+    await fixture.whenStable();
     fixture.detectChanges();
 
     const request = TestBed.inject(HttpTestingController)
@@ -293,15 +305,15 @@ describe('AppComponent', () => {
       imports: [AppComponent],
       providers: [
         { provide: HarvesterAvailabilityService, useValue: { state: signal<'available'>('available') } },
-        provideHttpClient(),
+        provideHttpClient(), provideRouter(DASHBOARD_ROUTES),
       ],
     }).compileComponents();
 
     const fixture = TestBed.createComponent(AppComponent);
     fixture.detectChanges();
     const root = fixture.nativeElement as HTMLElement;
-    const labels = Array.from(root.querySelectorAll('button.nav-item')).map((button) => button.textContent?.replace(/\\s+/g, ' ').trim());
-    const githubButton = Array.from(root.querySelectorAll('button.nav-item'))
+    const labels = Array.from(root.querySelectorAll('a.nav-item')).map((button) => button.textContent?.replace(/\\s+/g, ' ').trim());
+    const githubButton = Array.from(root.querySelectorAll('a.nav-item'))
       .find((button) => button.textContent?.includes('GitHub'));
 
     expect(
@@ -311,9 +323,10 @@ describe('AppComponent', () => {
     expect(labels).toEqual(['◫Overview', '◉Bots', '◈Markets', '⇧Trading', '⇄Orders', '◷History', '▤Ledger', 'GitHub', '▶Scenario Runner', 'YTYouTube Manager']);
     expect(labels.some((label) => label?.includes('Brokers'))).toBe(false);
 
-    const botsButton = Array.from(root.querySelectorAll('button.nav-item'))
-      .find((button) => button.textContent?.includes('Bots')) as HTMLButtonElement;
+    const botsButton = Array.from(root.querySelectorAll('a.nav-item'))
+      .find((button) => button.textContent?.includes('Bots')) as HTMLAnchorElement;
     botsButton.click();
+    await fixture.whenStable();
     fixture.detectChanges();
     const botTabs = Array.from(root.querySelectorAll('.section-nav-item'));
     expect(botTabs.map((tab) => tab.textContent?.trim())).toEqual([
@@ -329,7 +342,7 @@ describe('AppComponent', () => {
       imports: [AppComponent],
       providers: [
         { provide: HarvesterAvailabilityService, useValue: { state: signal<'available'>('available') } },
-        provideHttpClient(),
+        provideHttpClient(), provideRouter(DASHBOARD_ROUTES),
       ],
     }).compileComponents();
 
@@ -378,7 +391,7 @@ describe('AppComponent', () => {
       imports: [AppComponent],
       providers: [
         { provide: HarvesterAvailabilityService, useValue: { state: signal<'unavailable'>('unavailable') } },
-        provideHttpClient(), provideHttpClientTesting(),
+        provideHttpClient(), provideHttpClientTesting(), provideRouter(DASHBOARD_ROUTES),
       ],
     }).compileComponents();
 
@@ -389,7 +402,7 @@ describe('AppComponent', () => {
       .error(new ProgressEvent('error'));
 
     const root = fixture.nativeElement as HTMLElement;
-    const labels = Array.from(root.querySelectorAll('button.nav-item')).map((button) => button.textContent?.replace(/\s+/g, ' ').trim());
+    const labels = Array.from(root.querySelectorAll('a.nav-item')).map((button) => button.textContent?.replace(/\s+/g, ' ').trim());
     expect(labels, 'offline navigation must retain only workspaces independent of Harvester').toEqual([
       '◫Overview', 'GitHub',
     ]);
@@ -411,7 +424,7 @@ describe('AppComponent', () => {
       imports: [AppComponent],
       providers: [
         { provide: HarvesterAvailabilityService, useValue: { state } },
-        provideHttpClient(), provideHttpClientTesting(),
+        provideHttpClient(), provideHttpClientTesting(), provideRouter(DASHBOARD_ROUTES),
       ],
     }).compileComponents();
 
@@ -421,17 +434,19 @@ describe('AppComponent', () => {
       .expectOne('http://127.0.0.1:4201/api/v1/trading/operator/status')
       .flush({ ok: true, data: createBotsSnapshot().data.status.data });
 
-    const bots = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('button.nav-item'))
-      .find((button) => button.textContent?.includes('Bots')) as HTMLButtonElement;
+    const bots = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('a.nav-item'))
+      .find((button) => button.textContent?.includes('Bots')) as HTMLAnchorElement;
     bots.click();
+    await fixture.whenStable();
     fixture.detectChanges();
     expect(fixture.componentInstance.activePage(), 'a reachable Harvester must permit opening Bots').toBe('bots');
 
     state.set('unavailable');
+    await fixture.whenStable();
     fixture.detectChanges();
     expect(fixture.componentInstance.activePage(), 'an outage must evict the user from a dependent workspace').toBe('overview');
     expect(
-      Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('button.nav-item'))
+      Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('a.nav-item'))
         .map((button) => button.textContent?.replace(/\s+/g, ' ').trim()),
       'offline primary navigation must hide all Harvester-dependent workspaces',
     ).toEqual(['◫Overview', 'GitHub']);
@@ -439,7 +454,7 @@ describe('AppComponent', () => {
     state.set('available');
     fixture.detectChanges();
     expect(
-      Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('button.nav-item'))
+      Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('a.nav-item'))
         .some((button) => button.textContent?.includes('Bots')),
       'a successful recovery must restore the Bots navigation entry',
     ).toBe(true);

@@ -118,6 +118,30 @@ The **Ledger** page has two independent, read-only source tabs. **Ledger Positio
 
 Configure `HARVESTER_LEDGER_MONGODB_URI` in Harvester's local environment to enable MongoDB Ledger. Local SQLite Trading History is independently opt-in through `components.localTradingHistory.enabled` and uses the existing `TRADING_MODE`-isolated `harvester.db`; MongoDB Ledger is independently controlled by `components.ledger.enabled`. Each enabled store is health-checked and shown separately. If one required store is unavailable, a healthy peer continues the history scan and the run is visibly `partially_completed`; when both are available, Dashboard reports whether their projections converge. Neither store is a fallback for the other. If no enabled store is available, Ledger data routes remain explicitly unavailable instead of presenting an empty successful ledger. The storage panel shows configured/reachable state, database name, last check, round-trip latency, and record presence in Ledger collections. A connected-but-empty database is shown separately from an unavailable connection; credentials and URIs are never sent to the browser. Exact decimal values remain strings in API contracts and calculations. Binance Spot position-table metrics are rounded for display to three decimal places using exact decimal arithmetic; non-zero values smaller than 0.001 display as `<0.001` or `-<0.001` so they are never shown as zero. MongoDB positions keep current-price valuation unavailable when no trusted persisted-price source exists; the separate Binance tab obtains current prices from Binance Spot. Binance Spot positions use consistent theme-aware metric colors: purple quantity, orange average price/invested cost, blue current price, and green/red realized and unrealized PnL according to sign. Missing values and fees stay neutral; exact source decimal strings are rendered unchanged. These colors use Ledger-scoped selectors with sufficient specificity to override the shared theme's neutral table-cell rule. The Ledger page keeps responsive outer gutters so panels and tables do not touch the viewport edges.
 
+## Workspace URLs
+
+Every Dashboard workspace and subpage has a stable, bookmarkable URL. The root path redirects to `/overview`; direct links and browser refreshes resolve through Angular Router, and browser Back/Forward stays synchronized with the selected workspace.
+
+| Workspace | URL |
+| --- | --- |
+| Overview | `/overview` |
+| Bots / Portfolio | `/bots` |
+| Bots / Operators | `/bots/operators` |
+| Bots / Orders | `/bots/orders` |
+| Markets | `/markets` |
+| Trading Console | `/trading-console` |
+| Orders | `/orders` |
+| Open Orders | `/orders/open` |
+| Exchanges | `/orders/exchanges` |
+| Fills | `/history/fills` |
+| Commissions | `/history/commissions` |
+| Ledger | `/ledger` |
+| GitHub | `/github` |
+| Scenario Runner | `/scenario-runner` |
+| YouTube Manager | `/youtube-manager` |
+
+The Dashboard development server supports direct SPA deep links. Any future static production host must rewrite unknown application paths to `index.html`. Harvester-dependent routes redirect to Overview when the local Harvester API is unavailable; GitHub and Overview remain accessible.
+
 ## Architecture boundary
 
 The dashboard is a separate client application. Persisted trading-history and the legacy Operator workspace use their established typed local Harvester HTTP clients; Bots uses the local Harvester WebSocket for read-only snapshots and the existing HTTP operator command endpoint for confirmed mutations; Exchanges and Open Orders use the WebSocket snapshot stream only. Browser code must not open Harvester database files, import Harvester internals, or call exchange APIs. The GitHub PRs feature is the sole external-service page and uses only unauthenticated public GitHub REST reads; it sends no credentials or write requests, and its labels remain browser-local. Financial decimal values remain strings and missing values remain null. Order entry remains out of scope. The local Operator workspace routes commands through Harvester's existing application facade and safety gates; its runtime/API integration is complete in [merged PR #1654](https://github.com/45s/coinzilla/pull/1654). The Market Screener also calls Harvester only; browser code never calls exchange endpoints.
