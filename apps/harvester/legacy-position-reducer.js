@@ -9,7 +9,10 @@ const commonLegacyPositionReducerFields = {
   enableVolatilityProtection: false,
   externalOrdersPolicy: EXTERNAL_ORDERS_POLICIES.IGNORE,
   minProfit: 0.01,
-  fees: { makerRate: "0.001", takerRate: "0.001" },
+  fees: {
+    makerRate: "0.001",
+    takerRate: "0.001"
+  },
 };
 
 /**

@@ -65,7 +65,10 @@ test("declares the approved LINEAUSDT Legacy Position Reducer configuration and 
       orderQuantity: "7000",
       minProfit: 0.01,
       priceStepPercent: 0.5,
-      fees: { makerRate: "0.001", takerRate: "0.001" },
+      fees: {
+        makerRate: "0.001",
+        takerRate: "0.001"
+      },
     },
     "LINEAUSDT must match the operator-approved Legacy Position Reducer settings exactly.",
   )
@@ -99,7 +102,10 @@ function createEnabledLegacyPositionReducerConfig() {
         sellQuantity: 0.01,
         minProfit: 0.01,
         priceStepPercent: 0.05,
-        fees: { makerRate: "0", takerRate: "0.001" },
+        fees: {
+          makerRate: "0",
+          takerRate: "0.001"
+        },
         legacyPosition: {
           invested: 100,
           quantity: 50,

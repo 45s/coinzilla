@@ -26,7 +26,10 @@ export const tradingPairs = {
     keepQuantity: 0.01,
     minProfit: 0.1,
     priceStepPercent: 0.3,
-    fees: { makerRate: "0.001", takerRate: "0.001" },
+    fees: {
+      makerRate: "0.001",
+      takerRate: "0.001"
+    },
   },
   LINKFDUSD: {
     ...commonCoinGrabberFields,
@@ -36,7 +39,10 @@ export const tradingPairs = {
     keepQuantity: 0.01,
     minProfit: 0.01,
     priceStepPercent: 0.3,
-    fees: { makerRate: "0", takerRate: "0.00075" },
+    fees: {
+      makerRate: "0",
+      takerRate: "0.00075"
+    },
   },
   ZROUSDT: {
     ...commonCoinGrabberFields,
@@ -45,7 +51,10 @@ export const tradingPairs = {
     keepQuantity: 0.01,
     minProfit: 0.01,
     priceStepPercent: 0.05,
-    fees: { makerRate: "0.001", takerRate: "0.001" },
+    fees: {
+      makerRate: "0.001",
+      takerRate: "0.001"
+    },
   },
   ZROFDUSD: {
     ...commonCoinGrabberFields,
@@ -55,7 +64,10 @@ export const tradingPairs = {
     keepQuantity: 0.01,
     minProfit: 0.01,
     priceStepPercent: 0.3,
-    fees: { makerRate: "0", takerRate: "0.001" },
+    fees: {
+      makerRate: "0",
+      takerRate: "0.001"
+    },
   },
   DOGEUSDT: {
     ...commonCoinGrabberFields,
@@ -64,7 +76,10 @@ export const tradingPairs = {
     keepQuantity: 1,
     minProfit: 0.01,
     priceStepPercent: 0.05,
-    fees: { makerRate: "0.001", takerRate: "0.001" },
+    fees: {
+      makerRate: "0.001",
+      takerRate: "0.001"
+    },
   },
   SOLFDUSD: {
     ...commonCoinGrabberFields,
@@ -74,7 +89,10 @@ export const tradingPairs = {
     keepQuantity: 0,
     minProfit: 0.1,
     priceStepPercent: 0.05,
-    fees: { makerRate: "0.001", takerRate: "0.001" },
+    fees: {
+      makerRate: "0.001",
+      takerRate: "0.001"
+    },
   },
   ADAUSDT: {
     ...commonCoinGrabberFields,
@@ -83,7 +101,10 @@ export const tradingPairs = {
     keepQuantity: 0,
     minProfit: 0.05,
     priceStepPercent: 0.3,
-    fees: { makerRate: "0.001", takerRate: "0.001" },
+    fees: {
+      makerRate: "0.001",
+      takerRate: "0.001"
+    },
   },
   ADAFDUSD: {
     ...commonCoinGrabberFields,
@@ -94,7 +115,10 @@ export const tradingPairs = {
     keepQuantity: 0.1,
     minProfit: 0.01,
     priceStepPercent: 0.3,
-    fees: { makerRate: "0", takerRate: "0.00075" },
+    fees: {
+      makerRate: "0",
+      takerRate: "0.00075"
+    },
   },
   WLDFDUSD: {
     ...commonCoinGrabberFields,
@@ -104,6 +128,9 @@ export const tradingPairs = {
     keepQuantity: 0.1,
     minProfit: 0.01,
     priceStepPercent: 0.5,
-    fees: { makerRate: "0", takerRate: "0.00075" },
+    fees: {
+      makerRate: "0",
+      takerRate: "0.00075"
+    },
   },
 };
