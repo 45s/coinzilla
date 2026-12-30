@@ -288,8 +288,8 @@ describe('MarketScreenerComponent', () => {
     fixture.detectChanges();
 
     const selector = fixture.nativeElement.querySelector('select[aria-label="Sort markets"]') as HTMLSelectElement;
-    const symbols = () => Array.from(fixture.nativeElement.querySelectorAll('.pair-symbol'))
-      .map((element: Element) => element.textContent?.trim());
+    const symbols = () => Array.from(fixture.nativeElement.querySelectorAll('.pair-symbol') as NodeListOf<HTMLElement>)
+      .map((element) => element.textContent?.trim());
     expect(selector.value, 'The screener must default to its existing favorites-first order.').toBe('favorites');
     expect(symbols(), 'Default ordering must retain source order when there are no favorites.').toEqual(['BTCUSDT', 'ETHUSDT', 'ADAUSDT']);
 
