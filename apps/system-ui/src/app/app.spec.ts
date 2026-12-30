@@ -302,7 +302,7 @@ describe('AppComponent', () => {
     vi.unstubAllGlobals();
   });
 
-  it('navigates to the read-only GitHub PRs page and loads public GitHub data', async () => {
+  it('automatically refreshes GitHub PRs on every page visit and retains manual Refresh as a backup', async () => {
     await TestBed.configureTestingModule({
       imports: [AppComponent],
       providers: [
@@ -314,30 +314,49 @@ describe('AppComponent', () => {
     const fixture = TestBed.createComponent(AppComponent);
     fixture.detectChanges();
     const root = fixture.nativeElement as HTMLElement;
+    const router = TestBed.inject(Router);
+    const http = TestBed.inject(HttpTestingController);
+    const openPullRequestsUrl = 'https://api.github.com/repos/45s/coinzilla/pulls?state=open&per_page=100&page=1';
+    const mergedPullRequestsUrl = 'https://api.github.com/repos/45s/coinzilla/pulls?state=closed&per_page=100&page=1';
+
     const githubButton = Array.from(root.querySelectorAll('a.nav-item'))
       .find((button) => button.textContent?.includes('GitHub')) as HTMLAnchorElement;
-    expect(githubButton).toBeDefined();
+    expect(githubButton, 'GitHub must remain an independent top-level destination.').toBeDefined();
     githubButton.click();
     await fixture.whenStable();
     fixture.detectChanges();
 
-    const request = TestBed.inject(HttpTestingController)
-      .expectOne('https://api.github.com/repos/45s/coinzilla/pulls?state=open&per_page=100&page=1');
-    expect(root.querySelector('.topbar .breadcrumb'), 'the GitHub page must also omit the global Workspace/page breadcrumb.').toBeNull();
-    expect(root.textContent).toContain('PUBLIC READ ONLY');
-    expect(
-      root.querySelector('.page-content')?.classList.contains('page-content-wide'),
-      'The GitHub PR workspace must use the available page width.',
-    ).toBe(true);
-    expect(
-      root.querySelector('.page-footer')?.textContent,
-      'The redundant SystemUi brand footer must be hidden on the GitHub page.',
-    ).not.toContain('Coinzilla SystemUi');
-    expect(
-      root.querySelector('.page-footer')?.classList.contains('page-footer-github'),
-      'The remaining GitHub status note must stay aligned to the right.',
-    ).toBe(true);
-    request.flush([]);
+    expect(http.expectOne(openPullRequestsUrl, 'Entering GitHub must automatically fetch the latest open PRs.')
+      .request.method, 'The automatic open-PR refresh must remain a read-only GET.').toBe('GET');
+    http.expectOne(mergedPullRequestsUrl, 'Entering GitHub must also refresh its merged-PR summary.').flush([]);
+    expect(root.querySelector('.topbar .breadcrumb'), 'The GitHub page must omit the redundant global breadcrumb.').toBeNull();
+    expect(root.textContent, 'The GitHub page must identify its public read-only data source.').toContain('PUBLIC READ ONLY');
+    expect(root.querySelector('.page-content')?.classList.contains('page-content-wide'),
+      'The GitHub PR workspace must use the available page width.').toBe(true);
+    expect(root.querySelector('.page-footer')?.textContent,
+      'The redundant System UI brand footer must be hidden on the GitHub page.').not.toContain('Coinzilla SystemUi');
+    expect(root.querySelector('.page-footer')?.classList.contains('page-footer-github'),
+      'The remaining GitHub status note must stay aligned to the right.').toBe(true);
+
+    await router.navigateByUrl('/trading');
+    await fixture.whenStable();
+    fixture.detectChanges();
+    await router.navigateByUrl('/github');
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(http.expectOne(openPullRequestsUrl, 'Revisiting GitHub must trigger a fresh open-PR request without pressing Refresh.')
+      .request.method, 'A revisit refresh must remain a read-only GET.').toBe('GET');
+    http.expectOne(mergedPullRequestsUrl, 'Revisiting GitHub must refresh the merged-PR summary as well.').flush([]);
+
+    const manualRefresh = root.querySelector<HTMLButtonElement>('.floating-refresh-button');
+    expect(manualRefresh, 'The manual Refresh button must remain available as a backup.').not.toBeNull();
+    manualRefresh?.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(http.expectOne(openPullRequestsUrl, 'The manual backup button must still request current open PR data.')
+      .request.method, 'Manual refresh must remain a read-only GET.').toBe('GET');
+    http.expectOne(mergedPullRequestsUrl, 'Manual refresh must also update the merged-PR summary.').flush([]);
 
     fixture.destroy();
   });
