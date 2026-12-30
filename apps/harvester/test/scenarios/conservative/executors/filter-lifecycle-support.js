@@ -10,10 +10,6 @@ import { Portfolio } from "../../../../src/domain/portfolio/portfolio.js"
 import { RecoveryLedger } from "../../../../src/strategies/coin-grabber/conservative/domain/recovery-ledger.js"
 import { evaluateConservativeStrategy } from "../../../../src/strategies/coin-grabber/conservative/domain/strategy.js"
 import { createMarketMetadataCache } from "../../../../src/use-cases/create-market-metadata-cache.js"
-import {
-  classifySubmissionFailure,
-  refreshFiltersAfterDefiniteBrokerRejection,
-} from "../../../../src/use-cases/submission-failure-handling.js"
 
 export const SYMBOL = "DOGEUSDT"
 export const baseAsset = new Asset({

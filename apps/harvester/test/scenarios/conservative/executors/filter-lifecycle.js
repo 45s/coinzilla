@@ -5,7 +5,6 @@ import {
 } from "../../../../src/use-cases/submission-failure-handling.js"
 import {
   SYMBOL,
-  market,
   pairConfig,
   evaluateProductionStrategy,
   createScenarioContext,
