@@ -115,9 +115,7 @@ function createStandingBuyCandidate({
         right: buyQuantity,
       })
       : "0",
-    investmentLimit: context.pairConfig.investment === undefined
-      ? undefined
-      : String(context.pairConfig.investment),
+    investmentLimit: String(context.pairConfig.investmentLimit),
   }
 }
 
