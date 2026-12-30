@@ -13,13 +13,14 @@ function getOrderIdentity(order) {
 function validateOrderRequest({ context,
 side,
 price,
+quantity,
 level }) {
   if (context.stopped || context.stopping || context.submissionUnresolved || price === "-1") {
     return false
   }
   try {
     assertDecimalString({ value: price, field: "price" })
-    assertDecimalString({ value: context.settings.positionSize, field: "quantity" })
+    assertDecimalString({ value: quantity, field: "quantity" })
   } catch {
     throw createGridCalculationError({
       code: GRID_CALCULATION_ERROR_CODES.INVALID_ORDER_PRICE,
@@ -28,7 +29,7 @@ level }) {
     })
   }
   if (compareDecimal({ left: price, right: "0" }) <= 0 ||
-      compareDecimal({ left: context.settings.positionSize, right: "0" }) <= 0) {
+      compareDecimal({ left: quantity, right: "0" }) <= 0) {
     return false
   }
   if (side !== "BUY" && side !== "SELL") {
@@ -219,6 +220,7 @@ async function placeGridOrder({ context, side, price, quantity }) {
     context,
     side,
     price,
+    quantity,
     level,
   })) {
     return undefined
