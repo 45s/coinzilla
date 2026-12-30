@@ -357,3 +357,34 @@ test("edits only an existing successful comment using its persisted YouTube ID",
   ])
   assert.deepEqual(calls.submit, [], "Editing an existing comment must never insert a duplicate comment.")
 })
+
+
+test("persists safe provider diagnostics without misdirecting generic forbidden responses to reconnect", async () => {
+  const { calls, useCases } = createFakes({
+    apiError: Object.assign(new Error("provider rejection"), {
+      code: "youtube_forbidden",
+      outcome: "failed",
+      status: 403,
+      context: {
+        component: "youtube-manager",
+        operation: "insert-top-level-comment",
+        status: 403,
+        providerCode: 403,
+        providerMessage: "The caller does not have permission to comment on this video.",
+        providerReason: "forbidden",
+      },
+    }),
+  })
+  const result = await useCases.confirmAndSubmit({
+    ownerId: "owner",
+    draftId: "draft-id",
+    submissionKey: "provider-diagnostics-0001",
+    confirmed: true,
+  })
+  assert.equal(result.status, "failed")
+  assert.equal(result.errorCode, "youtube_forbidden")
+  assert.match(result.errorMessage, /The caller does not have permission to comment on this video/)
+  assert.match(result.errorMessage, /forbidden/)
+  assert.doesNotMatch(result.errorMessage, /reconnect/i)
+  assert.deepEqual(calls.reauthorization, [], "A generic 403 must not invalidate an otherwise valid Google account.")
+})
