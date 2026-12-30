@@ -146,8 +146,8 @@ export function isSystemUiPrimaryTabActive(input: {
 /** Stable canonical URL for a top-level workspace. */
 export function getSystemUiSectionUrl(section: SystemUiSection): string {
   const urls: Record<SystemUiSection, string> = {
-    overview: '/overview', bots: '/bots', markets: '/markets', trading: '/trading',
-    orders: '/orders', history: '/trading/ledger/history/fills', ledger: '/ledger',
+    overview: '/trading', bots: '/trading/bots', markets: '/trading/markets', trading: '/trading',
+    orders: '/trading/orders', history: '/trading/ledger/history/fills', ledger: '/trading/ledger',
     github: '/github', 'scenario-runner': '/scenario-runner', 'youtube-manager': '/youtube-manager',
   };
   return urls[section];
