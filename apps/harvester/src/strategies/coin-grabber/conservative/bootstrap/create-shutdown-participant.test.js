@@ -2340,11 +2340,15 @@ test("fails closed after the finite signal-driven transient reproof budget is ex
       )],
     }
   }
-  engine.waitForFreshMarketPrice = async ({ symbol } = {}) => ({
-    symbol,
-    price: "0.05027",
-    timestamp: 10_000 + recoveryAttempts,
-  })
+  engine.waitForFreshMarketPrice = async () => {
+    throw Object.assign(
+      new Error("Fresh market-price evidence did not arrive before the shutdown retry deadline."),
+      {
+        code: "MARKET_PRICE_REFRESH_TIMEOUT",
+        timeoutMs: 1_000,
+      },
+    )
+  }
   const participant = createParticipant({
     engine,
     calls,
@@ -2358,7 +2362,7 @@ test("fails closed after the finite signal-driven transient reproof budget is ex
     (error) => {
       assert.equal(error.code, "CONSERVATIVE_SHUTDOWN_SAFETY_UNPROVEN")
       assert.match(error.message, /DOGEUSDT/)
-      assert.match(error.message, /STALE_MARKET_PRICE/)
+      assert.match(error.message, /MARKET_PRICE_REFRESH_TIMEOUT/)
       return true
     },
     "Signal-driven transient failures must terminate when the finite proof-pass budget is exhausted.",
@@ -2367,7 +2371,7 @@ test("fails closed after the finite signal-driven transient reproof budget is ex
   assert.equal(
     recoveryAttempts,
     3,
-    "Signal-driven shutdown must make no more than three complete recovery proofs, even when every price refresh succeeds but recovery input remains stale.",
+    "Signal-driven shutdown must make no more than three complete recovery proofs, even when every fresh-price wait times out.",
   )
   assert.equal(
     participant.isSafeToShutdown(),
