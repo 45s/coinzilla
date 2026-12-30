@@ -41,6 +41,7 @@ export class TradingComponent implements OnInit {
   readonly futuresSettings = this.console.futuresSettings
   readonly canSubmitOrder = this.console.canSubmitOrder
   readonly orderSubmissionBlockers = this.console.orderSubmissionBlockers
+  readonly copyFeedback = signal<string | null>(null)
   readonly marketQuery = signal("")
   readonly favoritesOnly = signal(false)
   readonly favoriteSymbols = signal(this.readFavorites())
@@ -134,11 +135,21 @@ export class TradingComponent implements OnInit {
     return this.console.json(value)
   }
 
-  copyAll(): void {
-    void this.console.copyAll()
+  async copyAll(): Promise<void> {
+    try {
+      await this.console.copyAll()
+      this.copyFeedback.set("All diagnostics copied to clipboard.")
+    } catch {
+      this.copyFeedback.set("Copy failed. Clipboard access is unavailable in this browser context.")
+    }
   }
 
-  copy(entry: string): void {
-    void this.console.copy(entry)
+  async copy(entry: string): Promise<void> {
+    try {
+      await this.console.copy(entry)
+      this.copyFeedback.set("Diagnostic copied to clipboard.")
+    } catch {
+      this.copyFeedback.set("Copy failed. Clipboard access is unavailable in this browser context.")
+    }
   }
 }
