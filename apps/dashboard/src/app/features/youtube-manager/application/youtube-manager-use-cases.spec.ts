@@ -14,6 +14,7 @@ const account: YouTubeAccount = {
   scopes: [],
   createdAt: "2026-12-18T00:00:00.000Z",
   updatedAt: "2026-12-18T00:00:00.000Z",
+  refreshTokenUpdatedAt: "2026-12-18T00:00:00.000Z",
   disconnectedAt: null,
 }
 

@@ -22,6 +22,10 @@ const EXPECTED_MIGRATIONS = Object.freeze([
     version: 4,
     name: "remove-obsolete-local-pairing-state",
   },
+  {
+    version: 5,
+    name: "track-refresh-token-credential-age",
+  },
 ])
 
 async function createYoutubeDatabase() {
@@ -57,7 +61,7 @@ test("creates the YouTube schema in an independent database without trading-hist
     const submissionColumns = database.prepare("PRAGMA table_info(comment_submissions)").all()
       .map((column) => column.name)
     const accountColumns = database.prepare("PRAGMA table_info(youtube_accounts)").all().map((column) => column.name)
-    for (const column of ["youtube_channel_id", "channel_title", "avatar_url"]) {
+    for (const column of ["youtube_channel_id", "channel_title", "avatar_url", "refresh_token_updated_at"]) {
       assert.ok(accountColumns.includes(column), `The account schema must include ${column}.`)
     }
     assert.ok(submissionColumns.includes("error_message"),
@@ -77,8 +81,11 @@ test("upgrades an existing version-1 YouTube database without recreating its tab
       "INSERT INTO youtube_manager_identity (singleton, owner_id, created_at) VALUES (1, ?, ?)",
     ).run("existing-local-owner", "2026-12-01T00:00:00.000Z")
     await database.prepare(
+      "INSERT INTO youtube_accounts (id, owner_id, google_subject, email, display_name, status, scopes_json, refresh_token_ciphertext, refresh_token_nonce, refresh_token_tag, encryption_key_version, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+    ).run("existing-account", "existing-local-owner", "existing-google-subject", "existing@example.com", "Existing Channel", "connected", "[]", "ciphertext", "nonce", "tag", "v1", "2026-12-01T00:00:00.000Z", "2026-12-01T00:00:00.000Z")
+    await database.prepare(
       "INSERT INTO youtube_accounts (id, owner_id, google_subject, email, display_name, status, scopes_json, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-    ).run("existing-account", "existing-local-owner", "existing-google-subject", "existing@example.com", "Existing Channel", "reauthorization_required", "[]", "2026-12-01T00:00:00.000Z", "2026-12-01T00:00:00.000Z")
+    ).run("account-without-credential", "existing-local-owner", "google-subject-without-credential", "no-token@example.com", "No Token", "reauthorization_required", "[]", "2026-12-02T00:00:00.000Z", "2026-12-02T00:00:00.000Z")
     const sessions = createLocalSessionRepository({ database })
     const existingSession = await sessions.createSession()
 
@@ -92,13 +99,19 @@ test("upgrades an existing version-1 YouTube database without recreating its tab
     assert.equal(sessions.resolve(existingSession.sessionId).ownerId, "existing-local-owner",
       "The migration must preserve active browser sessions for the existing owner.")
     const existingAccount = database.prepare(
-      "SELECT id, email, avatar_url AS avatarUrl FROM youtube_accounts WHERE id = ?",
+      "SELECT id, email, avatar_url AS avatarUrl, refresh_token_updated_at AS refreshTokenUpdatedAt FROM youtube_accounts WHERE id = ?",
     ).get("existing-account")
     assert.deepEqual({ ...existingAccount }, {
       id: "existing-account",
       email: "existing@example.com",
       avatarUrl: null,
-    }, "The additive migration must preserve existing account rows and initialize profile metadata as nullable.")
+      refreshTokenUpdatedAt: "2026-12-01T00:00:00.000Z",
+    }, "The additive migration must preserve existing accounts and conservatively backfill token age from account creation.")
+    const accountWithoutCredential = database.prepare(
+      "SELECT refresh_token_updated_at AS refreshTokenUpdatedAt FROM youtube_accounts WHERE id = ?",
+    ).get("account-without-credential")
+    assert.equal(accountWithoutCredential.refreshTokenUpdatedAt, null,
+      "The migration must not assign a refresh-token lifetime to accounts without a stored refresh credential.")
     const migrations = database.prepare(
       "SELECT version, name FROM youtube_manager_schema_migrations ORDER BY version",
     ).all().map((row) => ({ ...row }))

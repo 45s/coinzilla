@@ -1,27 +1,37 @@
 import { randomUUID } from "node:crypto"
+import { ensure } from "@coinzilla/utils"
+import {
+  createGridSettingsError,
+  GRID_SETTINGS_ERROR_CODES,
+} from "./settings-error.js"
+import {
+  addMultiplyToMarketPrecision,
+  divideByProductToMarketPrecision,
+  subtractDivideToMarketPrecision,
+  subtractToMarketPrecision,
+} from "./market-precision.js"
 
 /**
  * Farmzilla-compatible Grid settings and level construction.
  * This module contains no broker, persistence, environment, or exchange access.
  */
-function precise({ value,
-precision }) {
-  return Number(value.toPrecision(precision))
-}
-
 function validateNumericSettings(settings) {
   const numericFields = {
     minRangePrice: settings.minRangePrice,
     maxRangePrice: settings.maxRangePrice,
     levels: settings.levels,
     amount: settings.amount,
-    precision: settings.precision,
+    pricePrecision: settings.pricePrecision,
     quantityPrecision: settings.quantityPrecision,
   }
   for (const [field,
   value] of Object.entries(numericFields)) {
     if (!Number.isFinite(value)) {
-      throw new TypeError(`${field} must be a finite number`)
+      throw createGridSettingsError({
+        code: GRID_SETTINGS_ERROR_CODES.INVALID_NUMBER,
+        message: `${field} must be a finite number`,
+        context: { field },
+      })
     }
   }
 }
@@ -31,26 +41,48 @@ maxRangePrice,
 levels,
 amount }) {
   if (minRangePrice <= 0 || maxRangePrice <= 0) {
-    throw new RangeError("grid range prices must be greater than zero")
+    throw createGridSettingsError({
+      code: GRID_SETTINGS_ERROR_CODES.INVALID_RANGE,
+      message: "grid range prices must be greater than zero",
+    })
   }
   if (minRangePrice >= maxRangePrice) {
-    throw new RangeError("minRangePrice must be below maxRangePrice")
+    throw createGridSettingsError({
+      code: GRID_SETTINGS_ERROR_CODES.INVALID_RANGE,
+      message: "minRangePrice must be below maxRangePrice",
+    })
   }
   if (!Number.isInteger(levels) || levels < 1) {
-    throw new RangeError("levels must be a positive integer")
+    throw createGridSettingsError({
+      code: GRID_SETTINGS_ERROR_CODES.INVALID_LEVEL_COUNT,
+      message: "levels must be a positive integer",
+      context: { field: "levels" },
+    })
   }
   if (amount <= 0) {
-    throw new RangeError("amount must be greater than zero")
+    throw createGridSettingsError({
+      code: GRID_SETTINGS_ERROR_CODES.INVALID_AMOUNT,
+      message: "amount must be greater than zero",
+      context: { field: "amount" },
+    })
   }
 }
 
-function validatePrecision({ precision,
+function validatePrecision({ pricePrecision,
 quantityPrecision }) {
-  if (!Number.isInteger(precision) || precision < 1 || precision > 100) {
-    throw new RangeError("precision must be an integer from 1 to 100")
+  if (!Number.isInteger(pricePrecision) || pricePrecision < 0 || pricePrecision > 100) {
+    throw createGridSettingsError({
+      code: GRID_SETTINGS_ERROR_CODES.INVALID_PRICE_PRECISION,
+      message: "pricePrecision must be an integer from 0 to 100",
+      context: { field: "pricePrecision" },
+    })
   }
   if (!Number.isInteger(quantityPrecision) || quantityPrecision < 0 || quantityPrecision > 100) {
-    throw new RangeError("quantityPrecision must be an integer from 0 to 100")
+    throw createGridSettingsError({
+      code: GRID_SETTINGS_ERROR_CODES.INVALID_QUANTITY_PRECISION,
+      message: "quantityPrecision must be an integer from 0 to 100",
+      context: { field: "quantityPrecision" },
+    })
   }
 }
 
@@ -58,17 +90,29 @@ function validateMarketSettings({ symbol,
 makerFee,
 takerFee }) {
   if (typeof symbol !== "string" || !symbol.trim()) {
-    throw new TypeError("symbol must be a non-empty string")
+    throw createGridSettingsError({
+      code: GRID_SETTINGS_ERROR_CODES.INVALID_SYMBOL,
+      message: "symbol must be a non-empty string",
+      context: { field: "symbol" },
+    })
   }
   if (!Number.isFinite(makerFee) || !Number.isFinite(takerFee)) {
-    throw new TypeError("makerFee and takerFee must be finite numbers")
+    throw createGridSettingsError({
+      code: GRID_SETTINGS_ERROR_CODES.INVALID_FEES,
+      message: "makerFee and takerFee must be finite numbers",
+      context: { field: "makerFee,takerFee" },
+    })
   }
 }
 
 function resolveSettingsId(settingsId) {
   const resolvedSettingsId = settingsId ?? randomUUID()
   if (typeof resolvedSettingsId !== "string" || !resolvedSettingsId.trim()) {
-    throw new TypeError("settingsId must be a non-empty string")
+    throw createGridSettingsError({
+      code: GRID_SETTINGS_ERROR_CODES.INVALID_SETTINGS_ID,
+      message: "settingsId must be a non-empty string",
+      context: { field: "settingsId" },
+    })
   }
   return resolvedSettingsId
 }
@@ -77,20 +121,36 @@ function calculateGridDimensions({ minRangePrice,
 maxRangePrice,
 levels,
 amount,
-precision,
+pricePrecision,
 quantityPrecision }) {
-  const interval = precise({
-    value: (maxRangePrice - minRangePrice) / levels,
-    precision,
+  const interval = subtractDivideToMarketPrecision({
+    minuend: maxRangePrice,
+    subtrahend: minRangePrice,
+    divisor: levels,
+    precision: pricePrecision,
   })
-  const orderQuoteAmountPerLevel = amount / levels
-  const lastBuyPrice = maxRangePrice - interval
-  const positionSize = Number((orderQuoteAmountPerLevel / lastBuyPrice).toFixed(quantityPrecision))
+  const lastBuyPrice = subtractToMarketPrecision({
+    minuend: maxRangePrice,
+    subtrahend: interval,
+    precision: pricePrecision,
+  })
+  const positionSize = divideByProductToMarketPrecision({
+    dividend: amount,
+    firstDivisor: levels,
+    secondDivisor: lastBuyPrice,
+    precision: quantityPrecision,
+  })
   if (!Number.isFinite(interval) || interval <= 0) {
-    throw new RangeError("grid interval must be greater than zero at configured precision")
+    throw createGridSettingsError({
+      code: GRID_SETTINGS_ERROR_CODES.INVALID_INTERVAL,
+      message: "grid interval must be greater than zero at configured precision",
+    })
   }
   if (!Number.isFinite(positionSize) || positionSize <= 0) {
-    throw new RangeError("grid position size must be greater than zero")
+    throw createGridSettingsError({
+      code: GRID_SETTINGS_ERROR_CODES.INVALID_POSITION_SIZE,
+      message: "grid position size must be greater than zero",
+    })
   }
   return { interval,
   positionSize }
@@ -99,11 +159,13 @@ quantityPrecision }) {
 function createLevelsInfo({ minRangePrice,
 interval,
 levels,
-precision }) {
+pricePrecision }) {
   const levelsInfo = new Map()
-  const getPrice = (index) => precise({
-    value: minRangePrice + interval * index,
-    precision,
+  const getPrice = (index) => addMultiplyToMarketPrecision({
+    base: minRangePrice,
+    increment: interval,
+    multiplier: index,
+    precision: pricePrecision,
   })
   for (let index = 0; index < levels; index += 1) {
     const price = getPrice(index)
@@ -115,12 +177,19 @@ precision }) {
     })
   }
   if (levelsInfo.size !== levels) {
-    throw new RangeError("configured precision collapses multiple grid levels to the same price")
+    throw createGridSettingsError({
+      code: GRID_SETTINGS_ERROR_CODES.LEVEL_PRECISION_COLLISION,
+      message: "configured precision collapses multiple grid levels to the same price",
+    })
   }
   return levelsInfo
 }
 
 export function createGridSettings(settings = {}) {
+  ensure.plainObject({
+    value: settings,
+    name: "settings",
+  })
   validateNumericSettings(settings)
   validateGridRange(settings)
   validatePrecision(settings)
@@ -131,7 +200,7 @@ export function createGridSettings(settings = {}) {
     minRangePrice: settings.minRangePrice,
     interval: dimensions.interval,
     levels: settings.levels,
-    precision: settings.precision,
+    pricePrecision: settings.pricePrecision,
   })
   return {
     minRangePrice: settings.minRangePrice,
@@ -141,7 +210,7 @@ export function createGridSettings(settings = {}) {
     symbol: settings.symbol.trim(),
     makerFee: settings.makerFee,
     takerFee: settings.takerFee,
-    precision: settings.precision,
+    pricePrecision: settings.pricePrecision,
     quantityPrecision: settings.quantityPrecision,
     settingsId,
     interval: dimensions.interval,

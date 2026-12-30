@@ -5,9 +5,10 @@ strategy identity and does not reuse or modify Coin Grabber Aggressive logic.
 
 ## Ported behavior
 
-- Builds linear price levels using Farmzilla's significant-digit price semantics.
-  Initial and replacement quantities use the exchange's exact decimal quantity
-  precision resolved from Harvester's token specification registry.
+- Builds linear price levels with exact shared decimal arithmetic, rounded to the
+  exchange-derived decimal price precision. Initial and replacement quantities
+  use the exchange-derived decimal quantity precision resolved from Harvester's
+  token specification registry.
 - Places initial BUY orders strictly below the first observed price, highest
   first, after the ten-second runtime warm-up.
 - Submits initial BUY orders sequentially and preserves Farmzilla's ten-second wait before submitting the 100th initial BUY. If any initial order is not acknowledged, startup remains deferred and retries the missing levels on the next accepted market-price event instead of marking the grid running.
@@ -68,7 +69,7 @@ routing assigns each enabled pair to a configured Binance TESTNET account. Each 
 - `minRangePrice` and `maxRangePrice`;
 - `levels` and quote `amount`;
 - `makerFee` and `takerFee`;
-- significant-digit `precision`; exchange `pricePrecision` and `quantityPrecision` are resolved automatically from `token-specification.json` by exact market symbol. Do not add precision fields to this config.
+- exchange `pricePrecision` and `quantityPrecision` are resolved automatically from `token-specification.json` by exact market symbol. Do not add precision fields to this config.
 
 Optional market policy fields are `externalOrdersPolicy` (defaults to
 `ignore`) and `enableVolatilityProtection` (defaults to `false`). Enabling
@@ -81,3 +82,23 @@ apply.
 The deterministic domain/runtime tests and production-flow integration checks
 must pass on the exact PR head before this strategy is considered merge-ready.
 No LIVE or TESTNET order activity is performed by the code changes or tests.
+
+## Logging and Telegram notifications
+
+Grid uses the strategy-scoped logger, so its structured runtime diagnostics carry
+the canonical `grid` strategy identity. The shared strategy presentation registry
+provides the `🔷 [GRID]` log marker and `[GRID]` notification label. The existing
+Harvester Telegram bridge already handles Grid through the shared
+order lifecycle events: submitted/cancelled orders, applied fills, submission or
+cancellation failures, and strategy pauses retain their registered strategy
+ownership. The default `trader` profile includes order submissions, cancellations,
+fills, and safety failures; no separate Grid-only Telegram event vocabulary or
+notification transport is required. Grid notifications are formatted with the
+`[GRID]` label rather than an unresolved-strategy fallback.
+
+Settings, execution, restoration, runtime and shutdown invariant failures use
+Grid-owned typed errors with stable codes and safe diagnostic context. Native
+errors remain limited to generic caller preconditions.
+
+No order is submitted by the logging or notification path. Notification delivery
+remains diagnostic-only and cannot change Grid execution or shutdown outcomes.

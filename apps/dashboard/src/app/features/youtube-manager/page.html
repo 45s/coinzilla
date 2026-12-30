@@ -81,6 +81,23 @@
                   <strong>{{ account.channelTitle ?? account.displayName ?? accountLabel(account) }}</strong>
                   <span>{{ account.email ?? accountLabel(account) }}</span>
                 </div>
+                @if (refreshTokenHealth(account); as health) {
+                  <div class="account-token-health">
+                    <span
+                      class="account-token-health-fill"
+                      role="progressbar"
+                      aria-label="Google refresh token lifetime"
+                      aria-valuemin="0"
+                      aria-valuemax="100"
+                      [attr.aria-valuenow]="health.remainingPercent"
+                      [class.health-red]="health.color === 'red'"
+                      [class.health-orange]="health.color === 'orange'"
+                      [class.health-lime]="health.color === 'lime'"
+                      [class.health-green]="health.color === 'green'"
+                      [style.width.%]="health.remainingPercent"
+                    ></span>
+                  </div>
+                }
               </div>
               <textarea
                 [id]="'youtube-comment-' + account.id"

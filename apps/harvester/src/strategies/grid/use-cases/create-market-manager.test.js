@@ -1,6 +1,10 @@
 import test from "node:test"
 import assert from "node:assert/strict"
 import { createGridSettings } from "../domain/settings.js"
+import {
+  GRID_RUNTIME_ERROR_CODES,
+  GridRuntimeError,
+} from "../domain/runtime-error.js"
 import { createGridRuntimeState } from "./runtime-state.js"
 
 function createContext(overrides = {}) {
@@ -12,7 +16,7 @@ function createContext(overrides = {}) {
     symbol: "TESTUSDT",
     makerFee: 0,
     takerFee: 0.001,
-    precision: 4,
+    pricePrecision: 4,
     quantityPrecision: 2,
     settingsId: "grid-manager-test",
   })
@@ -69,7 +73,7 @@ function createSequentialStartContext({ wait }) {
     symbol: "TESTUSDT",
     makerFee: 0,
     takerFee: 0.001,
-    precision: 5,
+    pricePrecision: 5,
     quantityPrecision: 2,
     settingsId: "grid-sequential-start",
   })
@@ -174,4 +178,18 @@ test("does not mark Grid startup running when an initial BUY submission is unack
     },
   ])
   assert.equal(acceptedOrders.length, 2)
+})
+
+test("rejects a start request after the Grid runtime has stopped", async () => {
+  const context = createContext()
+  context.stopped = true
+  const manager = createGridMarketManager({
+    context,
+    placeOrder: async () => undefined,
+    processPendingFilledOrders: async () => {},
+  })
+
+  await assert.rejects(manager.start(), (error) =>
+    error instanceof GridRuntimeError
+      && error.code === GRID_RUNTIME_ERROR_CODES.RUNTIME_STOPPED)
 })

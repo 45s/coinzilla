@@ -1,3 +1,8 @@
+import {
+  createGridCalculationError,
+  GRID_CALCULATION_ERROR_CODES,
+} from "./calculation-error.js"
+
 function fix({ value, precision = 4 }) {
   return Number(value.toFixed(precision))
 }
@@ -58,7 +63,11 @@ export class GridStats {
   price,
   quantity,
   interval } = {}) {
-    if (side !== "BUY" && side !== "SELL") { throw new TypeError("Grid stats side must be BUY or SELL") }
+    if (side !== "BUY" && side !== "SELL") { throw createGridCalculationError({
+      code: GRID_CALCULATION_ERROR_CODES.INVALID_ORDER_SIDE,
+      message: "Grid stats side must be BUY or SELL",
+      context: { field: "side" },
+    }) }
     const key = side.toLowerCase()
     this.volume[key] += price * quantity
     this.assetAmount += quantity * (side === "BUY" ? 1 : -1)

@@ -1,12 +1,16 @@
+import {
+  createGridCalculationError,
+  GRID_CALCULATION_ERROR_CODES,
+} from "./calculation-error.js"
+import {
+  multiplyDivideToMarketPrecision,
+  subtractToMarketPrecision,
+} from "./market-precision.js"
+
 /**
  * Pure calculations ported from Farmzilla Grid helpers.
  * Keep this strategy independent from Coin Grabber, including Aggressive.
  */
-function roundToPrecision({ value,
-precision }) {
-  const shiftedValue = Number(`${value}e+${precision}`)
-  return Number(`${Math.round(shiftedValue)}e-${precision}`)
-}
 
 /** Resolve the configured level that owns an order price, including the upper SELL boundary. */
 export function resolveGridOrderLevel({ levelsInfo, side, price } = {}) {
@@ -39,16 +43,32 @@ function validateReplacementOrderValues({
     commission,
   }) {
   if (side !== "BUY" && side !== "SELL") {
-    throw new TypeError("Executed order side must be BUY or SELL")
+    throw createGridCalculationError({
+      code: GRID_CALCULATION_ERROR_CODES.INVALID_ORDER_SIDE,
+      message: "Executed order side must be BUY or SELL",
+      context: { field: "side" },
+    })
   }
   if (!Number.isFinite(price) || price <= 0) {
-    throw new RangeError("Executed order price must be greater than zero")
+    throw createGridCalculationError({
+      code: GRID_CALCULATION_ERROR_CODES.INVALID_ORDER_PRICE,
+      message: "Executed order price must be greater than zero",
+      context: { field: "price" },
+    })
   }
   if (!Number.isFinite(quantity) || quantity <= 0) {
-    throw new RangeError("Executed order quantity must be greater than zero")
+    throw createGridCalculationError({
+      code: GRID_CALCULATION_ERROR_CODES.INVALID_ORDER_QUANTITY,
+      message: "Executed order quantity must be greater than zero",
+      context: { field: "quantity" },
+    })
   }
   if (commission !== undefined && (!Number.isFinite(commission) || commission < 0)) {
-    throw new RangeError("Executed order commission must be non-negative")
+    throw createGridCalculationError({
+      code: GRID_CALCULATION_ERROR_CODES.INVALID_ORDER_COMMISSION,
+      message: "Executed order commission must be non-negative",
+      context: { field: "commission" },
+    })
   }
 }
 
@@ -59,7 +79,11 @@ function resolveReplacementLevel({ settings, side, price }) {
     price,
   })
   if (!levelInfo) {
-    throw new RangeError(`Executed price ${price} is not a configured grid level`)
+    throw createGridCalculationError({
+      code: GRID_CALCULATION_ERROR_CODES.ORDER_LEVEL_NOT_CONFIGURED,
+      message: `Executed price ${price} is not a configured grid level`,
+      context: { price },
+    })
   }
   const boundaryBuyPrice = side === "SELL" && !settings.levelsInfo.has(price)
     ? [...settings.levelsInfo.keys()].at(-1)
@@ -100,9 +124,17 @@ function validateReplacementInput({ executedOrder, settings }) {
 function calculateNetQuantity({ quantity,
 commission,
 quantityPrecision }) {
-  const adjustedQuantity = Number((quantity - commission).toFixed(quantityPrecision))
+  const adjustedQuantity = subtractToMarketPrecision({
+    minuend: quantity,
+    subtrahend: commission,
+    precision: quantityPrecision,
+  })
   if (!Number.isFinite(adjustedQuantity) || adjustedQuantity <= 0) {
-    throw new RangeError("Executed quantity after commission must be greater than zero")
+    throw createGridCalculationError({
+      code: GRID_CALCULATION_ERROR_CODES.NET_QUANTITY_NOT_POSITIVE,
+      message: "Executed quantity after commission must be greater than zero",
+      context: { field: "quantityAfterCommission" },
+    })
   }
   return adjustedQuantity
 }
@@ -113,7 +145,7 @@ function calculateReplacementPrice({
   price,
   quantity,
   adjustedQuantity,
-  precision,
+  pricePrecision,
   levelInfo,
   boundaryBuyPrice,
   executedOrder,
@@ -131,9 +163,11 @@ function calculateReplacementPrice({
   if (side !== "BUY") {
     return boundaryBuyPrice ?? buyPrice
   }
-  const breakEvenPrice = roundToPrecision({
-    value: (price * quantity) / adjustedQuantity,
-    precision,
+  const breakEvenPrice = multiplyDivideToMarketPrecision({
+    multiplicand: price,
+    multiplier: quantity,
+    divisor: adjustedQuantity,
+    precision: pricePrecision,
   })
   return Math.max(sellPrice,
   breakEvenPrice)
@@ -155,7 +189,7 @@ export function calculateGridReplacementOrder({
   const price = calculateReplacementPrice({
     ...validated,
     adjustedQuantity,
-    precision: settings.precision,
+    pricePrecision: settings.pricePrecision,
     executedOrder,
     logger,
   })

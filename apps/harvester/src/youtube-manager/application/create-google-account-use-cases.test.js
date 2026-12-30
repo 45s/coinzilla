@@ -206,6 +206,29 @@ expiresIn: 3600 })
   }])
 })
 
+test("does not renew refresh-token age when Google refreshes only the short-lived access token", async () => {
+  const { calls, useCases } = createFakes({
+    googleOAuth: {
+      async refreshAccessToken() {
+        return {
+          accessToken: "fresh-access-token",
+          expiresIn: 3600,
+        }
+      },
+    },
+  })
+  const token = await useCases.getAccessToken({
+    ownerId: "owner",
+    accountId: "account-id",
+  })
+  assert.deepEqual(token, {
+    accessToken: "fresh-access-token",
+    expiresIn: 3600,
+  }, "A normal Google refresh operation must return the fresh one-hour access token.")
+  assert.deepEqual(calls.replacements, [],
+    "A response without a replacement refresh token must not rewrite the durable refresh credential or its seven-day age.")
+})
+
 test("marks invalid_grant accounts for reauthorization but preserves credentials on transient failures", async () => {
   const revoked = createFakes({
     googleOAuth: {

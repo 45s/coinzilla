@@ -2,9 +2,13 @@ import test from "node:test"
 import assert from "node:assert/strict"
 import { calculateGridReplacementOrder,
 findGridBuyPriceLevels } from "./calculations.js"
+import {
+  GRID_CALCULATION_ERROR_CODES,
+  GridCalculationError,
+} from "./calculation-error.js"
 
 function createSettings() {
-  return { precision: 4,
+  return { pricePrecision: 4,
   quantityPrecision: 2,
   levelsInfo: new Map([
     [10,
@@ -165,4 +169,48 @@ test("returns an upper-boundary SELL fill to the highest configured BUY level", 
     [replacement.side, replacement.price],
     ["BUY", 13],
     "The upper-boundary SELL must pair back to the last actual grid level.")
+})
+
+test("uses token-derived price precision for commission break-even replacement orders", () => {
+  const settings = {
+    ...createSettings(),
+    pricePrecision: 2,
+    levelsInfo: new Map([
+      [1234.56, {
+        buyPrice: -1,
+        sellPrice: 1234.66,
+      }],
+    ]),
+  }
+  const replacement = calculateGridReplacementOrder({
+    executedOrder: {
+      side: "BUY",
+      price: 1234.56,
+      quantity: 2,
+      commission: 0.2,
+    },
+    settings,
+  })
+
+  assert.deepEqual(replacement, {
+    side: "SELL",
+    price: 1371.73,
+    quantity: 1.8,
+  }, "the commission-adjusted break-even price must use the market's decimal price precision")
+})
+
+test("returns typed Grid-owned failures for invalid execution side", () => {
+  assert.throws(
+    () => calculateGridReplacementOrder({
+      executedOrder: {
+        side: "HOLD",
+        price: 11,
+        quantity: 1,
+        commission: 0,
+      },
+      settings: createSettings(),
+    }),
+    (error) => error instanceof GridCalculationError
+      && error.code === GRID_CALCULATION_ERROR_CODES.INVALID_ORDER_SIDE,
+  )
 })

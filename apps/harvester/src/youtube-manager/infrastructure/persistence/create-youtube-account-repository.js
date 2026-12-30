@@ -31,6 +31,7 @@ function mapAccount(account) {
     scopes: JSON.parse(account.scopesJson),
     createdAt: account.createdAt,
     updatedAt: account.updatedAt,
+    refreshTokenUpdatedAt: account.refreshTokenUpdatedAt ?? null,
     disconnectedAt: account.disconnectedAt,
   })
 }
@@ -40,7 +41,7 @@ function listAccounts({ database, ownerId }) {
     throw new TypeError("Account owner is required.")
   }
   return database.prepare(
-    "SELECT id, email, display_name AS displayName, youtube_channel_id AS youtubeChannelId, channel_title AS channelTitle, avatar_url AS avatarUrl, status, scopes_json AS scopesJson, created_at AS createdAt, updated_at AS updatedAt, disconnected_at AS disconnectedAt FROM youtube_accounts WHERE owner_id = ? ORDER BY created_at, id",
+    "SELECT id, email, display_name AS displayName, youtube_channel_id AS youtubeChannelId, channel_title AS channelTitle, avatar_url AS avatarUrl, status, scopes_json AS scopesJson, created_at AS createdAt, updated_at AS updatedAt, refresh_token_updated_at AS refreshTokenUpdatedAt, disconnected_at AS disconnectedAt FROM youtube_accounts WHERE owner_id = ? ORDER BY created_at, id",
   ).all(ownerId).map(mapAccount)
 }
 
@@ -95,7 +96,7 @@ function channelProfileParameters(channelProfile) {
 function updateAuthorizedAccount({ transaction, values }) {
   const { accountId, ownerId, identity, scopesJson, status, envelope, timestamp } = values
   transaction.prepare(
-    "UPDATE youtube_accounts SET email = ?, display_name = ?, youtube_channel_id = COALESCE(?, youtube_channel_id), channel_title = COALESCE(?, channel_title), avatar_url = COALESCE(?, avatar_url), status = ?, scopes_json = ?, refresh_token_ciphertext = COALESCE(?, refresh_token_ciphertext), refresh_token_nonce = COALESCE(?, refresh_token_nonce), refresh_token_tag = COALESCE(?, refresh_token_tag), encryption_key_version = COALESCE(?, encryption_key_version), updated_at = ?, disconnected_at = NULL WHERE id = ? AND owner_id = ?",
+    "UPDATE youtube_accounts SET email = ?, display_name = ?, youtube_channel_id = COALESCE(?, youtube_channel_id), channel_title = COALESCE(?, channel_title), avatar_url = COALESCE(?, avatar_url), status = ?, scopes_json = ?, refresh_token_ciphertext = COALESCE(?, refresh_token_ciphertext), refresh_token_nonce = COALESCE(?, refresh_token_nonce), refresh_token_tag = COALESCE(?, refresh_token_tag), encryption_key_version = COALESCE(?, encryption_key_version), refresh_token_updated_at = CASE WHEN ? IS NOT NULL THEN ? ELSE refresh_token_updated_at END, updated_at = ?, disconnected_at = NULL WHERE id = ? AND owner_id = ?",
   ).run(
     identity.email,
     identity.displayName,
@@ -106,6 +107,8 @@ function updateAuthorizedAccount({ transaction, values }) {
     envelope?.nonce ?? null,
     envelope?.tag ?? null,
     envelope?.keyVersion ?? null,
+    envelope ? timestamp : null,
+    timestamp,
     timestamp,
     accountId,
     ownerId,
@@ -115,7 +118,7 @@ function updateAuthorizedAccount({ transaction, values }) {
 function insertAuthorizedAccount({ transaction, values }) {
   const { accountId, ownerId, identity, scopesJson, status, envelope, timestamp } = values
   transaction.prepare(
-    "INSERT INTO youtube_accounts (id, owner_id, google_subject, email, display_name, youtube_channel_id, channel_title, avatar_url, status, scopes_json, refresh_token_ciphertext, refresh_token_nonce, refresh_token_tag, encryption_key_version, created_at, updated_at, disconnected_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)",
+    "INSERT INTO youtube_accounts (id, owner_id, google_subject, email, display_name, youtube_channel_id, channel_title, avatar_url, status, scopes_json, refresh_token_ciphertext, refresh_token_nonce, refresh_token_tag, encryption_key_version, refresh_token_updated_at, created_at, updated_at, disconnected_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)",
   ).run(
     accountId,
     ownerId,
@@ -129,6 +132,7 @@ function insertAuthorizedAccount({ transaction, values }) {
     envelope?.nonce ?? null,
     envelope?.tag ?? null,
     envelope?.keyVersion ?? null,
+    envelope ? timestamp : null,
     timestamp,
     timestamp,
   )
@@ -182,14 +186,16 @@ function replaceRefreshToken({ database, cipher, ownerId, accountId, refreshToke
     associatedData: credentialAssociatedData({ ownerId,
 accountId }),
   })
+  const timestamp = nowIso()
   const result = database.prepare(
-    "UPDATE youtube_accounts SET status = 'connected', refresh_token_ciphertext = ?, refresh_token_nonce = ?, refresh_token_tag = ?, encryption_key_version = ?, updated_at = ?, disconnected_at = NULL WHERE id = ? AND owner_id = ?",
+    "UPDATE youtube_accounts SET status = 'connected', refresh_token_ciphertext = ?, refresh_token_nonce = ?, refresh_token_tag = ?, encryption_key_version = ?, refresh_token_updated_at = ?, updated_at = ?, disconnected_at = NULL WHERE id = ? AND owner_id = ?",
   ).run(
     envelope.ciphertext,
     envelope.nonce,
     envelope.tag,
     envelope.keyVersion,
-    nowIso(),
+    timestamp,
+    timestamp,
     accountId,
     ownerId,
   )
@@ -198,7 +204,7 @@ accountId }),
 
 function markReauthorizationRequired({ database, ownerId, accountId }) {
   const result = database.prepare(
-    "UPDATE youtube_accounts SET status = 'reauthorization_required', refresh_token_ciphertext = NULL, refresh_token_nonce = NULL, refresh_token_tag = NULL, encryption_key_version = NULL, updated_at = ?, disconnected_at = NULL WHERE id = ? AND owner_id = ?",
+    "UPDATE youtube_accounts SET status = 'reauthorization_required', refresh_token_ciphertext = NULL, refresh_token_nonce = NULL, refresh_token_tag = NULL, encryption_key_version = NULL, refresh_token_updated_at = NULL, updated_at = ?, disconnected_at = NULL WHERE id = ? AND owner_id = ?",
   ).run(nowIso(), accountId, ownerId)
   return result.changes === 1
 }
@@ -209,7 +215,7 @@ function disconnectAccount({ database, ownerId, accountId, status = "disconnecte
   }
   const timestamp = nowIso()
   const result = database.prepare(
-    "UPDATE youtube_accounts SET status = ?, refresh_token_ciphertext = NULL, refresh_token_nonce = NULL, refresh_token_tag = NULL, encryption_key_version = NULL, updated_at = ?, disconnected_at = ? WHERE id = ? AND owner_id = ?",
+    "UPDATE youtube_accounts SET status = ?, refresh_token_ciphertext = NULL, refresh_token_nonce = NULL, refresh_token_tag = NULL, encryption_key_version = NULL, refresh_token_updated_at = NULL, updated_at = ?, disconnected_at = ? WHERE id = ? AND owner_id = ?",
   ).run(status, timestamp, timestamp, accountId, ownerId)
   return result.changes === 1
 }

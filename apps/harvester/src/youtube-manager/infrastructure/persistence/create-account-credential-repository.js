@@ -19,14 +19,16 @@ function saveRefreshToken({ database, cipher, ownerId, accountId, refreshToken }
     associatedData: associatedData({ ownerId,
 accountId }),
   })
+  const timestamp = nowIso()
   const result = database.prepare(
-    "UPDATE youtube_accounts SET status = 'connected', refresh_token_ciphertext = ?, refresh_token_nonce = ?, refresh_token_tag = ?, encryption_key_version = ?, updated_at = ?, disconnected_at = NULL WHERE id = ? AND owner_id = ?",
+    "UPDATE youtube_accounts SET status = 'connected', refresh_token_ciphertext = ?, refresh_token_nonce = ?, refresh_token_tag = ?, encryption_key_version = ?, refresh_token_updated_at = ?, updated_at = ?, disconnected_at = NULL WHERE id = ? AND owner_id = ?",
   ).run(
     envelope.ciphertext,
     envelope.nonce,
     envelope.tag,
     envelope.keyVersion,
-    nowIso(),
+    timestamp,
+    timestamp,
     accountId,
     ownerId,
   )
@@ -52,7 +54,7 @@ function clearRefreshToken({ database, ownerId, accountId, status = "reauthoriza
   }
   const timestamp = nowIso()
   const result = database.prepare(
-    "UPDATE youtube_accounts SET status = ?, refresh_token_ciphertext = NULL, refresh_token_nonce = NULL, refresh_token_tag = NULL, encryption_key_version = NULL, updated_at = ?, disconnected_at = CASE WHEN ? = 'disconnected' THEN ? ELSE NULL END WHERE id = ? AND owner_id = ?",
+    "UPDATE youtube_accounts SET status = ?, refresh_token_ciphertext = NULL, refresh_token_nonce = NULL, refresh_token_tag = NULL, encryption_key_version = NULL, refresh_token_updated_at = NULL, updated_at = ?, disconnected_at = CASE WHEN ? = 'disconnected' THEN ? ELSE NULL END WHERE id = ? AND owner_id = ?",
   ).run(status, timestamp, status, timestamp, accountId, ownerId)
   return result.changes === 1
 }

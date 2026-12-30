@@ -8279,6 +8279,10 @@
       "title": "Grid strategy owns its price levels, orders, fills, restoration and shutdown",
       "sourceModules": [
         "src/strategies/grid/domain/calculations.js",
+        "src/strategies/grid/domain/calculation-error.js",
+        "src/strategies/grid/domain/market-precision.js",
+        "src/strategies/grid/domain/runtime-error.js",
+        "src/strategies/grid/domain/settings-error.js",
         "src/strategies/grid/domain/settings.js",
         "src/strategies/grid/domain/stats.js",
         "src/strategies/grid/domain/submission-ownership.js",
@@ -8299,7 +8303,9 @@
         "src/bootstrap/start-harvester/service-startup.js",
         "src/bootstrap/start-harvester/shutdown-lifecycle.js",
         "src/strategies/grid/index.js",
-        "src/bootstrap/strategy-metadata.js"
+        "src/bootstrap/strategy-metadata.js",
+        "src/bootstrap/notifications/format-telegram-notification.js",
+        "src/bootstrap/notifications/subscribe-harvester-telegram-notifications.js"
       ],
       "integrationRequired": true,
       "tests": [
@@ -8309,9 +8315,54 @@
           "kind": "normal"
         },
         {
+          "path": "src/strategies/grid/domain/calculation-error.test.js",
+          "name": "creates a stable Grid-owned order calculation error",
+          "kind": "normal"
+        },
+        {
+          "path": "src/strategies/grid/domain/calculation-error.test.js",
+          "name": "preserves an underlying cause on Grid calculation errors",
+          "kind": "normal"
+        },
+        {
+          "path": "src/strategies/grid/domain/calculations.test.js",
+          "name": "returns typed Grid-owned failures for invalid execution side",
+          "kind": "failure"
+        },
+        {
           "path": "src/strategies/grid/domain/settings.test.js",
           "name": "classic grid constructs Farmzilla-compatible levels and exchange-precision-sized orders",
           "kind": "normal"
+        },
+        {
+          "path": "src/strategies/grid/domain/market-precision.test.js",
+          "name": "rounds decimal market values without binary floating-point tie errors",
+          "kind": "normal"
+        },
+        {
+          "path": "src/strategies/grid/domain/runtime-error.test.js",
+          "name": "creates a stable Grid-owned runtime lifecycle error",
+          "kind": "normal"
+        },
+        {
+          "path": "src/strategies/grid/domain/runtime-error.test.js",
+          "name": "preserves an underlying Grid runtime failure cause",
+          "kind": "normal"
+        },
+        {
+          "path": "src/strategies/grid/domain/settings-error.test.js",
+          "name": "creates a stable Grid-owned settings error with immutable safe context",
+          "kind": "normal"
+        },
+        {
+          "path": "src/strategies/grid/domain/settings-error.test.js",
+          "name": "creates Grid settings errors without a nested cause",
+          "kind": "normal"
+        },
+        {
+          "path": "src/strategies/grid/domain/settings.test.js",
+          "name": "returns typed Grid-owned failures for invalid market precision",
+          "kind": "failure"
         },
         {
           "path": "src/strategies/grid/domain/submission-ownership.test.js",
@@ -8352,6 +8403,11 @@
           "path": "src/strategies/grid/bootstrap/create-shutdown-participant.test.js",
           "name": "Grid shutdown participant stops every configured market runtime",
           "kind": "normal"
+        },
+        {
+          "path": "src/strategies/grid/bootstrap/create-shutdown-participant.test.js",
+          "name": "classic grid shutdown participant rejects unresolved tracked orders",
+          "kind": "failure"
         },
         {
           "path": "src/bootstrap/providers/resolve-execution-symbols-by-provider.test.js",
@@ -8409,6 +8465,16 @@
           "kind": "normal"
         },
         {
+          "path": "src/bootstrap/notifications/format-telegram-notification.test.js",
+          "name": "formats Grid order lifecycle notifications with canonical Grid ownership",
+          "kind": "normal"
+        },
+        {
+          "path": "src/bootstrap/notifications/subscribe-harvester-telegram-notifications.test.js",
+          "name": "maps Harvester lifecycle, broker, order, execution, and account events into actionable Telegram events",
+          "kind": "normal"
+        },
+        {
           "path": "src/strategies/grid/bootstrap/create-runtime-composition.test.js",
           "name": "uses a distinct settings fingerprint when the Grid trading environment changes",
           "kind": "normal"
@@ -8430,6 +8496,16 @@
         },
         {
           "path": "src/strategies/grid/use-cases/create-fill-manager.test.js",
+          "name": "rejects malformed base-asset commission evidence with a typed Grid error",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/grid/use-cases/create-fill-manager.test.js",
+          "name": "rejects malformed canonical fill quantity with a typed Grid error",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/grid/use-cases/create-fill-manager.test.js",
           "name": "does not submit duplicate paired orders when the same canonical fill is delivered concurrently",
           "kind": "failure"
         },
@@ -8439,9 +8515,19 @@
           "kind": "normal"
         },
         {
+          "path": "src/strategies/grid/use-cases/create-market-manager.test.js",
+          "name": "rejects a start request after the Grid runtime has stopped",
+          "kind": "failure"
+        },
+        {
           "path": "src/strategies/grid/use-cases/create-order-manager.test.js",
           "name": "submits and records one owned Grid BUY per price level",
           "kind": "normal"
+        },
+        {
+          "path": "src/strategies/grid/use-cases/create-order-manager.test.js",
+          "name": "rejects invalid order sides and prices outside configured levels",
+          "kind": "failure"
         },
         {
           "path": "src/strategies/grid/use-cases/create-shutdown-manager.test.js",
@@ -8535,6 +8621,8 @@
         "A settings fingerprint mismatch, unresolved submission, incomplete fill reconciliation, or unprocessed terminal fill blocks startup.",
         "Shutdown cancels and reconciles every Grid-owned order and fails closed unless terminal state is authoritatively confirmed.",
         "Grid remains disabled by default; configured execution and market-data routes, account readiness, market freshness, operator gates, and safety checks remain mandatory.",
+        "Grid derives price levels, quantities, commission deductions, and break-even replacements using shared exact decimal arithmetic at token-specification precision.",
+        "Grid settings and order-calculation invariant failures use Grid-owned typed errors with stable codes and safe scalar context; native errors are limited to generic caller preconditions.",
         "A deferred or rejected paired-order submission retains the terminal fill and original level ownership until the replacement is acknowledged; the next accepted market-price event retries it."
       ]
     }
@@ -12673,6 +12761,42 @@
       }
     },
     {
+      "path": "src/strategies/grid/domain/calculation-error.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/grid/domain/market-precision.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/grid/domain/runtime-error.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/grid/domain/settings-error.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
       "path": "src/strategies/grid/domain/settings.js",
       "baselineStatus": "new",
       "minimum": {
@@ -12699,6 +12823,16 @@
         "functions": 80
       }
     },
+    {
+      "path": "src/bootstrap/notifications/format-telegram-notification.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+
     {
       "path": "src/strategies/grid/index.js",
       "baselineStatus": "new",
