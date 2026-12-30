@@ -23,7 +23,7 @@ const QUOTE_ASSET = new Asset({
   id: "scenario:USDT",
   code: "USDT",
 })
-const MARKET = new Market({
+export const MARKET = new Market({
   venue: "binance",
   symbol: "DOGEUSDT",
   baseAsset: BASE_ASSET,
@@ -34,7 +34,7 @@ const MARKET_PRICE = Object.freeze({
   price: "0.1",
   timestamp: 1_800_000_000_000,
 })
-const PAIR_CONFIG = Object.freeze({
+export const PAIR_CONFIG = Object.freeze({
   priceStepPercent: 0.05,
   orderQuantity: 100,
   keepQuantity: 1,
