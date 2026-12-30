@@ -483,7 +483,7 @@ describe('YouTubeManagerComponent', () => {
     expect(component.videoTitle()).toBeNull();
   });
 
-  it('renders a visual-only token lifetime bar beneath each account identity", () => {
+  it('renders a visual-only token lifetime bar beneath each account identity', () => {
     fixture.componentInstance.healthNow.set(Date.parse("2026-12-30T00:00:00.000Z"));
     fixture.detectChanges();
     const root = fixture.nativeElement as HTMLElement;
