@@ -45,7 +45,10 @@ const createAppConfig = () => ({
           priceStepPercent: 0.05,
           pricePrecision: 3,
           quantityPrecision: 1,
-          fees: { makerRate: "0", takerRate: "0.001" },
+          fees: {
+            makerRate: "0",
+            takerRate: "0.001"
+          },
         },
       },
     },

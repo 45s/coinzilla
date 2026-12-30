@@ -1,7 +1,13 @@
 import { SystemCustomError } from "@coinzilla/utils"
 import test from "node:test"
 import assert from "node:assert/strict"
-import { Asset, Market, Money, Quantity, TradingRules } from "@coinzilla/entities"
+import {
+  Asset,
+  Market,
+  Money,
+  Quantity,
+  TradingRules
+} from "@coinzilla/entities"
 import { validateMarketTradingReadiness } from "./validate-market-trading-readiness.js"
 import { UnvalidatedMarketExchangeConstraintsError } from "./errors/unvalidated-market-exchange-constraints-error.js"
 
@@ -54,7 +60,10 @@ asset: baseAsset }) },
   unvalidatedConstraints: [],
 })
 
-const pairConfig = { fees: { makerRate: "0", takerRate: "0.001" }, investmentLimit: "100", orderQuantity: "100" }
+const pairConfig = { fees: {
+  makerRate: "0",
+  takerRate: "0.001"
+}, investmentLimit: "100", orderQuantity: "100" }
 
 test("accepts a market with required increments, quantity/notional minimums and LIMIT_MAKER support", () => {
   const result = validateMarketTradingReadiness({
@@ -73,7 +82,10 @@ test("selects regular LIMIT when configured maker commission is non-zero", () =>
   const result = validateMarketTradingReadiness({
     symbol: "DOGEUSDT",
     pairConfig: { ...pairConfig,
-fees: { makerRate: "0.00075", takerRate: "0.002" } },
+fees: {
+  makerRate: "0.00075",
+  takerRate: "0.002"
+} },
     marketMetadata: makeMetadata({ supportedOrderTypes: ["LIMIT"] }),
   })
   assert.equal(result.orderType, "LIMIT")
@@ -122,19 +134,28 @@ code: "ETH" }),
   assert.throws(() => validateMarketTradingReadiness({
     symbol: "DOGEUSDT",
     pairConfig: { ...pairConfig,
-fees: { makerRate: "-0.01", takerRate: "0.001" } },
+fees: {
+  makerRate: "-0.01",
+  takerRate: "0.001"
+} },
     marketMetadata: makeMetadata(),
   }), /makerRate/)
   assert.throws(() => validateMarketTradingReadiness({
     symbol: "DOGEUSDT",
     pairConfig: { ...pairConfig,
-fees: { makerRate: "1", takerRate: "0.001" } },
+fees: {
+  makerRate: "1",
+  takerRate: "0.001"
+} },
     marketMetadata: makeMetadata(),
   }), /makerPercent/)
   assert.throws(() => validateMarketTradingReadiness({
     symbol: "DOGEUSDT",
     pairConfig: { ...pairConfig,
-fees: { makerRate: "0", takerRate: "1" } },
+fees: {
+  makerRate: "0",
+  takerRate: "1"
+} },
     marketMetadata: makeMetadata(),
   }), /takerRate/)
   assert.throws(() => validateMarketTradingReadiness({

@@ -1,6 +1,12 @@
 import { normalizeFinancialConfiguration } from "../../shared/domain/financial-configuration.js"
-import { Market, TradingRules } from "@coinzilla/entities"
-import { compareDecimal, roundDecimalToIncrement } from "@coinzilla/utils"
+import {
+  Market,
+  TradingRules
+} from "@coinzilla/entities"
+import {
+  compareDecimal,
+  roundDecimalToIncrement
+} from "@coinzilla/utils"
 
 const REQUIRED_RULE_TYPES = Object.freeze([
   "PRICE_INCREMENT",
@@ -9,8 +15,16 @@ const REQUIRED_RULE_TYPES = Object.freeze([
   "MIN_NOTIONAL",
 ])
 
-function readMarketMetadata({ symbol, marketMetadata }) {
-  const { market, tradingRules, supportedOrderTypes, unvalidatedConstraints } = marketMetadata
+function readMarketMetadata({
+  symbol,
+  marketMetadata
+}) {
+  const {
+    market,
+    tradingRules,
+    supportedOrderTypes,
+    unvalidatedConstraints
+  } = marketMetadata
   if (!(market instanceof Market)) {
     throw new TypeError("Market metadata must contain a canonical Market")
   }
@@ -32,7 +46,10 @@ supportedOrderTypes,
 unvalidatedConstraints }
 }
 
-function readRequiredConstraints({ symbol, tradingRules }) {
+function readRequiredConstraints({
+  symbol,
+  tradingRules
+}) {
   const constraints = new Map(tradingRules.constraints.map((item) => [item.type, item]))
   for (const type of REQUIRED_RULE_TYPES) {
     const constraint = constraints.get(type)
@@ -47,7 +64,12 @@ function validatePositivePairSettings({ pairConfig }) {
   normalizeFinancialConfiguration(pairConfig)
 }
 
-function validateEffectiveOrderQuantity({ symbol, pairConfig, market, constraints }) {
+function validateEffectiveOrderQuantity({
+  symbol,
+  pairConfig,
+  market,
+  constraints
+}) {
   const quantityIncrement = constraints.get("QUANTITY_INCREMENT").value.amount
   const effectiveOrderQuantity = roundDecimalToIncrement({
     value: String(pairConfig.orderQuantity),
@@ -75,7 +97,12 @@ function validateEffectiveOrderQuantity({ symbol, pairConfig, market, constraint
   }
 }
 
-function validateInvestment({ symbol, pairConfig, market, constraints }) {
+function validateInvestment({
+  symbol,
+  pairConfig,
+  market,
+  constraints
+}) {
   if (compareDecimal({
     left: String(pairConfig.investmentLimit),
     right: constraints.get("MIN_NOTIONAL").value.amount,
@@ -86,8 +113,15 @@ function validateInvestment({ symbol, pairConfig, market, constraints }) {
   }
 }
 
-function resolveRequiredOrderType({ symbol, pairConfig, supportedOrderTypes }) {
-  const orderType = compareDecimal({ left: pairConfig.fees.makerRate, right: "0" }) === 0 ? "LIMIT_MAKER" : "LIMIT"
+function resolveRequiredOrderType({
+  symbol,
+  pairConfig,
+  supportedOrderTypes
+}) {
+  const orderType = compareDecimal({
+    left: pairConfig.fees.makerRate,
+    right: "0"
+  }) === 0 ? "LIMIT_MAKER" : "LIMIT"
   if (!supportedOrderTypes.includes(orderType)) {
     throw new Error(`Exchange does not support required ${orderType} orders for ${symbol}`)
   }
