@@ -40,7 +40,17 @@ function getReadinessBlock({ strategyStopped, marketPaused, reconciliationComple
   return undefined
 }
 
-function createBuyPlan({ marketPrice, pairConfig, rules, hasRecoveryPosition, lastBuyPrice }) {
+function resolveBuyQuoteFeeRate({ pairConfig, marketMetadata }) {
+  const { makerRate, takerRate } = pairConfig.fees
+  return marketMetadata.orderType === "LIMIT_MAKER"
+    ? makerRate
+    : maxDecimal({
+      left: makerRate,
+      right: takerRate,
+    })
+}
+
+function createBuyPlan({ marketPrice, pairConfig, marketMetadata, rules, hasRecoveryPosition, lastBuyPrice }) {
   if (hasRecoveryPosition && lastBuyPrice === undefined) {
     throw new Error("Active Legacy Position Reducer Position requires reconciled completed-BUY VWAP before the next standing BUY")
   }
@@ -63,11 +73,24 @@ function createBuyPlan({ marketPrice, pairConfig, rules, hasRecoveryPosition, la
     left: buyPrice,
     right: buyQuantity,
   })
+  const quoteFeeRate = resolveBuyQuoteFeeRate({
+    pairConfig,
+    marketMetadata,
+  })
+  const buyQuoteCommitment = addDecimal({
+    left: buyQuoteCommitment,
+    right: multiplyDecimal({
+      left: buyNotional,
+      right: quoteFeeRate,
+    }),
+  })
   return {
     hasRecoveryPosition,
     buyPrice,
     buyQuantity,
     buyNotional,
+    quoteFeeRate,
+    buyQuoteCommitment,
   }
 }
 
@@ -145,7 +168,7 @@ function evaluateBuyExchangeFilters({ plan, rules }) {
   })
 }
 
-function isInvestmentLimitExceeded({ investmentLimit, recoverySpent, cumulativeNetSellProceeds, pendingBuyCommitment, buyNotional }) {
+function isInvestmentLimitExceeded({ investmentLimit, recoverySpent, cumulativeNetSellProceeds, pendingBuyCommitment, buyQuoteCommitment }) {
   if (investmentLimit === undefined) {
     return false
   }
@@ -317,14 +340,14 @@ function getBuyInvestmentLimitResult({
   recoverySpent,
   cumulativeNetSellProceeds,
   pendingBuyCommitment,
-  buyNotional,
+  buyQuoteCommitment,
 } = {}) {
   if (!isInvestmentLimitExceeded({
     investmentLimit: pairConfig.investmentLimit,
     recoverySpent,
     cumulativeNetSellProceeds,
     pendingBuyCommitment,
-    buyNotional,
+    buyQuoteCommitment,
   })) {
     return undefined
   }
@@ -347,6 +370,7 @@ function evaluateBuyCandidate({
   previousDecision,
   marketPrice,
   pairConfig,
+  marketMetadata,
   rules,
   cumulativeNetSellProceeds,
   pendingBuyCommitment,
@@ -355,6 +379,7 @@ function evaluateBuyCandidate({
   const plan = createBuyPlan({
     marketPrice,
     pairConfig,
+    marketMetadata,
     rules,
     hasRecoveryPosition: rules.hasRecoveryPosition,
     lastBuyPrice,
@@ -381,7 +406,7 @@ function evaluateBuyCandidate({
     recoverySpent: rules.recoverySpent,
     cumulativeNetSellProceeds,
     pendingBuyCommitment,
-    buyNotional: plan.buyNotional,
+    buyQuoteCommitment: plan.buyQuoteCommitment,
   })
   if (investmentLimitResult) {
     return investmentLimitResult
@@ -416,6 +441,7 @@ function createBuySubmitResult({
       price: plan.buyPrice,
       quantity: plan.buyQuantity,
       notional: plan.buyNotional,
+      quoteFeeRate: plan.quoteFeeRate,
       reason: plan.hasRecoveryPosition ? "NEXT_STANDING_BUY" : "INITIAL_BUY",
     }),
   })
@@ -472,6 +498,7 @@ export function evaluateReadyLegacyPositionReducerBuyDecision({
     previousDecision,
     marketPrice,
     pairConfig,
+    marketMetadata,
     rules: readiness.rules,
     cumulativeNetSellProceeds,
     pendingBuyCommitment,
