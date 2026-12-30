@@ -83,6 +83,9 @@ test("upgrades an existing version-1 YouTube database without recreating its tab
     await database.prepare(
       "INSERT INTO youtube_accounts (id, owner_id, google_subject, email, display_name, status, scopes_json, refresh_token_ciphertext, refresh_token_nonce, refresh_token_tag, encryption_key_version, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
     ).run("existing-account", "existing-local-owner", "existing-google-subject", "existing@example.com", "Existing Channel", "connected", "[]", "ciphertext", "nonce", "tag", "v1", "2026-12-01T00:00:00.000Z", "2026-12-01T00:00:00.000Z")
+    await database.prepare(
+      "INSERT INTO youtube_accounts (id, owner_id, google_subject, email, display_name, status, scopes_json, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+    ).run("account-without-credential", "existing-local-owner", "google-subject-without-credential", "no-token@example.com", "No Token", "reauthorization_required", "[]", "2026-12-02T00:00:00.000Z", "2026-12-02T00:00:00.000Z")
     const sessions = createLocalSessionRepository({ database })
     const existingSession = await sessions.createSession()
 
@@ -104,6 +107,11 @@ test("upgrades an existing version-1 YouTube database without recreating its tab
       avatarUrl: null,
       refreshTokenUpdatedAt: "2026-12-01T00:00:00.000Z",
     }, "The additive migration must preserve existing accounts and conservatively backfill token age from account creation.")
+    const accountWithoutCredential = database.prepare(
+      "SELECT refresh_token_updated_at AS refreshTokenUpdatedAt FROM youtube_accounts WHERE id = ?",
+    ).get("account-without-credential")
+    assert.equal(accountWithoutCredential.refreshTokenUpdatedAt, null,
+      "The migration must not assign a refresh-token lifetime to accounts without a stored refresh credential.")
     const migrations = database.prepare(
       "SELECT version, name FROM youtube_manager_schema_migrations ORDER BY version",
     ).all().map((row) => ({ ...row }))
