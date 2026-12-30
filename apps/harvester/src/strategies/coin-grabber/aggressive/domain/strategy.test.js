@@ -106,7 +106,7 @@ test("is the active Aggressive policy and blocks unsafe initial grid assumptions
         takerRate: "0",
       },
       orderQuantity: "0.01",
-    
+
     },
     portfolio: new Portfolio(),
   })
@@ -156,7 +156,7 @@ test("treats zero active quantity with retained free inventory as no active Posi
         takerRate: "0",
       },
       orderQuantity: "0.01",
-    
+
     },
     portfolio: portfolioWithFreeInventory,
   })
@@ -232,7 +232,7 @@ test("resolves recovery mode from reconciled per-BUY cost basis", () => {
         takerRate: "0",
       },
       investmentLimit: "9",
-    
+
     },
     portfolio,
     inventoryBasisLedger,
@@ -264,7 +264,7 @@ test("exposes a per-BUY fee-aware SELL plan while keeping execution blocked", ()
       },
       investmentLimit: "20",
       minProfit: "1",
-    
+
     },
     portfolio,
     inventoryBasisLedger,
@@ -300,7 +300,7 @@ test("uses the current market price for remaining lot quantity after confirmed p
       },
       investmentLimit: "20",
       minProfit: "1",
-    
+
     },
     portfolio,
     inventoryBasisLedger,
@@ -327,7 +327,7 @@ test("fails closed when the per-BUY basis ledger does not reconcile to Portfolio
         takerRate: "0",
       },
       investmentLimit: "100",
-    
+
     },
     portfolio,
     inventoryBasisLedger: createAggressiveInventoryBasisLedger(),
@@ -346,7 +346,7 @@ test("keeps recovery sticky without authoritative completion", () => {
         takerRate: "0",
       },
       investmentLimit: "100",
-    
+
     },
     portfolio: new Portfolio(),
     currentMode: "RECOVERY",
@@ -376,7 +376,7 @@ test("exposes one consolidated recovery SELL plan instead of per-BUY grid SELLs"
       investmentLimit: "9",
       minProfit: "1",
       keepQuantity: 0,
-    
+
     },
     portfolio,
     inventoryBasisLedger,
@@ -418,7 +418,7 @@ test("blocks a recovery SELL whose reserved quantity rounds to exchange dust", (
       investmentLimit: "9",
       minProfit: "1",
       keepQuantity: 0.5,
-    
+
     },
     portfolio,
     inventoryBasisLedger,
@@ -462,7 +462,7 @@ test("exposes GRID BUY plans using the configured priceStepPercent while keeping
       priceStepPercent: "0.5",
       gridDepth: 3,
       minProfit: "1",
-    
+
     },
     portfolio: new Portfolio(),
     inventoryBasisLedger: createAggressiveInventoryBasisLedger(),
@@ -503,7 +503,7 @@ test("fails closed when the persisted grid reservation state is uncertain", () =
       priceStepPercent: "0.5",
       gridDepth: 3,
       minProfit: "1",
-    
+
     },
     portfolio: new Portfolio(),
     inventoryBasisLedger: createAggressiveInventoryBasisLedger(),
@@ -563,7 +563,7 @@ test("fails closed when inventory lacks a market identity or basis ledger", () =
       },
       investmentLimit: "20",
       minProfit: "1",
-    
+
     },
     portfolio,
     inventoryBasisLedger,
@@ -579,7 +579,7 @@ test("fails closed when inventory lacks a market identity or basis ledger", () =
       },
       investmentLimit: "20",
       minProfit: "1",
-    
+
     },
     portfolio,
   })
@@ -596,7 +596,7 @@ test("blocks GRID planning when existing priceStepPercent configuration is missi
       },
       investmentLimit: "2000",
       orderQuantity: "0.01",
-    
+
     },
     portfolio: new Portfolio(),
     gridState: {
@@ -623,7 +623,7 @@ test("blocks GRID planning when configured fee estimates are missing", () => {
       investmentLimit: "2000",
       orderQuantity: "0.01",
       priceStepPercent: "0.5",
-    
+
     },
     portfolio: new Portfolio(),
     gridState: {
@@ -650,7 +650,7 @@ test("blocks GRID planning when authoritative exchange market rules are missing"
         makerRate: "0.001",
         takerRate: "0.001",
       },
-    
+
     },
     portfolio: new Portfolio(),
     inventoryBasisLedger: createAggressiveInventoryBasisLedger(),
@@ -686,7 +686,7 @@ test("blocks per-BUY SELL dust instead of exposing a zero-quantity executable pl
       },
       investmentLimit: "20",
       minProfit: "1",
-    
+
     },
     portfolio,
     inventoryBasisLedger,
@@ -709,7 +709,7 @@ test("keeps RECOVERY blocked when Portfolio inventory is empty", () => {
       },
       investmentLimit: "100",
       minProfit: "1",
-    
+
     },
     portfolio: new Portfolio(),
     inventoryBasisLedger: createAggressiveInventoryBasisLedger(),
@@ -744,7 +744,7 @@ test("does not plan a duplicate GC grid SELL for a lot with an active originatin
       },
       investmentLimit: "20",
       minProfit: "1",
-    
+
     },
     portfolio,
     inventoryBasisLedger,
@@ -796,7 +796,7 @@ test("blocks GC grid SELL planning when an active SELL lacks originating-lot own
       },
       investmentLimit: "20",
       minProfit: "1",
-    
+
     },
     portfolio,
     inventoryBasisLedger,
@@ -832,7 +832,7 @@ test("blocks an active GC grid SELL whose remaining quantity no longer covers it
       },
       investmentLimit: "20",
       minProfit: "1",
-    
+
     },
     portfolio,
     inventoryBasisLedger,
@@ -878,7 +878,7 @@ test("blocks an active GC grid SELL whose limit price no longer meets the lot's 
       },
       investmentLimit: "20",
       minProfit: "1",
-    
+
     },
     portfolio,
     inventoryBasisLedger,
@@ -906,7 +906,7 @@ test("blocks an active GC grid SELL whose limit price no longer meets the lot's 
     "A financially insufficient SELL must block replacement until its cancellation and fills are reconciled.")
 })
 
-    
+
 test("explains the actual blocker for every no-action aggressive decision", () => {
   const decision = evaluateAggressiveStrategy({
     marketPrice,
@@ -918,7 +918,7 @@ test("explains the actual blocker for every no-action aggressive decision", () =
       investmentLimit: "2000",
       orderQuantity: "0.01",
       priceStepPercent: "0.5",
-    
+
     },
     portfolio: new Portfolio(),
   })
@@ -949,7 +949,7 @@ test("blocks malformed active grid SELL quantity facts instead of treating the l
       },
       investmentLimit: "20",
       minProfit: "1",
-    
+
     },
     portfolio,
     inventoryBasisLedger,
@@ -1002,7 +1002,7 @@ test("blocks duplicate active grid SELL coverage for one originating BUY lot", (
       },
       investmentLimit: "20",
       minProfit: "1",
-    
+
     },
     portfolio,
     inventoryBasisLedger,
@@ -1035,7 +1035,7 @@ test("blocks active grid SELL orders whose originating BUY lot is absent", () =>
       },
       investmentLimit: "20",
       minProfit: "1",
-    
+
     },
     portfolio,
     inventoryBasisLedger,
@@ -1082,7 +1082,7 @@ test("explains ready Aggressive SELL plans separately from skipped occupied BUY 
       orderQuantity: "0.01",
       priceStepPercent: "0.5",
       gridDepth: 3,
-    
+
     },
     portfolio,
     inventoryBasisLedger,
@@ -1117,7 +1117,7 @@ test("explains an Aggressive no-plan decision when all grid levels are occupied"
       orderQuantity: "0.01",
       priceStepPercent: "0.5",
       gridDepth: 3,
-    
+
     },
     portfolio: new Portfolio(),
     inventoryBasisLedger: createAggressiveInventoryBasisLedger(),
@@ -1151,7 +1151,7 @@ test("explains an Aggressive no-plan decision when no grid budget remains", () =
       orderQuantity: "0.01",
       priceStepPercent: "0.5",
       gridDepth: 3,
-    
+
     },
     portfolio: new Portfolio(),
     inventoryBasisLedger: createAggressiveInventoryBasisLedger(),
@@ -1187,7 +1187,7 @@ test("reserves the higher configured maker/taker rate for ordinary LIMIT grid BU
         makerRate: "0.0001",
         takerRate: "0.002",
       },
-    
+
     },
     portfolio: new Portfolio(),
     inventoryBasisLedger: createAggressiveInventoryBasisLedger(),
@@ -1236,7 +1236,7 @@ test("reserves the higher configured maker/taker rate for ordinary LIMIT grid SE
         makerRate: "0.0001",
         takerRate: "0.002",
       },
-    
+
     },
     portfolio,
     inventoryBasisLedger,

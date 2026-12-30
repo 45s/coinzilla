@@ -4659,7 +4659,8 @@
       "title": "GC-aggressive bounded fixed-anchor GRID BUY planning",
       "sourceModules": [
         "src/strategies/coin-grabber/aggressive/domain/grid-buy-plan.js",
-        "src/strategies/coin-grabber/aggressive/domain/strategy.js"
+        "src/strategies/coin-grabber/aggressive/domain/strategy.js",
+        "src/strategies/coin-grabber/aggressive/domain/fee-rate.js"
       ],
       "integrationRequired": false,
       "tests": [
@@ -4752,6 +4753,34 @@
           "path": "src/strategies/coin-grabber/aggressive/domain/grid-buy-plan.test.js",
           "name": "does not create levels beyond the configured gridDepth",
           "kind": "normal"
+        },
+        {
+          "name": "resolves the higher maker/taker estimate for ordinary Aggressive LIMIT orders",
+          "path": "src/strategies/coin-grabber/aggressive/domain/fee-rate.test.js"
+        },
+        {
+          "name": "accepts zero maker rate without changing fractional rate units",
+          "path": "src/strategies/coin-grabber/aggressive/domain/fee-rate.test.js"
+        },
+        {
+          "name": "rejects missing or malformed Aggressive fee configuration with the shared typed error",
+          "path": "src/strategies/coin-grabber/aggressive/domain/fee-rate.test.js"
+        },
+        {
+          "name": "reserves the higher configured maker/taker rate for ordinary LIMIT grid BUYs",
+          "path": "src/strategies/coin-grabber/aggressive/domain/strategy.test.js"
+        },
+        {
+          "name": "reserves the higher configured maker/taker rate for ordinary LIMIT grid SELLs",
+          "path": "src/strategies/coin-grabber/aggressive/domain/strategy.test.js"
+        },
+        {
+          "name": "blocks GRID planning when configured fee estimates are missing",
+          "path": "src/strategies/coin-grabber/aggressive/domain/strategy.test.js"
+        },
+        {
+          "name": "blocks GRID planning when authoritative exchange market rules are missing",
+          "path": "src/strategies/coin-grabber/aggressive/domain/strategy.test.js"
         }
       ],
       "runtimeStatus": "offline-only",
@@ -14820,6 +14849,15 @@
     },
     {
       "path": "src/shared/domain/financial-configuration-error.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/coin-grabber/aggressive/domain/fee-rate.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,
