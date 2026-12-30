@@ -2265,7 +2265,8 @@ test("does not retry a permanent Recovery SELL exchange-filter rejection during 
     symbols: ["DOGEUSDT"],
   })
   engine.reconcileRecoverySellsForShutdown = async ({ symbols } = {}) => {
-    recoveryAttempts += 1; calls.push(`recovery:${symbols[0]}:${recoveryAttempts}`)
+    recoveryAttempts += 1
+    calls.push(`recovery:${symbols[0]}:${recoveryAttempts}`)
     return {
       ok: false,
       errors: [Object.assign(
@@ -2403,7 +2404,13 @@ test("reconciles a late partial BUY fill and repeats Recovery SELL coverage befo
   engine.auditShutdownRecoverySellCoverage = async () => {
     coverageAudits += 1
     calls.push("coverage")
-    return { ok: true, data: { covered: true, findings: [] } }
+    return {
+      ok: true,
+      data: {
+        covered: true,
+        findings: [],
+      },
+    }
   }
   const audit = engine.auditShutdownSafety.bind(engine)
   let safetyAudits = 0
@@ -2418,7 +2425,10 @@ test("reconciles a late partial BUY fill and repeats Recovery SELL coverage befo
     }
     return result
   }
-  const participant = createParticipant({ engine, calls })
+  const participant = createParticipant({
+    engine,
+    calls,
+  })
   participant.beginShutdown()
   await participant.waitUntilSafe({ signal: new AbortController().signal })
 
