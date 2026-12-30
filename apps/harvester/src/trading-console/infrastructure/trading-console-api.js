@@ -1,4 +1,4 @@
-import { isLocalDashboardOrigin } from "../../infrastructure/http/is-local-dashboard-origin.js"
+import { isLocalSystemUiOrigin } from "../../infrastructure/http/is-local-system-ui-origin.js"
 
 const MAX_BODY_BYTES = 16_384
 
@@ -214,7 +214,7 @@ function rejectOrigin({
     request,
     response,
   }) {
-  if (isLocalDashboardOrigin(request.headers.origin)) {
+  if (isLocalSystemUiOrigin(request.headers.origin)) {
     return false
   }
   if (request.method === "POST") {
@@ -224,7 +224,7 @@ function rejectOrigin({
     response,
     status: 403,
     code: "LOCAL_DASHBOARD_ORIGIN_REQUIRED",
-    message: "A local Dashboard origin is required.",
+    message: "A local System UI origin is required.",
   })
   return true
 }

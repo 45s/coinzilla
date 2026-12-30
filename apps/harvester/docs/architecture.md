@@ -51,17 +51,17 @@ Domain and Application remain independent of Angular, Trading History, Ledger, t
 
 The process-level `bootstrap/start-harvester-local-api.js` composition initializes optional local API features and owns their independent lifecycle. It injects the YouTube-owned request adapter through the neutral `additionalRequestHandler` port on the shared loopback HTTP listener. `bootstrap/trading-history/start-trading-history-api.js` is strictly Trading History/Ledger composition: it has no YouTube imports, configuration, initialization, handler properties or cleanup. Generic Trading History HTTP transport invokes the injected handler and continues when it declines a request; it never imports YouTube Manager infrastructure or owns YouTube configuration, persistence, initialization, error classification or response semantics. The YouTube database and migration history are never passed to or read from Trading History persistence. Failure to initialize YouTube leaves the Harvester trading runtime and other API routes available.
 
-The feature's unavailable and readiness responses use stable YouTube-owned error codes and safe `message`/`reason` diagnostics. Structured logs retain the concrete error identity and a redacted cause-chain summary with operation/stage context; the typed error retains its original cause in memory. Raw Error objects/stacks are not serialized. Browser responses redact secrets, credential-like assignments and absolute paths. The unavailable transport adapter preserves loopback Dashboard CORS and OPTIONS preflight so the browser can read an actionable 503 instead of collapsing it into a network error. This feature is optional and is not a trading-critical behavior or a trading readiness gate.
+The feature's unavailable and readiness responses use stable YouTube-owned error codes and safe `message`/`reason` diagnostics. Structured logs retain the concrete error identity and a redacted cause-chain summary with operation/stage context; the typed error retains its original cause in memory. Raw Error objects/stacks are not serialized. Browser responses redact secrets, credential-like assignments and absolute paths. The unavailable transport adapter preserves loopback System UI CORS and OPTIONS preflight so the browser can read an actionable 503 instead of collapsing it into a network error. This feature is optional and is not a trading-critical behavior or a trading readiness gate.
 
 ## Manual Futures Trading Console provider boundary
 
-The Dashboard's manual Futures Trading Console is an operator-initiated application workflow under `src/trading-console/`. Its use cases depend only on the injected Futures application port. The port expresses exchange-neutral operations: execution environment, tradable-market discovery, complete balance snapshots without a hardcoded collateral asset, position snapshots, pending-order snapshots, market rules/prices, trading settings, private-update subscription/readiness, reconciliation acknowledgement, order lookup and order submission. The adapter supplies the environment; the generic use case never selects LIVE or TESTNET.
+The System UI's manual Futures Trading Console is an operator-initiated application workflow under `src/trading-console/`. Its use cases depend only on the injected Futures application port. The port expresses exchange-neutral operations: execution environment, tradable-market discovery, complete balance snapshots without a hardcoded collateral asset, position snapshots, pending-order snapshots, market rules/prices, trading settings, private-update subscription/readiness, reconciliation acknowledgement, order lookup and order submission. The adapter supplies the environment; the generic use case never selects LIVE or TESTNET.
 
 `use-cases/` owns order-entry invariants, the order-mutation gate, private-session lifecycle orchestration, account reconciliation sequencing, safe workspace serialization and the neutral result/error contract. It must not import a provider adapter, inspect provider identity, parse exchange response shapes, own provider pagination, or emit provider-specific error codes.
 
 `bootstrap/create-bitunix-futures-trading-console-adapter.js` owns Bitunix configuration and broker construction. `infrastructure/bitunix-futures-trading-console-port.js` translates the Bitunix broker API and provider failures into the generic port contract; `infrastructure/bitunix-futures-pending-order-reader.js` owns Bitunix offset pagination and its completeness checks. Provider identity is added by the adapter at the workspace boundary. A future Binance or Hyperliquid Futures adapter must implement the same port and register at composition; the application use cases must remain unchanged.
 
-The Dashboard application controller follows the same rule: it consumes generic Futures sizing inputs supplied by the selected capability and never branches on a provider identity or parses provider response fields. Provider-specific balance, market-filter and leverage mapping stays in the corresponding Dashboard infrastructure capability; the decimal sizing calculation itself is provider-neutral.
+The System UI application controller follows the same rule: it consumes generic Futures sizing inputs supplied by the selected capability and never branches on a provider identity or parses provider response fields. Provider-specific balance, market-filter and leverage mapping stays in the corresponding System UI infrastructure capability; the decimal sizing calculation itself is provider-neutral.
 
 The shared application contract is exercised with independent fake port implementations. Bitunix pagination is tested at its infrastructure boundary. Live order mutation remains independently disabled unless explicitly configured, and no live or testnet exchange writes are used by these tests.
 
@@ -177,7 +177,7 @@ The strategy migration keeps the shared submission gate and journal restore work
 
 The Brokers package now has an offline provider capability declaration matrix for Binance Spot, Bitunix Spot, and Bitunix Futures. It verifies canonical capability status/evidence, declared public adapter methods, provider/product/environment identity, and mutation prerequisites. It complements provider-specific behavioral conformance tests; it does not claim live connectivity or perform exchange requests.
 
-No Dashboard source is changed. DSR remains a strategy-neutral DTO/scenario runner and no strategy-specific knowledge is introduced there. See the [DDD audit](./DDD_CLEAN_ARCHITECTURE_AUDIT.md), [Harvester roadmap](../ROADMAP.md), [Brokers architecture](../../../packages/brokers/ARCHITECTURE.md), and [Broker API contract](../../../packages/brokers/BROKER_API.md).
+No System UI source is changed. DSR remains a strategy-neutral DTO/scenario runner and no strategy-specific knowledge is introduced there. See the [DDD audit](./DDD_CLEAN_ARCHITECTURE_AUDIT.md), [Harvester roadmap](../ROADMAP.md), [Brokers architecture](../../../packages/brokers/ARCHITECTURE.md), and [Broker API contract](../../../packages/brokers/BROKER_API.md).
 The first owner-approved DDD decomposition is merged in [PR #2107](https://github.com/45s/coinzilla/pull/2107) at `c277c5802a23f55a323eea616c1f81110bcebb73`. Phase 2 strategy ownership migration is merged in [PR #2108](https://github.com/45s/coinzilla/pull/2108), merge commit `8a5bb310ad285dfdbc2b76a44de672a4f173f750` (2026-12-09). Final strategy isolation and exact-head verification were completed in [PR #2120](https://github.com/45s/coinzilla/pull/2120), merge commit `c6ec55acc11f9e57de8744911dbcecb89a322220` (2026-12-13); issue #2106 is closed. The follow-up filename cleanup is tracked in [#2121](https://github.com/45s/coinzilla/issues/2121).
 
 The initial orchestration hotspots were reduced from 5,185 to 91 lines for the Conservative engine, 1,336 to 200 lines for `start-harvester.js`, and 1,125 to 260 lines for `src/index.js`. The Conservative engine is now a composition facade; the historical parent use-case path is a compatibility re-export.
@@ -190,7 +190,7 @@ PR #2107 and Phase 2 PR #2108 are merged. Aggressive stop/grid submission/accoun
 
 Merged [PR #2117](https://github.com/45s/coinzilla/pull/2117) into `develop` at `6847f46e1b89dc68b04812edcf00b9cdc84e937f` continues the strategy-first Portfolio boundary. It moves Conservative accounting/recovery capabilities into the Conservative bounded context and decomposes Aggressive Portfolio capabilities into grid-state, fill-accounting, terminal-order replay-state and terminal-reconciliation workflows. The shared `src/use-cases/create-portfolio-workflow.js` is now 188 lines and owns account-wide workflow mechanics rather than Conservative or Aggressive business rules.
 
-The bootstrap capability factory is used by both Portfolio composition points: the account Portfolio context and the separate trading-engine Portfolio workflow. Both compositions validate the required strategy operations; regression tests cover both paths. This second composition is important because fixing only the account context leaves the trading engine with an incomplete workflow. Conservative scenario support remains test-only; scenario definitions, executors, fixtures, financial oracles and assertions remain under `test/scenarios`. The Angular Dashboard is outside this change and no Dashboard source files are modified. The exact-head Windows Scenario Runner, Harvester tests, coverage, Repository Quality and Dependency Audit checks passed before merge.
+The bootstrap capability factory is used by both Portfolio composition points: the account Portfolio context and the separate trading-engine Portfolio workflow. Both compositions validate the required strategy operations; regression tests cover both paths. This second composition is important because fixing only the account context leaves the trading engine with an incomplete workflow. Conservative scenario support remains test-only; scenario definitions, executors, fixtures, financial oracles and assertions remain under `test/scenarios`. The Angular System UI is outside this change and no System UI source files are modified. The exact-head Windows Scenario Runner, Harvester tests, coverage, Repository Quality and Dependency Audit checks passed before merge.
 
 ### Legacy Position Reducer order-event ownership — PR #2105
 
@@ -246,17 +246,17 @@ These are responsibility boundaries, not a requirement that every concept must b
 
 ## Live Bots operator snapshots
 
-The Dashboard Bots workspace is a read-only projection of the existing application-owned operator read models. It does not create a second runtime model or query an exchange. The shared local HTTP server owns both the existing operator command API and `/api/v1/trading/events`; the WebSocket adapter reuses the existing origin validation, connection limits, frame/buffer bounds, heartbeat, and shutdown lifecycle.
+The System UI Bots workspace is a read-only projection of the existing application-owned operator read models. It does not create a second runtime model or query an exchange. The shared local HTTP server owns both the existing operator command API and `/api/v1/trading/events`; the WebSocket adapter reuses the existing origin validation, connection limits, frame/buffer bounds, heartbeat, and shutdown lifecycle.
 
 ```mermaid
 flowchart LR
-  Dashboard[Dashboard Bots] -->|confirmed command over HTTP| OperatorAPI[Existing operator HTTP adapter]
+  System UI[System UI Bots] -->|confirmed command over HTTP| OperatorAPI[Existing operator HTTP adapter]
   OperatorAPI --> Operator[Application operator facade]
   Operator --> Engine[Trading Engine and operator BUY controls]
   Operator -->|successful control event| EventBus[Application EventBus]
   EventBus -->|snapshot invalidation| WebSocket[Existing shared WebSocket adapter]
   WebSocket -->|read current DTOs| Operator
-  WebSocket -->|versioned full snapshot| Dashboard
+  WebSocket -->|versioned full snapshot| System UI
 ```
 
 The connection and synchronization sequence is:
@@ -264,7 +264,7 @@ The connection and synchronization sequence is:
 ```mermaid
 sequenceDiagram
   autonumber
-  participant UI as Dashboard Bots
+  participant UI as System UI Bots
   participant WS as Existing WebSocket adapter
   participant Bus as Application EventBus
   participant Read as Operator read models
@@ -292,7 +292,7 @@ The application facade publishes `harvester.operator_buy_control_completed` only
 
 The EventBus message is an invalidation hint, not a copy of trading state. The WebSocket adapter reads the authoritative application query facade (`getStatus`, `getMarkets`, and `getPositions`) and sends a complete `bots.snapshot` version-1 envelope containing a server-process revision, observation time, and status/markets/portfolio resources. It subscribes before accepting connections; if a newer event arrives during an in-flight read, the captured revision is sent and a follow-up state update is sampled at the newest requested revision. A reconnect receives a fresh full snapshot. A process restart begins a new revision epoch, which the reconnecting client accepts before applying normal duplicate/out-of-order revision checks.
 
-If one of the required application reads fails, the adapter sends `bots.snapshot.unavailable` with explicit per-resource errors. It must not replace an unavailable market or Portfolio read with an empty list. The Dashboard retains its last complete snapshot as stale, distinguishes socket health from snapshot freshness, and disables controls until a complete snapshot returns. Financial values remain the exact strings supplied by the application read models. The stream does not publish every market-price tick; the latest price and its freshness flag are sampled when a relevant state invalidation triggers a snapshot.
+If one of the required application reads fails, the adapter sends `bots.snapshot.unavailable` with explicit per-resource errors. It must not replace an unavailable market or Portfolio read with an empty list. The System UI retains its last complete snapshot as stale, distinguishes socket health from snapshot freshness, and disables controls until a complete snapshot returns. Financial values remain the exact strings supplied by the application read models. The stream does not publish every market-price tick; the latest price and its freshness flag are sampled when a relevant state invalidation triggers a snapshot.
 
 The WebSocket is read-only. Confirmed commands continue through the existing HTTP adapter and application facade, preserving the engine's `beforeApply` Operational State Store boundary and all existing BUY/SELL safety gates. The stream adds no broker connection, database access, order execution, financial calculation, per-strategy registry, or per-Position strategy attribution. See the [trading-history and Bots WebSocket API contract](./api/trading-history-api.md#live-bots-operator-snapshots) for the wire format and lifecycle details.
 

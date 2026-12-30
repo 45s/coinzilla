@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto"
 import { consumeWebSocketFrames, encodeWebSocketFrame } from "./trading-history-websocket-frame.js"
-import { isLocalDashboardOrigin } from "./is-local-dashboard-origin.js"
+import { isLocalSystemUiOrigin } from "./is-local-system-ui-origin.js"
 import { sendInitialExchangeAccountSnapshot, subscribeToExchangeAccountUpdates } from "./trading-history-websocket-account-snapshots.js"
 import { createBotsSnapshotCoordinator, subscribeToBotsUpdates, subscribeToScenarioRunnerUpdates } from "./trading-history-websocket-bots.js"
 
@@ -242,7 +242,7 @@ function getUpgradeKey({ request, socket, clients } = {}) {
     })
     return null
   }
-  if (request.headers.origin && !isLocalDashboardOrigin(request.headers.origin)) {
+  if (request.headers.origin && !isLocalSystemUiOrigin(request.headers.origin)) {
     rejectUpgrade({
       socket,
       status: 403,
