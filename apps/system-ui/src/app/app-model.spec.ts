@@ -10,24 +10,24 @@ import {
 describe('SystemUi navigation policies', () => {
   it('defines direct primary destinations and context-specific secondary tabs', () => {
     expect(SYSTEM_UI_NAVIGATION_ITEMS.map((item) => item.page)).toEqual([
-      'overview', 'bots', 'markets', 'trading', 'orders', 'fills', 'ledger', 'github-prs', 'scenario-runner', 'youtube-manager',
+      'overview', 'github-prs', 'scenario-runner', 'youtube-manager',
     ]);
     expect(SYSTEM_UI_NAVIGATION_ITEMS.map((item) => item.label)).not.toContain('Brokers');
-    expect(getSystemUiSectionNavigationItems('bots').map((item) => item.label))
+    expect(getSystemUiSectionNavigationItems('trading').map((item) => item.label))\n      .toEqual(['Overview', 'Bots', 'Markets', 'Trading Console', 'Orders', 'Ledger', 'History']);\n    expect(getSystemUiSectionNavigationItems('bots').map((item) => item.label))
       .toEqual(['Operators', 'Orders', 'Positions', 'Portfolio']);
     expect(getSystemUiSectionNavigationItems('markets')).toEqual([]);
-    expect(getSystemUiSecondaryNavigationItems({ section: 'orders', page: 'orders' }).map((item) => item.page))
+    expect(getSystemUiSecondaryNavigationItems({ section: 'trading', page: 'orders' }).map((item) => item.page))
       .toEqual(['orders', 'open-orders', 'exchanges']);
-    expect(getSystemUiSecondaryNavigationItems({ section: 'history', page: 'fills' }).map((item) => item.page))
+    expect(getSystemUiSecondaryNavigationItems({ section: 'trading', page: 'fills' }).map((item) => item.page))
       .toEqual(['fills', 'commissions']);
     expect(getSystemUiSecondaryNavigationItems({ section: 'bots', page: 'bots' })).toEqual([]);
     expect(getSystemUiSecondaryNavigationItems({
-      section: 'orders', page: 'orders', harvesterAvailable: false,
+      section: 'trading', page: 'orders', harvesterAvailable: false,
     })).toEqual([]);
   });
 
   it('resolves active labels and trading-history resource routing', () => {
-    expect(getSystemUiActiveLabel({ section: 'history', page: 'commissions' })).toBe('Commissions');
+    expect(getSystemUiActiveLabel({ section: 'trading', page: 'commissions' })).toBe('Commissions');
     expect(getSystemUiActiveLabel({ section: 'bots', page: 'operator' })).toBe('Operators');
     expect(getSystemUiActiveLabel({ section: 'overview', page: 'overview' })).toBe('Overview');
     expect(getSystemUiActiveLabel({ section: 'ledger', page: 'ledger' })).toBe('Ledger');
@@ -43,9 +43,9 @@ describe('SystemUi navigation policies', () => {
     expect(getSystemUiSectionUrl('overview')).toBe('/overview');
     expect(getSystemUiSectionUrl('bots')).toBe('/bots');
     expect(getSystemUiSectionUrl('markets')).toBe('/markets');
-    expect(getSystemUiSectionUrl('trading')).toBe('/trading-console');
+    expect(getSystemUiSectionUrl('trading')).toBe('/trading');
     expect(getSystemUiSectionUrl('orders')).toBe('/orders');
-    expect(getSystemUiSectionUrl('history')).toBe('/history/fills');
+    expect(getSystemUiSectionUrl('history')).toBe('/ledger/history/fills');
     expect(getSystemUiSectionUrl('ledger')).toBe('/ledger');
     expect(getSystemUiSectionUrl('github')).toBe('/github');
     expect(getSystemUiSectionUrl('scenario-runner')).toBe('/scenario-runner');
@@ -54,11 +54,11 @@ describe('SystemUi navigation policies', () => {
     expect(getSystemUiPageUrl('bots', 'orders')).toBe('/bots/orders');
     expect(getSystemUiPageUrl('orders', 'open-orders')).toBe('/orders/open');
     expect(getSystemUiPageUrl('orders', 'exchanges')).toBe('/orders/exchanges');
-    expect(getSystemUiPageUrl('history', 'commissions')).toBe('/history/commissions');
+    expect(getSystemUiPageUrl('trading', 'commissions')).toBe('/trading/ledger/history/commissions');
   });
 
   it('maps each primary section to its landing page and keeps order-tab activation', () => {
-    expect(selectSystemUiSection('trading')).toEqual({ section: 'trading', page: 'trading' });
+    expect(selectSystemUiSection('trading')).toEqual({ section: 'trading', page: 'overview' });
     expect(selectSystemUiSection('orders')).toEqual({ section: 'orders', page: 'orders' });
     expect(selectSystemUiSection('history')).toEqual({ section: 'history', page: 'fills' });
     expect(selectSystemUiSection('ledger')).toEqual({ section: 'ledger', page: 'ledger' });
