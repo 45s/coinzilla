@@ -5,8 +5,14 @@ const isRecord = (value) => value !== null && typeof value === "object" && !Arra
 const fail = ({
   path,
   expectation,
-}) => { throw new ConfigValidationError({ path, expected: expectation }) }
-const requireRecord = ({ value, path }) => {
+}) => { throw new ConfigValidationError({
+  path,
+  expected: expectation,
+}) }
+const requireRecord = ({
+  value,
+  path,
+}) => {
   if (!isRecord(value)) {
     fail({
       path,
@@ -14,7 +20,10 @@ const requireRecord = ({ value, path }) => {
     })
   }
 }
-const requireBoolean = ({ value, path }) => {
+const requireBoolean = ({
+  value,
+  path,
+}) => {
   if (typeof value !== "boolean") {
     fail({
       path,
