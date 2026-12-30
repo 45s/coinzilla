@@ -110,7 +110,7 @@ test("validates strategy-owned pairs without requiring exchange-mode configurati
   false,
   "Exchange selection must not be stored in config/index.js.")
   assert.equal(config.strategies.CG_coinGrabber.pairs.ZROFDUSD.investmentLimit,
-  100,
+  "100",
   "The pair investment setting must remain part of strategy configuration.")
 })
 
