@@ -48,7 +48,14 @@ function resolveSubmissionFailureMessage(error) {
 
   const context = error?.context
   const providerDiagnostics = []
-  if (typeof context?.providerCode === "number" && Number.isFinite(context.providerCode)) {
+  if (Number.isInteger(context?.status) && context.status >= 100 && context.status <= 599) {
+    providerDiagnostics.push(`HTTP status: ${context.status}`)
+  }
+  if (typeof context?.operation === "string" && /^[a-z0-9-]{1,80}$/i.test(context.operation)) {
+    providerDiagnostics.push(`Operation: ${context.operation}`)
+  }
+  if ((typeof context?.providerCode === "number" && Number.isFinite(context.providerCode))
+    || (typeof context?.providerCode === "string" && /^[A-Za-z0-9_.-]{1,80}$/.test(context.providerCode))) {
     providerDiagnostics.push(`Provider code: ${context.providerCode}`)
   }
   if (typeof context?.providerMessage === "string" && context.providerMessage.trim()) {
