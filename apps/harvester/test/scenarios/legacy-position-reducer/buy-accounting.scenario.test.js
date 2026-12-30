@@ -126,14 +126,16 @@ function evaluateBuyPolicyCase({ overrides = {} }) {
     strategyStopped: hasOverride("strategyStopped") ? overrides.strategyStopped : false,
     marketPaused: hasOverride("marketPaused") ? overrides.marketPaused : false,
     reconciliationComplete: hasOverride("reconciliationComplete") ? overrides.reconciliationComplete : true,
-    pairConfig: {
-      ...defaultPairConfig,
-      ...pairConfigOverrides,
-      fees: {
-        ...defaultPairConfig.fees,
-        ...pairConfigOverrides.fees,
+    pairConfig: hasOverride("pairConfig") && overrides.pairConfig == null
+      ? overrides.pairConfig
+      : {
+        ...defaultPairConfig,
+        ...pairConfigOverrides,
+        fees: {
+          ...defaultPairConfig.fees,
+          ...pairConfigOverrides.fees,
+        },
       },
-    },
   })
   const { action } = result
   const { orderIdentity } = result.decision
