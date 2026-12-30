@@ -194,13 +194,13 @@ function normalizeCommentUpdateResult({ payload, response, expectedCommentId, ex
 function normalizeProviderDiagnostic(value, maxLength) {
   if (typeof value !== "string") return ""
   return value
-    .replace(/[\\u0000-\\u001f\\u007f]/g, " ")
-    .replace(/\\s+/g, " ")
-    .replace(/\\bBearer\\s+[A-Za-z0-9._~+\\/-]+=*/gi, "Bearer [REDACTED]")
-    .replace(/\\bya29\\.[A-Za-z0-9._-]+/g, "[REDACTED]")
-    .replace(/\\b1\\/\\/[A-Za-z0-9._-]+/g, "[REDACTED]")
-    .replace(/\\bGOCSPX-[A-Za-z0-9_-]+/g, "[REDACTED]")
-    .replace(/\\bAIza[0-9A-Za-z_-]{20,}/g, "[REDACTED]")
+    .replace(/[\u0000-\u001f\u007f]/g, " ")
+    .replace(/\s+/g, " ")
+    .replace(/\bBearer\s+[A-Za-z0-9._~+\/-]+=*/gi, "Bearer [REDACTED]")
+    .replace(/\bya29\.[A-Za-z0-9._-]+/g, "[REDACTED]")
+    .replace(/\b1\/\/[A-Za-z0-9._-]+/g, "[REDACTED]")
+    .replace(/\bGOCSPX-[A-Za-z0-9_-]+/g, "[REDACTED]")
+    .replace(/\bAIza[0-9A-Za-z_-]{20,}/g, "[REDACTED]")
     .slice(0, maxLength)
     .trim()
 }
