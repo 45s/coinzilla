@@ -58,7 +58,7 @@ const SCALAR_FIELDS = new Set([
   "partiallyFilledRecoveryBuyCount", "cycleAccumulating", "strategyRunning",
   "sellAdmissionOpen", "marketUnpaused", "recoveryInventoryPresent",
   "submittedOrderCount", "retryable", "terminal", "partial", "unknownOutcome", "definitive",
-  "cumulativeNetSellProceeds", "pendingBuyCommitment", "lastBuyPrice", "quoteFeeRate", "quoteCommitment", "buyQuoteCommitment", "feeReserve", "notional",
+  "cumulativeNetSellProceeds", "pendingBuyCommitment", "lastBuyPrice", "quoteFeeRate", "quoteCommitment", "buyQuoteCommitment", "feeReserve", "notional", "makerRate", "takerRate", "baseFeeRate", "thirdAssetFeeQuoteValue",
   "recoveryInventoryValidationFailed", "sellEligibilityReason",
   "buyAdmissionBlockedReason", "sellAdmissionBlockedReason",
 ])
@@ -68,9 +68,10 @@ const OBJECT_FIELDS = {
   bounds: ["status", "side", "minPrice", "maxPrice", "observedAt", "source"],
   pairConfig: [
     "minProfit", "orderQuantity", "sellQuantity", "priceStepPercent", "investmentLimit",
-    "makerRate", "takerRate", "keepQuantity", "externalOrdersPolicy",
+    "makerRate", "takerRate", "fees", "keepQuantity", "externalOrdersPolicy",
     "externalOrdersPolicyConfigured", "enableVolatilityProtection",
   ],
+  fees: ["makerRate", "takerRate"],
   legacyPosition: ["invested", "quantity"],
   marketMetadata: [
     "symbol", "marketId", "orderType", "baseAssetId", "quoteAssetId",
@@ -132,7 +133,7 @@ const OBJECT_FIELDS = {
     "quantity", "notional", "quoteFeeRate", "quoteCommitment", "buyQuoteCommitment", "targetPrice", "currentPrice",
   ],
   sellPlan: [
-    "symbol", "side", "price", "quantity", "targetPrice", "minPrice",
+    "symbol", "side", "price", "quantity", "targetPrice", "minPrice", "quoteFeeRate", "baseFeeRate", "thirdAssetFeeQuoteValue",
     "expectedQuote", "expectedProfit", "profit", "profitPercent", "reason",
     "code", "outcome", "priceSource", "minProfit", "plannedPrice", "quoteFeeRate", "baseFeeRate", "thirdAssetFeeQuoteValue",
   ],
