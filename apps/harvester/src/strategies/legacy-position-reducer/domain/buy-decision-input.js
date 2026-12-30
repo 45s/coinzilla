@@ -100,10 +100,10 @@ function validatePairConfig({ pairConfig }) {
   }) >= 0) {
     throw new RangeError("pairConfig.priceStepPercent must be less than 100")
   }
-  if (pairConfig.investment !== undefined) {
+  if (pairConfig.investmentLimit !== undefined) {
     assertPositiveDecimal({
-      value: String(pairConfig.investment),
-      field: "pairConfig.investment",
+      value: pairConfig.investmentLimit,
+      field: "pairConfig.investmentLimit",
     })
   }
 }

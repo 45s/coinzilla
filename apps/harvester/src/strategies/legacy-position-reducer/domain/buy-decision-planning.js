@@ -145,8 +145,8 @@ function evaluateBuyExchangeFilters({ plan, rules }) {
   })
 }
 
-function isInvestmentLimitExceeded({ investment, recoverySpent, cumulativeNetSellProceeds, pendingBuyCommitment, buyNotional }) {
-  if (investment === undefined) {
+function isInvestmentLimitExceeded({ investmentLimit, recoverySpent, cumulativeNetSellProceeds, pendingBuyCommitment, buyNotional }) {
+  if (investmentLimit === undefined) {
     return false
   }
   const outstandingRecovery = maxDecimal({
@@ -166,7 +166,7 @@ function isInvestmentLimitExceeded({ investment, recoverySpent, cumulativeNetSel
   })
   return compareDecimal({
     left: proposedExposure,
-    right: String(investment),
+    right: investmentLimit,
   }) > 0
 }
 
@@ -320,7 +320,7 @@ function getBuyInvestmentLimitResult({
   buyNotional,
 } = {}) {
   if (!isInvestmentLimitExceeded({
-    investment: pairConfig.investment,
+    investmentLimit: pairConfig.investmentLimit,
     recoverySpent,
     cumulativeNetSellProceeds,
     pendingBuyCommitment,

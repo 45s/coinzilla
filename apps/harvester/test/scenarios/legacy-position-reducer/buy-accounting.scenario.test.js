@@ -248,7 +248,7 @@ function createBudgetAuthorizer({ activeOrders }) {
   const authorize = createLegacyPositionReducerActionAuthorizer({
     state,
     legacyPositionReducerPairs: {
-      ZROUSDT: { investment: 100 },
+      ZROUSDT: { investmentLimit: "100" },
     },
     legacyPositionReducerStopWorkflow: {
       latch: async () => {
@@ -289,7 +289,7 @@ function createRSBudgetPolicyOverrides() {
     pairConfig: {
       orderQuantity: "5",
       priceStepPercent: "0.05",
-      investment: "19.994",
+      investmentLimit: "19.994",
     },
     recoveryPosition: {
       positionId: "rs-policy-position",
