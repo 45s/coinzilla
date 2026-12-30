@@ -1,4 +1,6 @@
-import { addDecimal, assertDecimalString, compareDecimal } from "@coinzilla/utils"
+import { addDecimal,
+ assertDecimalString,
+ compareDecimal } from "@coinzilla/utils"
 import { calculateGridReplacementOrder } from "../domain/calculations.js"
 import {
   createGridCalculationError,
@@ -308,8 +310,10 @@ async function processFilledOrder({
   if (!ownedOrderState) {
     return undefined
   }
-  const { ownedLevel, ownedOrder } = ownedOrderState
-  const { quantity, replacement } = calculateFilledOrderReplacement({
+  const { ownedLevel,
+ ownedOrder } = ownedOrderState
+  const { quantity,
+ replacement } = calculateFilledOrderReplacement({
     context,
     ownedOrder,
     executedOrder,
