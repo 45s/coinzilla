@@ -92,6 +92,7 @@ test("counts only remaining BUY commitments owned by the requested LPR cycle", (
   const activeOrders = [
     {
       side: "BUY",
+      type: "LIMIT",
       ownership: {
         strategyId: StrategyId.LEGACY_POSITION_REDUCER,
         cycleId: "cycle-1",
@@ -99,6 +100,17 @@ test("counts only remaining BUY commitments owned by the requested LPR cycle", (
       originalQuantity: { amount: "3" },
       executedQuantity: { amount: "1" },
       limitPrice: { amount: "5" },
+    },
+    {
+      side: "BUY",
+      type: "LIMIT_MAKER",
+      ownership: {
+        strategyId: StrategyId.LEGACY_POSITION_REDUCER,
+        cycleId: "cycle-1",
+      },
+      originalQuantity: { amount: "2" },
+      executedQuantity: { amount: "1" },
+      limitPrice: { amount: "10" },
     },
     {
       side: "BUY",
@@ -141,7 +153,7 @@ test("counts only remaining BUY commitments owned by the requested LPR cycle", (
         takerRate: "0.002",
       },
     },
-  }), "10.02")
+  }), "20.03")
 })
 
 test("calculates remaining legacy SELL allocation proportionally to canonical execution", () => {
