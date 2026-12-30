@@ -127,7 +127,7 @@
       </nav>
     }
     </div>
-    <section class="page-content" [class.page-content-wide]="activePage() === 'scenario-runner' || activePage() === 'github-prs' || activePage() === 'youtube-manager'">
+    <section class="page-content" [class.page-content-wide]="activePage() === 'overview' || activePage() === 'bots' || activePage() === 'orders' || activePage() === 'scenario-runner' || activePage() === 'github-prs' || activePage() === 'youtube-manager'">
       @if (activePage() === 'overview') {
         <app-overview />
       } @else if (activePage() === 'operator') {
