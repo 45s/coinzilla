@@ -1,3 +1,4 @@
+import { normalizeFinancialConfiguration } from "../../../shared/domain/financial-configuration.js"
 import { EXTERNAL_ORDERS_POLICIES } from "../../../domain/external-orders-policy.js"
 import { TRADING_ENVIRONMENTS } from "../../../domain/trading-environment.js"
 import { BROKER_IDS } from "../../../shared/domain/broker-identifiers.js"
@@ -47,21 +48,11 @@ function validatePairIdentity({ symbol,
 
 function validatePairTradingSettings({ pair,
   pairPath }) {
-  requireNumber({ value: pair.orderQuantity,
-    path: `${pairPath}.orderQuantity`,
-    min: 0,
-    exclusiveMin: true })
-  requireNumber({ value: pair.minProfit,
-    path: `${pairPath}.minProfit`,
-    min: 0.01 })
-  requireNumber({
-    value: pair.priceStepPercent,
-    path: `${pairPath}.priceStepPercent`,
-    min: 0,
-    exclusiveMin: true,
-    max: 100,
-    exclusiveMax: true,
-  })
+  try {
+    normalizeFinancialConfiguration(pair)
+  } catch (error) {
+    fail({ path: pairPath, expectation: error.message })
+  }
   requireNumber({ value: pair.makerPercent,
     path: `${pairPath}.makerPercent`,
     min: 0,
@@ -72,32 +63,6 @@ function validatePairTradingSettings({ pair,
     min: 0,
     max: 100,
     exclusiveMax: true })
-  requireNumber({ value: pair.investment,
-    path: `${pairPath}.investment`,
-    min: 0,
-    exclusiveMin: true })
-}
-
-function validateLegacyPosition({ pair,
-  pairPath }) {
-  requireRecord({ value: pair.legacyPosition,
-    path: `${pairPath}.legacyPosition` })
-  requireNumber({ value: pair.legacyPosition.invested,
-    path: `${pairPath}.legacyPosition.invested`,
-    min: 0,
-    exclusiveMin: true })
-  requireNumber({ value: pair.legacyPosition.quantity,
-    path: `${pairPath}.legacyPosition.quantity`,
-    min: 0,
-    exclusiveMin: true })
-  requireNumber({ value: pair.sellQuantity,
-    path: `${pairPath}.sellQuantity`,
-    min: 0 })
-  if (pair.sellQuantity > pair.legacyPosition.quantity) {
-    fail({
-      path: `${pairPath}.sellQuantity`,
-      expectation: "no greater than the explicitly authorized original legacy quantity",
-    })
   }
 }
 
