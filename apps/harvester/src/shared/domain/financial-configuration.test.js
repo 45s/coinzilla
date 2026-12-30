@@ -34,15 +34,18 @@ test("accepts a zero maker rate for post-only order configurations", () => {
   }, "A zero maker rate is valid and must not be confused with a missing fee configuration.")
 })
 
-test("rejects percentage-based fee rates instead of silently converting legacy units", () => {
-  assert.throws(() => normalizeFinancialConfiguration({
+test("preserves fractional fee-rate units without interpreting them as percentages", () => {
+  assert.deepEqual(normalizeFinancialConfiguration({
     investmentLimit: "100",
     orderQuantity: "1",
     fees: {
       makerRate: "0.1",
-      takerRate: "0.1",
+      takerRate: "0.001",
     },
-  }), /fractional fee rate/i, "Legacy 0.1-percent values must not be accepted as 0.1 fractional rates.")
+  }).fees, {
+    makerRate: "0.1",
+    takerRate: "0.001",
+  }, "A rate of 0.1 means 10%; the contract must not silently convert or infer percentage units.")
 })
 
 test("rejects missing or malformed financial configuration fields", () => {
