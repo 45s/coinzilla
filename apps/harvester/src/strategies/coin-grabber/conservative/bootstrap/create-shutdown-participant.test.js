@@ -2345,7 +2345,11 @@ test("fails closed after the finite signal-driven transient reproof budget is ex
     price: "0.05027",
     timestamp: 10_000 + recoveryAttempts,
   })
-  const participant = createParticipant({ engine, calls })
+  const participant = createParticipant({
+    engine,
+    calls,
+    now: () => 10_000 + recoveryAttempts,
+  })
   const controller = new AbortController()
 
   participant.beginShutdown()
