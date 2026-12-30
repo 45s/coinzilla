@@ -5,7 +5,7 @@ This file adds System UI-specific constraints. Repository-wide engineering, task
 ## Ownership
 
 - This domain owns the Angular web application under `apps/system-ui/`, its UI state, view models, typed API client contracts, frontend tests and application documentation.
-- The dashboard is a client of backend application APIs. It does not own trading decisions, exchange integration, database persistence, or Harvester runtime lifecycle.
+- The System UI is a client of backend application APIs. It does not own trading decisions, exchange integration, database persistence, or Harvester runtime lifecycle.
 - Keep Harvester strategy and operator behavior in `apps/harvester/`; keep broker protocol behavior in `packages/brokers/`; keep persistence mechanics in `packages/db/`.
 - Do not import Harvester private source files, connect directly to SQLite/database files, or call broker/exchange APIs from the browser.
 - Future order and operator commands must go through authenticated backend endpoints that invoke existing application use cases and enforce the existing safety invariants. A UI affordance is never authorization to submit an order.
@@ -37,7 +37,7 @@ Use standalone Angular components, strict TypeScript/template checking, feature-
 
 ## Required reading
 
-Before dashboard changes, read this roadmap, root [AGENTS.md](../../AGENTS.md), every applicable nested `AGENTS.md`, and the canonical standards for each affected owner. If scope expands into Harvester, Brokers, DB, authentication, API contracts, CI, or another owned domain, inspect that domain's instructions, roadmap, implementation, consumers and tests before proceeding.
+Before System UI changes, read this roadmap, root [AGENTS.md](../../AGENTS.md), every applicable nested `AGENTS.md`, and the canonical standards for each affected owner. If scope expands into Harvester, Brokers, DB, authentication, API contracts, CI, or another owned domain, inspect that domain's instructions, roadmap, implementation, consumers and tests before proceeding.
 
 ## Framework-independent architecture and DDD — mandatory for all System UI work
 
