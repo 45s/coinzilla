@@ -67,8 +67,7 @@ routing assigns each enabled pair to a configured Binance TESTNET account. Each 
 - `broker`: `BROKER_IDS.BINANCE` (the only admitted production adapter today);
 - `tradingEnvironment`: `testnet`, `live`, or `both`;
 - `minRangePrice` and `maxRangePrice`;
-- `levels` and `gridQuoteSizingAmount`;
-- `gridQuoteSizingAmount` (quote-asset sizing input; not a hard investment cap);
+- `levels` and `gridQuoteSizingAmount` (quote-asset sizing input; not a hard investment cap);
 - exchange `pricePrecision` and `quantityPrecision` are resolved automatically from `token-specification.json` by exact market symbol. Do not add precision fields to this config.
 
 Optional market policy fields are `externalOrdersPolicy` (defaults to

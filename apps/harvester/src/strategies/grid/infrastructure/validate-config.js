@@ -90,7 +90,7 @@ function validateGridPairNumbers({
   if (!Number.isInteger(pair.levels) || pair.levels < 1 || pair.gridQuoteSizingAmount <= 0) {
     fail({
       path,
-      expectation: "a positive level count and quote gridQuoteSizingAmount",
+      expectation: "a positive level count and quote sizing amount",
     })
   }
   if (!Number.isInteger(pair.pricePrecision) || pair.pricePrecision < 0 || pair.pricePrecision > 100) {

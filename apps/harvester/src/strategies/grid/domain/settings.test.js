@@ -194,12 +194,6 @@ test("classic grid rejects non-finite numeric settings and invalid market metada
   assert.throws(
     () => createGridSettings({
       ...valid,
-    }),
-    /makerFee and takerFee must be finite numbers/,
-  )
-  assert.throws(
-    () => createGridSettings({
-      ...valid,
       settingsId: "  ",
     }),
     /settingsId must be a non-empty string/,
