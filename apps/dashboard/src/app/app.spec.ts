@@ -1,7 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { signal } from '@angular/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -94,6 +94,34 @@ describe('AppComponent', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
     BotsTestWebSocket.instances = [];
+  });
+
+  it('preserves a deep link while Harvester availability is still being checked', async () => {
+    const state = signal<'checking' | 'available' | 'unavailable'>('checking');
+    await TestBed.configureTestingModule({
+      imports: [AppComponent],
+      providers: [
+        { provide: HarvesterAvailabilityService, useValue: { state } },
+        provideHttpClient(), provideHttpClientTesting(), provideRouter(DASHBOARD_ROUTES),
+      ],
+    }).compileComponents();
+
+    const router = TestBed.inject(Router);
+    await router.navigateByUrl('/markets');
+    const fixture = TestBed.createComponent(AppComponent);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(router.url, 'the startup checking state must not replace a directly requested URL').toBe('/markets');
+    expect(fixture.componentInstance.activePage()).toBe('markets');
+
+    state.set('unavailable');
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(router.url, 'a confirmed Harvester outage must retain the fail-closed Overview redirect').toBe('/overview');
+
+    fixture.destroy();
   });
 
   it('renders the Coinzilla dashboard shell and the live Overview workspace', async () => {
