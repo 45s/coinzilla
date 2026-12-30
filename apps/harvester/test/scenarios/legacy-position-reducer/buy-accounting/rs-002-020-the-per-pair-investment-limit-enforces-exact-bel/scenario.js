@@ -38,7 +38,7 @@ export const scenario = makeBuyCase({
             pairConfig: {
               orderQuantity: "5",
               priceStepPercent: "0.05",
-              investment: "19.994",
+              investmentLimit: "19.994",
             },
             recoveryPosition: {
               positionId: "rs-policy-position",
@@ -54,7 +54,7 @@ export const scenario = makeBuyCase({
             pairConfig: {
               orderQuantity: "5",
               priceStepPercent: "0.05",
-              investment: "19.995",
+              investmentLimit: "19.995",
             },
             recoveryPosition: {
               positionId: "rs-policy-position",
@@ -70,7 +70,7 @@ export const scenario = makeBuyCase({
             pairConfig: {
               orderQuantity: "5",
               priceStepPercent: "0.05",
-              investment: "19.996",
+              investmentLimit: "19.996",
             },
             recoveryPosition: {
               positionId: "rs-policy-position",
@@ -86,7 +86,7 @@ export const scenario = makeBuyCase({
             pairConfig: {
               orderQuantity: "5",
               priceStepPercent: "0.05",
-              investment: "20",
+              investmentLimit: "20",
             },
             recoveryPosition: {
               positionId: "rs-policy-position",
