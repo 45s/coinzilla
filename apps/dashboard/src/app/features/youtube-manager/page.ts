@@ -110,9 +110,6 @@ export class YouTubeManagerComponent {
   readonly errorMessage = signal<string | null>(null);
   readonly noticeMessage = signal<string | null>(null);
   readonly healthNow = signal(Date.now());
-  private readonly healthClock = interval(60_000)
-    .pipe(takeUntilDestroyed())
-    .subscribe(() => this.healthNow.set(Date.now()));
   readonly videoTitle = signal<string | null>(null);
   readonly videoTitleLoading = signal(false);
   readonly videoTitleError = signal(false);
@@ -134,6 +131,9 @@ export class YouTubeManagerComponent {
   });
 
   constructor() {
+    interval(60_000)
+      .pipe(takeUntilDestroyed())
+      .subscribe(() => this.healthNow.set(Date.now()));
     void this.initialize();
   }
 
