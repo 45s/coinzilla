@@ -2379,3 +2379,48 @@ test("fails closed after the finite signal-driven transient reproof budget is ex
     "Exhausting the transient reproof budget must never publish a safe shutdown marker.",
   )
 })
+
+test("reconciles a late partial BUY fill and repeats Recovery SELL coverage before shutdown", async () => {
+  const calls = []
+  const order = {
+    clientOrderId: "late-buy",
+    brokerOrderId: "broker-late-buy",
+    side: "BUY",
+    status: "CANCELED",
+    executedQuantity: { amount: "0" },
+    market: { symbol: "DOGEUSDT" },
+  }
+  const engine = createFakeEngine({ calls, symbols: ["DOGEUSDT"] })
+  engine.getOrders = () => [order]
+  engine.getOrderOwnership = () => ({ strategyId: StrategyId.COIN_GRABBER })
+  const reconciledFillAmounts = []
+  engine.reconcileRecoverySellsForShutdown = async () => {
+    reconciledFillAmounts.push(order.executedQuantity.amount)
+    calls.push("recovery")
+    return { ok: true }
+  }
+  let coverageAudits = 0
+  engine.auditShutdownRecoverySellCoverage = async () => {
+    coverageAudits += 1
+    calls.push("coverage")
+    return { ok: true, data: { covered: true, findings: [] } }
+  }
+  const audit = engine.auditShutdownSafety.bind(engine)
+  let safetyAudits = 0
+  engine.auditShutdownSafety = async (options) => {
+    safetyAudits += 1
+    if (safetyAudits === 1) {
+      order.status = "PARTIALLY_FILLED"
+      order.executedQuantity.amount = "0.5"
+      engine.invalidate("DOGEUSDT")
+    }
+    return audit(options)
+  }
+  const participant = createParticipant({ engine, calls })
+  participant.beginShutdown()
+  await participant.waitUntilSafe({ signal: new AbortController().signal })
+
+  assert.deepEqual(reconciledFillAmounts, ["0", "0.5"], "The second Recovery SELL reconciliation must observe the late partial BUY fill.")
+  assert.equal(coverageAudits, 2, "Coverage must be audited again after the late fill invalidates the first proof.")
+  assert.equal(participant.isSafeToShutdown(), true, "Shutdown is safe only after the post-fill coverage proof succeeds.")
+})
