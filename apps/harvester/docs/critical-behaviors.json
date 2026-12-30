@@ -1004,97 +1004,97 @@
       "integrationRequired": true,
       "tests": [
         {
-          "path": "src/strategies/coin-grabber/conservative/domain/recovery-fill-accounting.test.js",
+          "path": "src/strategies/coin-grabber/conservative/domain/strategy.test.js",
           "name": "adds actual quote commission to BUY recovery cost",
           "kind": "normal"
         },
         {
-          "path": "src/strategies/coin-grabber/conservative/domain/recovery-fill-accounting.test.js",
+          "path": "src/strategies/coin-grabber/conservative/domain/strategy.test.js",
           "name": "aggregates multiple base and quote commission entries for BUY cost and SELL proceeds",
           "kind": "normal"
         },
         {
-          "path": "src/strategies/coin-grabber/conservative/domain/recovery-fill-accounting.test.js",
+          "path": "src/strategies/coin-grabber/conservative/domain/strategy.test.js",
           "name": "checks aggregated commissions against the executed amount",
           "kind": "failure"
         },
         {
-          "path": "src/strategies/coin-grabber/conservative/domain/recovery-fill-accounting.test.js",
+          "path": "src/strategies/coin-grabber/conservative/domain/strategy.test.js",
           "name": "credits SELL proceeds net of actual quote commission",
           "kind": "normal"
         },
         {
-          "path": "src/strategies/coin-grabber/conservative/domain/recovery-fill-accounting.test.js",
+          "path": "src/strategies/coin-grabber/conservative/domain/strategy.test.js",
           "name": "deducts a reliable third-asset quote valuation from SELL proceeds",
           "kind": "normal"
         },
         {
-          "path": "src/strategies/coin-grabber/conservative/domain/recovery-fill-accounting.test.js",
+          "path": "src/strategies/coin-grabber/conservative/domain/strategy.test.js",
           "name": "does not convert base BUY commission into quote recovery cost",
           "kind": "normal"
         },
         {
-          "path": "src/strategies/coin-grabber/conservative/domain/recovery-fill-accounting.test.js",
+          "path": "src/strategies/coin-grabber/conservative/domain/strategy.test.js",
           "name": "does not deduct base SELL commission from quote recovery proceeds",
           "kind": "normal"
         },
         {
-          "path": "src/strategies/coin-grabber/conservative/domain/recovery-fill-accounting.test.js",
+          "path": "src/strategies/coin-grabber/conservative/domain/strategy.test.js",
           "name": "rejects a fill from a different market",
           "kind": "failure"
         },
         {
-          "path": "src/strategies/coin-grabber/conservative/domain/recovery-fill-accounting.test.js",
+          "path": "src/strategies/coin-grabber/conservative/domain/strategy.test.js",
           "name": "rejects base commission entries whose aggregate exceeds executed quantity",
           "kind": "failure"
         },
         {
-          "path": "src/strategies/coin-grabber/conservative/domain/recovery-fill-accounting.test.js",
+          "path": "src/strategies/coin-grabber/conservative/domain/strategy.test.js",
           "name": "rejects base commission greater than SELL execution quantity",
           "kind": "failure"
         },
         {
-          "path": "src/strategies/coin-grabber/conservative/domain/recovery-fill-accounting.test.js",
+          "path": "src/strategies/coin-grabber/conservative/domain/strategy.test.js",
           "name": "rejects incomplete commission data and unvalued third-asset fees",
           "kind": "failure"
         },
         {
-          "path": "src/strategies/coin-grabber/conservative/domain/recovery-fill-accounting.test.js",
+          "path": "src/strategies/coin-grabber/conservative/domain/strategy.test.js",
           "name": "rejects missing market or fill before accounting",
           "kind": "failure"
         },
         {
-          "path": "src/strategies/coin-grabber/conservative/domain/recovery-fill-accounting.test.js",
+          "path": "src/strategies/coin-grabber/conservative/domain/strategy.test.js",
           "name": "rejects missing quote notional and mismatched quote assets",
           "kind": "failure"
         },
         {
-          "path": "src/strategies/coin-grabber/conservative/domain/recovery-fill-accounting.test.js",
+          "path": "src/strategies/coin-grabber/conservative/domain/strategy.test.js",
           "name": "rejects negative commission amounts before accounting",
           "kind": "failure"
         },
         {
-          "path": "src/strategies/coin-grabber/conservative/domain/recovery-fill-accounting.test.js",
+          "path": "src/strategies/coin-grabber/conservative/domain/strategy.test.js",
           "name": "rejects quote commission greater than BUY quote notional",
           "kind": "failure"
         },
         {
-          "path": "src/strategies/coin-grabber/conservative/domain/recovery-fill-accounting.test.js",
+          "path": "src/strategies/coin-grabber/conservative/domain/strategy.test.js",
           "name": "rejects quote commission greater than SELL proceeds",
           "kind": "failure"
         },
         {
-          "path": "src/strategies/coin-grabber/conservative/domain/recovery-fill-accounting.test.js",
+          "path": "src/strategies/coin-grabber/conservative/domain/strategy.test.js",
           "name": "rejects third-asset quote valuation with a wrong asset or non-positive amount",
           "kind": "failure"
         },
         {
-          "path": "src/strategies/coin-grabber/conservative/domain/recovery-fill-accounting.test.js",
+          "path": "src/strategies/coin-grabber/conservative/domain/strategy.test.js",
           "name": "rejects unsupported fill sides",
           "kind": "failure"
         },
         {
-          "path": "src/strategies/coin-grabber/conservative/domain/recovery-fill-accounting.test.js",
+          "path": "src/strategies/coin-grabber/conservative/domain/strategy.test.js",
           "name": "rejects zero and negative quote notionals",
           "kind": "failure"
         },
@@ -1155,12 +1155,12 @@
       ],
       "tests": [
         {
-          "path": "src/strategies/coin-grabber/conservative/domain/recovery-ledger.test.js",
+          "path": "src/strategies/coin-grabber/conservative/domain/strategy.test.js",
           "name": "accumulates BUY costs and confirmed net SELL proceeds across replacement orders",
           "kind": "normal"
         },
         {
-          "path": "src/strategies/coin-grabber/conservative/domain/recovery-ledger.test.js",
+          "path": "src/strategies/coin-grabber/conservative/domain/strategy.test.js",
           "name": "rejects a reused Fill ID when recovery execution facts differ",
           "kind": "failure"
         },
@@ -1280,7 +1280,7 @@
           "kind": "normal"
         },
         {
-          "path": "src/strategies/coin-grabber/conservative/domain/assert-terminal-recovery-sell-order.test.js",
+          "path": "src/strategies/coin-grabber/conservative/domain/strategy.test.js",
           "name": "accepts only a broker-acknowledged, fully filled canonical SELL for the expected market",
           "kind": "normal"
         },
@@ -1386,7 +1386,7 @@
           "kind": "failure"
         },
         {
-          "path": "src/strategies/coin-grabber/conservative/domain/state-predicates.test.js",
+          "path": "src/strategies/coin-grabber/conservative/domain/strategy.test.js",
           "name": "matches active orders by symbol and side",
           "kind": "normal"
         },
@@ -1441,7 +1441,7 @@
           "kind": "failure"
         },
         {
-          "path": "src/strategies/coin-grabber/conservative/domain/strategy.exchange-boundaries.test.js",
+          "path": "src/strategies/coin-grabber/conservative/domain/strategy.test.js",
           "name": "plans only a recovery SELL while a filled Position remains active",
           "kind": "normal"
         },
@@ -1451,7 +1451,7 @@
           "kind": "normal"
         },
         {
-          "path": "src/strategies/coin-grabber/conservative/domain/strategy.recovery-accounting.test.js",
+          "path": "src/strategies/coin-grabber/conservative/domain/strategy.test.js",
           "name": "blocks the next BUY while the recovery SELL acknowledgement is pending or unknown",
           "kind": "failure"
         },
@@ -1566,22 +1566,22 @@
           "kind": "integration"
         },
         {
-          "path": "src/strategies/coin-grabber/conservative/domain/strategy.exchange-boundaries.test.js",
+          "path": "src/strategies/coin-grabber/conservative/domain/strategy.test.js",
           "name": "fails closed when an active Position is missing its RecoveryLedger",
           "kind": "failure"
         },
         {
-          "path": "src/strategies/coin-grabber/conservative/domain/strategy.recovery.test.js",
+          "path": "src/strategies/coin-grabber/conservative/domain/strategy.test.js",
           "name": "fails closed when Position.spent and RecoveryLedger buyCost diverge",
           "kind": "failure"
         },
         {
-          "path": "src/strategies/coin-grabber/conservative/domain/strategy.exchange-boundaries.test.js",
+          "path": "src/strategies/coin-grabber/conservative/domain/strategy.test.js",
           "name": "fails closed when active recovery SELL commitments exceed sellable Position inventory",
           "kind": "failure"
         },
         {
-          "path": "src/strategies/coin-grabber/conservative/domain/strategy.recovery.test.js",
+          "path": "src/strategies/coin-grabber/conservative/domain/strategy.test.js",
           "name": "rejects a negative remaining quantity on an active recovery SELL",
           "kind": "failure"
         },
@@ -1771,12 +1771,12 @@
           "kind": "failure"
         },
         {
-          "path": "src/strategies/coin-grabber/conservative/domain/strategy-error.test.js",
+          "path": "src/strategies/coin-grabber/conservative/domain/strategy.test.js",
           "name": "preserves Conservative strategy error identity, context, and cause",
           "kind": "normal"
         },
         {
-          "path": "src/strategies/coin-grabber/conservative/domain/strategy-error.test.js",
+          "path": "src/strategies/coin-grabber/conservative/domain/strategy.test.js",
           "name": "creates cause-free Conservative errors and rejects invalid diagnostic data",
           "kind": "failure"
         }
@@ -1803,12 +1803,12 @@
       "integrationRequired": true,
       "tests": [
         {
-          "path": "src/strategies/coin-grabber/conservative/domain/recovery-sell-plan.test.js",
+          "path": "src/strategies/coin-grabber/conservative/domain/strategy.test.js",
           "name": "plans a recovery SELL that retains keepQuantity and covers cost plus minProfit",
           "kind": "normal"
         },
         {
-          "path": "src/strategies/coin-grabber/conservative/domain/recovery-sell-plan.test.js",
+          "path": "src/strategies/coin-grabber/conservative/domain/strategy.test.js",
           "name": "rejects invalid financial inputs and missing exchange increments",
           "kind": "failure"
         },
@@ -1833,17 +1833,17 @@
           "kind": "integration"
         },
         {
-          "path": "src/strategies/coin-grabber/conservative/domain/recovery-completion.dust.test.js",
+          "path": "src/strategies/coin-grabber/conservative/domain/strategy.test.js",
           "name": "preserves decision-time price and notional when normalizing quantity-step dust",
           "kind": "normal"
         },
         {
-          "path": "src/strategies/coin-grabber/conservative/domain/recovery-completion.dust.test.js",
+          "path": "src/strategies/coin-grabber/conservative/domain/strategy.test.js",
           "name": "accepts a positive fee-adjusted quantity below one exchange step",
           "kind": "normal"
         },
         {
-          "path": "src/strategies/coin-grabber/conservative/domain/recovery-completion.test.js",
+          "path": "src/strategies/coin-grabber/conservative/domain/strategy.test.js",
           "name": "fails closed when exchange-constrained dust evidence contains non-positive filter values or negative evaluations",
           "kind": "failure"
         },
