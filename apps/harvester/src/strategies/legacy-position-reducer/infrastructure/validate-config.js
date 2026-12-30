@@ -53,70 +53,16 @@ function validatePairTradingSettings({ pair,
   } catch (error) {
     fail({ path: pairPath, expectation: error.message })
   }
-  requireNumber({ value: pair.makerPercent,
-    path: `${pairPath}.makerPercent`,
+  requireNumber({ value: pair.minProfit,
+    path: `${pairPath}.minProfit`,
+    min: 0.01 })
+  requireNumber({
+    value: pair.priceStepPercent,
+    path: `${pairPath}.priceStepPercent`,
     min: 0,
+    exclusiveMin: true,
     max: 100,
-    exclusiveMax: true })
-  requireNumber({ value: pair.takerPercent,
-    path: `${pairPath}.takerPercent`,
-    min: 0,
-    max: 100,
-    exclusiveMax: true })
-  }
+    exclusiveMax: true,
+  })
 }
 
-function validatePairPrecision({ pair,
-  pairPath }) {
-  requirePrecision({ value: pair.pricePrecision,
-    path: `${pairPath}.pricePrecision` })
-  requirePrecision({ value: pair.quantityPrecision,
-    path: `${pairPath}.quantityPrecision` })
-}
-
-function validatePair({ symbol,
-  pair }) {
-  const pairPath = `strategies.${StrategyId.LEGACY_POSITION_REDUCER}.pairs.${symbol}`
-  validatePairIdentity({ symbol,
-    pair,
-    pairPath })
-  validatePairTradingSettings({ pair,
-    pairPath })
-  validateLegacyPosition({ pair,
-    pairPath })
-  validatePairPrecision({ pair,
-    pairPath })
-}
-
-export function validateLegacyPositionReducerConfiguration(config) {
-  const strategy = config.strategies[StrategyId.LEGACY_POSITION_REDUCER]
-  if (strategy === undefined) {
-    return
-  }
-  const path = `strategies.${StrategyId.LEGACY_POSITION_REDUCER}`
-  requireRecord({ value: strategy,
-    path })
-  for (const key of Object.keys(strategy)) {
-    if (key !== "enabled" && key !== "pairs") {
-      fail({ path: `${path}.${key}`,
-        expectation: "only enabled and pairs are supported" })
-    }
-  }
-  requireBoolean({ value: strategy.enabled,
-    path: `${path}.enabled` })
-  requireRecord({ value: strategy.pairs,
-    path: `${path}.pairs` })
-  const pairs = Object.entries(strategy.pairs)
-  if (strategy.enabled && pairs.length === 0) {
-    fail({ path: `${path}.pairs`,
-      expectation: "at least one explicitly authorized market when LPR is enabled" })
-  }
-  for (const [symbol, pair] of pairs) {
-    validatePair({ symbol,
-      pair })
-  }
-  if (strategy.enabled && !pairs.some(([, pair]) => pair.enabled)) {
-    fail({ path: `${path}.pairs`,
-      expectation: "at least one enabled Legacy Position Reducer market" })
-  }
-}
