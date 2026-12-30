@@ -49,6 +49,11 @@ export function normalizeFinancialConfiguration(configuration = {}) {
   if (!configuration || typeof configuration !== "object" || Array.isArray(configuration)) {
     throw new TypeError("Financial configuration must be an object")
   }
+  for (const field of ["investment", "makerPercent", "takerPercent", "makerFee", "takerFee", "amount"]) {
+    if (Object.hasOwn(configuration, field)) {
+      throw new TypeError(`Financial configuration uses legacy field ${field}; use the shared financial vocabulary`)
+    }
+  }
   const { investmentLimit, orderQuantity, fees } = configuration
   if (!fees || typeof fees !== "object" || Array.isArray(fees)) {
     throw new TypeError("Financial configuration requires fees.makerRate and fees.takerRate")

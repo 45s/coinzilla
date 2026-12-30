@@ -62,10 +62,11 @@ test("rejects missing or malformed financial configuration fields", () => {
   }
 })
 
-test("rejects the old flat fee vocabulary in the common contract", () => {
+test("rejects legacy financial aliases even when the new contract is also present", () => {
   assert.throws(() => normalizeFinancialConfiguration({
     investmentLimit: "100",
     orderQuantity: "1",
+    fees: { makerRate: "0.001", takerRate: "0.001" },
     makerPercent: "0.1",
     takerPercent: "0.1",
   }), /fees/i, "The common financial contract must require the single nested fees vocabulary.")
