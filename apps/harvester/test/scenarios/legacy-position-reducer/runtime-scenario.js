@@ -14,11 +14,11 @@ import {
   addDecimal,
   compareDecimal,
   multiplyDecimal,
-  percentageToRate,
   subtractDecimal,
   SystemCustomError,
   toResult,
 } from "@coinzilla/utils"
+import { normalizeFinancialConfiguration } from "../../../src/shared/domain/financial-configuration.js"
 import { validateScenarioInput as validateInput } from "../../../src/application/scenario-runner/validate-scenario-input.js"
 import { AccountSnapshot } from "../../../src/domain/account/account-snapshot.js"
 import { allocateOrderCommitments } from "../../../src/domain/orders/allocate-order-commitments.js"
@@ -62,11 +62,11 @@ function assertRuntimeScenarioConfig({ input }) {
   if (input.symbol !== `${input.baseAssetCode}${input.quoteAssetCode}`) {
     throw new TypeError("Scenario symbol must match its base and quote asset codes")
   }
+  normalizeFinancialConfiguration(input)
   const numericFields = [
-    ["investment", false], ["orderQuantity", false], ["sellQuantity", false],
-    ["keepQuantity", true], ["minProfit", true], ["priceStepPercent", false],
-    ["makerPercent", true], ["takerPercent", true], ["pricePrecision", true],
-    ["quantityPrecision", true], ["legacyInvested", false], ["legacyQuantity", false],
+    ["sellQuantity", false], ["keepQuantity", true], ["minProfit", true],
+    ["priceStepPercent", false], ["pricePrecision", true], ["quantityPrecision", true],
+    ["legacyInvested", false], ["legacyQuantity", false],
   ]
   for (const [field, allowZero] of numericFields) {
     const value = input[field]
@@ -86,14 +86,13 @@ function createRuntimeScenarioAppConfig({ input }) {
     tradingEnvironment: TRADING_ENVIRONMENTS.BOTH,
     enableVolatilityProtection: input.enableVolatilityProtection,
     externalOrdersPolicy: input.externalOrdersPolicy,
-    investment: input.investment,
+    investmentLimit: input.investmentLimit,
     orderQuantity: input.orderQuantity,
+    fees: input.fees,
     sellQuantity: input.sellQuantity,
     keepQuantity: input.keepQuantity,
     minProfit: input.minProfit,
     priceStepPercent: input.priceStepPercent,
-    makerPercent: input.makerPercent,
-    takerPercent: input.takerPercent,
     pricePrecision: input.pricePrecision,
     quantityPrecision: input.quantityPrecision,
     legacyPosition: {
@@ -517,14 +516,12 @@ function createRuntimeScenarioWorkflowOptions({
 
 function calculateRuntimeScenarioBuyCommission({
   buyQuantity,
-  buyCommissionPercent,
+  buyCommissionRate,
 }) {
-  const buyCommissionRate = percentageToRate({
-    percent: String(buyCommissionPercent),
-  })
+  const commissionRate = buyCommissionRate
   const amount = multiplyDecimal({
     left: buyQuantity,
-    right: buyCommissionRate,
+    right: commissionRate,
   })
   return {
     amount,
@@ -538,7 +535,7 @@ function calculateRuntimeScenarioBuyCommission({
 function createRuntimeScenarioBuyAmounts({
   pairConfig,
   initialBuyPrice,
-  buyCommissionPercent,
+  buyCommissionRate,
 }) {
   const buyQuantity = String(pairConfig.orderQuantity)
   const buyQuoteQuantity = multiplyDecimal({
@@ -550,7 +547,7 @@ function createRuntimeScenarioBuyAmounts({
     netQuantity: netBuyQuantity,
   } = calculateRuntimeScenarioBuyCommission({
     buyQuantity,
-    buyCommissionPercent,
+    buyCommissionRate,
   })
   return {
     buyQuantity,
@@ -602,13 +599,13 @@ async function createRuntimeScenarioWorkflow({
   quoteAsset,
   pairConfig,
   initialBuyPrice,
-  buyCommissionPercent = 0,
+  buyCommissionRate = "0",
   operationalStateStore,
 }) {
   const amounts = createRuntimeScenarioBuyAmounts({
     pairConfig,
     initialBuyPrice,
-    buyCommissionPercent,
+    buyCommissionRate,
   })
   const { buyOrder, workflow } = createRuntimeScenarioAccountingWorkflow({
     market,
@@ -1016,7 +1013,7 @@ async function createRuntimeScenarioState({
     quoteAsset,
     pairConfig,
     initialBuyPrice: effectiveInput.initialBuyPrice,
-    buyCommissionPercent: effectiveInput.buyCommissionPercent ?? 0,
+    buyCommissionRate: effectiveInput.buyCommissionRate ?? "0",
     operationalStateStore,
   })
   const accountSnapshot = createRuntimeScenarioAccountSnapshot({
