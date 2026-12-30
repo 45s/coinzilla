@@ -16,11 +16,11 @@ function fix({
   value,
   precision = 4,
 }) {
-  return Number(rescaleDecimal({
+  return rescaleDecimal({
     value: String(value),
     scale: precision,
     rounding: DECIMAL_ROUNDING_MODES.HALF_UP,
-  }))
+  })
 }
 
 function validateGridStatsUpdate({ side, price, quantity, interval }) {
