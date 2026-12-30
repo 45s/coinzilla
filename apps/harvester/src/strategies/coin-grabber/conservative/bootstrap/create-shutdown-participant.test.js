@@ -2265,8 +2265,7 @@ test("does not retry a permanent Recovery SELL exchange-filter rejection during 
     symbols: ["DOGEUSDT"],
   })
   engine.reconcileRecoverySellsForShutdown = async ({ symbols } = {}) => {
-    recoveryAttempts += 1
-    calls.push(`recovery:${symbols[0]}:${recoveryAttempts}`)
+    recoveryAttempts += 1; calls.push(`recovery:${symbols[0]}:${recoveryAttempts}`)
     return {
       ok: false,
       errors: [Object.assign(
