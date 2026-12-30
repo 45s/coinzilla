@@ -107,6 +107,10 @@ function evaluateBuyPolicyCase({ overrides }) {
       orderQuantity: "5",
       priceStepPercent: "0.05",
       investmentLimit: "100",
+      fees: {
+        makerRate: "0",
+        takerRate: "0.001",
+      },
     },
     marketMetadata: buyPolicyMarketMetadata,
     activeOrders: [],
@@ -290,6 +294,10 @@ function createRSBudgetPolicyOverrides() {
       orderQuantity: "5",
       priceStepPercent: "0.05",
       investmentLimit: "19.994",
+      fees: {
+        makerRate: "0",
+        takerRate: "0.001",
+      },
     },
     recoveryPosition: {
       positionId: "rs-policy-position",
