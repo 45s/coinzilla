@@ -43,7 +43,10 @@ function sumBaseCommission(fill) {
     }
     const amount = commission.amount.amount
     try {
-      assertDecimalString({ value: amount, field: "commission" })
+      assertDecimalString({
+        value: amount,
+        field: "commission",
+      })
     } catch {
       throw createGridCalculationError({
         code: GRID_CALCULATION_ERROR_CODES.INVALID_ORDER_COMMISSION,
@@ -51,14 +54,20 @@ function sumBaseCommission(fill) {
         context: { field: "commission" },
       })
     }
-    if (compareDecimal({ left: amount, right: "0" }) < 0) {
+    if (compareDecimal({
+      left: amount,
+      right: "0",
+    }) < 0) {
       throw createGridCalculationError({
         code: GRID_CALCULATION_ERROR_CODES.INVALID_ORDER_COMMISSION,
         message: "Grid requires valid base-asset commission amounts",
         context: { field: "commission" },
       })
     }
-    total = addDecimal({ left: total, right: amount })
+    total = addDecimal({
+      left: total,
+      right: amount,
+    })
   }
   return total
 }
@@ -85,7 +94,10 @@ fill }) {
   }
   const quantity = fill.quantity?.amount ?? fill.quantity ?? "0"
   if (typeof quantity !== "string" ||
-      compareDecimal({ left: quantity, right: "0" }) <= 0) {
+      compareDecimal({
+        left: quantity,
+        right: "0",
+      }) <= 0) {
     throw createGridCalculationError({
       code: GRID_CALCULATION_ERROR_CODES.INVALID_ORDER_QUANTITY,
       message: "Grid requires positive canonical fill quantity",
@@ -96,7 +108,10 @@ fill }) {
     quantity: "0",
     commission: "0",
   }
-  accumulated.quantity = addDecimal({ left: accumulated.quantity, right: quantity })
+  accumulated.quantity = addDecimal({
+    left: accumulated.quantity,
+    right: quantity,
+  })
   accumulated.commission = addDecimal({
     left: accumulated.commission,
     right: sumBaseCommission(fill),
@@ -207,7 +222,11 @@ function finalizeFilledOrder({
   })
 }
 
-function resolveOwnedFilledOrder({ context, orderKey, clientOrderId }) {
+function resolveOwnedFilledOrder({
+  context,
+  orderKey,
+  clientOrderId,
+}) {
   const ownedLevel = findOwnedLevel({
     context,
     orderKey,
@@ -224,7 +243,16 @@ function resolveOwnedFilledOrder({ context, orderKey, clientOrderId }) {
   }
 }
 
-function finalizeBoundaryFilledOrder({ context, ownedLevel, ownedOrder, orderKey, clientOrderId, executedOrder, quantity, replacement }) {
+function finalizeBoundaryFilledOrder({
+  context,
+  ownedLevel,
+  ownedOrder,
+  orderKey,
+  clientOrderId,
+  executedOrder,
+  quantity,
+  replacement,
+}) {
   finalizeFilledOrder({
     context,
     ownedLevel,
@@ -259,7 +287,16 @@ async function submitFilledOrderReplacement({
   }
 }
 
-function finalizeSubmittedFilledOrder({ context, ownedLevel, ownedOrder, orderKey, clientOrderId, executedOrder, quantity, result }) {
+function finalizeSubmittedFilledOrder({
+  context,
+  ownedLevel,
+  ownedOrder,
+  orderKey,
+  clientOrderId,
+  executedOrder,
+  quantity,
+  result,
+}) {
   finalizeFilledOrder({
     context,
     ownedLevel,
@@ -272,7 +309,11 @@ function finalizeSubmittedFilledOrder({ context, ownedLevel, ownedOrder, orderKe
   return result
 }
 
-function findOwnedFilledOrderOrClearState({ context, orderKey, clientOrderId }) {
+function findOwnedFilledOrderOrClearState({
+  context,
+  orderKey,
+  clientOrderId,
+}) {
   const ownedOrderState = resolveOwnedFilledOrder({
     context,
     orderKey,
@@ -378,10 +419,19 @@ executedOrder }) {
   const reportedQuantity = executedOrder.executedQuantity?.amount ?? executedOrder.executedQuantity
   const observedQuantity = accumulated?.quantity ?? "0"
   const hasReportedQuantity = typeof reportedQuantity === "string" &&
-    compareDecimal({ left: reportedQuantity, right: "0" }) > 0
-  const hasObservedQuantity = compareDecimal({ left: observedQuantity, right: "0" }) > 0
+    compareDecimal({
+      left: reportedQuantity,
+      right: "0",
+    }) > 0
+  const hasObservedQuantity = compareDecimal({
+    left: observedQuantity,
+    right: "0",
+  }) > 0
   const missingQuantity = hasReportedQuantity &&
-    compareDecimal({ left: observedQuantity, right: reportedQuantity }) < 0
+    compareDecimal({
+      left: observedQuantity,
+      right: reportedQuantity,
+    }) < 0
   const missingQuantityEvidence = !hasReportedQuantity && !hasObservedQuantity
   if (context.pendingFillIdsByOrder.has(orderKey) || missingQuantity || missingQuantityEvidence) {
     context.pendingFillReconciliation.add(orderKey)
