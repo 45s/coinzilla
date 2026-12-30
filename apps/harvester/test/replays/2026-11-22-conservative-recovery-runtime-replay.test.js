@@ -22,7 +22,7 @@ const test = (...args) => {
   return nodeTest(`[2026-11-22-conservative-recovery-runtime-replay.test.js] ${name}`, ...options)
 }
 
-function createAppConfig({ symbol, orderQuantity, keepQuantity, minProfit, priceStepPercent, investment }) {
+function createAppConfig({ symbol, orderQuantity, keepQuantity, minProfit, priceStepPercent, investmentLimit }) {
   return {
     strategies: {
       CG_coinGrabber: {
@@ -41,13 +41,15 @@ function createAppConfig({ symbol, orderQuantity, keepQuantity, minProfit, price
             tradingEnvironment: "testnet",
             enableVolatilityProtection: false,
             externalOrdersPolicy: "ignore",
-            investment,
+            investmentLimit,
             orderQuantity,
             keepQuantity,
             minProfit,
             priceStepPercent,
-            makerPercent: 0.1,
-            takerPercent: 0.1,
+            fees: {
+              makerRate: "0.1",
+              takerRate: "0.1",
+            },
           },
         },
       },
@@ -156,11 +158,11 @@ async function runArchivedAdmissionReplay({ t, scenario }) {
 const scenarios = [
   {
     symbol: "ZROUSDT",
-    investment: 100,
-    orderQuantity: 5,
-    keepQuantity: 0.01,
-    minProfit: 0.01,
-    priceStepPercent: 0.05,
+    investmentLimit: "100",
+    orderQuantity: "5",
+    keepQuantity: "0.01",
+    minProfit: "0.01",
+    priceStepPercent: "0.05",
     initialPrice: "1.1706",
     exchangeFilters: {
       tickSize: "0.001",
@@ -215,11 +217,11 @@ const scenarios = [
   },
   {
     symbol: "DOGEUSDT",
-    investment: 100,
-    orderQuantity: 400,
-    keepQuantity: 1,
-    minProfit: 0.01,
-    priceStepPercent: 0.05,
+    investmentLimit: "100",
+    orderQuantity: "400",
+    keepQuantity: "1",
+    minProfit: "0.01",
+    priceStepPercent: "0.05",
     initialPrice: "0.05485",
     exchangeFilters: {
       tickSize: "0.00001",
@@ -274,11 +276,11 @@ const scenarios = [
   },
   {
     symbol: "ADAUSDT",
-    investment: 200,
-    orderQuantity: 50,
-    keepQuantity: 0,
-    minProfit: 0.05,
-    priceStepPercent: 0.3,
+    investmentLimit: "200",
+    orderQuantity: "50",
+    keepQuantity: "0",
+    minProfit: "0.05",
+    priceStepPercent: "0.3",
     initialPrice: "0.1445",
     exchangeFilters: {
       tickSize: "0.0001",
