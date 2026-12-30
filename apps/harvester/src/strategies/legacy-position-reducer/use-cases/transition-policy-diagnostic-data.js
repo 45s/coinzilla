@@ -20,6 +20,8 @@ export function createOrderActionDiagnostic({ action } = {}) {
     type: action.type,
     quantity: action.quantity,
     price: action.price,
+    notional: action.notional,
+    quoteFeeRate: action.quoteFeeRate,
     plannedPrice: action.plan?.price,
     positionId: action.positionId,
     cycleId: action.cycleId,
@@ -35,6 +37,7 @@ export function createOrderIntentDiagnostic({ orderIntent } = {}) {
     type: orderIntent.type,
     quantity: orderIntent.quantity,
     plannedPrice: orderIntent.plan?.price,
+    quoteFeeRate: orderIntent.quoteFeeRate,
   }
 }
 
