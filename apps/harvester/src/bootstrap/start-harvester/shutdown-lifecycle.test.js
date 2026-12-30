@@ -119,10 +119,12 @@ function createAllStrategyShutdownParticipants() {
           ok: true,
           data: {
             covered: true,
-            symbols: [{
-              symbol: "ADAUSDT",
-              covered: true,
-            }],
+            symbols: [
+              {
+                symbol: "ADAUSDT",
+                covered: true,
+              },
+            ],
           },
         }),
       },
