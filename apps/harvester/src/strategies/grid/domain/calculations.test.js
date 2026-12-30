@@ -30,7 +30,7 @@ test("classic grid selects BUY levels strictly below current price, highest firs
   assert.deepEqual(findGridBuyPriceLevels({ currentPrice: "12",
   levelsInfo: createSettings().levelsInfo }),
   ["11",
-  10],
+  "10"],
     "the current level is excluded and lower levels are returned in descending order")
 })
 
@@ -167,7 +167,7 @@ test("returns an upper-boundary SELL fill to the highest configured BUY level", 
 
   assert.deepEqual(
     [replacement.side, replacement.price],
-    ["BUY", 13],
+    ["BUY", "13"],
     "The upper-boundary SELL must pair back to the last actual grid level.")
 })
 
@@ -176,7 +176,7 @@ test("uses token-derived price precision for commission break-even replacement o
     ...createSettings(),
     pricePrecision: 2,
     levelsInfo: new Map([
-      [1234.56, {
+      ["1234.56", {
         buyPrice: "-1",
         sellPrice: "1234.66",
       }],
