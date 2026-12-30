@@ -126,7 +126,7 @@ function evaluateBuyPolicyCase({ overrides = {} }) {
     strategyStopped: hasOverride("strategyStopped") ? overrides.strategyStopped : false,
     marketPaused: hasOverride("marketPaused") ? overrides.marketPaused : false,
     reconciliationComplete: hasOverride("reconciliationComplete") ? overrides.reconciliationComplete : true,
-    pairConfig: hasOverride("pairConfig") && overrides.pairConfig == null
+    pairConfig: hasOverride("pairConfig") && (overrides.pairConfig === null || overrides.pairConfig === undefined)
       ? overrides.pairConfig
       : {
         ...defaultPairConfig,
