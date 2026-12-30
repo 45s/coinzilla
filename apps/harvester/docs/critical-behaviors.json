@@ -8093,7 +8093,8 @@
         "src/strategies/coin-grabber/conservative/infrastructure/validate-config.js",
         "src/strategies/legacy-position-reducer/infrastructure/validate-config.js",
         "src/strategies/grid/infrastructure/validate-config.js",
-        "src/shared/domain/financial-configuration.js"
+        "src/shared/domain/financial-configuration.js",
+        "src/shared/domain/financial-configuration-error.js"
       ],
       "integrationRequired": false,
       "tests": [
@@ -14810,6 +14811,15 @@
     },
     {
       "path": "src/shared/domain/financial-configuration.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/shared/domain/financial-configuration-error.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,
