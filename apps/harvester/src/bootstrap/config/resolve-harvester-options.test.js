@@ -50,12 +50,14 @@ function legacyPositionReducerPair(overrides = {}) {
     tradingEnvironment: TRADING_ENVIRONMENTS.BOTH,
     enableVolatilityProtection: false,
     externalOrdersPolicy: "BLOCK",
-    investment: 100,
-    orderQuantity: 5,
+    investmentLimit: "100",
+    orderQuantity: "5",
     minProfit: 1,
     priceStepPercent: 1,
-    makerPercent: 0,
-    takerPercent: 0.1,
+    fees: {
+      makerRate: "0",
+      takerRate: "0.001",
+    },
     pricePrecision: 4,
     quantityPrecision: 4,
     legacyPosition: {
@@ -358,7 +360,7 @@ TRADING_MODE: TRADING_ENVIRONMENTS.LIVE } })
 
 test("fingerprints effective per-market settings and publishes the matching enabled-market set", async () => {
   const cfg = config({ enabledSymbols: ["BTCUSDT", "ETHUSDT"] })
-  cfg.strategies.CG_coinGrabber.pairs.BTCUSDT.investment = 100
+  cfg.strategies.CG_coinGrabber.pairs.BTCUSDT.investmentLimit = "100"
   cfg.strategies.CG_coinGrabber.pairs.ETHUSDT.enabled = false
   const fixture = createFixture({ cfg,
 env: { TRADING_MODE: TRADING_ENVIRONMENTS.TESTNET } })
@@ -372,7 +374,7 @@ env: { TRADING_MODE: TRADING_ENVIRONMENTS.TESTNET } })
     "The recorded enabled-market set must match the runtime-selected markets.")
 
   const changedConfig = config({ enabledSymbols: ["BTCUSDT", "ETHUSDT"] })
-  changedConfig.strategies.CG_coinGrabber.pairs.BTCUSDT.investment = 101
+  changedConfig.strategies.CG_coinGrabber.pairs.BTCUSDT.investmentLimit = "101"
   changedConfig.strategies.CG_coinGrabber.pairs.ETHUSDT.enabled = false
   const changed = await resolveHarvesterOptions(createFixture({
     cfg: changedConfig,
