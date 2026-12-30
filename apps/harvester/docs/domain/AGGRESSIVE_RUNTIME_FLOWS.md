@@ -101,7 +101,7 @@ flowchart TD
 
 Rules:
 
-- The internal `feeRate` is `max(fees.makerRate, fees.takerRate)` for ordinary `LIMIT` orders; quote commitment is `price × quantity × (1 + feeRate)`.
+- The internal `feeRate` is `max(fees.makerRate, fees.takerRate)` for ordinary `LIMIT` orders and `fees.makerRate` for `LIMIT_MAKER`; quote commitment is `price × quantity × (1 + feeRate)`.
 - Never shrink the configured `orderQuantity` to fit the remaining budget.
 - `gridDepth` is required, integer 1..20, and has no default. The planner must never emit a level above that bound.
 - Open/unfilled BUY reservations count against the investment cap but do not count toward the recovery threshold.

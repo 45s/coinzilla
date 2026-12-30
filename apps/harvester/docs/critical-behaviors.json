@@ -4788,6 +4788,11 @@
           "name": "blocks GRID planning when authoritative exchange market rules are missing",
           "path": "src/strategies/coin-grabber/aggressive/domain/strategy.test.js",
           "kind": "failure"
+        },
+        {
+          "path": "src/strategies/coin-grabber/aggressive/domain/fee-rate.test.js",
+          "name": "uses only the maker estimate for an explicitly maker-only Aggressive order",
+          "kind": "normal"
         }
       ],
       "runtimeStatus": "offline-only",
