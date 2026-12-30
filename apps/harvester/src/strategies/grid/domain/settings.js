@@ -35,10 +35,7 @@ function validateNumericSettings(settings) {
   }
 }
 
-function validateGridRange({ minRangePrice,
-maxRangePrice,
-levels,
-gridQuoteSizingAmount }) {
+function validateGridRangePrices({ minRangePrice, maxRangePrice }) {
   if (typeof minRangePrice !== "string" || typeof maxRangePrice !== "string") {
     throw createGridSettingsError({
       code: GRID_SETTINGS_ERROR_CODES.INVALID_NUMBER,
@@ -58,18 +55,19 @@ gridQuoteSizingAmount }) {
       throw createGridSettingsError({
         code: GRID_SETTINGS_ERROR_CODES.INVALID_NUMBER,
         message: `${field} must be a valid exact decimal string`,
-        context: { field },
+        context: {
+          field,
+        },
       })
     }
   }
   if (compareDecimal({
     left: minRangePrice,
     right: "0",
-  }) <= 0 ||
-      compareDecimal({
-        left: maxRangePrice,
-        right: "0",
-      }) <= 0) {
+  }) <= 0 || compareDecimal({
+    left: maxRangePrice,
+    right: "0",
+  }) <= 0) {
     throw createGridSettingsError({
       code: GRID_SETTINGS_ERROR_CODES.INVALID_RANGE,
       message: "grid range prices must be greater than zero",
@@ -84,18 +82,16 @@ gridQuoteSizingAmount }) {
       message: "minRangePrice must be below maxRangePrice",
     })
   }
-  if (!Number.isInteger(levels) || levels < 1) {
-    throw createGridSettingsError({
-      code: GRID_SETTINGS_ERROR_CODES.INVALID_LEVEL_COUNT,
-      message: "levels must be a positive integer",
-      context: { field: "levels" },
-    })
-  }
+}
+
+function validateGridSizingAmount({ gridQuoteSizingAmount }) {
   if (typeof gridQuoteSizingAmount !== "string") {
     throw createGridSettingsError({
       code: GRID_SETTINGS_ERROR_CODES.INVALID_NUMBER,
       message: "gridQuoteSizingAmount must be an exact decimal string",
-      context: { field: "gridQuoteSizingAmount" },
+      context: {
+        field: "gridQuoteSizingAmount",
+      },
     })
   }
   try {
@@ -107,7 +103,9 @@ gridQuoteSizingAmount }) {
     throw createGridSettingsError({
       code: GRID_SETTINGS_ERROR_CODES.INVALID_AMOUNT,
       message: "gridQuoteSizingAmount must be a valid decimal string",
-      context: { field: "gridQuoteSizingAmount" },
+      context: {
+        field: "gridQuoteSizingAmount",
+      },
     })
   }
   if (compareDecimal({
@@ -117,9 +115,30 @@ gridQuoteSizingAmount }) {
     throw createGridSettingsError({
       code: GRID_SETTINGS_ERROR_CODES.INVALID_AMOUNT,
       message: "gridQuoteSizingAmount must be greater than zero",
-      context: { field: "gridQuoteSizingAmount" },
+      context: {
+        field: "gridQuoteSizingAmount",
+      },
     })
   }
+}
+
+function validateGridRange({ minRangePrice, maxRangePrice, levels, gridQuoteSizingAmount }) {
+  validateGridRangePrices({
+    minRangePrice,
+    maxRangePrice,
+  })
+  if (!Number.isInteger(levels) || levels < 1) {
+    throw createGridSettingsError({
+      code: GRID_SETTINGS_ERROR_CODES.INVALID_LEVEL_COUNT,
+      message: "levels must be a positive integer",
+      context: {
+        field: "levels",
+      },
+    })
+  }
+  validateGridSizingAmount({
+    gridQuoteSizingAmount,
+  })
 }
 
 function validatePrecision({ pricePrecision,
