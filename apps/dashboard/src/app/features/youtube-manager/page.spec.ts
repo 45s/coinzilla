@@ -95,6 +95,7 @@ describe('YouTubeManagerComponent', () => {
     };
     platform = {
       createSubmissionKey: vi.fn().mockReturnValue('00000000-0000-4000-8000-000000000001'),
+      startInterval: vi.fn(() => () => undefined),
       navigate: vi.fn(),
       readOAuthCallbackResult: vi.fn().mockReturnValue(null),
       fetchVideoTitle: vi.fn().mockResolvedValue('Video title'),
