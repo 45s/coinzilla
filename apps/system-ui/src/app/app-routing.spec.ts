@@ -21,12 +21,13 @@ describe('SystemUi deep-link routes', () => {
   it('groups trading destinations while keeping Overview available during outages', () => {
     const trading = routeAt('trading');
     expect(trading?.canActivate, 'The Trading shell must not block its read-only Overview landing page.').toBeUndefined();
-    expect(nestedRouteAt(['trading', 'bots'])?.canActivate, 'Bots must remain gated by Harvester availability.').toBeDefined();
+    expect(nestedRouteAt(['trading', 'bots', ''])?.canActivate, 'Bots must remain gated by Harvester availability.').toBeDefined();
     expect(trading?.children?.map((route) => route.path)).toEqual([
       '', 'bots', 'markets', 'console', 'orders', 'ledger',
     ]);
     expect(nestedRouteAt(['trading', ''])?.data).toMatchObject({ section: 'trading', page: 'overview' });
-    expect(nestedRouteAt(['trading', 'bots'])?.data).toMatchObject({ section: 'trading', page: 'bots' });
+    expect(nestedRouteAt(['trading', 'bots', ''])?.data).toMatchObject({ section: 'trading', page: 'bots' });
+    expect(nestedRouteAt(['trading', 'bots', 'operators'])?.data).toMatchObject({ section: 'trading', page: 'operator' });
     expect(nestedRouteAt(['trading', 'markets'])?.data).toMatchObject({ section: 'trading', page: 'markets' });
     expect(nestedRouteAt(['trading', 'console'])?.data).toMatchObject({ section: 'trading', page: 'trading' });
     expect(nestedRouteAt(['trading', 'ledger', ''])?.data).toMatchObject({ section: 'trading', page: 'ledger' });
