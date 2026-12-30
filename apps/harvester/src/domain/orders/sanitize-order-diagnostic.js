@@ -12,7 +12,7 @@ const DECIMAL_FIELDS = new Set([
   "verifiedUnreservedLegacyQuantity", "recoveryCostBasis", "legacyAverageCost",
   "thirdAssetFeeQuoteValue", "cumulativeNetSellProceeds", "pendingBuyCommitment",
   "minProfit", "gridStep", "priceStep", "priceStepPercent", "orderQuantity", "investmentLimit", "makerRate", "takerRate", "gridQuoteSizingAmount",
-  "quoteFeeRate", "quoteCommitment", "buyQuoteCommitment", "feeReserve",
+  "quoteFeeRate", "quoteCommitment", "buyQuoteCommitment", "feeReserve", "baseFeeRate",
   "lastBuyPrice", "keepQuantity", "configuredQuantity",
   "quantityStepSize", "minimumQuantity", "minimumNotional", "minimumPrice",
   "maximumPrice", "maximumQuantity", "maximumNotional", "minQty", "minNotional",
