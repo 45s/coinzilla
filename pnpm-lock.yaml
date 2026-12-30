@@ -182,7 +182,7 @@ importers:
         specifier: ~17.15.1
         version: 17.15.1
 
-  apps/dashboard:
+  apps/system-ui:
     dependencies:
       '@angular/common':
         specifier: 22.3.4

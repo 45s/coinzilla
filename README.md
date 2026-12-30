@@ -42,13 +42,15 @@ pnpm install
 | Command | Behavior |
 | --- | --- |
 | `pnpm run server` | Harvester development mode |
-| `pnpm run client` | Dashboard development server |
+| `pnpm run system-ui` | System UI development server (canonical) |
+| `pnpm run client` | Compatibility alias for the System UI development server |
 | `pnpm run app` | Both development servers |
 | `pnpm run server:prod` | Harvester production runtime |
-| `pnpm run client:prod` | Dashboard production build |
-| `pnpm run app:prod` | Harvester production runtime + Dashboard build |
+| `pnpm run system-ui:prod` | System UI production build (canonical) |
+| `pnpm run client:prod` | Compatibility alias for the System UI production build |
+| `pnpm run app:prod` | Harvester production runtime + System UI build |
 
-The production Dashboard build output must be served by your production web server. The `app:prod` command runs the Harvester runtime alongside the Dashboard build; it does not start a Dashboard production web server. On interactive Ctrl+C, the root launcher leaves foreground child processes to handle the interrupt and waits for their graceful shutdown; it does not send a second termination signal. If a child reports an incomplete shutdown, its non-zero exit status is preserved. The launcher emits structured DEBUG records for signal receipt, child termination requests, child exit results and shutdown-status overrides.
+The production System UI build output must be served by your production web server. The `app:prod` command runs the Harvester runtime alongside the System UI build; it does not start a System UI production web server. On interactive Ctrl+C, the root launcher leaves foreground child processes to handle the interrupt and waits for their graceful shutdown; it does not send a second termination signal. If a child reports an incomplete shutdown, its non-zero exit status is preserved. The launcher emits structured DEBUG records for signal receipt, child termination requests, child exit results and shutdown-status overrides.
 
 Run the unit tests:
 
@@ -98,7 +100,7 @@ The command must start from a clean `develop` checkout. It creates and pushes a 
 
 ## Workspace layout
 
-- `apps/*` — application workspaces, including the Harvester trading runtime and Angular Dashboard client
+- `apps/*` — application workspaces, including the Harvester trading runtime and Angular System UI client
 - `packages/*` — shared packages
 - `packages/utils` — shared utility functions and Node.js tests
 - `packages/indicators` — reusable technical indicators over normalized market candles

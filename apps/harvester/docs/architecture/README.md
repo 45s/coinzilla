@@ -1,7 +1,7 @@
 # Harvester architecture documentation
 
 - [Application architecture](../architecture.md) — current application boundaries, dependency direction, use cases and composition.
-- [Live Bots operator snapshots](../api/trading-history-api.md#live-bots-operator-snapshots) — application-owned invalidation events, read-model snapshots, revision ordering, and the read-only Dashboard stream.
+- [Live Bots operator snapshots](../api/trading-history-api.md#live-bots-operator-snapshots) — application-owned invalidation events, read-model snapshots, revision ordering, and the read-only System UI stream.
 - [Strategy extensibility architecture discussion](strategy-extensibility-audit-roadmap.md) — historical pointer only; the owner-approved direction is implemented, issue #1475 is closed, and the full discussion is preserved in the dated archive. Use the current Harvester and Legacy Position Reducer roadmaps for active priorities.
 - [Workflow decomposition and pipeline migration plan](../plans/WORKFLOW_PIPELINE_MIGRATION.md) — proposed application-layer composition guidance and a narrow first implementation slice; not a runtime contract.
 - [Operator control](../operator-control/README.md) — transport-independent operator pause contract, Telegram Command Center and current implementation status.

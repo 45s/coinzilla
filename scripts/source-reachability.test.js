@@ -12,8 +12,8 @@ import test from "node:test"
 
 import { createSourceReachabilityReport } from "./source-reachability.js"
 
-const dashboardRequire = createRequire(new URL("../apps/dashboard/package.json", import.meta.url))
-const typescript = dashboardRequire("typescript")
+const systemUiRequire = createRequire(new URL("../apps/system-ui/package.json", import.meta.url))
+const typescript = systemUiRequire("typescript")
 
 function writeFixtureFile({ root, path, content }) {
   const absolutePath = join(root, ...path.split("/"))
@@ -37,17 +37,17 @@ function createRootFixtureFiles() {
   }
 }
 
-function createDashboardFixtureFiles() {
+function createSystemUiFixtureFiles() {
   return {
-    "apps/dashboard/package.json": JSON.stringify({
-      name: "@coinzilla/dashboard",
+    "apps/system-ui/package.json": JSON.stringify({
+      name: "@coinzilla/system-ui",
       scripts: {
         build: "ng build",
       },
     }),
-    "apps/dashboard/angular.json": JSON.stringify({
+    "apps/system-ui/angular.json": JSON.stringify({
       projects: {
-        dashboard: {
+        "system-ui": {
           architect: {
             build: {
               options: {
@@ -58,7 +58,7 @@ function createDashboardFixtureFiles() {
         },
       },
     }),
-    "apps/dashboard/src/main.ts": [
+    "apps/system-ui/src/main.ts": [
       'import { start } from "./app.js"',
       'import { appConfig } from "./app/app.config"',
       'import { JsonTreeComponent } from "./app/features/scenario-runner/json-tree.component"',
@@ -69,7 +69,7 @@ function createDashboardFixtureFiles() {
       "void typescriptWorkerUrl",
       "",
     ].join("\n"),
-    "apps/dashboard/src/app.js": [
+    "apps/system-ui/src/app.js": [
       'import { utility } from "@coinzilla/utils"',
       'import { event } from "@coinzilla/events"',
       'import { feature } from "@coinzilla/events/feature"',
@@ -89,35 +89,35 @@ function createDashboardFixtureFiles() {
   }
 }
 
-function createDashboardRuntimeFixtureFiles() {
+function createSystemUiRuntimeFixtureFiles() {
   return {
-    "apps/dashboard/src/app/app.config.ts": "export const appConfig = Object.freeze({})\n",
-    "apps/dashboard/src/app/features/scenario-runner/json-tree.component.ts": "export class JsonTreeComponent {}\n",
-    "apps/dashboard/src/jsdoc-types.js": "export class RuntimeType {}\n",
-    "apps/dashboard/src/worker-launcher.js": [
+    "apps/system-ui/src/app/app.config.ts": "export const appConfig = Object.freeze({})\n",
+    "apps/system-ui/src/app/features/scenario-runner/json-tree.component.ts": "export class JsonTreeComponent {}\n",
+    "apps/system-ui/src/jsdoc-types.js": "export class RuntimeType {}\n",
+    "apps/system-ui/src/worker-launcher.js": [
       'export const workerPath = new URL("./scenario-worker.js", import.meta.url).href',
       "",
     ].join("\n"),
-    "apps/dashboard/src/scenario-worker.js": "export const scenarioWorkerReady = true\n",
-    "apps/dashboard/src/typescript-worker-launcher.ts": [
+    "apps/system-ui/src/scenario-worker.js": "export const scenarioWorkerReady = true\n",
+    "apps/system-ui/src/typescript-worker-launcher.ts": [
       'export const typescriptWorkerUrl = new URL("./typescript-worker.ts", import.meta.url)',
       "",
     ].join("\n"),
-    "apps/dashboard/src/typescript-worker.ts": "export const typescriptWorkerReady = true\n",
-    "apps/dashboard/src/lazy.js": "export const lazy = true\n",
-    "apps/dashboard/src/legacy-loader.js": [
+    "apps/system-ui/src/typescript-worker.ts": "export const typescriptWorkerReady = true\n",
+    "apps/system-ui/src/lazy.js": "export const lazy = true\n",
+    "apps/system-ui/src/legacy-loader.js": [
       'const legacyPlugin = require("./legacy-plugin.js")',
       "export function loadLegacyPlugin() { return legacyPlugin.legacyPlugin() }",
       "",
     ].join("\n"),
-    "apps/dashboard/src/legacy-plugin.js": "export const legacyPlugin = () => true\n",
-    "apps/dashboard/src/unused.ts": [
+    "apps/system-ui/src/legacy-plugin.js": "export const legacyPlugin = () => true\n",
+    "apps/system-ui/src/unused.ts": [
       "export const unused = true",
       "const load = (name: string) => import(name)",
       'const remoteUrl = new URL("https://example.com/worker.js")',
       "",
     ].join("\n"),
-    "apps/dashboard/src/unused.test.js": [
+    "apps/system-ui/src/unused.test.js": [
       'import { unused } from "./unused.ts"',
       "void unused",
       "",
@@ -127,22 +127,22 @@ function createDashboardRuntimeFixtureFiles() {
 
 function createRegistryFixtureFiles() {
   return {
-    "apps/dashboard/src/strategy-registry.js": [
+    "apps/system-ui/src/strategy-registry.js": [
       'import { conservative } from "./strategies/conservative.js"',
       'import { recoverySeller } from "./strategies/recovery-seller.js"',
       'export const strategyRegistry = new Map([["conservative", conservative], ["recoverySeller", recoverySeller]])',
       "",
     ].join("\n"),
-    "apps/dashboard/src/strategies/conservative.js": "export const conservative = () => true\n",
-    "apps/dashboard/src/strategies/recovery-seller.js": "export const recoverySeller = () => true\n",
-    "apps/dashboard/src/plugin-registry.js": [
+    "apps/system-ui/src/strategies/conservative.js": "export const conservative = () => true\n",
+    "apps/system-ui/src/strategies/recovery-seller.js": "export const recoverySeller = () => true\n",
+    "apps/system-ui/src/plugin-registry.js": [
       'import { binance } from "./plugins/binance.js"',
       'import { bitunix } from "./plugins/bitunix.js"',
       'export const pluginRegistry = new Map([["binance", binance], ["bitunix", bitunix]])',
       "",
     ].join("\n"),
-    "apps/dashboard/src/plugins/binance.js": "export const binance = () => true\n",
-    "apps/dashboard/src/plugins/bitunix.js": "export const bitunix = () => true\n",
+    "apps/system-ui/src/plugins/binance.js": "export const binance = () => true\n",
+    "apps/system-ui/src/plugins/bitunix.js": "export const bitunix = () => true\n",
   }
 }
 function createWorkspacePackageFixtureFiles() {
@@ -199,8 +199,8 @@ function createWorkflowFixtureFiles() {
 function createFixtureFiles() {
   return {
     ...createRootFixtureFiles(),
-    ...createDashboardFixtureFiles(),
-    ...createDashboardRuntimeFixtureFiles(),
+    ...createSystemUiFixtureFiles(),
+    ...createSystemUiRuntimeFixtureFiles(),
     ...createRegistryFixtureFiles(),
     ...createWorkspacePackageFixtureFiles(),
     ...createWorkflowFixtureFiles(),
@@ -221,7 +221,7 @@ function createFixture() {
 }
 
 function assertDiscoveredEntryPoints({ report }) {
-  assert.ok(report.entryPoints.some(({ file }) => file === "apps/dashboard/src/main.ts"))
+  assert.ok(report.entryPoints.some(({ file }) => file === "apps/system-ui/src/main.ts"))
   assert.ok(report.entryPoints.some(({ file }) => file === "packages/utils/src/index.js"))
   assert.ok(report.entryPoints.some(({ file }) => file === "packages/events/src/index.js"))
   assert.ok(report.entryPoints.some(({ file }) => file === "packages/events/src/feature.js"))
@@ -235,29 +235,29 @@ function assertDiscoveredEntryPoints({ report }) {
     kind === "workflow-command" && source === ".github/workflows/quality.yml"
   )))
   assert.ok(report.entryPoints.some(({ kind, source }) => (
-    kind === "package-script-command" && source.endsWith("apps/dashboard/package.json#scripts.build")
+    kind === "package-script-command" && source.endsWith("apps/system-ui/package.json#scripts.build")
   )))
 }
 
 function assertReachableRegistries({ report }) {
   for (const file of [
-    "apps/dashboard/src/app.js",
-    "apps/dashboard/src/lazy.js",
-    "apps/dashboard/src/legacy-loader.js",
-    "apps/dashboard/src/legacy-plugin.js",
-    "apps/dashboard/src/strategy-registry.js",
-    "apps/dashboard/src/strategies/conservative.js",
-    "apps/dashboard/src/strategies/recovery-seller.js",
-    "apps/dashboard/src/plugin-registry.js",
-    "apps/dashboard/src/plugins/binance.js",
-    "apps/dashboard/src/plugins/bitunix.js",
-    "apps/dashboard/src/app/app.config.ts",
-    "apps/dashboard/src/app/features/scenario-runner/json-tree.component.ts",
-    "apps/dashboard/src/worker-launcher.js",
-    "apps/dashboard/src/scenario-worker.js",
-    "apps/dashboard/src/jsdoc-types.js",
-    "apps/dashboard/src/typescript-worker-launcher.ts",
-    "apps/dashboard/src/typescript-worker.ts",
+    "apps/system-ui/src/app.js",
+    "apps/system-ui/src/lazy.js",
+    "apps/system-ui/src/legacy-loader.js",
+    "apps/system-ui/src/legacy-plugin.js",
+    "apps/system-ui/src/strategy-registry.js",
+    "apps/system-ui/src/strategies/conservative.js",
+    "apps/system-ui/src/strategies/recovery-seller.js",
+    "apps/system-ui/src/plugin-registry.js",
+    "apps/system-ui/src/plugins/binance.js",
+    "apps/system-ui/src/plugins/bitunix.js",
+    "apps/system-ui/src/app/app.config.ts",
+    "apps/system-ui/src/app/features/scenario-runner/json-tree.component.ts",
+    "apps/system-ui/src/worker-launcher.js",
+    "apps/system-ui/src/scenario-worker.js",
+    "apps/system-ui/src/jsdoc-types.js",
+    "apps/system-ui/src/typescript-worker-launcher.ts",
+    "apps/system-ui/src/typescript-worker.ts",
     "packages/utils/src/index.js",
     "packages/utils/src/public-api.js",
     "packages/events/src/index.js",
@@ -265,15 +265,15 @@ function assertReachableRegistries({ report }) {
   ]) {
     assert.ok(report.reachableModules.includes(file), `Expected ${file} to be reachable`)
   }
-  assert.ok(report.reachablePaths["apps/dashboard/src/app.js"].includes("apps/dashboard/src/main.ts"))
+  assert.ok(report.reachablePaths["apps/system-ui/src/app.js"].includes("apps/system-ui/src/main.ts"))
   assert.ok(report.uncertainties.some(({ file, kind }) => (
-    file === "apps/dashboard/src/app.js" && kind === "bundler-glob-loading"
+    file === "apps/system-ui/src/app.js" && kind === "bundler-glob-loading"
   )))
   assert.ok(!report.unusedNamedExportCandidates.some(({ file }) => (
-    file === "apps/dashboard/src/lazy.js" || file === "apps/dashboard/src/legacy-plugin.js" ||
-    file === "apps/dashboard/src/app/app.config.ts" ||
-    file === "apps/dashboard/src/app/features/scenario-runner/json-tree.component.ts" ||
-    file === "apps/dashboard/src/jsdoc-types.js" ||
+    file === "apps/system-ui/src/lazy.js" || file === "apps/system-ui/src/legacy-plugin.js" ||
+    file === "apps/system-ui/src/app/app.config.ts" ||
+    file === "apps/system-ui/src/app/features/scenario-runner/json-tree.component.ts" ||
+    file === "apps/system-ui/src/jsdoc-types.js" ||
     file === "packages/utils/src/public-api.js"
   )))
 }
@@ -293,9 +293,9 @@ test("discovers app, package, CLI, binary and workflow entry points and traces T
     assert.ok(!report.unusedNamedExportCandidates.some(({ file, name }) => (
       file === "scripts/audit.js" && name === "runAudit"
     )))
-    assert.ok(report.unreachableCandidates.includes("apps/dashboard/src/unused.ts"))
+    assert.ok(report.unreachableCandidates.includes("apps/system-ui/src/unused.ts"))
     assert.ok(!report.unusedNamedExportCandidates.some(({ file, name }) => (
-      file === "apps/dashboard/src/unused.ts" && name === "unused"
+      file === "apps/system-ui/src/unused.ts" && name === "unused"
     )))
   } finally {
     rmSync(repositoryRoot, {
@@ -313,10 +313,10 @@ test("surfaces computed JavaScript and TypeScript loading as uncertainty, not de
       typescript,
     })
     assert.ok(report.uncertainties.some(({ file, kind }) => (
-      file === "apps/dashboard/src/app.js" && kind === "computed-dynamic-import"
+      file === "apps/system-ui/src/app.js" && kind === "computed-dynamic-import"
     )))
     assert.ok(report.uncertainties.some(({ file, kind }) => (
-      file === "apps/dashboard/src/unused.ts" && kind === "computed-dynamic-import"
+      file === "apps/system-ui/src/unused.ts" && kind === "computed-dynamic-import"
     )))
     assert.equal(report.mode, "report-only")
     assert.ok(Array.isArray(report.unreachableCandidates))

@@ -1,0 +1,96 @@
+import { describe, expect, it } from 'vitest';
+
+import {
+  SYSTEM_UI_NAVIGATION_ITEMS, SYSTEM_UI_THEMES, getSystemUiActiveLabel, getSystemUiHistoryResource,
+  getSystemUiSecondaryNavigationItems, getSystemUiSectionNavigationItems, getSystemUiPageUrl,
+  getSystemUiSectionUrl, isSystemUiPrimaryTabActive,
+  isSystemUiTheme, readSavedSystemUiTheme, selectSystemUiSection,
+} from './app-model';
+
+describe('SystemUi navigation policies', () => {
+  it('defines direct primary destinations and context-specific secondary tabs', () => {
+    expect(SYSTEM_UI_NAVIGATION_ITEMS.map((item) => item.page)).toEqual([
+      'overview', 'bots', 'markets', 'trading', 'orders', 'fills', 'ledger', 'github-prs', 'scenario-runner', 'youtube-manager',
+    ]);
+    expect(SYSTEM_UI_NAVIGATION_ITEMS.map((item) => item.label)).not.toContain('Brokers');
+    expect(getSystemUiSectionNavigationItems('bots').map((item) => item.label))
+      .toEqual(['Operators', 'Orders', 'Positions', 'Portfolio']);
+    expect(getSystemUiSectionNavigationItems('markets')).toEqual([]);
+    expect(getSystemUiSecondaryNavigationItems({ section: 'orders', page: 'orders' }).map((item) => item.page))
+      .toEqual(['orders', 'open-orders', 'exchanges']);
+    expect(getSystemUiSecondaryNavigationItems({ section: 'history', page: 'fills' }).map((item) => item.page))
+      .toEqual(['fills', 'commissions']);
+    expect(getSystemUiSecondaryNavigationItems({ section: 'bots', page: 'bots' })).toEqual([]);
+    expect(getSystemUiSecondaryNavigationItems({
+      section: 'orders', page: 'orders', harvesterAvailable: false,
+    })).toEqual([]);
+  });
+
+  it('resolves active labels and trading-history resource routing', () => {
+    expect(getSystemUiActiveLabel({ section: 'history', page: 'commissions' })).toBe('Commissions');
+    expect(getSystemUiActiveLabel({ section: 'bots', page: 'operator' })).toBe('Operators');
+    expect(getSystemUiActiveLabel({ section: 'overview', page: 'overview' })).toBe('Overview');
+    expect(getSystemUiActiveLabel({ section: 'ledger', page: 'ledger' })).toBe('Ledger');
+    expect(getSystemUiHistoryResource('scenario-runner')).toBe('orders');
+    expect(getSystemUiHistoryResource('trading')).toBe('orders');
+    expect(getSystemUiHistoryResource('youtube-manager')).toBeNull();
+    expect(getSystemUiHistoryResource('ledger')).toBe('orders');
+    expect(getSystemUiHistoryResource('fills')).toBe('fills');
+    expect(getSystemUiHistoryResource('commissions')).toBe('commissions');
+  });
+
+  it('provides stable paths for every workspace and contextual subpage', () => {
+    expect(getSystemUiSectionUrl('overview')).toBe('/overview');
+    expect(getSystemUiSectionUrl('bots')).toBe('/bots');
+    expect(getSystemUiSectionUrl('markets')).toBe('/markets');
+    expect(getSystemUiSectionUrl('trading')).toBe('/trading-console');
+    expect(getSystemUiSectionUrl('orders')).toBe('/orders');
+    expect(getSystemUiSectionUrl('history')).toBe('/history/fills');
+    expect(getSystemUiSectionUrl('ledger')).toBe('/ledger');
+    expect(getSystemUiSectionUrl('github')).toBe('/github');
+    expect(getSystemUiSectionUrl('scenario-runner')).toBe('/scenario-runner');
+    expect(getSystemUiSectionUrl('youtube-manager')).toBe('/youtube-manager');
+    expect(getSystemUiPageUrl('bots', 'operator')).toBe('/bots/operators');
+    expect(getSystemUiPageUrl('bots', 'orders')).toBe('/bots/orders');
+    expect(getSystemUiPageUrl('orders', 'open-orders')).toBe('/orders/open');
+    expect(getSystemUiPageUrl('orders', 'exchanges')).toBe('/orders/exchanges');
+    expect(getSystemUiPageUrl('history', 'commissions')).toBe('/history/commissions');
+  });
+
+  it('maps each primary section to its landing page and keeps order-tab activation', () => {
+    expect(selectSystemUiSection('trading')).toEqual({ section: 'trading', page: 'trading' });
+    expect(selectSystemUiSection('orders')).toEqual({ section: 'orders', page: 'orders' });
+    expect(selectSystemUiSection('history')).toEqual({ section: 'history', page: 'fills' });
+    expect(selectSystemUiSection('ledger')).toEqual({ section: 'ledger', page: 'ledger' });
+    expect(selectSystemUiSection('scenario-runner')).toEqual({ section: 'scenario-runner', page: 'scenario-runner' });
+    expect(selectSystemUiSection('youtube-manager')).toEqual({ section: 'youtube-manager', page: 'youtube-manager' });
+    const ordersTab = getSystemUiSecondaryNavigationItems({ section: 'orders', page: 'open-orders' })
+      .find((item) => item.label === 'Orders');
+    expect(ordersTab).toBeDefined();
+    if (!ordersTab) throw new Error('Expected Orders context tab.');
+    expect(isSystemUiPrimaryTabActive({
+      section: 'orders', page: 'open-orders', item: { label: ordersTab.label, page: ordersTab.page, enabled: true },
+    })).toBe(false);
+  });
+});
+
+describe('SystemUi theme policy', () => {
+  it('validates only declared theme values', () => {
+    expect(SYSTEM_UI_THEMES).toEqual([{ value: 'light', label: 'Light' }, { value: 'dark', label: 'Dark' }]);
+    expect(isSystemUiTheme('light')).toBe(true);
+    expect(isSystemUiTheme('dark')).toBe(true);
+    expect(isSystemUiTheme('staradmin')).toBe(false);
+    expect(isSystemUiTheme('system')).toBe(false);
+    expect(isSystemUiTheme('unknown')).toBe(false);
+  });
+
+  it('defaults new, invalid and legacy saved preferences to light while preserving dark', () => {
+    expect(readSavedSystemUiTheme(null)).toBe('light');
+    expect(readSavedSystemUiTheme({ getItem: () => null })).toBe('light');
+    expect(readSavedSystemUiTheme({ getItem: () => 'dark' })).toBe('dark');
+    expect(readSavedSystemUiTheme({ getItem: () => 'staradmin' })).toBe('light');
+    expect(readSavedSystemUiTheme({ getItem: () => 'system' })).toBe('light');
+    expect(readSavedSystemUiTheme({ getItem: () => 'unknown' })).toBe('light');
+    expect(readSavedSystemUiTheme({ getItem: () => { throw new Error('storage unavailable'); } })).toBe('light');
+  });
+});
