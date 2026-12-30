@@ -9,12 +9,11 @@ function createPair(overrides = {}) {
     tradingEnvironment: "testnet",
     enableVolatilityProtection: true,
     externalOrdersPolicy: "ignore",
-    orderQuantity: 1,
+    orderQuantity: "1",
     minProfit: 0.2,
     priceStepPercent: 0.3,
-    makerPercent: 0.1,
-    takerPercent: 0.1,
-    investment: 100,
+    fees: { makerRate: "0.001", takerRate: "0.001" },
+    investmentLimit: "100",
     legacyPosition: {
       invested: 100,
       quantity: 100,
@@ -108,12 +107,12 @@ test("rejects malformed pair identity, unsupported environments and external-ord
 
 test("rejects unsupported trading quantities, profitability, price steps, fees and investment", () => {
   for (const overrides of [
-    { orderQuantity: 0 },
+    { orderQuantity: "0" },
     { minProfit: 0 },
     { priceStepPercent: 100 },
-    { makerPercent: 100 },
-    { takerPercent: -0.1 },
-    { investment: 0 },
+    { fees: { makerRate: "1", takerRate: "0.001" } },
+    { fees: { makerRate: "0.001", takerRate: "-0.001" } },
+    { investmentLimit: "0" },
   ]) {
     assert.throws(
       () => validateLegacyPositionReducerConfiguration(createConfig({
