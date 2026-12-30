@@ -115,10 +115,10 @@
       </nav>
     }
     @if (tertiaryNavigationItems().length > 0) {
-      <nav class="history-subnav" aria-label="Ledger History record type">
+      <nav class="context-subnav" aria-label="Ledger History record type">
         @for (item of tertiaryNavigationItems(); track item.page) {
           <a
-            class="history-subnav-item"
+            class="context-subnav-item"
             [routerLink]="pageUrl(item.page)"
             [class.active]="activePage() === item.page"
             [attr.aria-current]="activePage() === item.page ? 'page' : null"
