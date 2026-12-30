@@ -165,18 +165,18 @@ export function getSystemUiPageUrl(section: SystemUiSection, page: SystemUiPage)
     return urls[page] ?? '/trading';
   }
   if (section === 'bots') {
-    if (page === 'operator') return '/bots/operators';
-    if (page === 'orders') return '/bots/orders';
-    if (page === 'bots') return '/bots';
+    if (page === 'operator') return '/trading/bots/operators';
+    if (page === 'orders') return '/trading/orders';
+    if (page === 'bots') return '/trading/bots';
   }
   if (section === 'orders') {
-    if (page === 'open-orders') return '/orders/open';
-    if (page === 'exchanges') return '/orders/exchanges';
-    if (page === 'orders') return '/orders';
+    if (page === 'open-orders') return '/trading/orders/open';
+    if (page === 'exchanges') return '/trading/orders/exchanges';
+    if (page === 'orders') return '/trading/orders';
   }
   if (section === 'history') {
-    if (page === 'commissions') return '/history/commissions';
-    if (page === 'fills') return '/history/fills';
+    if (page === 'commissions') return '/trading/ledger/history/commissions';
+    if (page === 'fills') return '/trading/ledger/history/fills';
   }
   return getSystemUiSectionUrl(section);
 }
