@@ -163,4 +163,20 @@ describe('YouTubeManagerComponent', () => {
     expect(text).not.toContain('isolated YouTube Manager service');
     expect(text).not.toContain('does not use Harvester');
   });
+
+  it("renders a token lifetime bar directly beneath each account identity", () => {
+    const root = fixture.nativeElement as HTMLElement;
+    const card = root.querySelector<HTMLElement>(".account-comment-card");
+    const identity = card?.querySelector(".account-identity");
+    const health = identity?.querySelector(".account-token-health");
+    const fill = health?.querySelector<HTMLElement>(".account-token-health-fill");
+    expect(health, "Each connected account card must show its refresh-token lifetime bar.").not.toBeNull();
+    expect(fill, "The token lifetime bar must contain a proportional fill element.").not.toBeNull();
+    expect(fill?.getAttribute("role"), "The visual token bar must expose a progressbar semantic.").toBe("progressbar");
+    expect(fill?.getAttribute("aria-label"), "The progressbar must have an accessible label without extra visible copy.").toBe("Google refresh token lifetime");
+    expect(fill?.classList.contains("health-red"), "An expired seven-day token must use the red threshold.").toBe(true);
+    expect(Number.parseFloat(fill?.style.width ?? ""), "An expired token must render an empty bar.").toBe(0);
+    expect(health?.textContent?.trim(), "The health indicator must remain visual-only without status or time labels.").toBe("");
+  });
+
 });
