@@ -463,4 +463,23 @@ describe('YouTubeManagerComponent', () => {
       .toHaveBeenCalledWith(['account-2', 'account-1']);
   });
 
+
+  it('does not fetch video metadata for an invalid URL', () => {
+    const component = fixture.componentInstance;
+    component.updateVideoUrl({ target: { value: 'not a YouTube URL' } } as unknown as Event);
+    expect(platform.fetchVideoTitle, 'Invalid URLs must not trigger a third-party metadata request.')
+      .not.toHaveBeenCalled();
+    expect(component.videoTitleLoading()).toBe(false);
+    expect(component.videoTitleError()).toBe(false);
+  });
+
+  it('shows an unavailable state when video metadata cannot be fetched', async () => {
+    platform.fetchVideoTitle.mockRejectedValueOnce(new Error('YouTube metadata unavailable'));
+    const component = fixture.componentInstance;
+    component.updateVideoUrl({ target: { value: 'https://youtu.be/abcdefghijk' } } as unknown as Event);
+    await vi.waitFor(() => expect(component.videoTitleError()).toBe(true));
+    expect(component.videoTitleLoading()).toBe(false);
+    expect(component.videoTitle()).toBeNull();
+  });
+
 });
