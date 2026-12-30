@@ -126,7 +126,10 @@ test("reports invalid shared financial configuration with owner-specific codes a
     () => normalizeFinancialConfiguration({
       investmentLimit: "0",
       orderQuantity: "1",
-      fees: { makerRate: "0.001", takerRate: "0.001" },
+      fees: {
+        makerRate: "0.001",
+        takerRate: "0.001",
+      },
     }),
     (error) => error instanceof HarvesterFinancialConfigurationError &&
       error.code === FINANCIAL_CONFIGURATION_ERROR_CODES.INVALID_AMOUNT &&

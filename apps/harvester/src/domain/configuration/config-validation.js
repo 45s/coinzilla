@@ -7,7 +7,7 @@ export const fail = ({ path,
   expectation,
   cause,
 }) => {
-  throw new ConfigValidationError(path, expectation, { cause })
+  throw new ConfigValidationError({ path, expected: expectation, cause })
 }
 
 export function requireRecord({ value,

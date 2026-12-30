@@ -1,7 +1,7 @@
 import { SystemCustomError } from "@coinzilla/utils"
 
 export class HarvesterAppConfigValidationError extends SystemCustomError {
-  constructor(path, expected, { cause } = {}) {
+  constructor({ path, expected, cause } = {}) {
     super(`Invalid app config at "${path}": expected ${expected}`, {
       code: "HARVESTER_APP_CONFIG_VALIDATION_FAILED",
       context: {

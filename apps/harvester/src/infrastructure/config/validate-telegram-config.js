@@ -5,7 +5,7 @@ const isRecord = (value) => value !== null && typeof value === "object" && !Arra
 const fail = ({
   path,
   expectation,
-}) => { throw new ConfigValidationError(path, expectation) }
+}) => { throw new ConfigValidationError({ path, expected: expectation }) }
 const requireRecord = ({ value, path }) => {
   if (!isRecord(value)) {
     fail({
