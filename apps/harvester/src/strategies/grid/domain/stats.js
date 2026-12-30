@@ -28,13 +28,24 @@ function validateGridStatsUpdate({ side, price, quantity, interval }) {
     throw createGridCalculationError({
       code: GRID_CALCULATION_ERROR_CODES.INVALID_ORDER_SIDE,
       message: "Grid stats side must be BUY or SELL",
-      context: { field: "side" },
+      context: {
+        field: "side",
+      },
     })
   }
   try {
-    assertDecimalString({ value: price, field: "price" })
-    assertDecimalString({ value: quantity, field: "quantity" })
-    assertDecimalString({ value: interval, field: "interval" })
+    assertDecimalString({
+      value: price,
+      field: "price",
+    })
+    assertDecimalString({
+      value: quantity,
+      field: "quantity",
+    })
+    assertDecimalString({
+      value: interval,
+      field: "interval",
+    })
   } catch {
     throw createGridCalculationError({
       code: GRID_CALCULATION_ERROR_CODES.INVALID_ORDER_QUANTITY,
