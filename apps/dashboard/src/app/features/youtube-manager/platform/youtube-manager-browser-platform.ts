@@ -21,6 +21,39 @@ export class YouTubeManagerBrowserPlatform {
     this.document.defaultView?.location.assign(url);
   }
 
+  async fetchVideoTitle(videoUrl: string): Promise<string | null> {
+    const view = this.document.defaultView;
+    if (!view) return null;
+    const endpoint = new URL('https://www.youtube.com/oembed');
+    endpoint.searchParams.set('url', videoUrl);
+    endpoint.searchParams.set('format', 'json');
+    const response = await view.fetch(endpoint.toString(), { headers: { accept: 'application/json' } });
+    if (!response.ok) return null;
+    const payload: unknown = await response.json();
+    if (typeof payload !== 'object' || payload === null || !('title' in payload)) return null;
+    const title = (payload as { readonly title?: unknown }).title;
+    return typeof title === 'string' && title.trim() ? title.trim() : null;
+  }
+
+  loadAccountOrder(): readonly string[] {
+    try {
+      const raw = this.document.defaultView?.localStorage.getItem('youtube-manager-account-order');
+      if (!raw) return [];
+      const parsed: unknown = JSON.parse(raw);
+      return Array.isArray(parsed) && parsed.every((item) => typeof item === 'string') ? parsed : [];
+    } catch {
+      return [];
+    }
+  }
+
+  saveAccountOrder(accountIds: readonly string[]): void {
+    try {
+      this.document.defaultView?.localStorage.setItem('youtube-manager-account-order', JSON.stringify(accountIds));
+    } catch {
+      // Keep the current in-memory order when browser storage is unavailable.
+    }
+  }
+
   readOAuthCallbackResult(): YouTubeManagerOAuthCallbackResult {
     const view = this.document.defaultView;
     if (!view) return null;

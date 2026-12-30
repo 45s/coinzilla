@@ -810,6 +810,10 @@ The production strategy contains 49 JavaScript modules, each with a colocated un
 
 The one-time deployment pairing secret and pairing endpoint are removed for the single-user local application. The first request from an exact configured loopback Dashboard origin provisions an independent browser session for the persistent local owner. The migration drops obsolete pairing state while preserving the owner identity, connected Google accounts and submission history. Loopback binding, exact Origin/Host/Fetch Metadata validation, HttpOnly session cookies, CSRF-protected mutations, OAuth state/PKCE and server-side encrypted credentials remain. See [issue #2316](https://github.com/45s/coinzilla/issues/2316) and [PR #2316](https://github.com/45s/coinzilla/pull/2316).
 
+## YouTube comment rejection diagnostics — Issue #2315 / PR #2315
+
+YouTube Data API rejection errors retain bounded, redacted provider code/message/reason, HTTP status and operation in the typed adapter context. Definite failed submissions persist the safe provider details for Dashboard history. Classification distinguishes explicit OAuth scope/authorization failures, disabled comments, video-level restrictions, quota/rate limits, invalid requests and generic 403 rejections; a generic 403 does not invalidate the connected account. Insertion and update operations share the same rejection mapping and diagnostic boundary. No submission outcome, retry, or trading behavior is changed.
+
 ## YouTube integration — PR #2179 (Harvester-hosted implementation)
 
 The current behavior and ownership contract is maintained in [Harvester-hosted YouTube Manager integration](docs/youtube-manager-integration.md).

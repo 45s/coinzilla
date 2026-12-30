@@ -87,6 +87,8 @@ Harvester owns the YouTube schema and migrations. The YouTube feature creates it
 
 ## Failure diagnostics and submission explanations
 
+YouTube Data API rejection errors retain the HTTP status, stable local classification, operation, provider error code, bounded provider message and bounded provider reason values in the typed adapter error context. The safe provider message/reasons are persisted with the definite failed submission and shown in Dashboard history. A generic HTTP 403 is not proof that the OAuth grant is invalid: reconnect guidance is reserved for explicit authorization/scope failures. Video-specific restrictions, disabled comments, quota/rate limits and malformed requests remain distinct outcomes. Never include bearer tokens, request headers, OAuth credentials or unbounded provider payloads in diagnostics.
+
 YouTube Manager owns its initialization, OAuth, comment submission, persistence and HTTP failure types. Application and adapter errors preserve their native causes and safe operation context. The local API returns a stable error code, concise message and sanitized `reason` that includes the actionable underlying cause where it is safe to expose. The Dashboard displays the code, message and reason together so the operator can correlate the UI error with the Harvester log. Structured Harvester logs retain redacted error/cause summaries; credentials, tokens, session bootstrap secrets, PKCE material and absolute filesystem paths are never returned to the Dashboard.
 
 A comment submission is a durable result rather than a transient HTTP error once the attempt has been recorded. Its history row includes `errorCode` and `errorMessage`. The Dashboard shows the explanation next to the attempt. Unknown outcomes explicitly warn that YouTube may have accepted the comment and that the draft must not be retried automatically.
@@ -99,7 +101,7 @@ OAuth callback success and failure both return to the exact allowlisted Dashboar
 | --- | --- | --- |
 | `/api/v1/youtube-manager/health/live`, `/api/v1/youtube-manager/health/ready` | GET, HEAD | local readiness |
 | `/api/v1/youtube-manager/session` | GET, DELETE | GET creates a per-browser session after exact local-origin validation when none exists; DELETE revokes the current session and requires CSRF |
-| `/api/v1/youtube-manager/oauth/authorize` | POST | paired session and CSRF |
+| `/api/v1/youtube-manager/oauth/authorize` | POST | authenticated session and CSRF |
 | `/api/v1/youtube-manager/oauth/callback` | GET | one-time OAuth state and PKCE |
 | `/api/v1/youtube-manager/accounts` | GET | authenticated owner scope |
 | `/api/v1/youtube-manager/accounts/:id` | DELETE | owner scope, CSRF and remote revoke |
@@ -107,7 +109,7 @@ OAuth callback success and failure both return to the exact allowlisted Dashboar
 | `/api/v1/youtube-manager/drafts/:id` | PATCH | owner scope and CSRF |
 | `/api/v1/youtube-manager/drafts/:id/ready`, `/cancel`, `/submit` | POST | owner scope and CSRF; submit also requires explicit confirmation |
 | `/api/v1/youtube-manager/submissions` | GET | authenticated owner-scoped history |
-| `/api/v1/youtube-manager/comments/:submissionId` | PATCH | owner-scoped successful comment ID, paired session and CSRF; updates the existing YouTube comment |
+| `/api/v1/youtube-manager/comments/:submissionId` | PATCH | owner-scoped successful comment ID, authenticated session and CSRF; updates the existing YouTube comment |
 
 ## Verification map
 

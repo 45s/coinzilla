@@ -23,9 +23,9 @@ const SUBMISSION_FAILURE_MESSAGES = Object.freeze({
   REFRESH_CREDENTIAL_PERSISTENCE_FAILED: "Google rotated the account refresh credential, but Harvester could not securely save the replacement. Check the YouTube Manager database and encryption key ring.",
   quota_exceeded: "YouTube API quota or rate limits prevented this submission. Wait for the applicable quota window.",
   comments_disabled: "Comments are disabled for this video.",
+  video_comment_restricted: "YouTube restricts commenting on this video. Review the video's comment restrictions; reconnecting the Google account will not resolve this.",
   youtube_request_rejected: "YouTube rejected the comment. Check the video and comment requirements.",
-  youtube_forbidden: "YouTube denied permission for this comment operation. "
-    + "Reconnect the assigned account and verify its permissions.",
+  youtube_forbidden: "YouTube rejected this comment operation with HTTP 403. The response does not establish an OAuth permission failure. Check the provider reason and video-level restrictions before changing account authorization.",
   youtube_network_outcome_unknown: "The YouTube request outcome is unknown. YouTube may have accepted the comment; do not retry this draft automatically.",
   youtube_outcome_unknown: "YouTube did not confirm whether the comment was accepted. Do not retry this draft automatically.",
   youtube_response_invalid: "YouTube returned an invalid response. The comment outcome cannot be confirmed; do not retry automatically.",
@@ -36,7 +36,7 @@ const SUBMISSION_FAILURE_MESSAGES = Object.freeze({
     + "Verify the existing comment before taking another action.",
 })
 
-function resolveSubmissionFailureMessage(error) {
+function resolveBaseSubmissionFailureMessage(error) {
   if (typeof error?.code === "string" && Object.hasOwn(SUBMISSION_FAILURE_MESSAGES, error.code)) {
     return SUBMISSION_FAILURE_MESSAGES[error.code]
   }
@@ -44,6 +44,67 @@ function resolveSubmissionFailureMessage(error) {
     return SUBMISSION_FAILURE_MESSAGES.youtube_outcome_unknown
   }
   return "The comment was not confirmed as posted. Review the Harvester diagnostic before taking another action."
+}
+
+function isSafeProviderErrorCode(value) {
+  if (typeof value === "number" && Number.isFinite(value)) {
+    return true
+  }
+  return typeof value === "string" && /^[A-Za-z0-9_.-]{1,80}$/.test(value)
+}
+
+function resolveHttpStatusDiagnostic(context) {
+  if (Number.isInteger(context?.status) && context.status >= 100 && context.status <= 599) {
+    return `HTTP status: ${context.status}`
+  }
+  return null
+}
+
+function resolveOperationDiagnostic(context) {
+  if (typeof context?.operation === "string" && /^[a-z0-9-]{1,80}$/i.test(context.operation)) {
+    return `Operation: ${context.operation}`
+  }
+  return null
+}
+
+function resolveProviderErrorCodeDiagnostic(context) {
+  if (isSafeProviderErrorCode(context?.providerCode)) {
+    return `Provider code: ${context.providerCode}`
+  }
+  return null
+}
+
+function resolveProviderMessageDiagnostic(context) {
+  if (typeof context?.providerMessage === "string" && context.providerMessage.trim()) {
+    return `Provider message: ${context.providerMessage.slice(0, 500)}`
+  }
+  return null
+}
+
+function resolveProviderReasonDiagnostic(context) {
+  if (typeof context?.providerReason === "string" && context.providerReason.trim()) {
+    return `Provider reason: ${context.providerReason.slice(0, 400)}`
+  }
+  return null
+}
+
+function resolveYouTubeProviderSubmissionDiagnostics(context) {
+  return [
+    resolveHttpStatusDiagnostic(context),
+    resolveOperationDiagnostic(context),
+    resolveProviderErrorCodeDiagnostic(context),
+    resolveProviderMessageDiagnostic(context),
+    resolveProviderReasonDiagnostic(context),
+  ].filter(Boolean)
+}
+
+function resolveSubmissionFailureMessage(error) {
+  const message = resolveBaseSubmissionFailureMessage(error)
+  const diagnostics = resolveYouTubeProviderSubmissionDiagnostics(error?.context)
+  if (diagnostics.length === 0) {
+    return message
+  }
+  return `${message} ${diagnostics.join(". ")}.`
 }
 
 async function submitWithAccessToken({
