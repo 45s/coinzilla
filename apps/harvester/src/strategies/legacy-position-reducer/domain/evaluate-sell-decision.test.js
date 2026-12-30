@@ -1,6 +1,12 @@
 import test from "node:test"
 import assert from "node:assert/strict"
-import { Asset, Market, Money, Quantity, TradingRules } from "@coinzilla/entities"
+import {
+  Asset,
+  Market,
+  Money,
+  Quantity,
+  TradingRules
+} from "@coinzilla/entities"
 import { createLegacyPositionReducerCycleState } from "./cycle-state.js"
 import { evaluateLegacyPositionReducerSellDecision } from "./evaluate-sell-decision.js"
 import {
@@ -75,7 +81,12 @@ const FILTER_DEFINITIONS = Object.freeze([
   },
 ])
 
-function createFilterConstraint({ type, kind, amount, asset }) {
+function createFilterConstraint({
+  type,
+  kind,
+  amount,
+  asset
+}) {
   const value = kind === "MONEY"
     ? new Money({
       amount,
@@ -130,7 +141,10 @@ function createTradingRules({
 const validInput = {
   pairConfig: {
     minProfit: 0.01,
-    fees: { makerRate: "0", takerRate: "0.00075" },
+    fees: {
+      makerRate: "0",
+      takerRate: "0.00075"
+    },
   },
   marketMetadata: createTradingRules(),
   cycleState: createLegacyPositionReducerCycleState({
@@ -186,7 +200,10 @@ test("selects ordinary LIMIT and the higher configured fee when makerPercent is 
     ...validInput,
     pairConfig: {
       minProfit: 0.01,
-      fees: { makerRate: "0.00075", takerRate: "0.002" },
+      fees: {
+        makerRate: "0.00075",
+        takerRate: "0.002"
+      },
     },
     planInput: validInput.planInput,
   })
@@ -208,7 +225,10 @@ test("supports an explicitly configured base-asset SELL commission reserve", () 
     ...validInput,
     pairConfig: {
       ...validInput.pairConfig,
-      fees: { makerRate: "0.01", takerRate: "0.01" },
+      fees: {
+        makerRate: "0.01",
+        takerRate: "0.01"
+      },
       sellFeeAsset: "BASE",
     },
     planInput: {
@@ -242,7 +262,10 @@ test("honors an explicit quote-asset SELL commission policy for non-Binance venu
     }),
     pairConfig: {
       ...validInput.pairConfig,
-      fees: { makerRate: "0.001", takerRate: "0.002" },
+      fees: {
+        makerRate: "0.001",
+        takerRate: "0.002"
+      },
       sellFeeAsset: "QUOTE",
     },
   })
@@ -491,7 +514,10 @@ test("latches STOP when configured maker or taker percentages are invalid", () =
     ...validInput,
     pairConfig: {
       ...validInput.pairConfig,
-      fees: { ...validInput.pairConfig.fees, makerRate: "-0.001" },
+      fees: {
+        ...validInput.pairConfig.fees,
+        makerRate: "-0.001"
+      },
     },
   })
 
@@ -507,11 +533,17 @@ test("latches STOP when pair percentages or minProfit are not finite numbers", (
   const invalidPairConfigs = [
     {
       ...validInput.pairConfig,
-      fees: { ...validInput.pairConfig.fees, makerRate: "0" },
+      fees: {
+        ...validInput.pairConfig.fees,
+        makerRate: "0"
+      },
     },
     {
       ...validInput.pairConfig,
-      fees: { ...validInput.pairConfig.fees, takerRate: "0.00075" },
+      fees: {
+        ...validInput.pairConfig.fees,
+        takerRate: "0.00075"
+      },
     },
     {
       ...validInput.pairConfig,

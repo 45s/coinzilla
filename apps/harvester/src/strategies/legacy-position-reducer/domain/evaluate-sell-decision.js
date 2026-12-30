@@ -26,7 +26,11 @@ const REQUIRED_FILTERS = Object.freeze([
   "MIN_NOTIONAL",
 ])
 
-function readFilterAmount({ constraints, type, required = false }) {
+function readFilterAmount({
+  constraints,
+  type,
+  required = false
+}) {
   const rule = constraints.get(type)
   if (!rule || rule.status !== "SUPPORTED") {
     if (required) {
@@ -86,17 +90,44 @@ function resolveExchangeFilters({ marketMetadata }) {
   return filters
 }
 
-function resolveSellFeePolicy({ pairConfig, marketMetadata }) {
-  const { makerRate, takerRate } = pairConfig.fees
-  for (const [field, value] of Object.entries({ makerRate, takerRate })) {
-    assertDecimalString({ value, field })
-    if (compareDecimal({ left: value, right: "0" }) < 0 || compareDecimal({ left: value, right: "1" }) >= 0) {
+function resolveSellFeePolicy({
+  pairConfig,
+  marketMetadata
+}) {
+  const {
+    makerRate,
+    takerRate
+  } = pairConfig.fees
+  for (const [field, value] of Object.entries({
+    makerRate,
+    takerRate
+  })) {
+    assertDecimalString({
+      value,
+      field
+    })
+    if (compareDecimal({
+      left: value,
+      right: "0"
+    }) < 0 || compareDecimal({
+      left: value,
+      right: "1"
+    }) >= 0) {
       throw new RangeError(`${field} must be a fractional fee rate from 0 inclusive to 1 exclusive`)
     }
   }
-  const postOnly = compareDecimal({ left: makerRate, right: "0" }) === 0
-  const reservedRole = postOnly || compareDecimal({ left: makerRate, right: takerRate }) >= 0 ? "MAKER" : "TAKER"
-  const feeRate = reservedRole === "MAKER" ? makerRate : maxDecimal({ left: makerRate, right: takerRate })
+  const postOnly = compareDecimal({
+    left: makerRate,
+    right: "0"
+  }) === 0
+  const reservedRole = postOnly || compareDecimal({
+    left: makerRate,
+    right: takerRate
+  }) >= 0 ? "MAKER" : "TAKER"
+  const feeRate = reservedRole === "MAKER" ? makerRate : maxDecimal({
+    left: makerRate,
+    right: takerRate
+  })
   const feeAsset = pairConfig.sellFeeAsset ??
     (marketMetadata.market.venue === "binance" ? "QUOTE" : undefined)
   if (feeAsset === "THIRD") {
@@ -119,7 +150,10 @@ function resolveSellFeePolicy({ pairConfig, marketMetadata }) {
   })
 }
 
-function findFilterViolation({ plan, filters }) {
+function findFilterViolation({
+  plan,
+  filters
+}) {
   const notional = multiplyDecimal({
     left: plan.price,
     right: plan.quantity,
@@ -171,7 +205,10 @@ function findFilterViolation({ plan, filters }) {
   return undefined
 }
 
-function getFailureExplanation({ error, operation }) {
+function getFailureExplanation({
+  error,
+  operation
+}) {
   return error instanceof Error && error.message
     ? `REASON: Legacy Position Reducer ${operation} failed: ${error.message}`
     : `REASON: Legacy Position Reducer ${operation} failed with an unsupported condition`
@@ -188,7 +225,10 @@ operation: "createHumanReadableReason" })
   return value.startsWith("REASON: ") ? value : `REASON: ${value}`
 }
 
-function createStoppedResult({ stopState, explanation }) {
+function createStoppedResult({
+  stopState,
+  explanation
+}) {
   const stopDecision = createLegacyPositionReducerStopDecision({
     explanation: createHumanReadableReason(explanation),
   })
@@ -202,7 +242,11 @@ function createStoppedResult({ stopState, explanation }) {
   })
 }
 
-function validateSellPolicyContext({ pairConfig, marketMetadata, cycleState }) {
+function validateSellPolicyContext({
+  pairConfig,
+  marketMetadata,
+  cycleState
+}) {
   if (!pairConfig || typeof pairConfig !== "object" || Array.isArray(pairConfig)) {
     throw new TypeError("Legacy Position Reducer SELL policy requires pairConfig")
   }
@@ -224,7 +268,12 @@ function validateSellPolicyContext({ pairConfig, marketMetadata, cycleState }) {
   })
 }
 
-function createSellPlan({ planInput, filters, feePolicy, minProfit }) {
+function createSellPlan({
+  planInput,
+  filters,
+  feePolicy,
+  minProfit
+}) {
   const plan = calculateLegacyPositionReducerSellPlan({
     ...planInput,
     minProfit,
@@ -242,7 +291,12 @@ function createSellPlan({ planInput, filters, feePolicy, minProfit }) {
   })
 }
 
-function createContextFailure({ stopState, error, operation, marketMetadata } = {}) {
+function createContextFailure({
+  stopState,
+  error,
+  operation,
+  marketMetadata
+} = {}) {
   const stopped = createStoppedResult({
     stopState,
     explanation: getFailureExplanation({
@@ -266,7 +320,12 @@ function createCycleNotReadyResult({ stopState }) {
   })
 }
 
-function resolveSellPolicyContext({ pairConfig, marketMetadata, cycleState, stopState }) {
+function resolveSellPolicyContext({
+  pairConfig,
+  marketMetadata,
+  cycleState,
+  stopState
+}) {
   try {
     validateSellPolicyContext({
       pairConfig,
@@ -336,7 +395,10 @@ function createSellPlanResult({
   let plan
   let filterViolation
   try {
-    ({ plan, filterViolation } = createSellPlan({
+    ({
+      plan,
+      filterViolation
+    } = createSellPlan({
       planInput,
       filters,
       feePolicy,
@@ -363,7 +425,10 @@ function createSellPlanResult({
   })
 }
 
-function createSellOrderIntent({ plan, feePolicy }) {
+function createSellOrderIntent({
+  plan,
+  feePolicy
+}) {
   return Object.freeze({
     side: "SELL",
     type: feePolicy.orderType,

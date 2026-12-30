@@ -51,7 +51,10 @@ function validatePairTradingSettings({ pair,
   try {
     normalizeFinancialConfiguration(pair)
   } catch (error) {
-    fail({ path: pairPath, expectation: error.message })
+    fail({
+      path: pairPath,
+      expectation: error.message
+    })
   }
   requireNumber({ value: pair.minProfit,
     path: `${pairPath}.minProfit`,
