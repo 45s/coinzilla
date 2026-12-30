@@ -2291,7 +2291,6 @@ test("does not retry a permanent Recovery SELL exchange-filter rejection during 
     calls,
   })
   const controller = new AbortController()
-
   participant.beginShutdown()
   await assert.rejects(
     participant.waitUntilSafe({ signal: controller.signal }),
@@ -2302,7 +2301,6 @@ test("does not retry a permanent Recovery SELL exchange-filter rejection during 
       return true
     },
   )
-
   assert.equal(
     recoveryAttempts,
     1,
@@ -2391,7 +2389,10 @@ test("reconciles a late partial BUY fill and repeats Recovery SELL coverage befo
     executedQuantity: { amount: "0" },
     market: { symbol: "DOGEUSDT" },
   }
-  const engine = createFakeEngine({ calls, symbols: ["DOGEUSDT"] })
+  const engine = createFakeEngine({
+    calls,
+    symbols: ["DOGEUSDT"],
+  })
   engine.getOrders = () => [order]
   engine.getOrderOwnership = () => ({ strategyId: StrategyId.COIN_GRABBER })
   const reconciledFillAmounts = []
