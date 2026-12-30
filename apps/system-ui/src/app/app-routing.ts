@@ -34,6 +34,10 @@ function workspace(path: string, section: SystemUiSection, page: SystemUiPage, h
   };
 }
 
+function legacyRedirect(path: string, target: string) {
+  return { path, pathMatch: 'full' as const, redirectTo: target };
+}
+
 export const SYSTEM_UI_ROUTES: Routes = [
   { path: '', pathMatch: 'full', redirectTo: 'trading' },
   {
@@ -76,30 +80,44 @@ export const SYSTEM_UI_ROUTES: Routes = [
   workspace('scenario-runner', 'scenario-runner', 'scenario-runner'),
   workspace('youtube-manager', 'youtube-manager', 'youtube-manager'),
   // Preserve bookmarks created before Trading became the parent workspace.
-  { path: 'overview', pathMatch: 'full', redirectTo: 'trading' },
-  { path: 'bots', pathMatch: 'full', redirectTo: 'trading/bots' },
-  { path: 'markets', pathMatch: 'full', redirectTo: 'trading/markets' },
-  { path: 'trading-console', pathMatch: 'full', redirectTo: 'trading/console' },
-  { path: 'orders', pathMatch: 'full', redirectTo: 'trading/orders' },
-  { path: 'ledger', pathMatch: 'full', redirectTo: 'trading/ledger' },
-  { path: 'ledger/history/fills', pathMatch: 'full', redirectTo: 'trading/ledger/history/fills' },
-  { path: 'ledger/history/commissions', pathMatch: 'full', redirectTo: 'trading/ledger/history/commissions' },
-  { path: 'history', pathMatch: 'full', redirectTo: 'trading/ledger/history/fills' },
-  { path: 'bots', pathMatch: 'full', redirectTo: 'trading/bots' },
-  { path: 'bots/operators', pathMatch: 'full', redirectTo: 'trading/bots' },
-  { path: 'bots/orders', pathMatch: 'full', redirectTo: 'trading/orders' },
-  { path: 'orders', pathMatch: 'full', redirectTo: 'trading/orders' },
-  { path: 'orders/open', pathMatch: 'full', redirectTo: 'trading/orders/open' },
-  { path: 'orders/exchanges', pathMatch: 'full', redirectTo: 'trading/orders/exchanges' },
-  { path: 'history', component: SystemUiRouteMarkerComponent, children: [
-    { path: '', pathMatch: 'full', redirectTo: 'fills' },
-    { path: 'fills', pathMatch: 'full', redirectTo: '/trading/ledger/history/fills' },
-    { path: 'commissions', pathMatch: 'full', redirectTo: '/trading/ledger/history/commissions' },
-  ] },
-  { path: 'ledger', component: SystemUiRouteMarkerComponent, children: [
-    { path: '', pathMatch: 'full', redirectTo: '/trading/ledger' },
-    { path: 'history/fills', pathMatch: 'full', redirectTo: '/trading/ledger/history/fills' },
-    { path: 'history/commissions', pathMatch: 'full', redirectTo: '/trading/ledger/history/commissions' },
-  ] },
+  legacyRedirect('overview', 'trading'),
+  legacyRedirect('markets', 'trading/markets'),
+  legacyRedirect('trading-console', 'trading/console'),
+  {
+    path: 'bots',
+    component: SystemUiRouteMarkerComponent,
+    children: [
+      { path: '', pathMatch: 'full', redirectTo: '/trading/bots' },
+      { path: 'operators', pathMatch: 'full', redirectTo: '/trading/bots' },
+      { path: 'orders', pathMatch: 'full', redirectTo: '/trading/orders' },
+    ],
+  },
+  {
+    path: 'orders',
+    component: SystemUiRouteMarkerComponent,
+    children: [
+      { path: '', pathMatch: 'full', redirectTo: '/trading/orders' },
+      { path: 'open', pathMatch: 'full', redirectTo: '/trading/orders/open' },
+      { path: 'exchanges', pathMatch: 'full', redirectTo: '/trading/orders/exchanges' },
+    ],
+  },
+  {
+    path: 'ledger',
+    component: SystemUiRouteMarkerComponent,
+    children: [
+      { path: '', pathMatch: 'full', redirectTo: '/trading/ledger' },
+      { path: 'history/fills', pathMatch: 'full', redirectTo: '/trading/ledger/history/fills' },
+      { path: 'history/commissions', pathMatch: 'full', redirectTo: '/trading/ledger/history/commissions' },
+    ],
+  },
+  {
+    path: 'history',
+    component: SystemUiRouteMarkerComponent,
+    children: [
+      { path: '', pathMatch: 'full', redirectTo: '/trading/ledger/history/fills' },
+      { path: 'fills', pathMatch: 'full', redirectTo: '/trading/ledger/history/fills' },
+      { path: 'commissions', pathMatch: 'full', redirectTo: '/trading/ledger/history/commissions' },
+    ],
+  },
   { path: '**', redirectTo: 'trading' },
 ];
