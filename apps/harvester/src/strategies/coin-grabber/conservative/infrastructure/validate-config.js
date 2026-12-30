@@ -99,7 +99,10 @@ function validateStrategyPairAmounts({
   try {
     normalizeFinancialConfiguration(pair)
   } catch (error) {
-    fail({ path: pairPath, expectation: error.message })
+    fail({
+      path: pairPath,
+      expectation: error.message
+    })
   }
   requireNumber({
     value: pair.keepQuantity,

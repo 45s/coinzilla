@@ -1,4 +1,7 @@
-import { assertDecimalString, compareDecimal } from "@coinzilla/utils"
+import {
+  assertDecimalString,
+  compareDecimal
+} from "@coinzilla/utils"
 import { StrategyId } from "../../../shared/domain/strategy-ids.js"
 import { BROKER_IDS } from "../../../shared/domain/broker-identifiers.js"
 import { TRADING_ENVIRONMENTS } from "../../../domain/trading-environment.js"
@@ -107,7 +110,10 @@ function validateGridPairNumbers({
   } catch {
     fail({ path: `${path}.gridQuoteSizingAmount`, expectation: "a valid exact quote-asset decimal string" })
   }
-  if (compareDecimal({ left: pair.gridQuoteSizingAmount, right: "0" }) <= 0) {
+  if (compareDecimal({
+    left: pair.gridQuoteSizingAmount,
+    right: "0"
+  }) <= 0) {
     fail({ path: `${path}.gridQuoteSizingAmount`, expectation: "a positive quote-asset sizing amount" })
   }
   if (!Number.isInteger(pair.quantityPrecision) || pair.quantityPrecision < 0 || pair.quantityPrecision > 100) {
@@ -137,7 +143,10 @@ function validateGridPairPolicies({
   }
 }
 
-function validateGridPair({ pair, path }) {
+function validateGridPair({
+  pair,
+  path
+}) {
   validateGridPairShape({
     pair,
     path,

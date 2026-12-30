@@ -2,7 +2,14 @@ import { StrategyId } from "../../../../shared/domain/strategy-ids.js"
 import nodeTest from "node:test"
 const test = (...args) => nodeTest(`[strategy.test.js] ${  args[0]}`, ...args.slice(1))
 import assert from "node:assert/strict"
-import { Asset, Commission, Fill, Market, Money, Quantity } from "@coinzilla/entities"
+import {
+  Asset,
+  Commission,
+  Fill,
+  Market,
+  Money,
+  Quantity
+} from "@coinzilla/entities"
 import { Portfolio } from "../../../../domain/portfolio/portfolio.js"
 import { RecoveryLedger } from "./recovery-ledger.js"
 import { evaluateConservativeStrategy } from "./strategy.js"
@@ -41,7 +48,10 @@ const pairConfig = {
   orderQuantity: "100",
   keepQuantity: 1,
   minProfit: 0.01,
-  fees: { makerRate: "0", takerRate: "0.00075" },
+  fees: {
+    makerRate: "0",
+    takerRate: "0.00075"
+  },
 }
 const settings = {}
 const marketPrice = { symbol: "DOGEUSDT",
@@ -74,7 +84,12 @@ strategyId: StrategyId.COIN_GRABBER }).ledger
 recoveryLedger }
 }
 
-function withExchangeRuleOverrides({ rule, quantityIncrement, minimumNotional, includeMinQuantity = true }) {
+function withExchangeRuleOverrides({
+  rule,
+  quantityIncrement,
+  minimumNotional,
+  includeMinQuantity = true
+}) {
   if (rule.type === "QUANTITY_INCREMENT" ||
       (includeMinQuantity && rule.type === "MIN_QUANTITY")) {
     return { ...rule,
@@ -87,7 +102,13 @@ value: { amount: minimumNotional } }
   return rule
 }
 
-function createDustMarketMetadata({ market: dustMarket, priceIncrement, quantityIncrement, minQuantity, minNotional }) {
+function createDustMarketMetadata({
+  market: dustMarket,
+  priceIncrement,
+  quantityIncrement,
+  minQuantity,
+  minNotional
+}) {
   return {
     market: dustMarket,
     orderType: "LIMIT",
@@ -110,7 +131,19 @@ value: { amount: minNotional } },
   }
 }
 
-function applyDustFill({ state, market: dustMarket, baseAsset: dustBaseAsset, side, tradeId, brokerOrderId, price, quantity, quoteQuantity, commissionAmount, commissionAsset }) {
+function applyDustFill({
+  state,
+  market: dustMarket,
+  baseAsset: dustBaseAsset,
+  side,
+  tradeId,
+  brokerOrderId,
+  price,
+  quantity,
+  quoteQuantity,
+  commissionAmount,
+  commissionAsset
+}) {
   const fill = new Fill({
     tradeId,
     brokerOrderId,
@@ -280,7 +313,10 @@ test("creates the initial BUY below last traded price and rounds down to tick", 
 
 
 test("uses the market-specific minimum profit when planning its recovery SELL", () => {
-  const { portfolio, recoveryLedger } = makeBoughtState()
+  const {
+    portfolio,
+    recoveryLedger
+  } = makeBoughtState()
   const decision = evaluateConservativeStrategy({
     marketPrice,
     pairConfig: { ...pairConfig,
@@ -317,7 +353,10 @@ test("does not duplicate an already active BUY on repeated price events", () => 
 })
 
 test("plans only a recovery SELL while a filled Position remains active", () => {
-  const { portfolio, recoveryLedger } = makeBoughtState()
+  const {
+    portfolio,
+    recoveryLedger
+  } = makeBoughtState()
   const decision = evaluateConservativeStrategy({
     marketPrice,
     pairConfig,
@@ -338,7 +377,10 @@ test("plans only a recovery SELL while a filled Position remains active", () => 
   }], "An active recovery Position must not produce a next standing BUY.")
 })
 test("blocks the next BUY while an acknowledged recovery SELL remains open", () => {
-  const { portfolio, recoveryLedger } = makeBoughtState()
+  const {
+    portfolio,
+    recoveryLedger
+  } = makeBoughtState()
 
   for (const status of ["OPEN", "PARTIALLY_FILLED"]) {
     const decision = evaluateConservativeStrategy({
@@ -374,7 +416,10 @@ test("blocks the next BUY while an acknowledged recovery SELL remains open", () 
   }
 })
 test("blocks the next BUY while the recovery SELL acknowledgement is pending or unknown", () => {
-  const { portfolio, recoveryLedger } = makeBoughtState()
+  const {
+    portfolio,
+    recoveryLedger
+  } = makeBoughtState()
 
   for (const status of ["PENDING", "UNKNOWN"]) {
     const decision = evaluateConservativeStrategy({
@@ -428,7 +473,10 @@ tradingRules: { constraints: [] } },
 })
 
 test("keeps the partial BUY active while continuing recovery SELL planning", () => {
-  const { portfolio, recoveryLedger } = makeBoughtState()
+  const {
+    portfolio,
+    recoveryLedger
+  } = makeBoughtState()
   const decision = evaluateConservativeStrategy({
     marketPrice,
 pairConfig,
@@ -448,7 +496,10 @@ marketMetadata,
 })
 
 function assertInvestmentCapScenario({ investment }) {
-  const { portfolio, recoveryLedger } = makeBoughtState()
+  const {
+    portfolio,
+    recoveryLedger
+  } = makeBoughtState()
   const decision = evaluateConservativeStrategy({
     marketPrice,
     pairConfig: {
@@ -499,12 +550,18 @@ test("keeps recovery SELL eligible while investment limits cannot reopen BUY dur
   }
 })
 test("reserves the higher takerPercent for recovery SELL planning when taker is more expensive", () => {
-  const { portfolio, recoveryLedger } = makeBoughtState()
+  const {
+    portfolio,
+    recoveryLedger
+  } = makeBoughtState()
   const decision = evaluateConservativeStrategy({
     marketPrice,
     pairConfig: {
       ...pairConfig,
-      fees: { makerRate: "0.001", takerRate: "0.002" },
+      fees: {
+        makerRate: "0.001",
+        takerRate: "0.002"
+      },
     },
     settings,
     portfolio,
@@ -531,7 +588,10 @@ value: { amount: "0.1" } }
 })
 
 test("includes the actual BUY quote commission in the recovery SELL limit price", () => {
-  const { portfolio, recoveryLedger } = makeBoughtState({ quoteCommission: "0.2" })
+  const {
+    portfolio,
+    recoveryLedger
+  } = makeBoughtState({ quoteCommission: "0.2" })
   const decision = evaluateConservativeStrategy({
     marketPrice,
     pairConfig,
@@ -575,7 +635,10 @@ strategyId: StrategyId.COIN_GRABBER }).ledger,
 }
 
 test("continues selling residual inventory after cumulative recovery profit is already secured", () => {
-  const { portfolio, recoveryLedger } = makeProfitableResidualState()
+  const {
+    portfolio,
+    recoveryLedger
+  } = makeProfitableResidualState()
   const decision = evaluateConservativeStrategy({
     marketPrice,
     pairConfig,
@@ -611,7 +674,10 @@ reason: sell.reason }, {
 })
 
 test("classifies residual quantity below the exchange quantity step instead of submitting an invalid SELL", () => {
-  const { portfolio, recoveryLedger } = makeProfitableResidualState({ soldQuantity: "98.95",
+  const {
+    portfolio,
+    recoveryLedger
+  } = makeProfitableResidualState({ soldQuantity: "98.95",
 quoteQuantity: "10.8845" })
   const decision = evaluateConservativeStrategy({
     marketPrice,
@@ -690,7 +756,10 @@ strategyId: StrategyId.COIN_GRABBER }).ledger
 })
 
 test("classifies residual quantity below MIN_NOTIONAL instead of submitting an invalid SELL", () => {
-  const { portfolio, recoveryLedger } = makeProfitableResidualState()
+  const {
+    portfolio,
+    recoveryLedger
+  } = makeProfitableResidualState()
   const decision = evaluateConservativeStrategy({
     marketPrice,
     pairConfig,
@@ -719,7 +788,10 @@ value: { amount: "0.1" } }
 })
 
 test("does not create a duplicate residual SELL while one is active", () => {
-  const { portfolio, recoveryLedger } = makeProfitableResidualState()
+  const {
+    portfolio,
+    recoveryLedger
+  } = makeProfitableResidualState()
   const decision = evaluateConservativeStrategy({
     marketPrice,
     pairConfig,
@@ -755,7 +827,10 @@ test("does not create a duplicate residual SELL while one is active", () => {
 })
 
 test("fails closed when active inventory has no positive recovery cost basis", () => {
-  const { portfolio, recoveryLedger } = makeBoughtState()
+  const {
+    portfolio,
+    recoveryLedger
+  } = makeBoughtState()
   assert.throws(() => evaluateConservativeStrategy({
     marketPrice,
     pairConfig,
@@ -790,7 +865,10 @@ test("fails closed when active inventory has no positive recovery cost basis", (
 
 
 test("keeps recovery SELL eligible without evaluating a new BUY below MIN_NOTIONAL", () => {
-  const { portfolio, recoveryLedger } = makeBoughtState()
+  const {
+    portfolio,
+    recoveryLedger
+  } = makeBoughtState()
   const decision = evaluateConservativeStrategy({
     marketPrice,
     pairConfig: { ...pairConfig,
@@ -887,7 +965,10 @@ test("fails closed when RecoveryLedger has cycle accounting but Portfolio has no
 
 
 test("caps residual SELL quantity at MAX_QUANTITY and leaves the rest for sell-through", () => {
-  const { portfolio, recoveryLedger } = makeProfitableResidualState()
+  const {
+    portfolio,
+    recoveryLedger
+  } = makeProfitableResidualState()
   const decision = evaluateConservativeStrategy({
     marketPrice,
     pairConfig,
@@ -920,7 +1001,10 @@ value: { amount: "0.5" } },
 })
 
 test("caps residual SELL quantity at MAX_NOTIONAL and leaves the rest for sell-through", () => {
-  const { portfolio, recoveryLedger } = makeProfitableResidualState()
+  const {
+    portfolio,
+    recoveryLedger
+  } = makeProfitableResidualState()
   const decision = evaluateConservativeStrategy({
     marketPrice,
     pairConfig,
@@ -954,7 +1038,10 @@ value: { amount: "0.06" } },
 })
 
 test("blocks the next BUY when the required recovery SELL exceeds MAX_PRICE", () => {
-  const { portfolio, recoveryLedger } = makeBoughtState()
+  const {
+    portfolio,
+    recoveryLedger
+  } = makeBoughtState()
   const decision = evaluateConservativeStrategy({
     marketPrice,
     pairConfig,
@@ -1001,7 +1088,10 @@ value: { amount: "0.101" } },
 })
 
 test("keeps recovery SELL eligible without evaluating a new BUY above MAX_QUANTITY", () => {
-  const { portfolio, recoveryLedger } = makeBoughtState()
+  const {
+    portfolio,
+    recoveryLedger
+  } = makeBoughtState()
   const decision = evaluateConservativeStrategy({
     marketPrice,
     pairConfig: { ...pairConfig,
@@ -1031,7 +1121,10 @@ value: { amount: "50" } },
 })
 
 test("does not require a next BUY reference while recovery remains active", () => {
-  const { portfolio, recoveryLedger } = makeBoughtState()
+  const {
+    portfolio,
+    recoveryLedger
+  } = makeBoughtState()
   const decision = evaluateConservativeStrategy({
     marketPrice,
     pairConfig,
@@ -1050,7 +1143,11 @@ test("does not require a next BUY reference while recovery remains active", () =
 
 
 test("reconciles actual DOGE fills and keeps the 1.8 DOGE excess as MIN_NOTIONAL dust", () => {
-  const { portfolio, recoveryLedger, metadata } = createDogeDustScenario()
+  const {
+    portfolio,
+    recoveryLedger,
+    metadata
+  } = createDogeDustScenario()
   const position = portfolio.getPosition({ symbol: "DOGEUSDT" })
   assert.equal(position.quantity.amount, "2.8", "After the three DOGE BUY fills and SELL recovery, active quantity must match the retained strategy position.")
   assert.equal(position.spent.amount, "85.836", "The three DOGE BUY fills must accumulate their exact quote notional in Position cost basis.")
@@ -1078,7 +1175,10 @@ timestamp: 100 },
       orderQuantity: "400",
       keepQuantity: 1,
       minProfit: 0.01,
-      fees: { makerRate: "0.001", takerRate: "0.001" },
+      fees: {
+        makerRate: "0.001",
+        takerRate: "0.001"
+      },
     },
     settings: {},
     portfolio,
@@ -1095,7 +1195,12 @@ timestamp: 100 },
 })
 
 test("reconciles actual ZRO fills and keeps the 0.04 excess as MIN_NOTIONAL dust", () => {
-  const { portfolio, recoveryLedger, metadata, market: dustMarket } = createZroDustScenario()
+  const {
+    portfolio,
+    recoveryLedger,
+    metadata,
+    market: dustMarket
+  } = createZroDustScenario()
   const position = portfolio.getPosition({ symbol: "ZROUSDT" })
   assert.equal(position.quantity.amount, "0.05", "After the eight ZRO BUY fills and SELL recovery, active quantity must match the retained strategy position.")
   assert.equal(position.spent.amount, "64.02", "The eight ZRO BUY fills must accumulate their exact quote notional in Position cost basis.")
@@ -1123,7 +1228,10 @@ timestamp: 100 },
       orderQuantity: "5",
       keepQuantity: 0.01,
       minProfit: 0.01,
-      fees: { makerRate: "0.001", takerRate: "0.001" },
+      fees: {
+        makerRate: "0.001",
+        takerRate: "0.001"
+      },
     },
     settings: {},
     portfolio,
@@ -1141,7 +1249,10 @@ status: "OPEN" }],
   assert.equal(decision.inventoryDisposition.evaluatedNotional, "0.04818", "The ZRO evaluated notional must match the exact residual quantity and current price.")
 })
 
-function createAdaResidualState({ adaMarket, adaBaseAsset }) {
+function createAdaResidualState({
+  adaMarket,
+  adaBaseAsset
+}) {
   let state = {
     portfolio: new Portfolio(),
     recoveryLedger: RecoveryLedger.empty({ market: adaMarket }),
@@ -1189,7 +1300,10 @@ function createAdaResidualState({ adaMarket, adaBaseAsset }) {
   return state
 }
 
-function evaluateAdaResidualState({ state, metadata }) {
+function evaluateAdaResidualState({
+  state,
+  metadata
+}) {
   return evaluateConservativeStrategy({
     marketPrice: {
       symbol: "ADAUSDT",
@@ -1201,7 +1315,10 @@ function evaluateAdaResidualState({ state, metadata }) {
       orderQuantity: "50",
       keepQuantity: 0,
       minProfit: 0.05,
-      fees: { makerRate: "0.00075", takerRate: "0.00075" },
+      fees: {
+        makerRate: "0.00075",
+        takerRate: "0.00075"
+      },
     },
     settings: {},
     portfolio: state.portfolio,
@@ -1211,7 +1328,11 @@ function evaluateAdaResidualState({ state, metadata }) {
   })
 }
 
-function assertAdaRecoveryCompletionProfitBoundaries({ state, position, inventoryDisposition }) {
+function assertAdaRecoveryCompletionProfitBoundaries({
+  state,
+  position,
+  inventoryDisposition
+}) {
   const completionInput = {
     sellOrderFullyFilled: true,
     spent: position.spent.amount,
@@ -1332,7 +1453,10 @@ test("fails closed when Position.spent and RecoveryLedger buyCost diverge", () =
 })
 
 test("fails closed when active recovery SELL commitments exceed sellable Position inventory", () => {
-  const { portfolio, recoveryLedger } = makeBoughtState()
+  const {
+    portfolio,
+    recoveryLedger
+  } = makeBoughtState()
 
   assert.throws(() => evaluateConservativeStrategy({
     marketPrice,
@@ -1354,7 +1478,10 @@ test("fails closed when active recovery SELL commitments exceed sellable Positio
 })
 
 test("rejects a negative remaining quantity on an active recovery SELL", () => {
-  const { portfolio, recoveryLedger } = makeBoughtState()
+  const {
+    portfolio,
+    recoveryLedger
+  } = makeBoughtState()
 
   assert.throws(() => evaluateConservativeStrategy({
     marketPrice,
@@ -1516,7 +1643,10 @@ function evaluateIncidentResidual({
       orderQuantity,
       keepQuantity,
       minProfit: 0.01,
-      fees: { makerRate: "0.001", takerRate: "0.001" },
+      fees: {
+        makerRate: "0.001",
+        takerRate: "0.001"
+      },
     },
     settings: {},
     portfolio,
@@ -1526,8 +1656,16 @@ function evaluateIncidentResidual({
   })
 }
 
-function evaluateDogeIncidentResidualAtFilters({ quantityIncrement, minQuantity, minNotional } = {}) {
-  const { portfolio, recoveryLedger, metadata } = createDogeIncidentResidualScenario()
+function evaluateDogeIncidentResidualAtFilters({
+  quantityIncrement,
+  minQuantity,
+  minNotional
+} = {}) {
+  const {
+    portfolio,
+    recoveryLedger,
+    metadata
+  } = createDogeIncidentResidualScenario()
   const incidentMarketMetadata = {
     ...metadata,
     tradingRules: {
@@ -1561,7 +1699,11 @@ function evaluateDogeIncidentResidualAtFilters({ quantityIncrement, minQuantity,
 }
 
 test("sells the fee-reserved 1.7 DOGE quantity from the incident 2.8 DOGE residual under explicit sellable test filters", () => {
-  const { portfolio, recoveryLedger, metadata } = createDogeIncidentResidualScenario()
+  const {
+    portfolio,
+    recoveryLedger,
+    metadata
+  } = createDogeIncidentResidualScenario()
   const position = portfolio.getPosition({ symbol: "DOGEUSDT" })
   assert.equal(position.quantity.amount, "2.8")
   assert.equal(recoveryLedger.realizedNetProfit, "0.01484076")
@@ -1644,7 +1786,11 @@ test("sells the residual exactly at the MIN_NOTIONAL boundary", () => {
 })
 
 test("classifies the incident 2.8 DOGE residual as dust only with explicit minimum-notional test filters", () => {
-  const { portfolio, recoveryLedger, metadata } = createDogeIncidentResidualScenario()
+  const {
+    portfolio,
+    recoveryLedger,
+    metadata
+  } = createDogeIncidentResidualScenario()
   const position = portfolio.getPosition({ symbol: "DOGEUSDT" })
   const decision = evaluateIncidentResidual({
     symbol: "DOGEUSDT",
@@ -1675,7 +1821,11 @@ test("classifies the incident 2.8 DOGE residual as dust only with explicit minim
 })
 
 test("sells the fee-reserved 0.004 ZRO quantity from the incident 0.015 ZRO residual under explicit sellable test filters", () => {
-  const { portfolio, recoveryLedger, metadata } = createZroIncidentResidualScenario({
+  const {
+    portfolio,
+    recoveryLedger,
+    metadata
+  } = createZroIncidentResidualScenario({
     quantityIncrement: "0.001",
     minQuantity: "0.001",
     minNotional: "0.001",
@@ -1711,7 +1861,11 @@ test("sells the fee-reserved 0.004 ZRO quantity from the incident 0.015 ZRO resi
 })
 
 test("classifies the incident 0.015 ZRO residual as quantity-step dust with explicit filter test fixtures", () => {
-  const { portfolio, recoveryLedger, metadata } = createZroIncidentResidualScenario()
+  const {
+    portfolio,
+    recoveryLedger,
+    metadata
+  } = createZroIncidentResidualScenario()
   const position = portfolio.getPosition({ symbol: "ZROUSDT" })
   const decision = evaluateIncidentResidual({
     symbol: "ZROUSDT",
@@ -1753,7 +1907,10 @@ test("explains successful actions and no-action decisions with their actual elig
   assert.match(buyDecision.reason, /BUY.*eligible/i,
     "A successful standing BUY must explain why its strategy gates passed.")
 
-  const { portfolio, recoveryLedger } = makeBoughtState()
+  const {
+    portfolio,
+    recoveryLedger
+  } = makeBoughtState()
   const sellDecision = evaluateConservativeStrategy({
     marketPrice,
     pairConfig,
