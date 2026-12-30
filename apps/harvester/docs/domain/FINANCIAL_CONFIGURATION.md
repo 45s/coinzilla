@@ -74,7 +74,10 @@ estimates. Its domain contract nevertheless accepts the same `fees.makerRate` /
 `fees.takerRate` shape as CG-C and LPR. Because its current BUY and SELL orders
 are ordinary `LIMIT` orders, its strategy-owned policy reserves the higher of
 the two rates. No market values are invented while its independent execution
-lifecycle remains unavailable.
+lifecycle remains unavailable. The strategy-owned `domain/fee-rate.js` is the
+only fee selector: evaluation derives its internal reserve from
+`pairConfig.fees`, and no scalar `feeRate` setting or global fallback is
+accepted.
 
 ## Migration invariants
 
