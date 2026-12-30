@@ -100,6 +100,22 @@ function validatePairConfig({ pairConfig }) {
   }) >= 0) {
     throw new RangeError("pairConfig.priceStepPercent must be less than 100")
   }
+  if (!pairConfig.fees || typeof pairConfig.fees !== "object" || Array.isArray(pairConfig.fees)) {
+    throw new TypeError("Legacy Position Reducer BUY policy requires makerRate and takerRate fees")
+  }
+  for (const field of ["makerRate", "takerRate"]) {
+    const value = pairConfig.fees[field]
+    assertNonNegativeDecimal({
+      value,
+      field: `pairConfig.fees.${field}`,
+    })
+    if (compareDecimal({
+      left: value,
+      right: "1",
+    }) >= 0) {
+      throw new RangeError(`pairConfig.fees.${field} must be less than 1`)
+    }
+  }
   if (pairConfig.investmentLimit !== undefined) {
     assertPositiveDecimal({
       value: pairConfig.investmentLimit,
