@@ -31,6 +31,7 @@ function createAggressiveGridBuyIntents({ buyPlans, marketId } = {}) {
         type: AGGRESSIVE_ORDER_TYPES.LIMIT,
         price: plan.price,
         quantity: plan.quantity,
+        quoteFeeRate: plan.quoteFeeRate,
         strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE,
         positionId: `${StrategyId.COIN_GRABBER_AGGRESSIVE}:${marketId}`,
         purpose: "GRID_BUY",
