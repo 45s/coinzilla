@@ -2,7 +2,7 @@
   <main class="main-panel" id="overview">
     <div class="workspace-header">
     <header class="topbar">
-      <a class="brand" href="#overview" aria-label="Coinzilla dashboard home" (click)="selectSection('overview')">
+      <a class="brand" routerLink="/overview" aria-label="Coinzilla dashboard home">
         <img class="brand-mascot" src="/coinzilla-mark.svg" width="38" height="38" alt="" />
         <span class="brand-copy">
           <strong>coinzilla</strong>
@@ -12,13 +12,12 @@
 
       <nav class="primary-nav" aria-label="Main navigation">
         @for (item of navigationItems(); track item.section) {
-          <button
-            type="button"
+          <a
             class="nav-item"
+            [routerLink]="sectionUrl(item.section)"
             [attr.aria-label]="item.label"
             [class.active]="activeSection() === item.section"
             [attr.aria-current]="activeSection() === item.section ? 'page' : null"
-            (click)="selectSection(item.section)"
           >
             @if (item.icon === 'github') {
               <svg class="nav-icon-github" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
@@ -28,7 +27,7 @@
               <span class="nav-icon" aria-hidden="true">{{ item.icon }}</span>
             }
             <span>{{ item.label }}</span>
-          </button>
+          </a>
         }
       </nav>
 
@@ -89,13 +88,12 @@
       <nav class="section-nav" [attr.aria-label]="'Bots navigation'">
         @for (item of sectionNavigationItems(); track item.label) {
           @if (item.enabled && item.page) {
-            <button
-              type="button"
+            <a
               class="section-nav-item"
+              [routerLink]="pageUrl(item.page)"
               [class.active]="isPrimaryTabActive(item)"
               [attr.aria-current]="isPrimaryTabActive(item) ? 'page' : null"
-              (click)="selectSubPage(item.page)"
-            >{{ item.label }}</button>
+            >{{ item.label }}</a>
           } @else {
             <span class="section-nav-item disabled" aria-disabled="true">
               {{ item.label }} <small>SOON</small>
@@ -110,13 +108,12 @@
         [attr.aria-label]="activePage() === 'fills' || activePage() === 'commissions' ? 'History navigation' : 'Orders navigation'"
       >
         @for (item of secondaryNavigationItems(); track item.page) {
-          <button
-            type="button"
+          <a
             class="context-subnav-item"
+            [routerLink]="pageUrl(item.page)"
             [class.active]="activePage() === item.page"
             [attr.aria-current]="activePage() === item.page ? 'page' : null"
-            (click)="selectSubPage(item.page)"
-          >{{ item.label }}</button>
+          >{{ item.label }}</a>
         }
       </nav>
     }
@@ -178,4 +175,5 @@
       }
     </section>
   </main>
+  <router-outlet />
 </div>

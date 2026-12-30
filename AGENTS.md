@@ -20,6 +20,7 @@ Use this file as a short repository map, not a reading checklist.
 | Refactoring and code audits | [AI Refactoring and Code Audit Standard](docs/engineering/AI_REFACTORING_AUDIT_STANDARD.md) |
 | Documentation lifecycle and evidence preservation | [Documentation Governance](docs/DOCUMENTATION_GOVERNANCE.md) |
 | Domain ownership and cross-domain work | [Domain Ownership](docs/engineering/DOMAIN_OWNERSHIP.md) and [Cross-domain Requests](docs/engineering/CROSS_DOMAIN_REQUESTS.md) |
+| Functional master issue structure and statuses | [Functional Backlog Standard](docs/engineering/FUNCTIONAL_BACKLOG_STANDARD.md) |
 | Module boundaries and shared helpers | [Modularity Standard](docs/engineering/MODULARITY_STANDARD.md) and [Shared Utilities Policy](docs/engineering/SHARED_UTILITIES_POLICY.md) |
 | JavaScript, ESLint and errors | [JavaScript/JSDoc](docs/engineering/JAVASCRIPT_JSDOC_STANDARD.md), [ESLint](docs/engineering/ESLINT_STANDARD.md), [Structured Errors](docs/engineering/structured-error-handling.md) |
 | Logging and configuration | [Logging Standard](docs/engineering/LOGGING_OBSERVABILITY_STANDARD.md) and [Configuration Standard](docs/engineering/CONFIGURATION_STANDARD.md) |
@@ -51,3 +52,17 @@ Keep this file limited to repository-wide navigation and invariants. Put detaile
 ## Agent communication — mandatory
 
 Keep user-facing updates short, concrete and factual. Report decisions, completed work, exact status, blockers and verified results; avoid routine tool narration and unsupported claims.
+
+## Functional ownership and issue hygiene — mandatory
+
+Every agent MUST preserve the repository's functional boundaries. Before implementation, identify the single owning bounded context from [Domain Ownership](docs/engineering/DOMAIN_OWNERSHIP.md), then read that owner's instructions and roadmap. A file's current location, a caller's convenience, or a shared technical dependency does not transfer business ownership.
+
+- Keep each behavior, policy, invariant, persistence lifecycle, API contract and test oracle with its owning domain. Shared code is permitted only for genuinely domain-neutral mechanisms or explicitly agreed cross-domain contracts; do not move domain policy into a generic service, bootstrap, adapter, dashboard, broker, or utility merely because multiple consumers call it.
+- A cross-domain task MUST name the owner(s), define the consumer/owner contract, and follow [Cross-domain Requests](docs/engineering/CROSS_DOMAIN_REQUESTS.md). The owning domain implements its capability; consumers integrate through supported public contracts or injected ports. No private copies, bypasses, or silent ownership transfers.
+- If a task reveals work outside its authorized owner, stop only that out-of-scope change: record/link a request in the owning backlog and continue independent in-scope work. Do not opportunistically edit another domain.
+- Keep tests, scenarios, fixtures, financial oracles, docs and roadmaps with the behavior they specify. Generic test/runner infrastructure must not own domain-specific cases or expected outcomes.
+- Before creating an issue, search the open functional master backlogs. Add the work to the existing owning master issue unless it is a genuinely independent cross-domain capability or a separately deliverable task. Do not create one issue per symptom, file, phase, test, or implementation step.
+- Maintain one functional master issue per bounded context/workstream. Its inventory must state the actual outstanding behavior, evidence, acceptance criteria, dependencies and links to historical issues/PRs. Follow the required item-level `DONE` / `TODO` / `VERIFY` / `BLOCKED` vocabulary and evidence rules in [Functional Backlog Standard](docs/engineering/FUNCTIONAL_BACKLOG_STANDARD.md). Close child issues only when their scope is represented in the master and their disposition is clear; preserve historical evidence and never mark unresolved behavior complete merely to reduce issue count.
+- PRs must state the owning backlog and any cross-domain requests. Issue/PR labels or titles do not replace source-level ownership analysis.
+
+These rules apply to every AI agent, coding assistant, human contributor and automation. When source layout, dependency direction, tests or issue ownership contradict the documented boundary, treat that as a defect to resolve explicitly—not as permission to redefine ownership silently.

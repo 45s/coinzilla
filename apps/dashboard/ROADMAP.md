@@ -6,6 +6,10 @@
 
 ## Active priorities
 
+- **Markets screener sorting:** [#2337](https://github.com/45s/coinzilla/issues/2337) / [PR #2338](https://github.com/45s/coinzilla/pull/2338) adds client-side ascending/descending sorting by 24h price change, last price and 24h quote volume. Favorites-first remains the default; missing/non-finite values sort last. No Harvester or trading behavior changes.
+
+- **Shareable Dashboard navigation:** [#2333](https://github.com/45s/coinzilla/issues/2333) / [PR #2334](https://github.com/45s/coinzilla/pull/2334) adds stable Angular Router paths for every workspace and subpage, direct deep links, and browser Back/Forward synchronization. Follow-up [#2339](https://github.com/45s/coinzilla/issues/2339) / [PR #2340](https://github.com/45s/coinzilla/pull/2340) fixes refresh-time route loss by preserving deep links during initial Harvester `checking`, while retaining the fail-closed Overview redirect after a confirmed outage.
+
 - **Trading console usability:** [#2240](https://github.com/45s/coinzilla/issues/2240) / [PR #2241](https://github.com/45s/coinzilla/pull/2241) adds explicit order-review blocker reasons and restores case-insensitive market search plus browser-local favorites. Search and favorites filter only the verified live exchange catalog; neither creates a market or grants order authorization.
 
 - **Compact dual-store Ledger history:** [#2207](https://github.com/45s/coinzilla/issues/2207) / [PR #2207](https://github.com/45s/coinzilla/pull/2207) replaces permanent per-fill storage with broker-authoritative compact market positions and pending/unresolved orders. The same Harvester synchronization workflow projects to independent SQLite Trading History and MongoDB Ledger stores, continues on an available store during a peer outage while reporting partial completion, and reconciles returning stores from the most advanced consistent projection. Startup/manual/live synchronization share one account-scoped guard; Dashboard shows progress, coverage, per-store database health and convergence. Dashboard remains read-only; it never computes financial projections or connects directly to a broker/database.

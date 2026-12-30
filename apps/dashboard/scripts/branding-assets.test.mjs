@@ -290,13 +290,13 @@ describe("Dashboard header branding assets", () => {
 
   it("preserves an accessible name when responsive navigation hides visible labels", async () => {
     const template = await readFile(new URL("../src/app/app.html", import.meta.url), "utf8");
-    const navigationButton = template.match(/<button[^>]*class="nav-item"[^>]*>/)?.[0];
+    const navigationLink = template.match(/<a[^>]*class="nav-item"[^>]*>/)?.[0];
 
-    assert.ok(navigationButton, "Dashboard navigation must render a button element.");
+    assert.ok(navigationLink, "Dashboard navigation must render a link element.");
     assert.match(
-      navigationButton,
+      navigationLink,
       /\[attr\.aria-label\]="item\.label"/,
-      "Icon-only responsive navigation buttons must retain their visible label as an accessible name.",
+      "Icon-only responsive navigation links must retain their visible label as an accessible name.",
     );
   });
 });

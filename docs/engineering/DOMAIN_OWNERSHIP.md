@@ -179,3 +179,17 @@ An agent changing shared infrastructure must:
 See [the mandatory AI-agent workflow](../../AI_AGENT_WORKFLOW.md) for request, branch, merge, and release procedures.
 
 Harvester strategy-local helpers remain owned by their strategy even when they operate on shared Portfolio, Position, or canonical-order values. Other strategies must not import another strategy's private helpers. Cross-strategy reuse belongs in genuinely shared Domain/Application contracts, not in a strategy-local helper or a technical abstraction.
+
+## Functional ownership operating rules — mandatory for agents
+
+The table above is the ownership map. Apply it to behavior, not just directories:
+
+1. **Name the owner before editing.** Identify the bounded context that owns the business decision, invariant, lifecycle, data meaning or public contract. The owner remains responsible even when another app initiates the request or another package supplies a technical capability.
+2. **Separate ownership from reuse.** Shared infrastructure may own generic mechanics (transport, storage primitives, scheduling, logging); it must not absorb the caller's domain policy, state transitions, terminology or expected outcomes. Prefer owner-defined ports/public contracts over reverse dependencies or deep imports.
+3. **Cross-domain changes require an explicit contract.** Follow [Cross-domain Requests](./CROSS_DOMAIN_REQUESTS.md). Identify consumer and provider owners, request/response and failure semantics, compatibility, safety, tests and rollout. The provider owns its implementation; the consumer owns its integration. Composition roots wire them without duplicating policy.
+4. **Keep verification beside ownership.** Domain scenarios, fixtures, financial oracles and assertions live with the domain whose behavior they define. Generic runners execute them but do not define, copy, or specialize them.
+5. **No silent scope expansion.** When a task exposes an adjacent-domain defect, record it in that owner's backlog and link it. Continue authorized work that does not depend on the defect; do not implement the adjacent change without the required coordination.
+6. **Enforce one functional backlog.** Search existing master issues before creating an issue. Add related defects and follow-ups to the existing owner issue; create a new issue only for an independently deliverable capability or distinct owner. Maintain the inventory using the mandatory [Functional Backlog Standard](./FUNCTIONAL_BACKLOG_STANDARD.md), including item-level `DONE` / `TODO` / `VERIFY` / `BLOCKED` statuses and evidence. Preserve closed issue/PR records as provenance and link them from the master inventory. Consolidation is not permission to erase evidence or hide unresolved work.
+7. **Review boundary changes explicitly.** Any move, new dependency, shared abstraction or ownership transfer must explain why the current owner cannot provide the capability, enumerate affected consumers, update this map and the relevant local architecture/roadmap, and add architecture/contract tests where enforceable.
+
+A code path can be technically shared without becoming the owner of the business behavior. Ownership follows the meaning and authority of the behavior, not import direction, folder convenience, or the number of callers.

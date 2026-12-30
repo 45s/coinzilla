@@ -1,4 +1,5 @@
 export type MarketMovementFilter = 'all' | 'positive' | 'negative';
+export type MarketSortOption = 'favorites' | 'change24h-desc' | 'change24h-asc' | 'price-desc' | 'price-asc' | 'volume-desc' | 'volume-asc';
 export type MarketMovementWindow = 'change5m' | 'change1h' | 'change4h' | 'change24h';
 
 export interface MarketLabel {
@@ -160,6 +161,7 @@ export interface MarketFilterInput<TMarket extends FilterableMarketRow> {
   readonly maxPrice: string;
   readonly minVolume: string;
   readonly maxVolume: string;
+  readonly sortBy?: MarketSortOption;
 }
 
 function numericValue(value: string | null): number | null {
@@ -207,9 +209,26 @@ export function filterMarketRows<TMarket extends FilterableMarketRow>(
       && withinRange(market.quoteVol, input.minVolume, input.maxVolume);
   });
 
-  return filtered.sort((left, right) =>
-    Number(input.favorites.has(right.symbol)) - Number(input.favorites.has(left.symbol)),
-  );
+  const sortBy = input.sortBy ?? 'favorites';
+  return [...filtered].sort((left, right) => {
+    const favoriteOrder = Number(input.favorites.has(right.symbol)) - Number(input.favorites.has(left.symbol));
+    if (sortBy === 'favorites') {
+      return favoriteOrder;
+    }
+
+    const field = sortBy.startsWith('change24h') ? 'change24h'
+      : sortBy.startsWith('price') ? 'lastPrice' : 'quoteVol';
+    const direction = sortBy.endsWith('-asc') ? 1 : -1;
+    const leftValue = numericValue(left[field]);
+    const rightValue = numericValue(right[field]);
+
+    if (leftValue === null && rightValue !== null) return 1;
+    if (leftValue !== null && rightValue === null) return -1;
+    if (leftValue !== null && rightValue !== null && leftValue !== rightValue) {
+      return (leftValue - rightValue) * direction;
+    }
+    return left.symbol.localeCompare(right.symbol);
+  });
 }
 
 export interface CountActiveScreenerFiltersInput {
