@@ -1,4 +1,5 @@
-import { assertDecimalString, compareDecimal } from "@coinzilla/utils"
+import { assertDecimalString,
+ compareDecimal } from "@coinzilla/utils"
 import { StrategyId } from "../../../shared/domain/strategy-ids.js"
 import { resolveGridOrderLevel } from "../domain/calculations.js"
 import {
