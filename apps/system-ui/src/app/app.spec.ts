@@ -96,6 +96,50 @@ describe('AppComponent', () => {
     BotsTestWebSocket.instances = [];
   });
 
+  it('uses the full-width page container for Overview, Bots and Orders', async () => {
+    await TestBed.configureTestingModule({
+      imports: [AppComponent],
+      providers: [
+        { provide: HarvesterAvailabilityService, useValue: { state: signal<'available'>('available') } },
+        provideHttpClient(), provideRouter(SYSTEM_UI_ROUTES),
+      ],
+    }).compileComponents();
+
+    const fixture = TestBed.createComponent(AppComponent);
+    const router = TestBed.inject(Router);
+    fixture.detectChanges();
+
+    const pageContent = (): HTMLElement => {
+      const element = (fixture.nativeElement as HTMLElement).querySelector('.page-content');
+      if (!(element instanceof HTMLElement)) {
+        throw new Error('The active workspace must render its shared page-content container.');
+      }
+      return element;
+    };
+
+    await router.navigateByUrl('/trading');
+    fixture.detectChanges();
+    expect(pageContent().classList.contains('page-content-wide'),
+      'Overview must use the full-width layout instead of the centered 1440px content cap.').toBe(true);
+
+    await router.navigateByUrl('/trading/bots');
+    fixture.detectChanges();
+    expect(pageContent().classList.contains('page-content-wide'),
+      'Bots must use the same full-width layout as the other data workspaces.').toBe(true);
+
+    await router.navigateByUrl('/trading/orders');
+    fixture.detectChanges();
+    expect(pageContent().classList.contains('page-content-wide'),
+      'Orders must use the full-width layout so its history table can use the available workspace.').toBe(true);
+
+    await router.navigateByUrl('/trading/console');
+    fixture.detectChanges();
+    expect(pageContent().classList.contains('page-content-wide'),
+      'The targeted full-width class must not be applied indiscriminately to unrelated workspaces.').toBe(false);
+
+    fixture.destroy();
+  });
+
   it('preserves a deep link while Harvester availability is still being checked', async () => {
     const state = signal<'checking' | 'available' | 'unavailable'>('checking');
     await TestBed.configureTestingModule({
