@@ -18,6 +18,12 @@ Financial configuration values use exact decimal strings. Do not store fee
 percentages as human-readable percent numbers or mix percentage and fractional
 rate units. Do not silently convert legacy names/units at runtime.
 
+Invalid shared financial configuration is reported as
+`HarvesterFinancialConfigurationError` with a stable
+`HARVESTER_FINANCIAL_CONFIGURATION_*` code and field context. Decimal parser
+failures are retained as the typed error's `cause`; configuration failures do
+not escape as generic native `TypeError` or `RangeError`.
+
 ## Ownership and policy
 
 The shared contract validates only the common shape, decimal representation,

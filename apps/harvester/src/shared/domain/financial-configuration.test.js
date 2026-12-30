@@ -1,6 +1,10 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 import { normalizeFinancialConfiguration } from "./financial-configuration.js"
+import {
+  HarvesterFinancialConfigurationError,
+  FINANCIAL_CONFIGURATION_ERROR_CODES,
+} from "./financial-configuration-error.js"
 
 test("normalizes shared quote budget, base quantity, and fractional fee rates without unit conversion", () => {
   assert.deepEqual(normalizeFinancialConfiguration({
@@ -114,4 +118,40 @@ test("rejects legacy financial aliases even when the new contract is also presen
     makerPercent: "0.1",
     takerPercent: "0.1",
   }), /legacy field makerPercent/i, "Legacy percentage fields must be rejected even if the new fee object is also supplied.")
+})
+
+
+test("reports invalid shared financial configuration with owner-specific codes and preserved causes", () => {
+  assert.throws(
+    () => normalizeFinancialConfiguration({
+      investmentLimit: "0",
+      orderQuantity: "1",
+      fees: { makerRate: "0.001", takerRate: "0.001" },
+    }),
+    (error) => error instanceof HarvesterFinancialConfigurationError &&
+      error.code === FINANCIAL_CONFIGURATION_ERROR_CODES.INVALID_AMOUNT &&
+      error.context.field === "investmentLimit",
+  )
+  assert.throws(
+    () => normalizeFinancialConfiguration({
+      investmentLimit: "100",
+      orderQuantity: "1",
+      fees: { makerRate: "not-a-decimal", takerRate: "0.001" },
+    }),
+    (error) => error instanceof HarvesterFinancialConfigurationError &&
+      error.code === FINANCIAL_CONFIGURATION_ERROR_CODES.INVALID_FEE_RATE &&
+      error.context.field === "fees.makerRate" &&
+      error.cause instanceof Error,
+  )
+  assert.throws(
+    () => normalizeFinancialConfiguration({
+      investmentLimit: "100",
+      orderQuantity: "1",
+      fees: { makerRate: "0.001", takerRate: "0.001" },
+      investment: "100",
+    }),
+    (error) => error instanceof HarvesterFinancialConfigurationError &&
+      error.code === FINANCIAL_CONFIGURATION_ERROR_CODES.LEGACY_FIELD &&
+      error.context.field === "investment",
+  )
 })
