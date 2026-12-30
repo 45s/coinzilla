@@ -1,3 +1,4 @@
+import { assertDecimalString, compareDecimal } from "@coinzilla/utils"
 import { findGridBuyPriceLevels } from "../domain/calculations.js"
 import {
   createGridRuntimeError,
@@ -8,6 +9,18 @@ import { StrategyId } from "../../../shared/domain/strategy-ids.js"
 const START_DELAY_MS = 10_000
 const RATE_LIMIT_ORDER_INDEX = 99
 const BATCH_DELAY_MS = 10_000
+
+function isPositiveDecimalPrice(value) {
+  if (typeof value !== "string") {
+    return false
+  }
+  try {
+    assertDecimalString({ value, field: "currentPrice" })
+    return compareDecimal({ left: value, right: "0" }) > 0
+  } catch {
+    return false
+  }
+}
 
 function isMarketReady(context) {
   return context.isTradingReady({
@@ -78,7 +91,7 @@ placeOrder }) {
       deferred: true,
       reason: "trading-not-ready" }
     }
-    if (!Number.isFinite(context.currentPrice) || context.currentPrice <= 0) {
+    if (!isPositiveDecimalPrice(context.currentPrice)) {
       return { started: false,
       deferred: true,
       reason: "market-price-unavailable" }
@@ -114,8 +127,8 @@ function shouldIgnorePrice({
       context,
       currentPrice,
     }) {
-  return context.stopped || !Number.isFinite(currentPrice) ||
-    currentPrice <= 0 || currentPrice === context.currentPrice ||
+  return context.stopped || !isPositiveDecimalPrice(currentPrice) ||
+    currentPrice === context.currentPrice ||
     !isMarketReady(context)
 }
 
@@ -123,8 +136,8 @@ function isPriceWithinGridRange({
       context,
       currentPrice,
     }) {
-  return currentPrice >= context.settings.minRangePrice &&
-    currentPrice <= context.settings.maxRangePrice
+  return compareDecimal({ left: currentPrice, right: context.settings.minRangePrice }) >= 0 &&
+    compareDecimal({ left: currentPrice, right: context.settings.maxRangePrice }) <= 0
 }
 
 async function startIfWarm({

@@ -1,3 +1,4 @@
+import { assertDecimalString, compareDecimal } from "@coinzilla/utils"
 import { StrategyId } from "../../../shared/domain/strategy-ids.js"
 import { resolveGridOrderLevel } from "../domain/calculations.js"
 import {
@@ -13,7 +14,21 @@ function validateOrderRequest({ context,
 side,
 price,
 level }) {
-  if (context.stopped || context.stopping || context.submissionUnresolved || price === -1 || !Number.isFinite(price) || price <= 0) {
+  if (context.stopped || context.stopping || context.submissionUnresolved || price === "-1") {
+    return false
+  }
+  try {
+    assertDecimalString({ value: price, field: "price" })
+    assertDecimalString({ value: context.settings.positionSize, field: "quantity" })
+  } catch {
+    throw createGridCalculationError({
+      code: GRID_CALCULATION_ERROR_CODES.INVALID_ORDER_PRICE,
+      message: "Grid order price and quantity must be exact decimal strings",
+      context: { field: "price", symbol: context.settings.symbol },
+    })
+  }
+  if (compareDecimal({ left: price, right: "0" }) <= 0 ||
+      compareDecimal({ left: context.settings.positionSize, right: "0" }) <= 0) {
     return false
   }
   if (side !== "BUY" && side !== "SELL") {
@@ -67,6 +82,11 @@ price,
 quantity,
 submitted }) {
   const orderId = getOrderIdentity(submitted)
+  const submittedQuantity = submitted.quantity?.amount ?? submitted.quantity ?? quantity
+  const submittedPrice = submitted.price?.amount ?? submitted.price ?? price
+  if (typeof submittedQuantity !== "string" || typeof submittedPrice !== "string") {
+    throw new TypeError("Grid submission port must return exact decimal-string price and quantity values")
+  }
   if (orderId === undefined || orderId === null) {
     const error = new TypeError("Submission port must return a broker order identity")
     error.outcomeUnknown = true
@@ -78,8 +98,8 @@ submitted }) {
     type: submitted.type ?? "LIMIT",
     side,
     symbol: context.settings.symbol,
-    quantity: Number(submitted.quantity?.amount ?? submitted.quantity ?? quantity),
-    price: Number(submitted.price?.amount ?? submitted.price ?? price),
+    quantity: submittedQuantity,
+    price: submittedPrice,
     id: orderId,
     clientOrderId: submitted.clientOrderId,
   })
