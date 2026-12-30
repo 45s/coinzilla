@@ -182,20 +182,20 @@ test("preserves a named SELL policy failure when normalized trading rules are mi
   assert.match(result.failure.cause.message, /normalized tradingRules\.constraints/)
 })
 
-test("selects post-only SELL and maker fee reserve when makerPercent is zero", () => {
+test("selects post-only SELL and maker fee reserve when makerRate is zero", () => {
   const result = evaluateLegacyPositionReducerSellDecision(validInput)
 
   assert.equal(result.decision.outcome, "SUBMIT",
     "A valid recovery SELL with available post-only support must produce one eligible intent.")
   assert.equal(result.orderIntent.type, "LIMIT_MAKER",
-    "A zero configured makerPercent must select the Conservative post-only order type.")
+    "A zero configured makerRate must select the Conservative post-only order type.")
   assert.equal(result.orderIntent.quoteFeeRate, "0",
     "A post-only SELL must reserve the configured maker fee, including a zero maker fee.")
   assert.equal(result.orderIntent.baseFeeRate, "0",
     "Base-fee quantity planning must use the same configured maker reserve for a post-only SELL.")
 })
 
-test("selects ordinary LIMIT and the higher configured fee when makerPercent is non-zero", () => {
+test("selects ordinary LIMIT and the higher configured fee when makerRate is non-zero", () => {
   const result = evaluateLegacyPositionReducerSellDecision({
     ...validInput,
     pairConfig: {
@@ -509,7 +509,7 @@ test("latches STOP when the recovery cycle state is malformed", () => {
     "Malformed cycle state must never produce an executable SELL intent.")
 })
 
-test("latches STOP when configured maker or taker percentages are invalid", () => {
+test("latches STOP when configured maker or taker fractional rates are invalid", () => {
   const result = evaluateLegacyPositionReducerSellDecision({
     ...validInput,
     pairConfig: {
@@ -522,27 +522,27 @@ test("latches STOP when configured maker or taker percentages are invalid", () =
   })
 
   assert.equal(result.decision.outcome, "BLOCK",
-    "Invalid configured fee percentages must fail closed at the SELL policy boundary.")
+    "Invalid configured fractional fee rates must fail closed at the SELL policy boundary.")
   assert.equal(result.stopState.status, "STOPPED",
-    "Invalid configured fee percentages must latch the global LPR STOP.")
+    "Invalid configured fractional fee rates must latch the global LPR STOP.")
   assert.equal(result.orderIntent, undefined,
-    "Invalid configured fee percentages must never produce a SELL intent.")
+    "Invalid configured fractional fee rates must never produce a SELL intent.")
 })
 
-test("latches STOP when pair percentages or minProfit are not finite numbers", () => {
+test("latches STOP when pair fee rates or minProfit violate their validated types", () => {
   const invalidPairConfigs = [
     {
       ...validInput.pairConfig,
       fees: {
         ...validInput.pairConfig.fees,
-        makerRate: "0"
+        makerRate: 0,
       },
     },
     {
       ...validInput.pairConfig,
       fees: {
         ...validInput.pairConfig.fees,
-        takerRate: "0.00075"
+        takerRate: "not-a-decimal",
       },
     },
     {
