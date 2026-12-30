@@ -192,7 +192,9 @@ function normalizeCommentUpdateResult({ payload, response, expectedCommentId, ex
 }
 
 function normalizeProviderDiagnostic(value, maxLength) {
-  if (typeof value !== "string") return ""
+  if (typeof value !== "string") {
+    return ""
+  }
   return value
     .replace(/[\u0000-\u001f\u007f]/g, " ")
     .replace(/\s+/g, " ")
@@ -216,11 +218,13 @@ function readProviderError({ payload }) {
       .filter(Boolean)
       .slice(0, 5)
     : []
-  const providerCode = typeof payload?.error?.code === "number" && Number.isFinite(payload.error.code)
-    ? payload.error.code
-    : typeof payload?.error?.code === "string" && /^[A-Za-z0-9_.-]{1,80}$/.test(payload.error.code)
-      ? payload.error.code
-      : undefined
+  let providerCode
+  if (typeof payload?.error?.code === "number" && Number.isFinite(payload.error.code)) {
+    providerCode = payload.error.code
+  } else if (typeof payload?.error?.code === "string"
+    && /^[A-Za-z0-9_.-]{1,80}$/.test(payload.error.code)) {
+    providerCode = payload.error.code
+  }
   return {
     providerCode,
     providerMessage,
@@ -234,7 +238,9 @@ function mapGoogleError({ status, providerMessage, reasons }) {
   const quotaReasons = ["quotaExceeded", "dailyLimitExceeded", "rateLimitExceeded", "userRateLimitExceeded"]
   const authReasons = ["authError", "insufficientPermissions"]
   const invalidReasons = ["commentTextTooLong", "invalidComment", "videoNotFound"]
-  if (status === 429 || reasons.some((reason) => quotaReasons.includes(reason))) return "quota_exceeded"
+  if (status === 429 || reasons.some((reason) => quotaReasons.includes(reason))) {
+    return "quota_exceeded"
+  }
   if (reasons.some((reason) => ["commentsDisabled", "disabledComments"].includes(reason))
     || /comments? (?:are|is|have been) disabled|disabled comments/.test(message)) {
     return "comments_disabled"
@@ -246,8 +252,12 @@ function mapGoogleError({ status, providerMessage, reasons }) {
   if (/not allowed to comment on (?:this )?video|commenting (?:is|has been) restricted|video.{0,60}comment.{0,30}restrict/.test(message)) {
     return "video_comment_restricted"
   }
-  if (status === 400 || reasons.some((reason) => invalidReasons.includes(reason))) return "youtube_request_rejected"
-  if (status === 403) return "youtube_forbidden"
+  if (status === 400 || reasons.some((reason) => invalidReasons.includes(reason))) {
+    return "youtube_request_rejected"
+  }
+  if (status === 403) {
+    return "youtube_forbidden"
+  }
   return "youtube_outcome_unknown"
 }
 
