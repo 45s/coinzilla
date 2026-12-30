@@ -388,8 +388,8 @@ function createSellPairConfigDiagnostic({ pairConfig } = {}) {
   return {
     minProfit: pairConfig?.minProfit,
     sellQuantity: pairConfig?.sellQuantity,
-    makerPercent: pairConfig?.makerPercent,
-    takerPercent: pairConfig?.takerPercent,
+    makerRate: pairConfig?.fees?.makerRate,
+    takerRate: pairConfig?.fees?.takerRate,
     keepQuantity: pairConfig?.keepQuantity,
     externalOrdersPolicy: pairConfig?.externalOrdersPolicy,
     enableVolatilityProtection: pairConfig?.enableVolatilityProtection,
