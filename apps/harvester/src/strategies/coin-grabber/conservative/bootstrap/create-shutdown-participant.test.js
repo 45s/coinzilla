@@ -2318,3 +2318,56 @@ test("does not retry a permanent Recovery SELL exchange-filter rejection during 
     "A failed Recovery SELL coverage proof must never publish a safe market marker.",
   )
 })
+
+test("fails closed after the finite signal-driven transient reproof budget is exhausted", async () => {
+  const calls = []
+  let recoveryAttempts = 0
+  const engine = createFakeEngine({
+    calls,
+    symbols: ["DOGEUSDT"],
+  })
+  engine.reconcileRecoverySellsForShutdown = async ({ symbols } = {}) => {
+    recoveryAttempts += 1
+    calls.push(`recovery:${symbols[0]}:${recoveryAttempts}`)
+    return {
+      ok: false,
+      errors: [Object.assign(
+        new Error("Shutdown recovery input is stale: STALE_MARKET_PRICE"),
+        {
+          code: "SHUTDOWN_RECOVERY_INPUT_UNAVAILABLE",
+          reason: "STALE_MARKET_PRICE",
+        },
+      )],
+    }
+  }
+  engine.waitForFreshMarketPrice = async ({ symbol } = {}) => ({
+    symbol,
+    price: "0.05027",
+    timestamp: 10_000 + recoveryAttempts,
+  })
+  const participant = createParticipant({ engine, calls })
+  const controller = new AbortController()
+
+  participant.beginShutdown()
+  await assert.rejects(
+    participant.waitUntilSafe({ signal: controller.signal }),
+    (error) => {
+      assert.equal(error.code, "CONSERVATIVE_SHUTDOWN_SAFETY_UNPROVEN")
+      assert.match(error.message, /DOGEUSDT/)
+      assert.match(error.message, /STALE_MARKET_PRICE/)
+      return true
+    },
+    "Signal-driven transient failures must terminate when the finite proof-pass budget is exhausted.",
+  )
+
+  assert.equal(
+    recoveryAttempts,
+    3,
+    "Signal-driven shutdown must make no more than three complete recovery proofs, even when every price refresh succeeds but recovery input remains stale.",
+  )
+  assert.equal(
+    participant.isSafeToShutdown(),
+    false,
+    "Exhausting the transient reproof budget must never publish a safe shutdown marker.",
+  )
+})
