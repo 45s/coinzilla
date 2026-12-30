@@ -67,8 +67,6 @@ function validateGridBroker({ pair, path }) {
 
 function validateGridNumericFields({ pair, path }) {
   for (const field of [
-    "minRangePrice",
-    "maxRangePrice",
     "levels",
     "pricePrecision",
     "quantityPrecision",
@@ -83,7 +81,24 @@ function validateGridNumericFields({ pair, path }) {
 }
 
 function validateGridPriceRange({ pair, path }) {
-  if (pair.minRangePrice <= 0 || pair.maxRangePrice <= pair.minRangePrice) {
+  for (const field of ["minRangePrice", "maxRangePrice"]) {
+    if (typeof pair[field] !== "string") {
+      fail({
+        path: `${path}.${field}`,
+        expectation: "an exact decimal string",
+      })
+    }
+    try {
+      assertDecimalString({ value: pair[field], field: `${path}.${field}` })
+    } catch {
+      fail({
+        path: `${path}.${field}`,
+        expectation: "a valid exact decimal string",
+      })
+    }
+  }
+  if (compareDecimal({ left: pair.minRangePrice, right: "0" }) <= 0 ||
+      compareDecimal({ left: pair.maxRangePrice, right: pair.minRangePrice }) <= 0) {
     fail({
       path,
       expectation: "a positive range where minRangePrice is below maxRangePrice",

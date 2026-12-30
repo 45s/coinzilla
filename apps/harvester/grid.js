@@ -18,14 +18,14 @@ export const GRID_CONFIG = Object.freeze({
     BTCUSDT: Object.freeze({
       ...DEFAULT_GRID_PAIR,
       gridQuoteSizingAmount: "500",
-      minRangePrice: 70000,
-      maxRangePrice: 130000,
+      minRangePrice: "70000",
+      maxRangePrice: "130000",
     }),
     ETHUSDT: Object.freeze({
       ...DEFAULT_GRID_PAIR,
       gridQuoteSizingAmount: "700",
-      minRangePrice: 1500,
-      maxRangePrice: 5000,
+      minRangePrice: "1500",
+      maxRangePrice: "5000",
     }),
   }),
 })

@@ -10,22 +10,16 @@ import {
 } from "@coinzilla/utils"
 
 function asDecimalString({ value, field }) {
-  if (typeof value === "string") {
-    assertDecimalString({
-      value,
-      field,
-    })
-    return value
-  }
-  return String(ensure.number({
+  assertDecimalString({
     value,
-    name: field,
-  }))
+    field,
+  })
+  return value
 }
 
 /** Round a finite market value using exact shared decimal arithmetic. */
 export function roundToMarketPrecision({ value, precision } = {}) {
-  return Number(rescaleDecimal({
+  return rescaleDecimal({
     value: asDecimalString({
       value,
       field: "value",
@@ -47,7 +41,7 @@ export function subtractToMarketPrecision({ minuend, subtrahend, precision } = {
       field: "subtrahend",
     }),
   })
-  return Number(rescaleDecimal({
+  return rescaleDecimal({
     value: difference,
     scale: precision,
     rounding: DECIMAL_ROUNDING_MODES.HALF_UP,
@@ -71,7 +65,7 @@ export function multiplyDivideToMarketPrecision({
       field: "multiplier",
     }),
   })
-  return Number(divideDecimal({
+  return divideDecimal({
     left: product,
     right: asDecimalString({
       value: divisor,
@@ -99,7 +93,7 @@ export function divideByProductToMarketPrecision({
       field: "secondDivisor",
     }),
   })
-  return Number(divideDecimal({
+  return divideDecimal({
     left: asDecimalString({
       value: dividend,
       field: "dividend",
@@ -127,7 +121,7 @@ export function subtractDivideToMarketPrecision({
       field: "subtrahend",
     }),
   })
-  return Number(divideDecimal({
+  return divideDecimal({
     left: difference,
     right: asDecimalString({
       value: divisor,
@@ -162,7 +156,7 @@ export function addMultiplyToMarketPrecision({
     }),
     right: offset,
   })
-  return Number(rescaleDecimal({
+  return rescaleDecimal({
     value,
     scale: precision,
     rounding: DECIMAL_ROUNDING_MODES.HALF_UP,
