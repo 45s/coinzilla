@@ -41,27 +41,7 @@ function validateReplacementOrderShape({
   }
 }
 
-function validateReplacementOrderValues({
-    side,
-    price,
-    quantity,
-    commission,
-  }) {
-  if (side !== "BUY" && side !== "SELL") {
-    throw createGridCalculationError({
-      code: GRID_CALCULATION_ERROR_CODES.INVALID_ORDER_SIDE,
-      message: "Executed order side must be BUY or SELL",
-      context: { field: "side" },
-    })
-  }
-  if (typeof price !== "string" || typeof quantity !== "string" ||
-      (commission !== undefined && typeof commission !== "string")) {
-    throw createGridCalculationError({
-      code: GRID_CALCULATION_ERROR_CODES.INVALID_ORDER_PRICE,
-      message: "Executed order price, quantity and commission must be exact decimal strings",
-      context: { field: "price" },
-    })
-  }
+function assertReplacementDecimalStrings({ price, quantity, commission }) {
   try {
     assertDecimalString({
       value: price,
@@ -81,9 +61,14 @@ function validateReplacementOrderValues({
     throw createGridCalculationError({
       code: GRID_CALCULATION_ERROR_CODES.INVALID_ORDER_PRICE,
       message: "Executed order financial values must be valid decimal strings",
-      context: { field: "price" },
+      context: {
+        field: "price",
+      },
     })
   }
+}
+
+function assertPositiveReplacementValues({ price, quantity, commission }) {
   if (compareDecimal({
     left: price,
     right: "0",
@@ -91,7 +76,9 @@ function validateReplacementOrderValues({
     throw createGridCalculationError({
       code: GRID_CALCULATION_ERROR_CODES.INVALID_ORDER_PRICE,
       message: "Executed order price must be greater than zero",
-      context: { field: "price" },
+      context: {
+        field: "price",
+      },
     })
   }
   if (compareDecimal({
@@ -101,7 +88,9 @@ function validateReplacementOrderValues({
     throw createGridCalculationError({
       code: GRID_CALCULATION_ERROR_CODES.INVALID_ORDER_QUANTITY,
       message: "Executed order quantity must be greater than zero",
-      context: { field: "quantity" },
+      context: {
+        field: "quantity",
+      },
     })
   }
   if (commission !== undefined && compareDecimal({
@@ -111,9 +100,43 @@ function validateReplacementOrderValues({
     throw createGridCalculationError({
       code: GRID_CALCULATION_ERROR_CODES.INVALID_ORDER_COMMISSION,
       message: "Executed order commission must be non-negative",
-      context: { field: "commission" },
+      context: {
+        field: "commission",
+      },
     })
   }
+}
+
+function validateReplacementOrderValues({ side, price, quantity, commission }) {
+  if (side !== "BUY" && side !== "SELL") {
+    throw createGridCalculationError({
+      code: GRID_CALCULATION_ERROR_CODES.INVALID_ORDER_SIDE,
+      message: "Executed order side must be BUY or SELL",
+      context: {
+        field: "side",
+      },
+    })
+  }
+  if (typeof price !== "string" || typeof quantity !== "string" ||
+      (commission !== undefined && typeof commission !== "string")) {
+    throw createGridCalculationError({
+      code: GRID_CALCULATION_ERROR_CODES.INVALID_ORDER_PRICE,
+      message: "Executed order price, quantity and commission must be exact decimal strings",
+      context: {
+        field: "price",
+      },
+    })
+  }
+  assertReplacementDecimalStrings({
+    price,
+    quantity,
+    commission,
+  })
+  assertPositiveReplacementValues({
+    price,
+    quantity,
+    commission,
+  })
 }
 
 function resolveReplacementLevel({
