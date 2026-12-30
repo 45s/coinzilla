@@ -79,7 +79,7 @@ cipher: createCipher("v2") })
       assert.equal(newRepository.readRefreshToken({ ownerId: "local-owner",
 accountId: "account-1" }), "preserve-this-refresh-token")
       const after = database.prepare(
-        "SELECT refresh_token_ciphertext, encryption_key_version FROM youtube_accounts WHERE id = ?",
+        "SELECT refresh_token_ciphertext, encryption_key_version, refresh_token_updated_at FROM youtube_accounts WHERE id = ?",
       ).get("account-1")
       assert.notEqual(after.refresh_token_ciphertext, before.refresh_token_ciphertext)
       assert.equal(after.encryption_key_version, "v2")
