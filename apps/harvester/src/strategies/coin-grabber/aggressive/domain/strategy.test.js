@@ -1013,3 +1013,81 @@ test("explains an Aggressive no-plan decision when no grid budget remains", () =
   assert.equal(decision.reasonCode, "NO_EXECUTABLE_INTENT")
   assert.match(decision.reason, /no uncovered grid level or sellable inventory/)
 })
+
+
+test("reserves the higher configured maker/taker rate for ordinary LIMIT grid BUYs", () => {
+  const decision = evaluateAggressiveStrategy({
+    marketPrice,
+    pairConfig: {
+      investmentLimit: "2000",
+      orderQuantity: "0.01",
+      priceStepPercent: "0.5",
+      gridDepth: 3,
+      minProfit: "1",
+      fees: {
+        makerRate: "0.0001",
+        takerRate: "0.002",
+      },
+    },
+    portfolio: new Portfolio(),
+    inventoryBasisLedger: createAggressiveInventoryBasisLedger(),
+    gridState: {
+      gridAnchorPrice: "65000",
+      reservedQuote: "0",
+      reservationStateComplete: true,
+      occupiedLevels: [],
+    },
+    marketRules: {
+      priceTickSize: "0.01",
+      quantityStepSize: "0.001",
+      minQuantity: "0.001",
+      minNotional: "10",
+    },
+  })
+
+  assert.deepEqual(
+    decision.buyPlans.map((plan) => plan.level),
+    [1, 2, 3],
+    "valid standardized fee configuration must permit all three eligible grid levels",
+  )
+  assert.equal(
+    decision.buyPlanSummary.totalReservedQuote,
+    "1934.361",
+    "LIMIT BUY quote reservations must use the higher 0.2% taker estimate, not the lower 0.01% maker estimate",
+  )
+})
+
+test("reserves the higher configured maker/taker rate for ordinary LIMIT grid SELLs", () => {
+  const { portfolio } = new Portfolio().applyFill({
+    fill: buyFill,
+    strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE,
+  })
+  const inventoryBasisLedger = applyAggressiveInventoryFill({
+    ledger: createAggressiveInventoryBasisLedger(),
+    fill: buyFill,
+  }).ledger
+  const decision = evaluateAggressiveStrategy({
+    marketPrice,
+    pairConfig: {
+      investmentLimit: "20",
+      orderQuantity: "0.01",
+      minProfit: "1",
+      fees: {
+        makerRate: "0.0001",
+        takerRate: "0.002",
+      },
+    },
+    portfolio,
+    inventoryBasisLedger,
+    marketRules: {
+      priceTickSize: "0.01",
+      quantityStepSize: "0.01",
+    },
+  })
+
+  assert.equal(
+    decision.sellPlans[0].price,
+    "12.03",
+    "LIMIT SELL profitability must reserve the higher 0.2% taker estimate so net proceeds still meet the configured profit target",
+  )
+})
