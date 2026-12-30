@@ -126,6 +126,11 @@ function addRefreshTokenUpdatedAt(transaction) {
   transaction.exec("UPDATE youtube_accounts SET refresh_token_updated_at = created_at WHERE refresh_token_ciphertext IS NOT NULL")
 }
 
+function addSharedVideoUrlSetting(transaction) {
+  transaction.exec("CREATE TABLE youtube_manager_video_url (singleton INTEGER PRIMARY KEY NOT NULL CHECK (singleton = 1), video_url TEXT NOT NULL CHECK (length(video_url) <= 2048), revision INTEGER NOT NULL CHECK (revision >= 0), updated_at TEXT NOT NULL)")
+  transaction.prepare("INSERT INTO youtube_manager_video_url (singleton, video_url, revision, updated_at) VALUES (1, ?, 0, ?)").run("", new Date().toISOString())
+}
+
 export const YOUTUBE_MANAGER_RELATIONAL_MIGRATIONS = Object.freeze([
   Object.freeze({
     version: 1,
@@ -156,5 +161,11 @@ export const YOUTUBE_MANAGER_RELATIONAL_MIGRATIONS = Object.freeze([
     name: "track-refresh-token-credential-age",
     checksumSource: "ALTER TABLE youtube_accounts ADD COLUMN refresh_token_updated_at TEXT; UPDATE youtube_accounts SET refresh_token_updated_at = created_at WHERE refresh_token_ciphertext IS NOT NULL",
     up: addRefreshTokenUpdatedAt,
+  }),
+  Object.freeze({
+    version: 6,
+    name: "persist-shared-selected-video-url",
+    checksumSource: "CREATE TABLE youtube_manager_video_url (singleton INTEGER PRIMARY KEY NOT NULL CHECK (singleton = 1), video_url TEXT NOT NULL CHECK (length(video_url) <= 2048), revision INTEGER NOT NULL CHECK (revision >= 0), updated_at TEXT NOT NULL); INSERT INTO youtube_manager_video_url (singleton, video_url, revision, updated_at) VALUES (1, ?, 0, ?)",
+    up: addSharedVideoUrlSetting,
   }),
 ])

@@ -6,6 +6,7 @@ import { createYoutubeManagerRequestHandler } from "../infrastructure/http/creat
 import { createAccountCredentialRepository } from "../infrastructure/persistence/create-account-credential-repository.js"
 import { createCommentDraftRepository } from "../infrastructure/persistence/create-comment-draft-repository.js"
 import { createCommentSubmissionRepository } from "../infrastructure/persistence/create-comment-submission-repository.js"
+import { createVideoUrlRepository } from "../infrastructure/persistence/create-video-url-repository.js"
 import { createLocalSessionRepository } from "../infrastructure/persistence/create-local-session-repository.js"
 import { createOAuthTransactionRepository } from "../infrastructure/persistence/create-oauth-transaction-repository.js"
 import { createYoutubeAccountRepository } from "../infrastructure/persistence/create-youtube-account-repository.js"
@@ -106,6 +107,7 @@ function createApplicationServices({ config, database, repositories }) {
     })
     : null
   const drafts = createCommentDraftRepository({ database })
+  const sharedVideoUrl = createVideoUrlRepository({ database })
   const submissions = createCommentSubmissionRepository({ database })
   submissions.markInterruptedPendingUnknown()
   const submissionUseCases = googleAccountUseCases
@@ -118,6 +120,7 @@ function createApplicationServices({ config, database, repositories }) {
     : null
   return {
     googleAccountUseCases,
+    sharedVideoUrl,
     drafts,
     submissions,
     submissionUseCases,
@@ -125,7 +128,7 @@ function createApplicationServices({ config, database, repositories }) {
 }
 
 function createServerDependencies({ config, database, sessions, application, logger }) {
-  const { googleAccountUseCases, drafts, submissions, submissionUseCases } = application
+  const { googleAccountUseCases, sharedVideoUrl, drafts, submissions, submissionUseCases } = application
   return {
     isReady: () => database.state === "connected",
     createSession: () => sessions.createSession(),
@@ -155,6 +158,8 @@ function createServerDependencies({ config, database, sessions, application, log
       ? (input) => submissionUseCases.updatePublishedComment(input)
       : undefined,
     listSubmissionHistory: (input) => submissions.list(input),
+    getSharedVideoUrl: () => sharedVideoUrl.get(),
+    setSharedVideoUrl: (input) => sharedVideoUrl.set(input),
     allowedDashboardOrigins: config.dashboardOrigins,
     logger,
   }

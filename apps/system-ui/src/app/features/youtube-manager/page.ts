@@ -112,6 +112,7 @@ export class YouTubeManagerComponent {
   readonly videoTitleError = signal(false);
   readonly accountOrder = signal<readonly string[]>(this.platform.loadAccountOrder());
   private videoTitleRequest = 0;
+  private videoUrlEdited = false;
   private draggedAccountId: string | null = null;
 
   readonly connectedAccounts = computed(() => {
@@ -154,7 +155,20 @@ export class YouTubeManagerComponent {
         return;
       }
       this.sessionState.set('authenticated');
+      let sharedSettingError: unknown = null;
+      try {
+        const setting = await this.useCases.loadSharedVideoUrl();
+        if (!this.videoUrlEdited) {
+          this.videoUrl.set(setting.videoUrl);
+          void this.loadVideoTitle(setting.videoUrl);
+        }
+      } catch (error) {
+        sharedSettingError = error;
+      }
       await this.refreshData();
+      if (sharedSettingError) {
+        this.errorMessage.set(getErrorMessage(sharedSettingError, 'The shared video URL could not be loaded.'));
+      }
       this.showOAuthCallbackResult(callbackResult);
     } catch (error) {
       this.sessionState.set('unavailable');
@@ -165,18 +179,28 @@ export class YouTubeManagerComponent {
 
   updateVideoUrl(event: Event): void {
     const videoUrl = (event.target as HTMLInputElement).value.trim();
+    this.videoUrlEdited = true;
     this.videoUrl.set(videoUrl);
     this.commentBodies.set({});
     void this.loadVideoTitle(videoUrl);
+    this.persistSelectedVideoUrl();
   }
 
   clearVideoUrl(): void {
+    this.videoUrlEdited = true;
     this.videoUrl.set('');
     this.commentBodies.set({});
     this.videoTitleRequest += 1;
     this.videoTitle.set(null);
     this.videoTitleError.set(false);
     this.videoTitleLoading.set(false);
+    this.persistSelectedVideoUrl();
+  }
+
+  private persistSelectedVideoUrl(): void {
+    void this.useCases.persistSharedVideoUrl(this.videoUrl()).catch((error) => {
+      this.errorMessage.set(getErrorMessage(error, 'The shared video URL could not be saved.'));
+    });
   }
 
   private async loadVideoTitle(videoUrl: string): Promise<void> {
@@ -459,6 +483,7 @@ export class YouTubeManagerComponent {
       this.commentBodies.set({});
       this.unresolvedAccountVideos.set([]);
       this.videoUrl.set('');
+      this.videoUrlEdited = false;
       this.sessionState.set('checking');
       await this.initialize();
       this.noticeMessage.set('The local Dashboard session was revoked.');

@@ -5,6 +5,14 @@ import {
   type DraftInput,
 } from "../domain/youtube-manager-rules"
 
+function isRevisionConflict(error: unknown): boolean {
+  return typeof error === "object"
+    && error !== null
+    && "status" in error
+    && error.status === 409
+}
+
+
 function validateGoogleAuthorizationUrl(value: string): string {
   const expectedPrefix = "https://accounts.google.com/o/oauth2/v2/auth"
   if (!/^https:\/\/accounts\.google\.com\/o\/oauth2\/v2\/auth(?:\?|$)/.test(value)) {
@@ -42,7 +50,22 @@ async function prepareCommentForSubmission({ api, draft, accounts }: {
   }
 }
 
+export interface SharedVideoUrlSetting {
+  readonly videoUrl: string
+  readonly revision: number
+}
+
+function validateSharedVideoUrlSetting(value: SharedVideoUrlSetting): SharedVideoUrlSetting {
+  if (typeof value?.videoUrl !== "string" || value.videoUrl.length > 2_048
+    || !Number.isSafeInteger(value.revision) || value.revision < 0) {
+    throw new Error("The local service returned an invalid shared video URL setting.")
+  }
+  return Object.freeze({ videoUrl: value.videoUrl, revision: value.revision })
+}
+
 export interface YouTubeManagerApiPort {
+  getVideoUrl(): Promise<SharedVideoUrlSetting>
+  saveVideoUrl(input: { readonly videoUrl: string; readonly expectedRevision: number }): Promise<SharedVideoUrlSetting>
   getSession(): Promise<{ readonly authenticated: boolean }>
   logout(): Promise<unknown>
   listAccounts(): Promise<{ readonly accounts: readonly YouTubeAccount[] }>
@@ -58,7 +81,54 @@ export interface YouTubeManagerApiPort {
 }
 
 export function createYouTubeManagerUseCases(api: YouTubeManagerApiPort) {
+  let sharedVideoUrlRevision = 0
+  let sharedVideoUrlRequestVersion = 0
+  let sharedVideoUrlWriteQueue: Promise<void> = Promise.resolve()
+
   return Object.freeze({
+    async loadSharedVideoUrl() {
+      const requestVersion = sharedVideoUrlRequestVersion
+      const setting = validateSharedVideoUrlSetting(await api.getVideoUrl())
+      if (requestVersion === sharedVideoUrlRequestVersion) {
+        sharedVideoUrlRevision = setting.revision
+      }
+      return setting
+    },
+
+    persistSharedVideoUrl(videoUrl: string) {
+      if (typeof videoUrl !== "string" || videoUrl.trim() !== videoUrl || videoUrl.length > 2_048) {
+        throw new Error("A valid shared video URL is required.")
+      }
+      const requestVersion = ++sharedVideoUrlRequestVersion
+      const operation = sharedVideoUrlWriteQueue.then(async () => {
+        if (requestVersion !== sharedVideoUrlRequestVersion) {
+          return
+        }
+        for (let attempt = 0; attempt < 3; attempt += 1) {
+          try {
+            const saved = validateSharedVideoUrlSetting(await api.saveVideoUrl({
+              videoUrl,
+              expectedRevision: sharedVideoUrlRevision,
+            }))
+            sharedVideoUrlRevision = saved.revision
+            return
+          } catch (error) {
+            if (!isRevisionConflict(error)) {
+              throw error
+            }
+            const latest = validateSharedVideoUrlSetting(await api.getVideoUrl())
+            sharedVideoUrlRevision = latest.revision
+            if (requestVersion !== sharedVideoUrlRequestVersion) {
+              return
+            }
+          }
+        }
+        throw new Error("The shared video URL kept changing in another browser. Try again.")
+      })
+      sharedVideoUrlWriteQueue = operation.catch(() => undefined)
+      return operation
+    },
+
     getSession() {
       return api.getSession()
     },
