@@ -22,7 +22,7 @@ The implementation must not change the existing `CG_coinGrabber` or `RS_recovery
 
 ## 3. Recovery threshold and sticky mode
 
-The threshold is strictly greater than 50% of configured pair investment budget, calculated from actual confirmed BUY cost basis of current active inventory:
+The threshold is strictly greater than 50% of configured pair `investmentLimit`, calculated from actual confirmed BUY cost basis of current active inventory:
 
 `recoveryThreshold = investmentBudget × 0.5`
 

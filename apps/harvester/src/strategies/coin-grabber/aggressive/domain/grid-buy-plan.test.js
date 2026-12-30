@@ -228,11 +228,11 @@ test("rejects invalid mode, missing configuration, and non-decimal input", () =>
   }), /decimal/)
 })
 
-test("rejects non-positive price step, anchor, investment, and order quantity", () => {
+test("rejects non-positive price step, anchor, investmentLimit, and order quantity", () => {
   for (const [field, value] of [
     ["gridAnchorPrice", "0"],
     ["priceStepPercent", "0"],
-    ["investment", "0"],
+    ["investmentLimit", "0"],
     ["orderQuantity", "0"],
   ]) {
     if (field === "gridAnchorPrice") {

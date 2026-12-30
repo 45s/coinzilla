@@ -92,9 +92,9 @@ function normalizeGridPairAndMarket({ gridAnchorPrice, pairConfig, marketRules }
       value: gridAnchorPrice,
       field: "gridAnchorPrice",
     }),
-    investment: normalizeDecimal({
-      value: pairConfig.investment,
-      field: "investment",
+    investmentLimit: normalizeDecimal({
+      value: pairConfig.investmentLimit,
+      field: "investmentLimit",
     }),
     orderQuantity: normalizeDecimal({
       value: pairConfig.orderQuantity,
@@ -111,7 +111,7 @@ function normalizeGridPairAndMarket({ gridAnchorPrice, pairConfig, marketRules }
   }
   for (const [field, value] of [
     ["gridAnchorPrice", values.anchor],
-    ["investment", values.investment],
+    ["investmentLimit", values.investmentLimit],
     ["orderQuantity", values.orderQuantity],
     ["priceStepPercent", values.priceStepPercent],
   ]) {
@@ -205,19 +205,19 @@ function calculateQuoteCommitment({ price, quantity, feeRate } = {}) {
   })
 }
 
-function resolveAvailableBudget({ investment, activeBuyCostBasis, reservedQuote } = {}) {
+function resolveAvailableBudget({ investmentLimit, activeBuyCostBasis, reservedQuote } = {}) {
   const committedQuote = addDecimal({
     left: activeBuyCostBasis,
     right: reservedQuote,
   })
   if (compareDecimal({
     left: committedQuote,
-    right: investment,
+    right: investmentLimit,
   }) > 0) {
     return undefined
   }
   return subtractDecimal({
-    left: investment,
+    left: investmentLimit,
     right: committedQuote,
   })
 }
@@ -388,7 +388,7 @@ function planGridLevels({ config, ledger, quantity, initialBudget } = {}) {
 
 function resolveGridBudgetAndQuantity({ config, ledger } = {}) {
   const initialBudget = resolveAvailableBudget({
-    investment: config.investment,
+    investmentLimit: config.investmentLimit,
     activeBuyCostBasis: ledger.activeBasis,
     reservedQuote: ledger.existingReservation,
   })
