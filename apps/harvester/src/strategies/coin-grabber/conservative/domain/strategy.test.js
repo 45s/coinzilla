@@ -277,6 +277,7 @@ test("creates the initial BUY below last traded price and rounds down to tick", 
     type: "LIMIT_MAKER",
     price: "0.099",
     quantity: "100",
+    quoteFeeRate: "0",
     reason: "INITIAL_BUY",
   }])
 })
