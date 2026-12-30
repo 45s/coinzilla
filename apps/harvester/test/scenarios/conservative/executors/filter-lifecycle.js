@@ -35,11 +35,11 @@ const market = new Market({
 })
 const pairConfig = Object.freeze({
   priceStepPercent: 0.05,
-  orderQuantity: 100,
+  investmentLimit: "100",
+  orderQuantity: "100",
   keepQuantity: 1,
   minProfit: 0.01,
-  makerPercent: 0,
-  takerPercent: 0.075,
+  fees: { makerRate: "0", takerRate: "0.00075" },
 })
 
 function createMarketMetadata({ metadataVersion, capturedAt }) {
