@@ -13,7 +13,7 @@ test("rounds decimal market values without binary floating-point tie errors", ()
   assert.equal(roundToMarketPrecision({
     value: 1.005,
     precision: 2,
-  }), 1.01, "half-up rounding must preserve the expected two-decimal market value")
+  }), "1.01", "half-up rounding must preserve the expected two-decimal market value")
 })
 
 test("divides by exact products before rounding quantity precision", () => {
@@ -22,7 +22,7 @@ test("divides by exact products before rounding quantity precision", () => {
     firstDivisor: 4,
     secondDivisor: 13,
     precision: 2,
-  }), 1.54, "initial Grid quantity must be rounded once after exact division")
+  }), "1.54", "initial Grid quantity must be rounded once after exact division")
 })
 
 test("subtracts commissions using exact decimal arithmetic", () => {
@@ -30,7 +30,7 @@ test("subtracts commissions using exact decimal arithmetic", () => {
     minuend: 2,
     subtrahend: 0.02,
     precision: 2,
-  }), 1.98, "commission must be deducted at the exchange quantity precision")
+  }), "1.98", "commission must be deducted at the exchange quantity precision")
 })
 
 test("calculates break-even prices without intermediate floating-point multiplication", () => {
@@ -39,7 +39,7 @@ test("calculates break-even prices without intermediate floating-point multiplic
     multiplier: 2,
     divisor: 1.8,
     precision: 2,
-  }), 1371.73, "break-even price must use token-derived decimal price precision")
+  }), "1371.73", "break-even price must use token-derived decimal price precision")
 })
 
 test("derives Grid intervals and levels with exact decimal arithmetic", () => {
@@ -49,13 +49,13 @@ test("derives Grid intervals and levels with exact decimal arithmetic", () => {
     divisor: 4,
     precision: 3,
   })
-  assert.equal(interval, 0.001, "the interval must be rounded to market price precision")
+  assert.equal(interval, "0.001", "the interval must be rounded to market price precision")
   assert.equal(addMultiplyToMarketPrecision({
     base: 0.406,
     increment: interval,
     multiplier: 3,
     precision: 3,
-  }), 0.409, "each level must be derived from the exact base and interval")
+  }), "0.409", "each level must be derived from the exact base and interval")
 })
 
 test("rejects non-finite inputs and unsupported decimal precision", () => {
