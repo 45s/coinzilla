@@ -140,6 +140,64 @@ describe('AppComponent', () => {
     fixture.destroy();
   });
 
+  it('uses full width for Orders subpages and removes explanatory page footers', async () => {
+    vi.stubGlobal('WebSocket', BotsTestWebSocket as unknown as typeof WebSocket);
+    await TestBed.configureTestingModule({
+      imports: [AppComponent],
+      providers: [
+        { provide: HarvesterAvailabilityService, useValue: { state: signal<'available'>('available') } },
+        provideHttpClient(), provideRouter(SYSTEM_UI_ROUTES),
+      ],
+    }).compileComponents();
+
+    const fixture = TestBed.createComponent(AppComponent);
+    const router = TestBed.inject(Router);
+    fixture.detectChanges();
+
+    const root = fixture.nativeElement as HTMLElement;
+    const pageContent = (): HTMLElement => {
+      const element = root.querySelector('.page-content');
+      if (!(element instanceof HTMLElement)) {
+        throw new Error('The active workspace must render its shared page-content container.');
+      }
+      return element;
+    };
+
+    for (const route of ['/trading/orders/exchanges', '/trading/orders/open']) {
+      await router.navigateByUrl(route);
+      fixture.detectChanges();
+
+      expect(pageContent().classList.contains('page-content-wide'),
+        `${route} must use the full available workspace width.`).toBe(true);
+      expect(root.querySelector('.page-footer'),
+        `${route} must not render the redundant shell footer.`).toBeNull();
+      expect(root.querySelector('.page-note'),
+        `${route} must not render an explanatory page-note footer.`).toBeNull();
+    }
+
+    await router.navigateByUrl('/trading');
+    fixture.detectChanges();
+    expect(root.querySelector('.page-footer'),
+      'Overview must not render an explanatory shell footer.').toBeNull();
+
+    await router.navigateByUrl('/trading/bots');
+    fixture.detectChanges();
+    expect(root.querySelector('.page-footer'),
+      'Bots must not render an explanatory shell footer.').toBeNull();
+
+    await router.navigateByUrl('/trading/orders');
+    fixture.detectChanges();
+    expect(root.querySelector('.page-footer'),
+      'Orders must not render an explanatory shell footer.').toBeNull();
+
+    await router.navigateByUrl('/trading/ledger');
+    fixture.detectChanges();
+    expect(root.querySelector('.page-footer'),
+      'Ledger must not render an explanatory footer.').toBeNull();
+
+    fixture.destroy();
+  });
+
   it('preserves a deep link while Harvester availability is still being checked', async () => {
     const state = signal<'checking' | 'available' | 'unavailable'>('checking');
     await TestBed.configureTestingModule({
