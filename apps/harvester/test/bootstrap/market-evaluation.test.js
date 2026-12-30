@@ -572,11 +572,13 @@ function createRsOnlyVolatilityConfig() {
             enableVolatilityProtection: true,
             externalOrdersPolicy: "BLOCK",
             investmentLimit: "10",
-            orderQuantity: 1,
+            orderQuantity: "1",
             minProfit: 0.01,
             priceStepPercent: 0.5,
-            makerPercent: 0.1,
-            takerPercent: 0.1,
+            fees: {
+              makerRate: "0.001",
+              takerRate: "0.001",
+            },
             pricePrecision: 4,
             quantityPrecision: 4,
             legacyPosition: {
