@@ -326,8 +326,10 @@ describe('AppComponent', () => {
     await fixture.whenStable();
     fixture.detectChanges();
 
-    expect(http.expectOne(openPullRequestsUrl, 'Entering GitHub must automatically fetch the latest open PRs.')
-      .request.method, 'The automatic open-PR refresh must remain a read-only GET.').toBe('GET');
+    const initialOpenRequest = http.expectOne(openPullRequestsUrl, 'Entering GitHub must automatically fetch the latest open PRs.');
+    expect(initialOpenRequest.request.method, 'The automatic open-PR refresh must remain a read-only GET.').toBe('GET');
+    initialOpenRequest.flush([]);
+    await fixture.whenStable();
     http.expectOne(mergedPullRequestsUrl, 'Entering GitHub must also refresh its merged-PR summary.').flush([]);
     expect(root.querySelector('.topbar .breadcrumb'), 'The GitHub page must omit the redundant global breadcrumb.').toBeNull();
     expect(root.textContent, 'The GitHub page must identify its public read-only data source.').toContain('PUBLIC READ ONLY');
@@ -345,17 +347,20 @@ describe('AppComponent', () => {
     await fixture.whenStable();
     fixture.detectChanges();
 
-    expect(http.expectOne(openPullRequestsUrl, 'Revisiting GitHub must trigger a fresh open-PR request without pressing Refresh.')
-      .request.method, 'A revisit refresh must remain a read-only GET.').toBe('GET');
+    const revisitOpenRequest = http.expectOne(openPullRequestsUrl, 'Revisiting GitHub must trigger a fresh open-PR request without pressing Refresh.');
+    expect(revisitOpenRequest.request.method, 'A revisit refresh must remain a read-only GET.').toBe('GET');
+    revisitOpenRequest.flush([]);
+    await fixture.whenStable();
     http.expectOne(mergedPullRequestsUrl, 'Revisiting GitHub must refresh the merged-PR summary as well.').flush([]);
 
     const manualRefresh = root.querySelector<HTMLButtonElement>('.floating-refresh-button');
     expect(manualRefresh, 'The manual Refresh button must remain available as a backup.').not.toBeNull();
     manualRefresh?.click();
+    const manualOpenRequest = http.expectOne(openPullRequestsUrl, 'The manual backup button must still request current open PR data.');
+    expect(manualOpenRequest.request.method, 'Manual refresh must remain a read-only GET.').toBe('GET');
+    manualOpenRequest.flush([]);
     await fixture.whenStable();
     fixture.detectChanges();
-    expect(http.expectOne(openPullRequestsUrl, 'The manual backup button must still request current open PR data.')
-      .request.method, 'Manual refresh must remain a read-only GET.').toBe('GET');
     http.expectOne(mergedPullRequestsUrl, 'Manual refresh must also update the merged-PR summary.').flush([]);
 
     fixture.destroy();
