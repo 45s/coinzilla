@@ -47,7 +47,7 @@ describe('SystemUi navigation policies', () => {
     expect(getSystemUiSectionUrl('markets')).toBe('/markets');
     expect(getSystemUiSectionUrl('trading')).toBe('/trading');
     expect(getSystemUiSectionUrl('orders')).toBe('/orders');
-    expect(getSystemUiSectionUrl('history')).toBe('/ledger/history/fills');
+    expect(getSystemUiSectionUrl('history')).toBe('/trading/ledger/history/fills');
     expect(getSystemUiSectionUrl('ledger')).toBe('/ledger');
     expect(getSystemUiSectionUrl('github')).toBe('/github');
     expect(getSystemUiSectionUrl('scenario-runner')).toBe('/scenario-runner');
