@@ -2,6 +2,8 @@ import { Portfolio } from "../../../../src/domain/portfolio/portfolio.js"
 import { StrategyId } from "../../../../src/shared/domain/strategy-ids.js"
 import { evaluateTrailingBuyRepricing } from "../../../../src/strategies/coin-grabber/conservative/index.js"
 import {
+  MARKET,
+  PAIR_CONFIG,
   assertNotCancelled,
   createAssertion,
   createRecoveryState,
