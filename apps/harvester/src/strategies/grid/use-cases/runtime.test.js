@@ -241,7 +241,7 @@ test("price-level transition submits the previous level BUY only when it is empt
   await runtime.start()
   settings.levelsInfo.get("11").orders = []
   await runtime.observePrice({ currentPrice: "13" })
-  assert.deepEqual([submitted.at(-1).side, submitted.at(-1).price], ["BUY", 11])
+  assert.deepEqual([submitted.at(-1).side, submitted.at(-1).price], ["BUY", "11"])
   await runtime.observePrice({ currentPrice: "13.5" })
   assert.equal(submitted.length, 3, "a non-grid tick does not submit another order")
 })
@@ -791,11 +791,11 @@ test("tracks the upper-boundary paired SELL and returns to the preceding BUY lev
     "An existing BUY at the target level satisfies the paired replacement.")
   assert.deepEqual(
     [sellResult.replacement.side, sellResult.replacement.price],
-    ["BUY", 13],
+    ["BUY", "13"],
     "The upper-boundary SELL must return to the highest configured BUY level.")
   assert.deepEqual(
     runtime.getSnapshot().levels.get(13).orders.map((order) => [order.side, order.price]),
-    [["BUY", 13]],
+    [["BUY", "13"]],
     "The new top-level BUY must remain tracked after the upper-boundary SELL fills.")
   assert.deepEqual(runtime.getSnapshot().pendingFilledOrderIds, [])
 })
