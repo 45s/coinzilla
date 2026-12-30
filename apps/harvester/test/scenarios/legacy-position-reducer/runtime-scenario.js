@@ -62,7 +62,14 @@ function assertRuntimeScenarioConfig({ input }) {
   if (input.symbol !== `${input.baseAssetCode}${input.quoteAssetCode}`) {
     throw new TypeError("Scenario symbol must match its base and quote asset codes")
   }
-  normalizeFinancialConfiguration(input)
+  normalizeFinancialConfiguration({
+    investmentLimit: input.investmentLimit,
+    orderQuantity: input.orderQuantity,
+    fees: {
+      makerRate: input.makerRate,
+      takerRate: input.takerRate,
+    },
+  })
   const numericFields = [
     ["sellQuantity", false], ["keepQuantity", true], ["minProfit", true],
     ["priceStepPercent", false], ["pricePrecision", true], ["quantityPrecision", true],
