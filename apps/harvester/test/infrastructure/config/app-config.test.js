@@ -58,7 +58,7 @@ test('accepts nested CG_coinGrabber config and preserves mode toggles', () => {
   assert.equal(strategy(validConfig).pairs.ZROUSDT.fees.takerRate, "0.001");
   assert.equal(strategy(validConfig).pairs.SOLFDUSD.fees.makerRate, "0.001");
   assert.equal(strategy(validConfig).pairs.SOLFDUSD.fees.takerRate, "0.001");
-  assert.equal(strategy(validConfig).pairs.ZROFDUSD.fees.makerRate, 0);
+  assert.equal(strategy(validConfig).pairs.ZROFDUSD.fees.makerRate, "0");
   assert.equal(strategy(validConfig).pairs.ZROFDUSD.fees.takerRate, "0.001");
   assert.equal('settings' in validConfig, false);
   assert.equal('pairs' in validConfig, false);
@@ -124,19 +124,19 @@ test('rejects empty pairs', () => {
 test('rejects invalid pair enabled flags, amounts, fees, and precision', () => {
   const invalidEnabled = structuredClone(validConfig); strategy(invalidEnabled).pairs.DOGEUSDT.enabled = 'true';
   assert.throws(() => validateConfig(invalidEnabled), /pairs.*DOGEUSDT.*enabled.*expected a boolean/);
-  const invalidInvestment = structuredClone(validConfig); strategy(invalidInvestment).pairs.DOGEUSDT.investment = 0;
-  assert.throws(() => validateConfig(invalidInvestment), /investment.*greater than 0/);
+  const invalidInvestment = structuredClone(validConfig); strategy(invalidInvestment).pairs.DOGEUSDT.investmentLimit = "0";
+  assert.throws(() => validateConfig(invalidInvestment), /investmentLimit.*greater than zero/);
   const invalidOrderQuantity = structuredClone(validConfig); strategy(invalidOrderQuantity).pairs.DOGEUSDT.orderQuantity = 0;
   assert.throws(() => validateConfig(invalidOrderQuantity), /orderQuantity.*greater than 0/);
-  const negativeFee = structuredClone(validConfig); strategy(negativeFee).pairs.DOGEUSDT.fees.makerRate = -0.01;
-  assert.throws(() => validateConfig(negativeFee), /makerPercent/);
-  const makerFeeAtUpperBound = structuredClone(validConfig); strategy(makerFeeAtUpperBound).pairs.DOGEUSDT.fees.makerRate = 100;
-  assert.throws(() => validateConfig(makerFeeAtUpperBound), /makerPercent.*less than 100/);
-  const takerFeeAtUpperBound = structuredClone(validConfig); strategy(takerFeeAtUpperBound).pairs.DOGEUSDT.fees.takerRate = 100;
-  assert.throws(() => validateConfig(takerFeeAtUpperBound), /takerPercent.*less than 100/);
+  const negativeFee = structuredClone(validConfig); strategy(negativeFee).pairs.DOGEUSDT.fees.makerRate = "-0.01";
+  assert.throws(() => validateConfig(negativeFee), /makerRate/);
+  const makerFeeAtUpperBound = structuredClone(validConfig); strategy(makerFeeAtUpperBound).pairs.DOGEUSDT.fees.makerRate = "1";
+  assert.throws(() => validateConfig(makerFeeAtUpperBound), /fractional fee rate/);
+  const takerFeeAtUpperBound = structuredClone(validConfig); strategy(takerFeeAtUpperBound).pairs.DOGEUSDT.fees.takerRate = "1";
+  assert.throws(() => validateConfig(takerFeeAtUpperBound), /fractional fee rate/);
   const highestValidFees = structuredClone(validConfig);
-  strategy(highestValidFees).pairs.DOGEUSDT.fees.makerRate = 99.999;
-  strategy(highestValidFees).pairs.DOGEUSDT.fees.takerRate = 99.999;
+  strategy(highestValidFees).pairs.DOGEUSDT.fees.makerRate = "0.999999";
+  strategy(highestValidFees).pairs.DOGEUSDT.fees.takerRate = "0.999999";
   assert.equal(validateConfig(highestValidFees), highestValidFees);
   const invalidPrecision = structuredClone(validConfig); strategy(invalidPrecision).pairs.DOGEUSDT.pricePrecision = 1.5;
   assert.throws(() => validateConfig(invalidPrecision), /pricePrecision/);
