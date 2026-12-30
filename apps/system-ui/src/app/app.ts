@@ -63,7 +63,7 @@ export class AppComponent {
 
   readonly navigationItems = computed(() => shouldShowHarvesterNavigation(this.harvesterAvailability.state())
     ? SYSTEM_UI_NAVIGATION_ITEMS
-    : SYSTEM_UI_NAVIGATION_ITEMS.filter((item) => item.section === 'overview' || item.section === 'github'));
+    : SYSTEM_UI_NAVIGATION_ITEMS.filter((item) => item.section === 'github'));
 
   readonly sectionNavigationItems = computed(() =>
     getSystemUiSectionNavigationItems(
