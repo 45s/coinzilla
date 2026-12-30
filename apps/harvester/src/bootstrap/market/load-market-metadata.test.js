@@ -61,8 +61,8 @@ data: responses.get(symbol) }
     pairs: {
       BTCUSDT: { enabled: true,
 enableVolatilityProtection: true,
-orderQuantity: 0.01,
-investment: 100,
+orderQuantity: "0.01",
+investmentLimit: "100",
 makerPercent: 0,
 takerPercent: 0.1 },
       ETHUSDT: { enabled: false,
@@ -139,10 +139,12 @@ data: metadata }) },
     pairs: {
       BTCUSDT: {
         enabled: true,
-        orderQuantity: 0.01,
-        investment: 100,
-        makerPercent: 0,
-        takerPercent: 0.1,
+        orderQuantity: "0.01",
+        investmentLimit: "100",
+        fees: {
+        makerRate: "0",
+        takerRate: "0.1",
+        },
       },
     },
     marketMetadata,
