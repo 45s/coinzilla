@@ -65,7 +65,6 @@ export function getSystemUiSectionNavigationItems(
     { label: 'Trading Console', page: 'trading', enabled: true },
     { label: 'Orders', page: 'orders', enabled: true },
     { label: 'Ledger', page: 'ledger', enabled: true },
-    { label: 'History', page: 'fills', enabled: true },
   ];
   if (section === 'bots') return [
     { label: 'Operators', page: 'operator', enabled: true },
@@ -83,16 +82,27 @@ export function getSystemUiSecondaryNavigationItems(input: {
   if ((input.section === 'orders' || input.section === 'trading')
     && (input.page === 'orders' || input.page === 'open-orders' || input.page === 'exchanges')) {
     return [
-      { label: 'Orders', page: 'orders' },
       { label: 'Open Orders', page: 'open-orders' },
       { label: 'Exchanges', page: 'exchanges' },
     ];
   }
-  if ((input.section === 'history' || input.section === 'trading')
-    && (input.page === 'fills' || input.page === 'commissions')) {
+  if (input.section === 'trading' && (input.page === 'ledger' || input.page === 'fills' || input.page === 'commissions')) {
+    return [{ label: 'Ledger', page: 'ledger' }, { label: 'History', page: 'fills' }];
+  }
+  if (input.section === 'history' && (input.page === 'fills' || input.page === 'commissions')) {
     return [{ label: 'Fills', page: 'fills' }, { label: 'Commissions', page: 'commissions' }];
   }
   return [];
+}
+
+export function getSystemUiTertiaryNavigationItems(page: SystemUiPage): readonly SystemUiSecondaryNavigationItem[] {
+  return page === 'fills' || page === 'commissions'
+    ? [{ label: 'Fills', page: 'fills' }, { label: 'Commissions', page: 'commissions' }]
+    : [];
+}
+
+export function isSystemUiSecondaryTabActive(page: SystemUiPage, item: SystemUiSecondaryNavigationItem): boolean {
+  return item.label === 'History' ? page === 'fills' || page === 'commissions' : item.page === page;
 }
 
 export function getSystemUiActiveLabel(input: { readonly section: SystemUiSection; readonly page: SystemUiPage }): string {
@@ -124,7 +134,6 @@ export function selectSystemUiSection(section: SystemUiSection): { readonly sect
 export function isSystemUiPrimaryTabActive(input: {
   readonly section: SystemUiSection; readonly page: SystemUiPage; readonly item: SystemUiSectionNavigationItem;
 }): boolean {
-  if (input.item.label === 'History') return input.page === 'fills' || input.page === 'commissions';
   return input.item.page === input.page;
 }
 
