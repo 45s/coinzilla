@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   SYSTEM_UI_NAVIGATION_ITEMS, SYSTEM_UI_THEMES, getSystemUiActiveLabel, getSystemUiHistoryResource,
   getSystemUiSecondaryNavigationItems, getSystemUiTertiaryNavigationItems, getSystemUiSectionNavigationItems, getSystemUiPageUrl,
-  getSystemUiSectionUrl, isSystemUiSecondaryTabActive,
+  getSystemUiSectionUrl, isSystemUiPrimaryTabActive, isSystemUiSecondaryTabActive,
   isSystemUiTheme, readSavedSystemUiTheme, selectSystemUiSection,
 } from './app-model';
 
@@ -75,6 +75,10 @@ describe('SystemUi navigation policies', () => {
     expect(openOrdersTab, 'Orders must expose Open Orders as a contextual subpage.').toBeDefined();
     if (!openOrdersTab) throw new Error('Expected Open Orders context tab.');
     expect(isSystemUiSecondaryTabActive('open-orders', openOrdersTab), 'The selected Open Orders subpage must be active.').toBe(true);
+    const ordersWorkspaceTab = getSystemUiSectionNavigationItems('trading').find((item) => item.page === 'orders');
+    expect(ordersWorkspaceTab, 'Nested order pages must retain their Trading workspace parent tab.').toBeDefined();
+    if (!ordersWorkspaceTab) throw new Error('Expected Trading Orders workspace tab.');
+    expect(isSystemUiPrimaryTabActive({ section: 'trading', page: 'open-orders', item: ordersWorkspaceTab }), 'Open Orders must keep Orders active in the Trading navigation.').toBe(true);
     const historyTab = getSystemUiSecondaryNavigationItems({ section: 'trading', page: 'commissions' })
       .find((item) => item.label === 'History');
     expect(historyTab, 'Ledger must expose History as a nested tab.').toBeDefined();
