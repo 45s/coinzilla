@@ -1,6 +1,10 @@
 import test from "node:test"
 import assert from "node:assert/strict"
 import { createGridSettings } from "../domain/settings.js"
+import {
+  GRID_CALCULATION_ERROR_CODES,
+  GridCalculationError,
+} from "../domain/calculation-error.js"
 import { createGridRuntimeState } from "./runtime-state.js"
 
 function createContext(overrides = {}) {
@@ -12,7 +16,7 @@ function createContext(overrides = {}) {
     symbol: "TESTUSDT",
     makerFee: 0,
     takerFee: 0.001,
-    precision: 4,
+    pricePrecision: 4,
     quantityPrecision: 2,
     settingsId: "grid-manager-test",
   })
@@ -292,4 +296,73 @@ test("does not submit duplicate paired orders when the same canonical fill is de
     "A concurrent duplicate fill must be deferred behind the in-flight paired-order submission.")
   assert.deepEqual(context.levelsInfo.get(11).orders, [],
     "The filled source order must be retired only after one paired replacement is acknowledged.")
+})
+
+test("rejects malformed base-asset commission evidence with a typed Grid error", async () => {
+  const context = createContext()
+  const ownedOrder = {
+    id: "buy-invalid-commission",
+    side: "BUY",
+    price: 11,
+  }
+  context.levelsInfo.get(11).orders.push(ownedOrder)
+  const manager = createGridFillManager({
+    context,
+    placeOrder: async () => undefined,
+  })
+
+  await assert.rejects(manager.observeOrder({
+    executedOrder: {
+      symbol: "TESTUSDT",
+      status: "FILLED",
+      side: "BUY",
+      orderId: ownedOrder.id,
+      executedQuantity: { amount: "1" },
+    },
+    fill: {
+      id: "fill-invalid-commission",
+      market: { baseAsset: { id: "BASE" } },
+      quantity: { amount: "1" },
+      commissions: [{
+        amount: {
+          asset: { id: "BASE" },
+          amount: "not-a-number",
+        },
+      }],
+      commissionStatus: "COMPLETE",
+    },
+  }), (error) => error instanceof GridCalculationError
+    && error.code === GRID_CALCULATION_ERROR_CODES.INVALID_ORDER_COMMISSION)
+})
+
+test("rejects malformed canonical fill quantity with a typed Grid error", async () => {
+  const context = createContext()
+  const ownedOrder = {
+    id: "buy-invalid-quantity",
+    side: "BUY",
+    price: 11,
+  }
+  context.levelsInfo.get(11).orders.push(ownedOrder)
+  const manager = createGridFillManager({
+    context,
+    placeOrder: async () => undefined,
+  })
+
+  await assert.rejects(manager.observeOrder({
+    executedOrder: {
+      symbol: "TESTUSDT",
+      status: "FILLED",
+      side: "BUY",
+      orderId: ownedOrder.id,
+      executedQuantity: { amount: "1" },
+    },
+    fill: {
+      id: "fill-invalid-quantity",
+      market: { baseAsset: { id: "BASE" } },
+      quantity: { amount: "not-a-number" },
+      commissions: [],
+      commissionStatus: "COMPLETE",
+    },
+  }), (error) => error instanceof GridCalculationError
+    && error.code === GRID_CALCULATION_ERROR_CODES.INVALID_ORDER_QUANTITY)
 })

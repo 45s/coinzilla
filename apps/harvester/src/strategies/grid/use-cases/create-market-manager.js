@@ -1,4 +1,8 @@
 import { findGridBuyPriceLevels } from "../domain/calculations.js"
+import {
+  createGridRuntimeError,
+  GRID_RUNTIME_ERROR_CODES,
+} from "../domain/runtime-error.js"
 import { StrategyId } from "../../../shared/domain/strategy-ids.js"
 
 const START_DELAY_MS = 10_000
@@ -63,7 +67,11 @@ function createStartOperation({ context,
 placeOrder }) {
   return async function start() {
     if (context.stopped || context.stopping) {
-      throw new Error("Grid runtime is stopped")
+      throw createGridRuntimeError({
+        code: GRID_RUNTIME_ERROR_CODES.RUNTIME_STOPPED,
+        message: "Grid runtime is stopped",
+        context: { symbol: context.settings.symbol },
+      })
     }
     if (!isMarketReady(context)) {
       return { started: false,

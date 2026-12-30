@@ -1,6 +1,10 @@
 import test from "node:test"
 import assert from "node:assert/strict"
 import { createGridShutdownParticipant } from "./create-shutdown-participant.js"
+import {
+  GRID_RUNTIME_ERROR_CODES,
+  GridRuntimeError,
+} from "../domain/runtime-error.js"
 
 test("classic grid shutdown participant waits for terminal order cancellation", async () => {
   let stopped = false
@@ -34,7 +38,8 @@ test("classic grid shutdown participant rejects unresolved tracked orders", asyn
   }
   const participant = createGridShutdownParticipant({ runtime })
   await assert.rejects(() => participant.waitUntilSafe(),
-  /terminal state/)
+  (error) => error instanceof GridRuntimeError
+    && error.code === GRID_RUNTIME_ERROR_CODES.SHUTDOWN_NOT_TERMINAL)
 })
 
 

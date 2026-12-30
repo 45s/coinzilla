@@ -4,6 +4,10 @@ import { BROKER_IDS } from "../../../shared/domain/broker-identifiers.js"
 import { TRADING_ENVIRONMENTS } from "../../../domain/trading-environment.js"
 import { StrategyId } from "../../../shared/domain/strategy-ids.js"
 import { createGridRuntimeComposition } from "./create-runtime-composition.js"
+import {
+  GRID_RUNTIME_ERROR_CODES,
+  GridRuntimeError,
+} from "../domain/runtime-error.js"
 
 const GRID_PAIR = Object.freeze({
   enabled: true,
@@ -15,7 +19,6 @@ const GRID_PAIR = Object.freeze({
   amount: 80,
   makerFee: 0.001,
   takerFee: 0.001,
-  precision: 5,
   pricePrecision: 2,
   quantityPrecision: 5,
 })
@@ -180,7 +183,8 @@ test("refuses to restore orders created under a different Grid settings fingerpr
   })
   assert.throws(
     () => fixture.composition.restoreOwnedOrders(),
-    /Grid settings changed while owned orders remain for BTCUSDT/,
+    (error) => error instanceof GridRuntimeError
+      && error.code === GRID_RUNTIME_ERROR_CODES.SETTINGS_CHANGED_WITH_OWNED_ORDERS,
   )
 })
 
@@ -469,7 +473,8 @@ test("fails startup when a restored FILLED Grid order has not been processed", a
   fixture.composition.restoreOwnedOrders()
   await assert.rejects(
     fixture.composition.reconcileRestoredOrders(),
-    /Grid startup reconciliation is incomplete for BTCUSDT/,
+    (error) => error instanceof GridRuntimeError
+      && error.code === GRID_RUNTIME_ERROR_CODES.STARTUP_RECONCILIATION_INCOMPLETE,
   )
 })
 

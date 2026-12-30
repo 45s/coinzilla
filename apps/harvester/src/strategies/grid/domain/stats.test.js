@@ -1,6 +1,10 @@
 import test from "node:test"
 import assert from "node:assert/strict"
 import { GridStats } from "./stats.js"
+import {
+  GRID_CALCULATION_ERROR_CODES,
+  GridCalculationError,
+} from "./calculation-error.js"
 
 test("classic grid stats track filled volume, inventory, profit and order counts", () => {
   const stats = new GridStats({ now: () => 12_000 })
@@ -59,5 +63,6 @@ test("classic grid stats reject unknown execution sides", () => {
   price: 10,
   quantity: 1,
   interval: 1 }),
-  /side must be BUY or SELL/)
+  (error) => error instanceof GridCalculationError
+    && error.code === GRID_CALCULATION_ERROR_CODES.INVALID_ORDER_SIDE)
 })

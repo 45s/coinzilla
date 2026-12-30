@@ -1,6 +1,10 @@
 import test from "node:test"
 import assert from "node:assert/strict"
 import { createGridSettings } from "./settings.js"
+import {
+  GRID_SETTINGS_ERROR_CODES,
+  GridSettingsError,
+} from "./settings-error.js"
 
 test("classic grid constructs Farmzilla-compatible levels and exchange-precision-sized orders", () => {
   const settings = createGridSettings({
@@ -11,7 +15,7 @@ test("classic grid constructs Farmzilla-compatible levels and exchange-precision
     symbol: "TESTUSDT",
     makerFee: 0,
     takerFee: 0.1,
-    precision: 4,
+    pricePrecision: 4,
     quantityPrecision: 2,
     settingsId: "fixture-settings",
   })
@@ -48,7 +52,7 @@ test("classic grid rejects invalid range and non-positive level count", () => {
     symbol: "TESTUSDT",
     makerFee: 0,
     takerFee: 0.1,
-    precision: 4,
+    pricePrecision: 4,
     quantityPrecision: 2,
   }),
   /below maxRangePrice/,
@@ -61,7 +65,7 @@ test("classic grid rejects invalid range and non-positive level count", () => {
     symbol: "TESTUSDT",
     makerFee: 0,
     takerFee: 0.1,
-    precision: 4,
+    pricePrecision: 4,
     quantityPrecision: 2,
   }),
   /positive integer/,
@@ -78,7 +82,7 @@ test("classic grid preserves Farmzilla price precision and uses exchange quantit
     symbol: "TESTUSDT",
     makerFee: 0,
     takerFee: 0.1,
-    precision: 4,
+    pricePrecision: 4,
     quantityPrecision: 2,
   })
   assert.deepEqual(Array.from(settings.levelsInfo.keys()),
@@ -102,7 +106,7 @@ test("classic grid rejects invalid exchange quantity precision", () => {
     symbol: "TESTUSDT",
     makerFee: 0,
     takerFee: 0.1,
-    precision: 4,
+    pricePrecision: 4,
     quantityPrecision: -1,
   }),
   /quantityPrecision must be an integer from 0 to 100/)
@@ -119,7 +123,7 @@ test("classic grid supports markets whose exchange quantity precision is zero", 
     symbol: "TESTUSDT",
     makerFee: 0,
     takerFee: 0.1,
-    precision: 4,
+    pricePrecision: 4,
     quantityPrecision: 0,
   })
   assert.equal(settings.quantityPrecision, 0)
@@ -127,18 +131,21 @@ test("classic grid supports markets whose exchange quantity precision is zero", 
 })
 
 test("classic grid rejects price precision that collapses configured levels", () => {
-  assert.throws(() => createGridSettings({
-    minRangePrice: 1,
-    maxRangePrice: 1.0001,
-    levels: 100,
-    amount: 100,
-    symbol: "TESTUSDT",
-    makerFee: 0,
-    takerFee: 0.1,
-    precision: 1,
-    quantityPrecision: 2,
-  }),
-  /collapses multiple grid levels/)
+  assert.throws(
+    () => createGridSettings({
+      minRangePrice: 1,
+      maxRangePrice: 1.0001,
+      levels: 100,
+      amount: 100,
+      symbol: "TESTUSDT",
+      makerFee: 0,
+      takerFee: 0.1,
+      pricePrecision: 1,
+      quantityPrecision: 2,
+    }),
+    (error) => error instanceof GridSettingsError
+      && error.code === GRID_SETTINGS_ERROR_CODES.INVALID_INTERVAL,
+  )
 })
 
 test("classic grid requires a positive market price range", () => {
@@ -150,7 +157,7 @@ test("classic grid requires a positive market price range", () => {
     symbol: "TESTUSDT",
     makerFee: 0,
     takerFee: 0.1,
-    precision: 4,
+    pricePrecision: 4,
     quantityPrecision: 2,
   }),
   /greater than zero/)
@@ -166,7 +173,7 @@ test("classic grid creates a unique settings identity when one is not supplied",
     symbol: "TESTUSDT",
     makerFee: 0,
     takerFee: 0.1,
-    precision: 4,
+    pricePrecision: 4,
     quantityPrecision: 2,
   }
   const first = createGridSettings(input)
@@ -187,7 +194,7 @@ test("classic grid rejects non-finite numeric settings and invalid market metada
     symbol: "TESTUSDT",
     makerFee: 0,
     takerFee: 0.1,
-    precision: 4,
+    pricePrecision: 4,
     quantityPrecision: 2,
   }
   assert.throws(
@@ -229,7 +236,7 @@ test("classic grid rejects invalid upper bounds, amount, and price precision", (
     symbol: "TESTUSDT",
     makerFee: 0,
     takerFee: 0.1,
-    precision: 4,
+    pricePrecision: 4,
     quantityPrecision: 2,
   }
   assert.throws(
@@ -249,9 +256,9 @@ test("classic grid rejects invalid upper bounds, amount, and price precision", (
   assert.throws(
     () => createGridSettings({
       ...valid,
-      precision: 101,
+      pricePrecision: 101,
     }),
-    /precision must be an integer from 1 to 100/,
+    /pricePrecision must be an integer from 0 to 100/,
   )
   assert.throws(
     () => createGridSettings({
@@ -272,9 +279,43 @@ test("classic grid rejects a position size that rounds to zero at exchange preci
       symbol: "TESTUSDT",
       makerFee: 0,
       takerFee: 0,
-      precision: 5,
+      pricePrecision: 5,
       quantityPrecision: 0,
     }),
     /grid position size must be greater than zero/,
+  )
+})
+
+test("rounds Grid prices by token-derived decimal places rather than significant digits", () => {
+  const settings = createGridSettings({
+    minRangePrice: 1234.56,
+    maxRangePrice: 1234.76,
+    levels: 2,
+    amount: 100,
+    symbol: "TESTUSDT",
+    makerFee: 0,
+    takerFee: 0,
+    pricePrecision: 2,
+    quantityPrecision: 2,
+  })
+  assert.deepEqual(Array.from(settings.levelsInfo.keys()), [1234.56, 1234.66])
+  assert.equal(settings.interval, 0.1)
+})
+
+test("returns typed Grid-owned failures for invalid market precision", () => {
+  assert.throws(
+    () => createGridSettings({
+      minRangePrice: 10,
+      maxRangePrice: 14,
+      levels: 4,
+      amount: 80,
+      symbol: "TESTUSDT",
+      makerFee: 0,
+      takerFee: 0.1,
+      pricePrecision: -1,
+      quantityPrecision: 2,
+    }),
+    (error) => error instanceof GridSettingsError
+      && error.code === GRID_SETTINGS_ERROR_CODES.INVALID_PRICE_PRECISION,
   )
 })

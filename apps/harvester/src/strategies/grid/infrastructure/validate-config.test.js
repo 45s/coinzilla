@@ -13,7 +13,6 @@ function createPair(overrides = {}) {
     amount: 80,
     makerFee: 0.001,
     takerFee: 0.001,
-    precision: 5,
     pricePrecision: 2,
     quantityPrecision: 5,
     ...overrides,
@@ -110,7 +109,6 @@ test("rejects invalid broker and every missing or non-finite numeric market fiel
     "amount",
     "makerFee",
     "takerFee",
-    "precision",
     "pricePrecision",
     "quantityPrecision",
   ]) {
@@ -135,16 +133,22 @@ test("rejects invalid range, level count and amount", () => {
   })), /positive level count/)
 })
 
-test("rejects invalid strategy and exchange precision values", () => {
-  assert.throws(() => validateGridConfiguration(createConfig({
-    pair: createPair({ precision: 0 }),
-  })), /positive integer price precision/)
+test("rejects invalid exchange precision values and operator-owned legacy precision", () => {
   assert.throws(() => validateGridConfiguration(createConfig({
     pair: createPair({ pricePrecision: -1 }),
-  })), /non-negative integer exchange price precision/)
+  })), /integer from 0 to 100 exchange price precision/)
   assert.throws(() => validateGridConfiguration(createConfig({
     pair: createPair({ quantityPrecision: -1 }),
-  })), /non-negative integer exchange quantity precision/)
+  })), /integer from 0 to 100 exchange quantity precision/)
+  assert.throws(() => validateGridConfiguration(createConfig({
+    pair: createPair({ pricePrecision: 101 }),
+  })), /integer from 0 to 100 exchange price precision/)
+  assert.throws(() => validateGridConfiguration(createConfig({
+    pair: createPair({ quantityPrecision: 101 }),
+  })), /integer from 0 to 100 exchange quantity precision/)
+  assert.throws(() => validateGridConfiguration(createConfig({
+    pair: createPair({ precision: 5 }),
+  })), /supported Grid market setting/)
 })
 
 test("validates optional volatility and external-order policies", () => {

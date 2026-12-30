@@ -1,6 +1,10 @@
 import test from "node:test"
 import assert from "node:assert/strict"
 import { createGridSettings } from "../domain/settings.js"
+import {
+  GRID_RUNTIME_ERROR_CODES,
+  GridRuntimeError,
+} from "../domain/runtime-error.js"
 import { createGridRuntimeState, restoreGridRuntimeOrders } from "./runtime-state.js"
 
 function createState() {
@@ -12,7 +16,7 @@ function createState() {
     symbol: "TESTUSDT",
     makerFee: 0,
     takerFee: 0.001,
-    precision: 4,
+    pricePrecision: 4,
     quantityPrecision: 2,
     settingsId: "grid-state-test",
   })
@@ -57,7 +61,8 @@ test("fails closed when a restored order has no matching level or broker identit
       price: 99,
       quantity: 1,
     }],
-  }), /does not match the configured grid levels or identity/)
+  }), (error) => error instanceof GridRuntimeError
+    && error.code === GRID_RUNTIME_ERROR_CODES.RESTORED_ORDER_MISMATCH)
   const unresolvedContext = createState()
   const unresolved = restoreGridRuntimeOrders({
     context: unresolvedContext,

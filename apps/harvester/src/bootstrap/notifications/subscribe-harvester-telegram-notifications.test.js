@@ -118,6 +118,12 @@ side: "BUY",
 price: "1",
 quantity: "2",
 tradeId: "trade-1" }],
+  [HARVESTER_EVENT_NAMES.FILL_APPLIED, { strategyId: "grid",
+symbol: "BTCUSDT",
+side: "SELL",
+price: "70010.00",
+quantity: "0.001",
+tradeId: "grid-fill-1" }],
   [HARVESTER_EVENT_NAMES.FILL_APPLIED, { symbol: "BTCUSDT",
 side: "SELL",
 price: "2",
@@ -193,6 +199,9 @@ test("maps Harvester lifecycle, broker, order, execution, and account events int
   assert.ok(eventBus.published.some((event) => event.data.category === "account-open-orders-blocked"))
   assert.ok(eventBus.published.some((event) => event.data.category === "user-data-reconnected-reconciliation-pending"))
   assert.ok(eventBus.published.some((event) => event.data.strategyId === "legacy-position-reducer"))
+  assert.ok(eventBus.published.some((event) =>
+    event.name === "fill.received" && event.data.strategyId === "grid" && event.data.fill.tradeId === "grid-fill-1"),
+  "Canonical Grid fill ownership must survive the Harvester-to-Telegram event bridge.")
   await bridge.close()
 })
 
@@ -242,6 +251,7 @@ test("delivers BOT STARTED before order-submitted notifications emitted during p
   await orderHandler({
     name: "order.submitted",
     data: {
+      strategyId: "grid",
       symbol: "DOGEUSDT",
       side: "BUY",
       price: "0.04799",
@@ -257,6 +267,6 @@ test("delivers BOT STARTED before order-submitted notifications emitted during p
 
   assert.equal(delivered[0], "🚀 BOT STARTED", "BOT STARTED must be delivered before startup-time order submissions")
   assert.equal(delivered.length, 2, "The deferred order notification must be delivered exactly once")
-  assert.match(delivered[1], /BUY DOGE\/USDT ORDER SUBMITTED/)
+  assert.match(delivered[1], /\[GRID\] BUY DOGE\/USDT ORDER SUBMITTED/)
   await bridge.close()
 })

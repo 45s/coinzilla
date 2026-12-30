@@ -10,7 +10,6 @@ const DEFAULT_GRID_PAIR = Object.freeze({
   amount: 100,
   makerFee: 0.001,
   takerFee: 0.001,
-  precision: 5,
   externalOrdersPolicy: EXTERNAL_ORDERS_POLICIES.IGNORE,
   enableVolatilityProtection: false,
 })

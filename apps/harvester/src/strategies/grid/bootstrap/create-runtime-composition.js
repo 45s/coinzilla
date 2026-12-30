@@ -1,6 +1,10 @@
 import { createHash } from "node:crypto"
 import { StrategyId } from "../../../shared/domain/strategy-ids.js"
 import { createStrategyLogger } from "../../../application/logging/create-strategy-logger.js"
+import {
+  createGridRuntimeError,
+  GRID_RUNTIME_ERROR_CODES,
+} from "../domain/runtime-error.js"
 import { createGridSettings } from "../domain/settings.js"
 import { createGridRuntime } from "../use-cases/runtime.js"
 
@@ -26,7 +30,6 @@ function createGridSettingsId({ symbol, pair, tradingMode }) {
     pair.amount,
     pair.makerFee,
     pair.takerFee,
-    pair.precision,
     pair.pricePrecision,
     pair.quantityPrecision,
   ].join("|")
@@ -423,7 +426,11 @@ function restoreGridOwnedOrders({ startup, engine }) {
         brokerOrderId: order.brokerOrderId,
       })
       if (ownership?.positionId !== settingsId) {
-        throw new Error(`Grid settings changed while owned orders remain for ${symbol}; reconcile the previous grid before enabling this configuration`)
+        throw createGridRuntimeError({
+          code: GRID_RUNTIME_ERROR_CODES.SETTINGS_CHANGED_WITH_OWNED_ORDERS,
+          message: `Grid settings changed while owned orders remain for ${symbol}; reconcile the previous grid before enabling this configuration`,
+          context: { symbol },
+        })
       }
     }
     runtime.restoreOwnedOrders(ownedOrders.filter((order) =>
@@ -487,7 +494,11 @@ async function reconcileRestoredGridOrders({
       })
       if (unresolvedOrders.length > 0 || unprocessedFilledOrders.length > 0 ||
           snapshot.fillReconciliationPendingCount > 0) {
-        throw new Error(`Grid startup reconciliation is incomplete for ${symbol}`)
+        throw createGridRuntimeError({
+          code: GRID_RUNTIME_ERROR_CODES.STARTUP_RECONCILIATION_INCOMPLETE,
+          message: `Grid startup reconciliation is incomplete for ${symbol}`,
+          context: { symbol },
+        })
       }
       runtime.confirmSubmissionReconciled()
     } finally {

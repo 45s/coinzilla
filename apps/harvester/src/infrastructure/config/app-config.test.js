@@ -734,7 +734,6 @@ test("registers Grid disabled by default and validates complete market settings"
         amount: 100,
         makerFee: 0.001,
         takerFee: 0.001,
-        precision: 5,
         pricePrecision: 2,
         quantityPrecision: 5,
       },

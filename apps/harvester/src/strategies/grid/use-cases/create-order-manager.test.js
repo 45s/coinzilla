@@ -1,6 +1,10 @@
 import test from "node:test"
 import assert from "node:assert/strict"
 import { createGridSettings } from "../domain/settings.js"
+import {
+  GRID_CALCULATION_ERROR_CODES,
+  GridCalculationError,
+} from "../domain/calculation-error.js"
 import { createGridRuntimeState } from "./runtime-state.js"
 
 function createContext(overrides = {}) {
@@ -12,7 +16,7 @@ function createContext(overrides = {}) {
     symbol: "TESTUSDT",
     makerFee: 0,
     takerFee: 0.001,
-    precision: 4,
+    pricePrecision: 4,
     quantityPrecision: 2,
     settingsId: "grid-manager-test",
   })
@@ -98,14 +102,16 @@ test("rejects invalid order sides and prices outside configured levels", async (
       side: "HOLD",
       price: 11,
     }),
-    /Grid order side must be BUY or SELL/,
+    (error) => error instanceof GridCalculationError
+      && error.code === GRID_CALCULATION_ERROR_CODES.INVALID_ORDER_SIDE,
   )
   await assert.rejects(
     manager.placeOrder({
       side: "BUY",
       price: 9,
     }),
-    /Price 9 is not a configured grid level/,
+    (error) => error instanceof GridCalculationError
+      && error.code === GRID_CALCULATION_ERROR_CODES.ORDER_LEVEL_NOT_CONFIGURED,
   )
 })
 
