@@ -259,3 +259,70 @@ test("preserves YouTube HTTP and provider diagnostics for forbidden comment requ
     "A definite 403 must retain safe provider details and must not be misreported as a short-comment validation failure.",
   )
 })
+
+
+test("classifies forbidden responses from provider evidence and preserves redacted diagnostics", async () => {
+  const cases = [
+    {
+      message: "The video identified by the videoId parameter has disabled comments.",
+      reason: "forbidden",
+      expected: "comments_disabled",
+    },
+    {
+      message: "The caller is not allowed to comment on this video.",
+      reason: "forbidden",
+      expected: "video_comment_restricted",
+    },
+    {
+      message: "Insufficient authentication scopes for this request.",
+      reason: "forbidden",
+      expected: "reauthorization_required",
+    },
+    {
+      message: "The caller does not have permission to comment on this video.",
+      reason: "forbidden",
+      expected: "youtube_forbidden",
+    },
+  ]
+  for (const item of cases) {
+    const api = createYoutubeDataApi({
+      fetchImpl: async () => new Response(JSON.stringify({
+        error: {
+          code: 403,
+          message: item.message,
+          errors: [{ domain: "youtube.commentThread", reason: item.reason }],
+        },
+      }), { status: 403 }),
+    })
+    await assert.rejects(
+      api.insertTopLevelComment({ accessToken: "secret-access-token", videoId: "video", commentText: "comment" }),
+      (error) => error instanceof YouTubeDataApiError
+        && error.code === item.expected
+        && error.status === 403
+        && error.context.providerCode === 403
+        && error.context.providerMessage === item.message
+        && error.context.providerReason === "forbidden"
+        && error.context.operation === "insert-top-level-comment"
+        && error.outcome === "failed",
+    )
+  }
+})
+
+test("redacts credentials echoed by provider diagnostics", async () => {
+  const api = createYoutubeDataApi({
+    fetchImpl: async () => new Response(JSON.stringify({
+      error: {
+        code: 403,
+        message: "Rejected Authorization: Bearer ya29.example-secret-value",
+        errors: [{ reason: "forbidden" }],
+      },
+    }), { status: 403 }),
+  })
+  await assert.rejects(
+    api.insertTopLevelComment({ accessToken: "secret-access-token", videoId: "video", commentText: "comment" }),
+    (error) => error instanceof YouTubeDataApiError
+      && !error.context.providerMessage.includes("ya29.example-secret-value")
+      && !error.context.providerMessage.includes("secret-access-token")
+      && !error.message.includes("ya29.example-secret-value"),
+  )
+})
