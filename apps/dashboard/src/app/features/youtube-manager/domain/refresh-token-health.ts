@@ -7,28 +7,17 @@ export interface RefreshTokenHealth {
   readonly color: RefreshTokenHealthColor;
 }
 
-function parseTimestamp(value: string): number | null {
-  const timestamp = Date.parse(value);
-  return Number.isFinite(timestamp) ? timestamp : null;
-}
-
-function latestCredentialTimestamp(createdAt: string, updatedAt: string): number | null {
-  const created = parseTimestamp(createdAt);
-  const updated = parseTimestamp(updatedAt);
-  if (created === null) return updated;
-  if (updated === null) return created;
-  return Math.max(created, updated);
-}
-
 /** Estimates the seven-day Google Testing refresh-token lifetime. */
 export function refreshTokenHealth(input: {
-  readonly createdAt: string;
-  readonly updatedAt: string;
+  readonly refreshTokenUpdatedAt: string | null;
   readonly now?: number;
 }): RefreshTokenHealth | null {
-  const lastUpdatedAt = latestCredentialTimestamp(input.createdAt, input.updatedAt);
+  if (typeof input.refreshTokenUpdatedAt !== "string" || input.refreshTokenUpdatedAt.trim() === "") {
+    return null;
+  }
+  const lastUpdatedAt = Date.parse(input.refreshTokenUpdatedAt);
   const now = input.now ?? Date.now();
-  if (lastUpdatedAt === null || !Number.isFinite(now)) return null;
+  if (!Number.isFinite(lastUpdatedAt) || !Number.isFinite(now)) return null;
 
   const remainingPercent = Math.max(
     0,
