@@ -105,8 +105,6 @@ export const SYSTEM_UI_ROUTES: Routes = [
     component: SystemUiRouteMarkerComponent,
     children: [
       { path: '', pathMatch: 'full', redirectTo: '/trading/ledger' },
-      { path: 'history/fills', pathMatch: 'full', redirectTo: '/trading/ledger/history/fills' },
-      { path: 'history/commissions', pathMatch: 'full', redirectTo: '/trading/ledger/history/commissions' },
     ],
   },
   {
