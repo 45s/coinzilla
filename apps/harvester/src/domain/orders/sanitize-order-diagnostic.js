@@ -12,6 +12,7 @@ const DECIMAL_FIELDS = new Set([
   "verifiedUnreservedLegacyQuantity", "recoveryCostBasis", "legacyAverageCost",
   "thirdAssetFeeQuoteValue", "cumulativeNetSellProceeds", "pendingBuyCommitment",
   "minProfit", "gridStep", "priceStep", "priceStepPercent", "orderQuantity", "investmentLimit", "makerRate", "takerRate", "gridQuoteSizingAmount",
+  "quoteFeeRate", "quoteCommitment", "buyQuoteCommitment", "feeReserve",
   "lastBuyPrice", "keepQuantity", "configuredQuantity",
   "quantityStepSize", "minimumQuantity", "minimumNotional", "minimumPrice",
   "maximumPrice", "maximumQuantity", "maximumNotional", "minQty", "minNotional",
@@ -57,7 +58,7 @@ const SCALAR_FIELDS = new Set([
   "partiallyFilledRecoveryBuyCount", "cycleAccumulating", "strategyRunning",
   "sellAdmissionOpen", "marketUnpaused", "recoveryInventoryPresent",
   "submittedOrderCount", "retryable", "terminal", "partial", "unknownOutcome", "definitive",
-  "cumulativeNetSellProceeds", "pendingBuyCommitment", "lastBuyPrice",
+  "cumulativeNetSellProceeds", "pendingBuyCommitment", "lastBuyPrice", "quoteFeeRate", "quoteCommitment", "buyQuoteCommitment", "feeReserve",
   "recoveryInventoryValidationFailed", "sellEligibilityReason",
   "buyAdmissionBlockedReason", "sellAdmissionBlockedReason",
 ])
@@ -80,12 +81,13 @@ const OBJECT_FIELDS = {
   buyDisposition: [
     "status", "reason", "configuredQuantity", "quantityStepSize", "price",
     "quantity", "notional", "minimumQuantity", "minimumNotional", "minimumPrice",
-    "maximumPrice", "maximumQuantity", "maximumNotional",
+    "maximumPrice", "maximumQuantity", "maximumNotional", "quoteFeeRate",
+    "quoteCommitment", "buyQuoteCommitment", "investmentLimit",
   ],
   authorizationSummary: ["ok", "allowed", "reasonCode", "reason", "explanation"],
   submissionSummary: ["ok", "submitted", "deferred", "reasonCode", "reason", "explanation", "submittedOrderCount"],
   orderIntent: ["side", "type", "quantity", "plannedPrice", "price", "clientOrderId"],
-  plan: ["price", "quantity", "minProfit", "expectedQuote", "expectedProfit", "profit", "profitPercent"],
+  plan: ["price", "quantity", "minProfit", "quoteFeeRate", "quoteCommitment", "expectedQuote", "expectedProfit", "profit", "profitPercent"],
   classification: ["kind", "reasonCode", "executedQuantity"],
   gates: [
     "hasBlockingActiveOrders", "partiallyFilledRecoveryBuyCount", "cycleAccumulating",
@@ -109,11 +111,13 @@ const OBJECT_FIELDS = {
   ],
   action: [
     "strategyId", "positionId", "cycleId", "symbol", "side", "purpose", "type",
-    "price", "plannedPrice", "quantity", "clientOrderId", "outcome", "reason", "code",
+    "price", "plannedPrice", "quantity", "notional", "quoteFeeRate", "quoteCommitment",
+    "clientOrderId", "outcome", "reason", "code",
   ],
   ownedAction: [
     "strategyId", "positionId", "cycleId", "symbol", "side", "purpose", "type",
-    "price", "quantity", "clientOrderId", "outcome", "reason", "code",
+    "price", "quantity", "notional", "quoteFeeRate", "quoteCommitment",
+    "clientOrderId", "outcome", "reason", "code",
   ],
   decision: [
     "outcome", "reason", "reasonCode", "explanation", "code", "side", "purpose", "symbol", "price",
@@ -137,8 +141,8 @@ const OBJECT_FIELDS = {
     "targetPrice", "minPrice", "expectedQuote", "expectedProfit", "profit",
     "profitPercent", "recoveryQuantity", "configuredLegacyQuantity",
     "legacyRemainingQuantity", "verifiedUnreservedLegacyQuantity",
-    "recoveryCostBasis", "legacyAverageCost", "thirdAssetFeeQuoteValue",
-    "cumulativeNetSellProceeds", "pendingBuyCommitment",
+    "recoveryCostBasis", "legacyAverageCost", "thirdAssetFeeQuoteValue", "quoteFeeRate",
+    "quoteCommitment", "buyQuoteCommitment", "cumulativeNetSellProceeds", "pendingBuyCommitment",
   ],
   recoveryPosition: [
     "positionId", "asset", "quantity", "spent", "quoteNetCashFlow", "averageBuyPrice",
