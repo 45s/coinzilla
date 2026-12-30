@@ -53,7 +53,8 @@ function validatePairTradingSettings({ pair,
   } catch (error) {
     fail({
       path: pairPath,
-      expectation: error.message
+      expectation: error.message,
+      cause: error,
     })
   }
   requireNumber({ value: pair.minProfit,

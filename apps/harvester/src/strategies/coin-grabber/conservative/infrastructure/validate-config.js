@@ -101,7 +101,8 @@ function validateStrategyPairAmounts({
   } catch (error) {
     fail({
       path: pairPath,
-      expectation: error.message
+      expectation: error.message,
+      cause: error,
     })
   }
   requireNumber({

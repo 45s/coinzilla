@@ -2,6 +2,10 @@ import test from "node:test"
 import assert from "node:assert/strict"
 import { SystemCustomError } from "@coinzilla/utils"
 import {
+  HarvesterFinancialConfigurationError,
+  FINANCIAL_CONFIGURATION_ERROR_CODES,
+} from "../../shared/domain/financial-configuration-error.js"
+import {
   ConfigValidationError,
   resolveRuntimeConfig,
   validateAppConfig,
@@ -356,6 +360,21 @@ test("exposes structured Harvester app configuration validation diagnostics", ()
       error.context.configPath === "appConfig" &&
       error.message.startsWith("Invalid app config"),
     "Invalid application configuration must expose a Harvester-owned error name, stable code, safe path context, and must not masquerade as a generic TypeError.",
+  )
+})
+
+
+test("preserves the typed financial configuration cause when adding the strategy pair path", () => {
+  const config = createAppConfig()
+  config.strategies.CG_coinGrabber.pairs.ZROFDUSD.fees.makerRate = "not-a-decimal"
+  assert.throws(
+    () => validateConfig(config),
+    (error) => error instanceof ConfigValidationError &&
+      error.path === "strategies.CG_coinGrabber.pairs.ZROFDUSD" &&
+      error.cause instanceof HarvesterFinancialConfigurationError &&
+      error.cause.code === FINANCIAL_CONFIGURATION_ERROR_CODES.INVALID_FEE_RATE &&
+      error.cause.context.field === "fees.makerRate",
+    "The application-config boundary must retain the typed financial validation cause and its exact field context.",
   )
 })
 

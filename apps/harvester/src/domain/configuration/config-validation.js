@@ -4,8 +4,10 @@ import { ConfigValidationError } from "./config-validation-error.js"
 export const isRecord = (value) => value !== null && typeof value === "object" && !Array.isArray(value)
 
 export const fail = ({ path,
-  expectation }) => {
-  throw new ConfigValidationError(path, expectation)
+  expectation,
+  cause,
+}) => {
+  throw new ConfigValidationError(path, expectation, { cause })
 }
 
 export function requireRecord({ value,
