@@ -84,3 +84,57 @@ nodeTest("does not add strategy shutdown participants when trading is disabled",
   })
   assert.deepEqual(participants, [existing], "Read-only startup must not create trading strategy shutdown participants.")
 })
+
+nodeTest("composes every enabled strategy shutdown participant into the shared runtime lifecycle", () => {
+  const aggressiveParticipant = {
+    strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE,
+    beginShutdown: () => ({ ok: true }),
+    waitUntilSafe: async () => ({ ok: true }),
+    isSafeToShutdown: () => true,
+  }
+  const gridRuntime = {
+    stop: async () => ({ ok: true }),
+    getSnapshot: () => ({
+      symbol: "LINKUSDT",
+      stopped: true,
+      levels: new Map(),
+      submissionUnresolved: false,
+      fillReconciliationPendingCount: 0,
+    }),
+  }
+  const participants = createHarvesterStrategyShutdownParticipants({
+    startup: {
+      tradingEnabled: true,
+      logger: {},
+      eventPublisher: { flush: async () => ({ ok: true, durable: true }) },
+      strategyShutdownParticipants: [aggressiveParticipant],
+      gridRuntimes: new Map([["LINKUSDT", gridRuntime]]),
+    },
+    resources: {
+      tradingEngine: {
+        getLegacyPositionReducerShutdownSymbols: () => ["ADAUSDT"],
+      },
+      userDataState: {},
+    },
+    userDataEvents: {
+      drainUserDataEvents: async () => ({ ok: true }),
+    },
+  })
+
+  const strategyIds = participants.map((participant) => participant.strategyId)
+  assert.deepEqual(
+    strategyIds,
+    [
+      StrategyId.COIN_GRABBER_AGGRESSIVE,
+      StrategyId.GRID,
+      StrategyId.LEGACY_POSITION_REDUCER,
+      StrategyId.COIN_GRABBER,
+    ],
+    "The runtime composition must register Aggressive, Grid, LPR, and Conservative shutdown participants in the shared lifecycle.",
+  )
+  assert.equal(
+    new Set(strategyIds).size,
+    strategyIds.length,
+    "Each enabled strategy must have exactly one shutdown participant.",
+  )
+})
