@@ -6,6 +6,8 @@
 
 ## Active priorities
 
+- **Overview, Bots and Orders full-width layout:** [#2346](https://github.com/45s/coinzilla/issues/2346) / [PR #2347](https://github.com/45s/coinzilla/pull/2347) removes the shared centered 1440px content cap from these three workspaces by reusing the existing responsive full-width page container. Unrelated workspace layouts remain unchanged; presentation only, with no API, Harvester, broker or trading behavior changes.
+
 - **Markets full-width layout:** [#2328](https://github.com/45s/coinzilla/issues/2328) / [PR #2342](https://github.com/45s/coinzilla/pull/2342) removes the shared centered content-width cap from the Markets Screener so its filters and market table use the available viewport width, retaining responsive outer gutters. System UI presentation only; no market-data or trading behavior changes.
 
 - **Markets screener sorting:** [#2337](https://github.com/45s/coinzilla/issues/2337) / [PR #2338](https://github.com/45s/coinzilla/pull/2338) adds client-side ascending/descending sorting by 24h price change, last price and 24h quote volume. Favorites-first remains the default; missing/non-finite values sort last. No Harvester or trading behavior changes.
