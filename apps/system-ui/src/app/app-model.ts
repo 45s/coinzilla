@@ -108,10 +108,10 @@ export function isSystemUiSecondaryTabActive(page: SystemUiPage, item: SystemUiS
 export function getSystemUiActiveLabel(input: { readonly section: SystemUiSection; readonly page: SystemUiPage }): string {
   const secondary = getSystemUiSecondaryNavigationItems(input).find((item) => isSystemUiSecondaryTabActive(input.page, item));
   if (secondary) return secondary.label;
-  const primary = SYSTEM_UI_NAVIGATION_ITEMS.find((item) => item.page === input.page);
-  if (primary) return primary.label;
   const sectionItem = getSystemUiSectionNavigationItems(input.section).find((item) => item.page === input.page);
   if (sectionItem) return sectionItem.label;
+  const primary = SYSTEM_UI_NAVIGATION_ITEMS.find((item) => item.page === input.page);
+  if (primary) return primary.label;
   return 'Overview';
 }
 
