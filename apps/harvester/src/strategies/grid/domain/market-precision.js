@@ -1,6 +1,5 @@
 import {
   DECIMAL_ROUNDING_MODES,
-  ensure,
   assertDecimalString,
   addDecimal,
   divideDecimal,
@@ -26,7 +25,7 @@ export function roundToMarketPrecision({ value, precision } = {}) {
     }),
     scale: precision,
     rounding: DECIMAL_ROUNDING_MODES.HALF_UP,
-  }))
+  })
 }
 
 /** Subtract a fee/commission and round the remaining market quantity exactly. */
@@ -45,7 +44,7 @@ export function subtractToMarketPrecision({ minuend, subtrahend, precision } = {
     value: difference,
     scale: precision,
     rounding: DECIMAL_ROUNDING_MODES.HALF_UP,
-  }))
+  })
 }
 
 /** Calculate a break-even value without intermediate binary floating-point multiplication. */
@@ -73,7 +72,7 @@ export function multiplyDivideToMarketPrecision({
     }),
     scale: precision,
     rounding: DECIMAL_ROUNDING_MODES.HALF_UP,
-  }))
+  })
 }
 
 /** Divide by the exact product of two market values and round once. */
@@ -101,7 +100,7 @@ export function divideByProductToMarketPrecision({
     right: divisor,
     scale: precision,
     rounding: DECIMAL_ROUNDING_MODES.HALF_UP,
-  }))
+  })
 }
 
 /** Calculate an exact difference divided by a market level count. */
@@ -129,7 +128,7 @@ export function subtractDivideToMarketPrecision({
     }),
     scale: precision,
     rounding: DECIMAL_ROUNDING_MODES.HALF_UP,
-  }))
+  })
 }
 
 /** Build a configured level from its base price and exact interval multiple. */
@@ -160,5 +159,5 @@ export function addMultiplyToMarketPrecision({
     value,
     scale: precision,
     rounding: DECIMAL_ROUNDING_MODES.HALF_UP,
-  }))
+  })
 }
