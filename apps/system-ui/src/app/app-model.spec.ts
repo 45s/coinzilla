@@ -18,6 +18,8 @@ describe('SystemUi navigation policies', () => {
     expect(getSystemUiSectionNavigationItems('bots').map((item) => item.label))
       .toEqual(['Operators', 'Orders', 'Positions', 'Portfolio']);
     expect(getSystemUiSectionNavigationItems('markets')).toEqual([]);
+    expect(getSystemUiSecondaryNavigationItems({ section: 'trading', page: 'bots' }).map((item) => item.page))
+      .toEqual(['bots', 'operator']);
     expect(getSystemUiSecondaryNavigationItems({ section: 'trading', page: 'orders' }).map((item) => item.page))
       .toEqual(['open-orders', 'exchanges']);
     expect(getSystemUiSecondaryNavigationItems({ section: 'trading', page: 'fills' }).map((item) => item.page))
