@@ -63,8 +63,10 @@ data: responses.get(symbol) }
 enableVolatilityProtection: true,
 orderQuantity: "0.01",
 investmentLimit: "100",
-makerPercent: 0,
-takerPercent: 0.1 },
+fees: {
+  makerRate: "0",
+  takerRate: "0.1",
+}, },
       ETHUSDT: { enabled: false,
 enableVolatilityProtection: true },
     },
