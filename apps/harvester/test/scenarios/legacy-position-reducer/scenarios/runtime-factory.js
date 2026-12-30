@@ -19,8 +19,8 @@ export const RUNTIME_FIXTURE = Object.freeze({
     required: [
       "marketPrice", "symbol", "baseAssetCode", "quoteAssetCode", "venue",
       "initialBuyPrice", "quoteBalanceFree", "baseBalanceFree", "priceIncrement", "quantityIncrement",
-      "minQuantity", "minNotional", "investment", "orderQuantity", "sellQuantity",
-      "keepQuantity", "minProfit", "priceStepPercent", "makerPercent", "takerPercent", "buyCommissionAsset",
+      "minQuantity", "minNotional", "investmentLimit", "orderQuantity", "sellQuantity",
+      "keepQuantity", "minProfit", "priceStepPercent", "fees", "buyCommissionRate", "buyCommissionAsset",
       "pricePrecision", "quantityPrecision",
       "legacyInvested", "legacyQuantity", "enableVolatilityProtection", "externalOrdersPolicy",
       "conservativeBuyEnabled", "conservativeInvestment", "conservativeOrderQuantity",
@@ -84,11 +84,15 @@ properties: Object.freeze({
         pattern: "^(?:0|[1-9][0-9]*)(?:[.][0-9]+)?$",
         exclusiveMinimum: "0",
       }),
-      investment: Object.freeze({
-        type: "number",
+      investmentLimit: Object.freeze({
+        type: "string",
+        pattern: "^(?:0|[1-9][0-9]*)(?:[.][0-9]+)?$",
+        exclusiveMinimum: "0",
       }),
       orderQuantity: Object.freeze({
-        type: "number",
+        type: "string",
+        pattern: "^(?:0|[1-9][0-9]*)(?:[.][0-9]+)?$",
+        exclusiveMinimum: "0",
       }),
       sellQuantity: Object.freeze({
         type: "number",
@@ -102,16 +106,24 @@ properties: Object.freeze({
       priceStepPercent: Object.freeze({
         type: "number",
       }),
-      makerPercent: Object.freeze({
-        type: "number",
+      fees: Object.freeze({
+        type: "object",
+        required: ["makerRate", "takerRate"],
+        additionalProperties: false,
+        properties: Object.freeze({
+          makerRate: Object.freeze({
+            type: "string",
+            pattern: "^(?:0|[1-9][0-9]*)(?:[.][0-9]+)?$",
+          }),
+          takerRate: Object.freeze({
+            type: "string",
+            pattern: "^(?:0|[1-9][0-9]*)(?:[.][0-9]+)?$",
+          }),
+        }),
       }),
-      takerPercent: Object.freeze({
-        type: "number",
-      }),
-      buyCommissionPercent: Object.freeze({
-        type: "number",
-        minimum: 0,
-        exclusiveMaximum: 100,
+      buyCommissionRate: Object.freeze({
+        type: "string",
+        pattern: "^(?:0|[1-9][0-9]*)(?:[.][0-9]+)?$",
       }),
       buyCommissionAsset: Object.freeze({
         type: "string",
@@ -188,15 +200,14 @@ properties: Object.freeze({
     quantityIncrement: "0.01",
     minQuantity: "0.01",
     minNotional: "5",
-    investment: 100,
-    orderQuantity: 5,
+    investmentLimit: "100",
+    orderQuantity: "5",
     sellQuantity: 50,
     keepQuantity: 1,
     minProfit: 0.2,
     priceStepPercent: 0.05,
-    makerPercent: 0,
-    takerPercent: 0,
-    buyCommissionPercent: 0,
+    fees: Object.freeze({ makerRate: "0", takerRate: "0" }),
+    buyCommissionRate: "0",
     buyCommissionAsset: "BASE",
     pricePrecision: 3,
     quantityPrecision: 2,
@@ -220,7 +231,7 @@ properties: Object.freeze({
 // The successful production-flow case permits exactly one 5-unit BUY at about 2 USDT.
 export const RUNTIME_SELL_SUBMISSION_INPUT = Object.freeze({
   ...RUNTIME_FIXTURE.input,
-  investment: 10,
+  investmentLimit: "10",
   baseBalanceFree: "50",
   dynamicPriceBoundsEnabled: true,
   dynamicPriceMin: "2.041",
@@ -232,8 +243,8 @@ export const RUNTIME_CUSTOM_CONFIG_INPUT = Object.freeze({
   symbol: "ADAUSDT",
   baseAssetCode: "ADA",
   quoteAssetCode: "USDT",
-  investment: 80,
-  orderQuantity: 6,
+  investmentLimit: "80",
+  orderQuantity: "6",
   sellQuantity: 40,
   legacyInvested: 80,
   legacyQuantity: 40,
@@ -259,13 +270,12 @@ export const RUNTIME_SCENARIO_READINESS_REASONS = Object.freeze([
 // require changing a behavioral scenario or its financial oracle.
 const RUNTIME_MARKET_STRATEGY_FIXTURES = Object.freeze({
   ARBUSDT: Object.freeze({
-    investment: 12,
-    orderQuantity: 100,
+    investmentLimit: "12",
+    orderQuantity: "100",
     sellQuantity: 2,
     minProfit: 0.01,
     priceStepPercent: 0.3,
-    makerPercent: 0.1,
-    takerPercent: 0.1,
+    fees: Object.freeze({ makerRate: "0.001", takerRate: "0.001" }),
     legacyPosition: Object.freeze({
       invested: 6,
       quantity: 10,
@@ -273,13 +283,12 @@ const RUNTIME_MARKET_STRATEGY_FIXTURES = Object.freeze({
     enableVolatilityProtection: false,
   }),
   ADAUSDT: Object.freeze({
-    investment: 12,
-    orderQuantity: 80,
+    investmentLimit: "12",
+    orderQuantity: "80",
     sellQuantity: 1.5,
     minProfit: 0.01,
     priceStepPercent: 0.3,
-    makerPercent: 0.1,
-    takerPercent: 0.1,
+    fees: Object.freeze({ makerRate: "0.001", takerRate: "0.001" }),
     legacyPosition: Object.freeze({
       invested: 3,
       quantity: 5,
@@ -287,13 +296,12 @@ const RUNTIME_MARKET_STRATEGY_FIXTURES = Object.freeze({
     enableVolatilityProtection: false,
   }),
   LINEAUSDT: Object.freeze({
-    investment: 12,
-    orderQuantity: 7000,
+    investmentLimit: "12",
+    orderQuantity: "7000",
     sellQuantity: 100,
     minProfit: 0.01,
     priceStepPercent: 0.5,
-    makerPercent: 0.1,
-    takerPercent: 0.1,
+    fees: Object.freeze({ makerRate: "0.001", takerRate: "0.001" }),
     legacyPosition: Object.freeze({
       invested: 20,
       quantity: 10000,
@@ -322,7 +330,7 @@ function createRuntimeFixtureInput({ symbol, baseAssetCode, priceIncrement, quan
     venue: "binance",
     initialBuyPrice: marketPrice,
     quoteBalanceFree: multiplyDecimal({
-      left: String(pair.investment),
+      left: pair.investmentLimit,
       right: "2",
     }),
     baseBalanceFree: String(pair.legacyPosition.quantity),
@@ -330,17 +338,22 @@ function createRuntimeFixtureInput({ symbol, baseAssetCode, priceIncrement, quan
     quantityIncrement,
     minQuantity,
     minNotional: "5",
-    investment: pair.investment,
+    investmentLimit: pair.investmentLimit,
     orderQuantity: pair.orderQuantity,
     sellQuantity: pair.sellQuantity,
     keepQuantity: RUNTIME_FIXTURE.input.keepQuantity,
     minProfit: pair.minProfit,
     priceStepPercent: pair.priceStepPercent,
-    makerPercent: pair.makerPercent,
-    takerPercent: pair.takerPercent,
-    buyCommissionPercent: pair.makerPercent === 0
-      ? pair.makerPercent
-      : Math.max(pair.makerPercent, pair.takerPercent),
+    fees: pair.fees,
+    buyCommissionRate: compareDecimal({
+      left: pair.fees.makerRate,
+      right: "0",
+    }) === 0
+      ? pair.fees.makerRate
+      : maxDecimal({
+        left: pair.fees.makerRate,
+        right: pair.fees.takerRate,
+      }),
     buyCommissionAsset,
     pricePrecision: marketSpecification.pricePrecision,
     quantityPrecision: marketSpecification.quantityPrecision,
@@ -387,9 +400,7 @@ function calculateExpectedBuyCommission({ input, grossQuantity }) {
     left: grossQuantity,
     right: expectedBuyPrice,
   })
-  const commissionRate = percentageToRate({
-    percent: String(input.buyCommissionPercent),
-  })
+  const commissionRate = input.buyCommissionRate
   const commissionBasis = input.buyCommissionAsset === "QUOTE"
     ? quoteQuantity
     : grossQuantity
@@ -457,21 +468,16 @@ function calculateRequiredQuoteProceeds({
 }
 
 function calculateExpectedSellFeeRate({ input }) {
-  const makerPercent = String(input.makerPercent)
-  const takerPercent = String(input.takerPercent)
-  let reservedPercent = makerPercent
-  if (compareDecimal({
-    left: makerPercent,
+  const { makerRate, takerRate } = input.fees
+  return compareDecimal({
+    left: makerRate,
     right: "0",
-  }) !== 0) {
-    reservedPercent = maxDecimal({
-      left: makerPercent,
-      right: takerPercent,
+  }) === 0
+    ? makerRate
+    : maxDecimal({
+      left: makerRate,
+      right: takerRate,
     })
-  }
-  return percentageToRate({
-    percent: reservedPercent,
-  })
 }
 
 function calculateExpectedSellPrice({
