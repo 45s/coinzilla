@@ -25,8 +25,10 @@ export class GridStats {
   constructor({ now = Date.now } = {}) {
     this.now = now
     this.startedAt = now()
-    this.executedOrders = { buy: 0, sell: 0 }
-    this.volume = { buy: "0", sell: "0" }
+    this.executedOrders = { buy: 0,
+ sell: 0 }
+    this.volume = { buy: "0",
+ sell: "0" }
     this.assetAmount = "0"
     this.gridProfit = "0"
   }
@@ -36,7 +38,8 @@ export class GridStats {
   }
 
   get value() {
-    const { buy, sell } = this.volume
+    const { buy,
+ sell } = this.volume
     const totalSpend = subtractDecimal({ left: buy, right: sell })
     const seconds = this.runningTimeInSeconds
     const hours = fix({ value: seconds / 3600 })
