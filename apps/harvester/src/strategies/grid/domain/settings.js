@@ -165,7 +165,7 @@ quantityPrecision }) {
   })
   const positionSize = divideByProductToMarketPrecision({
     dividend: gridQuoteSizingAmount,
-    firstDivisor: levels,
+    firstDivisor: String(levels),
     secondDivisor: lastBuyPrice,
     precision: quantityPrecision,
   })
