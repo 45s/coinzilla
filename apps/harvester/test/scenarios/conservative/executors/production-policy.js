@@ -40,8 +40,10 @@ const PAIR_CONFIG = Object.freeze({
   orderQuantity: 100,
   keepQuantity: 1,
   minProfit: 0.01,
-  makerPercent: 0,
-  takerPercent: 0.075,
+  fees: Object.freeze({
+    makerRate: "0",
+    takerRate: "0.00075",
+  }),
 })
 
 function createMarketMetadata({ overrides = {} } = {}) {
@@ -241,7 +243,7 @@ function evaluateEntryDecisions({ trace, emptyPortfolio }) {
     portfolio: emptyPortfolio,
     pairConfig: {
       ...PAIR_CONFIG,
-      investment: 5,
+      investmentLimit: "5",
     },
   })
   recordEvaluation({
