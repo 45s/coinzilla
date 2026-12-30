@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 
 import {
   DASHBOARD_NAVIGATION_ITEMS, DASHBOARD_THEMES, getDashboardActiveLabel, getDashboardHistoryResource,
-  getDashboardSecondaryNavigationItems, getDashboardSectionNavigationItems, isDashboardPrimaryTabActive,
+  getDashboardSecondaryNavigationItems, getDashboardSectionNavigationItems, getDashboardPageUrl,
+  getDashboardSectionUrl, isDashboardPrimaryTabActive,
   isDashboardTheme, readSavedDashboardTheme, selectDashboardSection,
 } from './app-model';
 
@@ -36,6 +37,24 @@ describe('Dashboard navigation policies', () => {
     expect(getDashboardHistoryResource('ledger')).toBe('orders');
     expect(getDashboardHistoryResource('fills')).toBe('fills');
     expect(getDashboardHistoryResource('commissions')).toBe('commissions');
+  });
+
+  it('provides stable paths for every workspace and contextual subpage', () => {
+    expect(getDashboardSectionUrl('overview')).toBe('/overview');
+    expect(getDashboardSectionUrl('bots')).toBe('/bots');
+    expect(getDashboardSectionUrl('markets')).toBe('/markets');
+    expect(getDashboardSectionUrl('trading')).toBe('/trading-console');
+    expect(getDashboardSectionUrl('orders')).toBe('/orders');
+    expect(getDashboardSectionUrl('history')).toBe('/history/fills');
+    expect(getDashboardSectionUrl('ledger')).toBe('/ledger');
+    expect(getDashboardSectionUrl('github')).toBe('/github');
+    expect(getDashboardSectionUrl('scenario-runner')).toBe('/scenario-runner');
+    expect(getDashboardSectionUrl('youtube-manager')).toBe('/youtube-manager');
+    expect(getDashboardPageUrl('bots', 'operator')).toBe('/bots/operators');
+    expect(getDashboardPageUrl('bots', 'orders')).toBe('/bots/orders');
+    expect(getDashboardPageUrl('orders', 'open-orders')).toBe('/orders/open');
+    expect(getDashboardPageUrl('orders', 'exchanges')).toBe('/orders/exchanges');
+    expect(getDashboardPageUrl('history', 'commissions')).toBe('/history/commissions');
   });
 
   it('maps each primary section to its landing page and keeps order-tab activation', () => {

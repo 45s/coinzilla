@@ -117,3 +117,40 @@ export function isDashboardPrimaryTabActive(input: {
 }): boolean {
   return input.item.page === input.page;
 }
+
+
+/** Stable canonical URL for a top-level workspace. */
+export function getDashboardSectionUrl(section: DashboardSection): string {
+  const urls: Record<DashboardSection, string> = {
+    overview: '/overview',
+    bots: '/bots',
+    markets: '/markets',
+    trading: '/trading-console',
+    orders: '/orders',
+    history: '/history/fills',
+    ledger: '/ledger',
+    github: '/github',
+    'scenario-runner': '/scenario-runner',
+    'youtube-manager': '/youtube-manager',
+  };
+  return urls[section];
+}
+
+/** Stable URL for a page, taking its parent workspace into account. */
+export function getDashboardPageUrl(section: DashboardSection, page: DashboardPage): string {
+  if (section === 'bots') {
+    if (page === 'operator') return '/bots/operators';
+    if (page === 'orders') return '/bots/orders';
+    if (page === 'bots') return '/bots';
+  }
+  if (section === 'orders') {
+    if (page === 'open-orders') return '/orders/open';
+    if (page === 'exchanges') return '/orders/exchanges';
+    if (page === 'orders') return '/orders';
+  }
+  if (section === 'history') {
+    if (page === 'commissions') return '/history/commissions';
+    if (page === 'fills') return '/history/fills';
+  }
+  return getDashboardSectionUrl(section);
+}
