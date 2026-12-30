@@ -252,3 +252,50 @@ describe('createMarketLabelId', () => {
     })).toBe('label-1234-watch-list-recovery');
   });
 });
+
+
+describe('market sorting', () => {
+  it('sorts 24-hour price change in both directions and keeps missing values last', () => {
+    const descending = filterMarketRows({
+      ...defaults,
+      sortBy: 'change24h-desc',
+    });
+    expect(descending.map((market) => market.symbol), 'Highest 24-hour percentage gain must appear first and missing change values must remain last.')
+      .toEqual(['BTCUSDT', 'ETHUSDT', 'ADAUSDT']);
+
+    const ascending = filterMarketRows({
+      ...defaults,
+      sortBy: 'change24h-asc',
+    });
+    expect(ascending.map((market) => market.symbol), 'Largest 24-hour percentage loss must appear first and missing change values must remain last.')
+      .toEqual(['ETHUSDT', 'BTCUSDT', 'ADAUSDT']);
+  });
+
+  it('sorts last price and quote volume while preserving favorites-first as the default', () => {
+    expect(filterMarketRows({
+      ...defaults,
+      sortBy: 'price-desc',
+    }).map((market) => market.symbol), 'Highest last price must be first, with an unavailable price last.')
+      .toEqual(['BTCUSDT', 'ETHUSDT', 'ADAUSDT']);
+    expect(filterMarketRows({
+      ...defaults,
+      sortBy: 'volume-asc',
+    }).map((market) => market.symbol), 'Lowest quote volume must be first.')
+      .toEqual(['ADAUSDT', 'ETHUSDT', 'BTCUSDT']);
+    expect(filterMarketRows(defaults).map((market) => market.symbol), 'Default sorting must continue prioritizing favorites.')
+      .toEqual(['ETHUSDT', 'BTCUSDT', 'ADAUSDT']);
+  });
+
+  it('combines sorting with existing filters without mutating the source market list', () => {
+    const result = filterMarketRows({
+      ...defaults,
+      searchQuery: 'usdt',
+      movementFilter: 'all',
+      sortBy: 'volume-desc',
+    });
+    expect(result.map((market) => market.symbol), 'Sorting must apply after the existing search filter.')
+      .toEqual(['BTCUSDT', 'ETHUSDT', 'ADAUSDT']);
+    expect(markets.map((market) => market.symbol), 'Sorting must never reorder the API-owned source array.')
+      .toEqual(['BTCUSDT', 'ETHUSDT', 'ADAUSDT']);
+  });
+});
