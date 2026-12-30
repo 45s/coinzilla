@@ -41,7 +41,7 @@ function sumBaseCommission(fill) {
     if (commission?.amount?.asset?.id !== baseAssetId) {
       continue
     }
-    const amount = commission.amount.amount
+    const { amount } = commission.amount
     try {
       assertDecimalString({
         value: amount,
@@ -329,32 +329,16 @@ function findOwnedFilledOrderOrClearState({
   return undefined
 }
 
-async function processFilledOrder({
+async function processResolvedFilledOrder({
   context,
   orderKey,
   executedOrder,
   clientOrderId,
   placeOrder,
+  ownedOrderState,
 }) {
-  const deferred = deferFilledOrder({
-    context,
-    orderKey,
-  })
-  if (deferred) {
-    return deferred
-  }
-  const ownedOrderState = findOwnedFilledOrderOrClearState({
-    context,
-    orderKey,
-    clientOrderId,
-  })
-  if (!ownedOrderState) {
-    return undefined
-  }
-  const { ownedLevel,
- ownedOrder } = ownedOrderState
-  const { quantity,
- replacement } = calculateFilledOrderReplacement({
+  const { ownedLevel, ownedOrder } = ownedOrderState
+  const { quantity, replacement } = calculateFilledOrderReplacement({
     context,
     ownedOrder,
     executedOrder,
@@ -388,6 +372,38 @@ async function processFilledOrder({
     executedOrder,
     quantity,
     result,
+  })
+}
+
+async function processFilledOrder({
+  context,
+  orderKey,
+  executedOrder,
+  clientOrderId,
+  placeOrder,
+}) {
+  const deferred = deferFilledOrder({
+    context,
+    orderKey,
+  })
+  if (deferred) {
+    return deferred
+  }
+  const ownedOrderState = findOwnedFilledOrderOrClearState({
+    context,
+    orderKey,
+    clientOrderId,
+  })
+  if (!ownedOrderState) {
+    return undefined
+  }
+  return processResolvedFilledOrder({
+    context,
+    orderKey,
+    executedOrder,
+    clientOrderId,
+    placeOrder,
+    ownedOrderState,
   })
 }
 
