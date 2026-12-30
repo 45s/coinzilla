@@ -318,6 +318,13 @@ describe('AppComponent', () => {
     const http = TestBed.inject(HttpTestingController);
     const openPullRequestsUrl = 'https://api.github.com/repos/45s/coinzilla/pulls?state=open&per_page=100&page=1';
     const mergedPullRequestsUrl = 'https://api.github.com/repos/45s/coinzilla/pulls?state=closed&per_page=100&page=1';
+    const flushMergedRefresh = async (message: string): Promise<void> => {
+      let mergedRequest: ReturnType<typeof http.expectOne> | undefined;
+      await vi.waitFor(() => {
+        mergedRequest = http.expectOne(mergedPullRequestsUrl, message);
+      });
+      mergedRequest.flush([]);
+    };
 
     const githubButton = Array.from(root.querySelectorAll('a.nav-item'))
       .find((button) => button.textContent?.includes('GitHub')) as HTMLAnchorElement;
@@ -330,7 +337,7 @@ describe('AppComponent', () => {
     expect(initialOpenRequest.request.method, 'The automatic open-PR refresh must remain a read-only GET.').toBe('GET');
     initialOpenRequest.flush([]);
     await fixture.whenStable();
-    http.expectOne(mergedPullRequestsUrl, 'Entering GitHub must also refresh its merged-PR summary.').flush([]);
+    await flushMergedRefresh('Entering GitHub must also refresh its merged-PR summary.');
     expect(root.querySelector('.topbar .breadcrumb'), 'The GitHub page must omit the redundant global breadcrumb.').toBeNull();
     expect(root.textContent, 'The GitHub page must identify its public read-only data source.').toContain('PUBLIC READ ONLY');
     expect(root.querySelector('.page-content')?.classList.contains('page-content-wide'),
@@ -351,7 +358,7 @@ describe('AppComponent', () => {
     expect(revisitOpenRequest.request.method, 'A revisit refresh must remain a read-only GET.').toBe('GET');
     revisitOpenRequest.flush([]);
     await fixture.whenStable();
-    http.expectOne(mergedPullRequestsUrl, 'Revisiting GitHub must refresh the merged-PR summary as well.').flush([]);
+    await flushMergedRefresh('Revisiting GitHub must refresh the merged-PR summary as well.');
 
     const manualRefresh = root.querySelector<HTMLButtonElement>('.floating-refresh-button');
     expect(manualRefresh, 'The manual Refresh button must remain available as a backup.').not.toBeNull();
@@ -361,7 +368,7 @@ describe('AppComponent', () => {
     manualOpenRequest.flush([]);
     await fixture.whenStable();
     fixture.detectChanges();
-    http.expectOne(mergedPullRequestsUrl, 'Manual refresh must also update the merged-PR summary.').flush([]);
+    await flushMergedRefresh('Manual refresh must also update the merged-PR summary.');
 
     fixture.destroy();
   });
