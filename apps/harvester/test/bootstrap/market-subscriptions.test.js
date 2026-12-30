@@ -378,10 +378,12 @@ test("unsubscribes earlier markets when a later market subscription fails", asyn
           ETHUSDT: {
             enabled: true,
             tradingEnvironment: "both",
-            investment: 100,
-            orderQuantity: 0.1,
-            makerPercent: 0,
-            takerPercent: 0
+            investmentLimit: "100",
+            orderQuantity: "0.1",
+            fees: {
+              makerRate: "0",
+              takerRate: "0",
+            }
           },
         },
       },
