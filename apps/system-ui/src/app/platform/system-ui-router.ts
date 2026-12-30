@@ -43,7 +43,7 @@ export class SystemUiRouterAdapter {
   }
 
   navigateToOverview(): void {
-    void this.router.navigateByUrl('/overview', { replaceUrl: true });
+    void this.router.navigateByUrl('/trading', { replaceUrl: true });
   }
 
   private syncRouteState(): void {
