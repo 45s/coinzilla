@@ -16,7 +16,7 @@ const STRATEGY_DECIMAL_INPUT_FIELDS = Object.freeze([
   "committedBase",
   "committedBaseBalance",
   "outstandingRecoveryAmount",
-  "investmentLimitLimit",
+  "investmentLimit",
   "orderQuantity",
   "keepQuantity",
   "priceStepPercent",
