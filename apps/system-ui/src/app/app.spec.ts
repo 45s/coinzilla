@@ -179,9 +179,12 @@ describe('AppComponent', () => {
     http.expectOne('http://127.0.0.1:4201/api/v1/trading/operator/status')
       .flush({ ok: true, data: createBotsSnapshot().data.status.data });
     await fixture.whenStable();
+    await TestBed.inject(Router).navigateByUrl('/trading');
+    await fixture.whenStable();
+    fixture.detectChanges();
     const botsButton = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('a.section-nav-item'))
       .find((button) => button.textContent?.includes('Bots')) as HTMLAnchorElement | undefined;
-    expect(botsButton, 'The primary navigation must expose Bots as a separate workspace.').toBeDefined();
+    expect(botsButton, 'The Trading workspace navigation must expose Bots as a contextual destination.').toBeDefined();
     if (!botsButton) return;
 
     botsButton.click();
@@ -219,6 +222,9 @@ describe('AppComponent', () => {
     }).compileComponents();
 
     const fixture = TestBed.createComponent(AppComponent);
+    fixture.detectChanges();
+    await TestBed.inject(Router).navigateByUrl('/trading');
+    await fixture.whenStable();
     fixture.detectChanges();
 
     const root = fixture.nativeElement as HTMLElement;
@@ -271,6 +277,9 @@ describe('AppComponent', () => {
     }).compileComponents();
 
     const fixture = TestBed.createComponent(AppComponent);
+    fixture.detectChanges();
+    await TestBed.inject(Router).navigateByUrl('/trading');
+    await fixture.whenStable();
     fixture.detectChanges();
     const root = fixture.nativeElement as HTMLElement;
     const ordersTab = Array.from(root.querySelectorAll('a.section-nav-item'))
@@ -343,6 +352,9 @@ describe('AppComponent', () => {
     }).compileComponents();
 
     const fixture = TestBed.createComponent(AppComponent);
+    fixture.detectChanges();
+    await TestBed.inject(Router).navigateByUrl('/trading');
+    await fixture.whenStable();
     fixture.detectChanges();
     const root = fixture.nativeElement as HTMLElement;
     const labels = Array.from(root.querySelectorAll('a.nav-item')).map((button) => button.textContent?.replace(/\\s+/g, ' ').trim());
@@ -435,7 +447,7 @@ describe('AppComponent', () => {
 
     const root = fixture.nativeElement as HTMLElement;
     const labels = Array.from(root.querySelectorAll('a.nav-item')).map((button) => button.textContent?.replace(/\s+/g, ' ').trim());
-    expect(labels, 'offline navigation must retain only workspaces independent of Harvester').toEqual([
+    expect(labels, 'offline navigation must retain Trading Overview and independent GitHub access').toEqual([
       '⇧Trading', 'GitHub',
     ]);
 
@@ -465,6 +477,9 @@ describe('AppComponent', () => {
     TestBed.inject(HttpTestingController)
       .expectOne('http://127.0.0.1:4201/api/v1/trading/operator/status')
       .flush({ ok: true, data: createBotsSnapshot().data.status.data });
+    await TestBed.inject(Router).navigateByUrl('/trading');
+    await fixture.whenStable();
+    fixture.detectChanges();
 
     const bots = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('a.section-nav-item'))
       .find((button) => button.textContent?.includes('Bots')) as HTMLAnchorElement;
