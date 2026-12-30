@@ -264,4 +264,44 @@ describe('MarketScreenerComponent', () => {
     expect(fixture.nativeElement.querySelector('.active-filter-count')).toBeNull();
   });
 
+
+  it('sorts the displayed market rows from the accessible sorting selector', async () => {
+    await TestBed.configureTestingModule({
+      imports: [MarketScreenerComponent],
+      providers: [provideHttpClient(), provideHttpClientTesting()],
+    }).compileComponents();
+    http = TestBed.inject(HttpTestingController);
+
+    const fixture = TestBed.createComponent(MarketScreenerComponent);
+    fixture.detectChanges();
+    const snapshot = createSnapshot();
+    const markets = [
+      { ...snapshot.markets[0], symbol: 'BTCUSDT', base: 'BTC', lastPrice: '67000', quoteVol: '100', change24h: '2' },
+      { ...snapshot.markets[0], symbol: 'ETHUSDT', base: 'ETH', lastPrice: '3200', quoteVol: '500', change24h: '-1' },
+      { ...snapshot.markets[0], symbol: 'ADAUSDT', base: 'ADA', lastPrice: '0.5', quoteVol: '1000', change24h: '5' },
+    ];
+    http.expectOne(MARKET_DATA_URL).flush({
+      ok: true,
+      data: { ...snapshot, markets },
+    });
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const selector = fixture.nativeElement.querySelector('select[aria-label="Sort markets"]') as HTMLSelectElement;
+    const symbols = () => Array.from(fixture.nativeElement.querySelectorAll('.pair-symbol') as NodeListOf<HTMLElement>)
+      .map((element) => element.textContent?.trim());
+    expect(selector.value, 'The screener must default to its existing favorites-first order.').toBe('favorites');
+    expect(symbols(), 'Default ordering must retain source order when there are no favorites.').toEqual(['BTCUSDT', 'ETHUSDT', 'ADAUSDT']);
+
+    selector.value = 'change24h-desc';
+    selector.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    expect(symbols(), 'Selecting highest 24-hour change must reorder the visible market rows.').toEqual(['ADAUSDT', 'BTCUSDT', 'ETHUSDT']);
+
+    selector.value = 'price-asc';
+    selector.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    expect(symbols(), 'Changing sort must immediately reorder rows by last price.').toEqual(['ADAUSDT', 'ETHUSDT', 'BTCUSDT']);
+  });
+
 });

@@ -6,6 +6,8 @@
 
 ## Active priorities
 
+- **Markets screener sorting:** [#2337](https://github.com/45s/coinzilla/issues/2337) / [PR #2338](https://github.com/45s/coinzilla/pull/2338) adds client-side ascending/descending sorting by 24h price change, last price and 24h quote volume. Favorites-first remains the default; missing/non-finite values sort last. No Harvester or trading behavior changes.
+
 - **Shareable Dashboard navigation:** [#2333](https://github.com/45s/coinzilla/issues/2333) adds stable Angular Router paths for every workspace and subpage, direct deep links, refresh-safe navigation, and browser Back/Forward synchronization. Harvester-dependent routes remain gated by local API availability.
 
 - **Trading console usability:** [#2240](https://github.com/45s/coinzilla/issues/2240) / [PR #2241](https://github.com/45s/coinzilla/pull/2241) adds explicit order-review blocker reasons and restores case-insensitive market search plus browser-local favorites. Search and favorites filter only the verified live exchange catalog; neither creates a market or grants order authorization.

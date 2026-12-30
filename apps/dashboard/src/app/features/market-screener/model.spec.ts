@@ -252,3 +252,73 @@ describe('createMarketLabelId', () => {
     })).toBe('label-1234-watch-list-recovery');
   });
 });
+
+
+describe('market sorting', () => {
+  it('sorts 24-hour price change in both directions and keeps missing values last', () => {
+    const descending = filterMarketRows({
+      ...defaults,
+      sortBy: 'change24h-desc',
+    });
+    expect(descending.map((market) => market.symbol), 'Highest 24-hour percentage gain must appear first and missing change values must remain last.')
+      .toEqual(['BTCUSDT', 'ETHUSDT', 'ADAUSDT']);
+
+    const ascending = filterMarketRows({
+      ...defaults,
+      sortBy: 'change24h-asc',
+    });
+    expect(ascending.map((market) => market.symbol), 'Largest 24-hour percentage loss must appear first and missing change values must remain last.')
+      .toEqual(['ETHUSDT', 'BTCUSDT', 'ADAUSDT']);
+  });
+
+  it('sorts last price and quote volume while preserving favorites-first as the default', () => {
+    expect(filterMarketRows({
+      ...defaults,
+      sortBy: 'price-desc',
+    }).map((market) => market.symbol), 'Highest last price must be first, with an unavailable price last.')
+      .toEqual(['BTCUSDT', 'ETHUSDT', 'ADAUSDT']);
+    expect(filterMarketRows({
+      ...defaults,
+      sortBy: 'volume-asc',
+    }).map((market) => market.symbol), 'Lowest quote volume must be first.')
+      .toEqual(['ADAUSDT', 'ETHUSDT', 'BTCUSDT']);
+    expect(filterMarketRows(defaults).map((market) => market.symbol), 'Default sorting must continue prioritizing favorites.')
+      .toEqual(['ETHUSDT', 'BTCUSDT', 'ADAUSDT']);
+  });
+
+  it('combines sorting with existing filters without mutating the source market list', () => {
+    const result = filterMarketRows({
+      ...defaults,
+      searchQuery: 'usdt',
+      movementFilter: 'all',
+      sortBy: 'volume-desc',
+    });
+    expect(result.map((market) => market.symbol), 'Sorting must apply after the existing search filter.')
+      .toEqual(['BTCUSDT', 'ETHUSDT', 'ADAUSDT']);
+    expect(markets.map((market) => market.symbol), 'Sorting must never reorder the API-owned source array.')
+      .toEqual(['BTCUSDT', 'ETHUSDT', 'ADAUSDT']);
+  });
+
+  it('sorts price and volume in both directions, places invalid values last, and breaks ties by symbol', () => {
+    const variedMarkets = [
+      { ...markets[0], symbol: 'ZBTCUSDT', lastPrice: '10', quoteVol: '100', change24h: '1' },
+      { ...markets[1], symbol: 'AETHUSDT', lastPrice: '10', quoteVol: '100', change24h: '1' },
+      { ...markets[2], symbol: 'MADAUSDT', lastPrice: 'invalid', quoteVol: 'Infinity', change24h: 'NaN' },
+      { ...markets[0], symbol: 'BBTCUSDT', lastPrice: '20', quoteVol: '200', change24h: '2' },
+    ];
+    const input = { ...defaults, markets: variedMarkets };
+    expect(filterMarketRows({ ...input, sortBy: 'price-asc' }).map((market) => market.symbol),
+      'Ascending last-price sorting must be numeric, alphabetically deterministic on ties, and put invalid prices last.')
+      .toEqual(['AETHUSDT', 'ZBTCUSDT', 'BBTCUSDT', 'MADAUSDT']);
+    expect(filterMarketRows({ ...input, sortBy: 'volume-desc' }).map((market) => market.symbol),
+      'Descending volume sorting must place larger finite values first and invalid values last.')
+      .toEqual(['BBTCUSDT', 'AETHUSDT', 'ZBTCUSDT', 'MADAUSDT']);
+    expect(filterMarketRows({ ...input, sortBy: 'change24h-desc' }).map((market) => market.symbol),
+      'Descending change sorting must place invalid numeric strings last regardless of direction.')
+      .toEqual(['BBTCUSDT', 'AETHUSDT', 'ZBTCUSDT', 'MADAUSDT']);
+    expect(variedMarkets.map((market) => market.symbol),
+      'Sorting must leave the original source collection order untouched.')
+      .toEqual(['ZBTCUSDT', 'AETHUSDT', 'MADAUSDT', 'BBTCUSDT']);
+  });
+
+});

@@ -30,6 +30,7 @@ import {
   type MarketLabel,
   type MarketMovementFilter,
   type MarketMovementWindow,
+  type MarketSortOption,
   type ScreenerPreset,
 } from './model';
 
@@ -54,6 +55,7 @@ export class MarketScreenerComponent implements OnInit {
   readonly favoritesOnly = signal(false);
   readonly movementFilter = signal<MarketMovementFilter>('all');
   readonly movementWindow = signal<MarketMovementWindow>('change24h');
+  readonly sortBy = signal<MarketSortOption>('favorites');
   readonly favoriteSymbols = signal<ReadonlySet<string>>(
     new Set(this.preferences.readFavorites('bitunix-futures')),
   );
@@ -87,6 +89,7 @@ export class MarketScreenerComponent implements OnInit {
     marketLabels: this.marketLabels(),
     movementFilter: this.movementFilter(),
     movementWindow: this.movementWindow(),
+    sortBy: this.sortBy(),
     minChange: this.minChange(),
     maxChange: this.maxChange(),
     minPrice: this.minPrice(),
@@ -141,6 +144,10 @@ export class MarketScreenerComponent implements OnInit {
     this.favoritesOnly.set((event.target as HTMLInputElement).checked);
   }
 
+  updateSortBy(event: Event): void {
+    this.sortBy.set((event.target as HTMLSelectElement).value as MarketSortOption);
+  }
+
   updateMovementFilter(event: Event): void {
     this.movementFilter.set((event.target as HTMLSelectElement).value as MarketMovementFilter);
   }
@@ -177,6 +184,7 @@ export class MarketScreenerComponent implements OnInit {
     this.favoritesOnly.set(false);
     this.movementFilter.set('all');
     this.movementWindow.set('change24h');
+    this.sortBy.set('favorites');
     this.clearSelectedLabels();
     this.minPrice.set('');
     this.maxPrice.set('');
