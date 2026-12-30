@@ -134,6 +134,8 @@ export function selectSystemUiSection(section: SystemUiSection): { readonly sect
 export function isSystemUiPrimaryTabActive(input: {
   readonly section: SystemUiSection; readonly page: SystemUiPage; readonly item: SystemUiSectionNavigationItem;
 }): boolean {
+  if (input.item.page === 'orders') return input.page === 'orders' || input.page === 'open-orders' || input.page === 'exchanges';
+  if (input.item.page === 'ledger') return input.page === 'ledger' || input.page === 'fills' || input.page === 'commissions';
   return input.item.page === input.page;
 }
 
