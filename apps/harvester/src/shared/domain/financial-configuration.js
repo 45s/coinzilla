@@ -1,29 +1,74 @@
 import { assertDecimalString, compareDecimal } from "@coinzilla/utils"
+import {
+  createFinancialConfigurationError,
+  FINANCIAL_CONFIGURATION_ERROR_CODES,
+} from "./financial-configuration-error.js"
+
+function throwConfigurationError({ code, field, message, cause } = {}) {
+  throw createFinancialConfigurationError({
+    code,
+    field,
+    message,
+    ...(cause === undefined ? {} : { cause }),
+  })
+}
 
 function assertPositiveAmount({ value, field }) {
   if (typeof value !== "string") {
-    throw new TypeError(`${field} must be an exact decimal string`)
+    throwConfigurationError({
+      code: FINANCIAL_CONFIGURATION_ERROR_CODES.INVALID_AMOUNT,
+      field,
+      message: `${field} must be an exact decimal string`,
+      cause: new TypeError(`${field} must be an exact decimal string`),
+    })
   }
-  assertDecimalString({
-    value,
-    field,
-  })
+  try {
+    assertDecimalString({
+      value,
+      field,
+    })
+  } catch (cause) {
+    throwConfigurationError({
+      code: FINANCIAL_CONFIGURATION_ERROR_CODES.INVALID_AMOUNT,
+      field,
+      message: `${field} must be a valid exact decimal amount`,
+      cause,
+    })
+  }
   if (compareDecimal({
     left: value,
     right: "0",
   }) <= 0) {
-    throw new RangeError(`${field} must be greater than zero`)
+    throwConfigurationError({
+      code: FINANCIAL_CONFIGURATION_ERROR_CODES.INVALID_AMOUNT,
+      field,
+      message: `${field} must be greater than zero`,
+    })
   }
 }
 
 function assertFractionalFeeRate({ value, field }) {
   if (typeof value !== "string") {
-    throw new TypeError(`${field} must be an exact decimal string`)
+    throwConfigurationError({
+      code: FINANCIAL_CONFIGURATION_ERROR_CODES.INVALID_FEE_RATE,
+      field,
+      message: `${field} must be an exact decimal string`,
+      cause: new TypeError(`${field} must be an exact decimal string`),
+    })
   }
-  assertDecimalString({
-    value,
-    field,
-  })
+  try {
+    assertDecimalString({
+      value,
+      field,
+    })
+  } catch (cause) {
+    throwConfigurationError({
+      code: FINANCIAL_CONFIGURATION_ERROR_CODES.INVALID_FEE_RATE,
+      field,
+      message: `${field} must be a valid fractional fee rate`,
+      cause,
+    })
+  }
   if (compareDecimal({
     left: value,
     right: "0",
@@ -31,8 +76,49 @@ function assertFractionalFeeRate({ value, field }) {
     left: value,
     right: "1",
   }) >= 0) {
-    throw new RangeError(`${field} must be a fractional fee rate from 0 inclusive to 1 exclusive`)
+    throwConfigurationError({
+      code: FINANCIAL_CONFIGURATION_ERROR_CODES.INVALID_FEE_RATE,
+      field,
+      message: `${field} must be a fractional fee rate from 0 inclusive to 1 exclusive`,
+    })
   }
+}
+
+/**
+ * Validate and freeze the shared fee-rate shape without applying strategy policy.
+ *
+ * @param {{makerRate: string, takerRate: string}} fees
+ * @returns {Readonly<{makerRate: string, takerRate: string}>}
+ */
+export function normalizeFeeConfiguration(fees) {
+  if (!fees || typeof fees !== "object" || Array.isArray(fees)) {
+    throwConfigurationError({
+      code: FINANCIAL_CONFIGURATION_ERROR_CODES.FEES_REQUIRED,
+      field: "fees",
+      message: "Financial configuration requires fees.makerRate and fees.takerRate",
+    })
+  }
+  const unsupportedField = Object.keys(fees).find((field) =>
+    field !== "makerRate" && field !== "takerRate")
+  if (unsupportedField !== undefined) {
+    throwConfigurationError({
+      code: FINANCIAL_CONFIGURATION_ERROR_CODES.UNSUPPORTED_FEE_FIELD,
+      field: `fees.${unsupportedField}`,
+      message: "Financial configuration fees supports only makerRate and takerRate",
+    })
+  }
+  assertFractionalFeeRate({
+    value: fees.makerRate,
+    field: "fees.makerRate",
+  })
+  assertFractionalFeeRate({
+    value: fees.takerRate,
+    field: "fees.takerRate",
+  })
+  return Object.freeze({
+    makerRate: fees.makerRate,
+    takerRate: fees.takerRate,
+  })
 }
 
 /**
@@ -47,20 +133,30 @@ function assertFractionalFeeRate({ value, field }) {
  */
 export function normalizeFinancialConfiguration(configuration = {}) {
   if (!configuration || typeof configuration !== "object" || Array.isArray(configuration)) {
-    throw new TypeError("Financial configuration must be an object")
+    throwConfigurationError({
+      code: FINANCIAL_CONFIGURATION_ERROR_CODES.INVALID_CONFIGURATION,
+      field: "configuration",
+      message: "Financial configuration must be an object",
+    })
   }
-  for (const field of ["investment", "makerPercent", "takerPercent", "makerFee", "takerFee", "amount"]) {
+  for (const field of [
+    "investment",
+    "makerPercent",
+    "takerPercent",
+    "makerFee",
+    "takerFee",
+    "amount",
+    "feeRate",
+  ]) {
     if (Object.hasOwn(configuration, field)) {
-      throw new TypeError(`Financial configuration uses legacy field ${field}; use the shared financial vocabulary`)
+      throwConfigurationError({
+        code: FINANCIAL_CONFIGURATION_ERROR_CODES.LEGACY_FIELD,
+        field,
+        message: `Financial configuration uses legacy field ${field}; use the shared financial vocabulary`,
+      })
     }
   }
   const { investmentLimit, orderQuantity, fees } = configuration
-  if (!fees || typeof fees !== "object" || Array.isArray(fees)) {
-    throw new TypeError("Financial configuration requires fees.makerRate and fees.takerRate")
-  }
-  if (Object.keys(fees).some((field) => field !== "makerRate" && field !== "takerRate")) {
-    throw new TypeError("Financial configuration fees supports only makerRate and takerRate")
-  }
   assertPositiveAmount({
     value: investmentLimit,
     field: "investmentLimit",
@@ -69,20 +165,9 @@ export function normalizeFinancialConfiguration(configuration = {}) {
     value: orderQuantity,
     field: "orderQuantity",
   })
-  assertFractionalFeeRate({
-    value: fees.makerRate,
-    field: "fees.makerRate",
-  })
-  assertFractionalFeeRate({
-    value: fees.takerRate,
-    field: "fees.takerRate",
-  })
   return Object.freeze({
     investmentLimit,
     orderQuantity,
-    fees: Object.freeze({
-      makerRate: fees.makerRate,
-      takerRate: fees.takerRate,
-    }),
+    fees: normalizeFeeConfiguration(fees),
   })
 }
