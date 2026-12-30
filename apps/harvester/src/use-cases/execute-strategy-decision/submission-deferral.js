@@ -55,6 +55,7 @@ export async function deferAfterDurableSubmissionIntent({
     purpose,
     ...getOwnershipMetadata({ ownership }),
     registered: true,
+    brokerRequestAttempted: false,
     ...resolvedDeferral,
   })
   return error ? toResult({ error }) : toResult({
@@ -130,6 +131,7 @@ async function notifyRegisteredSubmissionDeferred({ context, candidate, reason, 
     purpose: candidate.purpose,
     ...getOwnershipMetadata({ ownership: candidate.ownership }),
     registered: true,
+    brokerRequestAttempted: false,
     reason,
     explanation,
     errors,
@@ -219,15 +221,6 @@ async function getPostRegistrationSubmissionDeferral({ context, candidate } = {}
       }),
     }
   } catch (error) {
-    await context.onSubmissionDeferred({
-      order,
-      purpose,
-      ...getOwnershipMetadata({ ownership }),
-      registered: true,
-      reason: "SUBMISSION_GATE_ERROR",
-      explanation: `REASON: Submission deferred because the configured submission gate threw ${error.name}: ${error.message}; broker placement was not attempted.`,
-      details: { errorName: error.name },
-    })
     return { error }
   }
 }
@@ -261,34 +254,27 @@ export async function handlePostRegistrationDeferral({ context, candidate } = {}
     context,
     candidate,
   })
-  if (postRegistration.error) {
-    return toResult({
-      error: postRegistration.error,
-    })
-  }
-  if (!postRegistration.deferral) {
+  if (!postRegistration.error && !postRegistration.deferral) {
     return null
   }
+  const deferral = postRegistration.error
+    ? {
+        reason: "SUBMISSION_GATE_ERROR",
+        explanation: `REASON: Submission deferred because the configured submission gate threw ${postRegistration.error.name}: ${postRegistration.error.message}; broker placement was not attempted.`,
+        details: { errorName: postRegistration.error.name },
+      }
+    : postRegistration.deferral
   const resolvedDeferral = {
-    ...postRegistration.deferral,
+    ...deferral,
     explanation: resolveSubmissionDeferralExplanation({
       order: candidate.pendingOrder,
-      deferral: postRegistration.deferral,
+      deferral,
     }),
   }
-  await context.onSubmissionDeferred({
-    order: candidate.pendingOrder,
-    purpose: candidate.purpose,
-    ...getOwnershipMetadata({
-      ownership: candidate.ownership,
-    }),
-    registered: true,
-    ...resolvedDeferral,
-  })
-  return toResult({
-    data: {
-      deferred: true,
-      ...resolvedDeferral,
-    },
+  return deferAfterDurableSubmissionIntent({
+    context,
+    candidate,
+    deferral: resolvedDeferral,
+    error: postRegistration.error,
   })
 }

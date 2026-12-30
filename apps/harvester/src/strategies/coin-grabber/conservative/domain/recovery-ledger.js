@@ -6,15 +6,17 @@ import { calculateRecoveryFillAccounting } from "./recovery-fill-accounting.js"
 /**
  * Immutable strategy-specific pooled recovery ledger for one market.
  *
- * It tracks confirmed net SELL proceeds and execution identities. Position.spent
- * is the authoritative accumulated BUY cost. buyCost remains only as a
+ * It tracks confirmed net SELL proceeds, total strategy-owned base inventory,
+ * and execution identities. netBaseQuantity mirrors Position.totalBaseQuantity,
+ * including free residual inventory. Position.spent is the authoritative accumulated BUY cost. buyCost remains only as a
  * compatibility mirror for the deferred Journal/restart workstream (#654);
  * Conservative strategy decisions must read Position.spent, never this mirror.
  */
-function validateRecoveryLedgerAmounts({ buyCost, netSellProceeds } = {}) {
+function validateRecoveryLedgerAmounts({ buyCost, netSellProceeds, netBaseQuantity } = {}) {
   for (const [field, value] of Object.entries({
     buyCost,
     netSellProceeds,
+    netBaseQuantity,
   })) {
     assertDecimalString({
       value,
@@ -57,6 +59,7 @@ export class RecoveryLedger {
   #market
   #buyCost
   #netSellProceeds
+  #netBaseQuantity
   #appliedFillIds
   #appliedFillFingerprints
 
@@ -64,6 +67,7 @@ export class RecoveryLedger {
     market,
     buyCost = "0",
     netSellProceeds = "0",
+    netBaseQuantity = "0",
     appliedFillIds = [],
     appliedFillFingerprints = [],
   } = {}) {
@@ -73,6 +77,7 @@ export class RecoveryLedger {
     validateRecoveryLedgerAmounts({
       buyCost,
       netSellProceeds,
+      netBaseQuantity,
     })
     validateRecoveryLedgerFillIdentity({
       appliedFillIds,
@@ -82,6 +87,7 @@ export class RecoveryLedger {
     this.#market = market
     this.#buyCost = buyCost
     this.#netSellProceeds = netSellProceeds
+    this.#netBaseQuantity = netBaseQuantity
     this.#appliedFillIds = Object.freeze([...appliedFillIds])
     this.#appliedFillFingerprints = Object.freeze(
       appliedFillFingerprints.map((item) => Object.freeze({ ...item })),
@@ -92,6 +98,7 @@ export class RecoveryLedger {
   get market() { return this.#market }
   get buyCost() { return this.#buyCost }
   get netSellProceeds() { return this.#netSellProceeds }
+  get netBaseQuantity() { return this.#netBaseQuantity }
   get outstandingRecoveryAmount() {
     return maxDecimal({
       left: "0",
@@ -142,6 +149,10 @@ right: accounting.buyCost }),
       netSellProceeds: addDecimal({
         left: this.#netSellProceeds,
         right: accounting.netSellProceeds,
+      }),
+      netBaseQuantity: addDecimal({
+        left: this.#netBaseQuantity,
+        right: accounting.netBaseQuantityDelta,
       }),
       appliedFillIds: [...this.#appliedFillIds, fill.id],
       appliedFillFingerprints: [
@@ -199,6 +210,7 @@ right: minProfit }) < 0) {
 
     return new RecoveryLedger({
       market: this.#market,
+      netBaseQuantity: this.#netBaseQuantity,
       appliedFillIds: this.#appliedFillIds,
       appliedFillFingerprints: this.#appliedFillFingerprints,
     })
@@ -209,6 +221,7 @@ right: minProfit }) < 0) {
       market: this.#market.value,
       buyCost: this.#buyCost,
       netSellProceeds: this.#netSellProceeds,
+      netBaseQuantity: this.#netBaseQuantity,
       outstandingRecoveryAmount: this.outstandingRecoveryAmount,
       realizedNetProfit: this.realizedNetProfit,
       appliedFillIds: [...this.#appliedFillIds],

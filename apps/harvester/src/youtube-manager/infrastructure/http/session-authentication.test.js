@@ -15,19 +15,19 @@ async function withServer({ run, serverOptions = {} }) {
   }
 }
 
-test("unauthenticated session inspection fails closed without disclosing identity", async () => {
+test("session inspection rejects requests without a trusted local Dashboard origin", async () => {
   await withServer({
     run: async (port) => {
       const response = await fetch(`http://127.0.0.1:${port}/api/v1/youtube-manager/session`)
-      assert.equal(response.status, 401, "Session inspection without a valid Coinzilla session must be unauthorized.")
+      assert.equal(response.status, 403, "Session creation must require a trusted local Dashboard origin.")
       assert.deepEqual(await response.json(), {
         error: {
-          code: "UNAUTHENTICATED",
-          message: "Authentication is required.",
+          code: "ORIGIN_REJECTED",
+          message: "The request origin is not allowed.",
         },
       }, "Unauthenticated session responses must use the stable safe error contract.")
       assert.equal(response.headers.get("cache-control"), "no-store", "Authentication responses must never be cached.")
-      assert.equal(response.headers.get("access-control-allow-origin"), null, "The session endpoint must not enable permissive CORS.")
+      assert.equal(response.headers.get("access-control-allow-origin"), null, "An untrusted origin must not receive CORS access.")
     },
   })
 })
@@ -35,12 +35,17 @@ test("unauthenticated session inspection fails closed without disclosing identit
 test("fails closed when asynchronous session storage is unavailable", async () => {
   await withServer({
     run: async (port) => {
-      const response = await fetch(`http://127.0.0.1:${port}/api/v1/youtube-manager/session`)
+      const response = await fetch(`http://127.0.0.1:${port}/api/v1/youtube-manager/session`, {
+        headers: {
+          origin: "http://127.0.0.1:4200",
+          "sec-fetch-site": "same-site",
+        },
+      })
       assert.equal(response.status, 503, "Session storage failures must not be treated as unauthenticated or authenticated.")
       assert.deepEqual(await response.json(), {
         error: {
           code: "SESSION_UNAVAILABLE",
-          message: "Authentication is temporarily unavailable.",
+          message: "The local session could not be checked.",
           reason: "The underlying operation failed. See the Harvester log entry for component=youtube-manager to inspect the cause.",
         },
       })
@@ -57,8 +62,13 @@ test("fails closed when asynchronous session storage is unavailable", async () =
 test("resolves authenticated sessions asynchronously before returning identity state", async () => {
   await withServer({
     run: async (port) => {
-      const response = await fetch(`http://127.0.0.1:${port}/api/v1/youtube-manager/session`)
-      assert.equal(response.status, 200, "A successfully resolved asynchronous Coinzilla session must be accepted.")
+      const response = await fetch(`http://127.0.0.1:${port}/api/v1/youtube-manager/session`, {
+        headers: {
+          origin: "http://127.0.0.1:4200",
+          "sec-fetch-site": "same-site",
+        },
+      })
+      assert.equal(response.status, 200, "A successfully resolved asynchronous local session must be accepted.")
       assert.deepEqual(await response.json(), { authenticated: true }, "The session endpoint must expose authentication state without returning the owner identifier.")
     },
     serverOptions: {

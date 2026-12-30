@@ -14,7 +14,6 @@ import {
   parseYouTubeVideoId,
   statusLabel,
   validateDraftInput,
-  validatePairingCode,
 } from "./youtube-manager-rules"
 
 const connected: YouTubeAccount = {
@@ -201,11 +200,7 @@ describe("YouTube Manager domain rules", () => {
       .toEqual(["account-1:abcdefghijk"])
   })
 
-  it("validates pairing-code bounds", () => {
-    expect(validatePairingCode("  pairing-code-that-is-at-least-32-characters  "))
-      .toBe("pairing-code-that-is-at-least-32-characters")
-    expect(() => validatePairingCode("short")).toThrow(/one-time pairing code/)
-    expect(() => validatePairingCode("x".repeat(513))).toThrow(/one-time pairing code/)
+  it("formats account authorization status labels", () => {
     expect(statusLabel("reauthorization_required")).toBe("REAUTHORIZATION REQUIRED")
   })
 })

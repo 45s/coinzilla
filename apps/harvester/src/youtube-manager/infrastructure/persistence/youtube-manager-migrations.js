@@ -111,6 +111,10 @@ function addSubmissionErrorExplanations(transaction) {
   transaction.exec("ALTER TABLE comment_submissions ADD COLUMN error_message TEXT")
 }
 
+function removeLocalPairingState(transaction) {
+  transaction.exec('DROP TABLE IF EXISTS youtube_manager_pairing_state')
+}
+
 function addYouTubeChannelProfile(transaction) {
   transaction.exec("ALTER TABLE youtube_accounts ADD COLUMN youtube_channel_id TEXT")
   transaction.exec("ALTER TABLE youtube_accounts ADD COLUMN channel_title TEXT")
@@ -135,5 +139,11 @@ export const YOUTUBE_MANAGER_RELATIONAL_MIGRATIONS = Object.freeze([
     name: "youtube-account-channel-profile",
     checksumSource: "ALTER TABLE youtube_accounts ADD COLUMN youtube_channel_id TEXT; ALTER TABLE youtube_accounts ADD COLUMN channel_title TEXT; ALTER TABLE youtube_accounts ADD COLUMN avatar_url TEXT",
     up: addYouTubeChannelProfile,
+  }),
+  Object.freeze({
+    version: 4,
+    name: 'remove-obsolete-local-pairing-state',
+    checksumSource: 'DROP TABLE IF EXISTS youtube_manager_pairing_state',
+    up: removeLocalPairingState,
   }),
 ])

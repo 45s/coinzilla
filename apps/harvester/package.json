@@ -391,14 +391,14 @@
       "src/youtube-manager/infrastructure/http/create-youtube-manager-server.test.js",
       "src/youtube-manager/infrastructure/http/draft-submission-routes.test.js",
       "src/youtube-manager/infrastructure/http/oauth-account-routes.test.js",
-      "src/youtube-manager/infrastructure/http/pairing-session.test.js",
+      "src/youtube-manager/infrastructure/http/local-session-access.test.js",
       "src/youtube-manager/infrastructure/http/server-route-failure-modes.test.js",
       "src/youtube-manager/infrastructure/http/session-authentication.test.js",
       "src/youtube-manager/infrastructure/http/youtube-manager-integration.test.js",
       "src/youtube-manager/infrastructure/persistence/create-account-credential-repository.test.js",
       "src/youtube-manager/infrastructure/persistence/create-comment-draft-repository.test.js",
       "src/youtube-manager/infrastructure/persistence/create-comment-submission-repository.test.js",
-      "src/youtube-manager/infrastructure/persistence/create-local-session-repository.test.js",
+      "src/youtube-manager/infrastructure/persistence/create-local-session-repository.local-access.test.js",
       "src/youtube-manager/infrastructure/persistence/create-oauth-transaction-repository.test.js",
       "src/youtube-manager/infrastructure/persistence/create-youtube-account-repository.test.js",
       "src/youtube-manager/infrastructure/persistence/youtube-manager-persistence.test.js",
@@ -443,7 +443,8 @@
       "src/trading-console/use-cases/create-futures-trading-console.test.js",
       "src/trading-console/architecture.test.js",
       "src/trading-console/infrastructure/bitunix-futures-pending-order-reader.test.js",
-      "src/trading-console/infrastructure/bitunix-futures-trading-console-port.test.js"
+      "src/trading-console/infrastructure/bitunix-futures-trading-console-port.test.js",
+      "src/strategies/coin-grabber/conservative/use-cases/accounting-projection-invariant.test.js"
     ]
   },
   "scripts": {

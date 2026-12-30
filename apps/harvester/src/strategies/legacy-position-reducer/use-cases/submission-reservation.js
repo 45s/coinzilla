@@ -368,29 +368,113 @@ export function createPendingOrderCallback({
   }
 }
 
+function createKnownNotSentSubmissionError({ order, reason } = {}) {
+  return new LegacyPositionReducerTransitionError({
+    code: LEGACY_POSITION_REDUCER_TRANSITION_ERROR_CODES.SUBMISSION_DEFERRED_BEFORE_BROKER,
+    message: "The registered order was deferred before broker placement; no broker request was attempted.",
+    operation: "deferRegisteredOrderBeforeBrokerPlacement",
+    context: Object.fromEntries([
+      ["clientOrderId", order?.clientOrderId],
+      ["reason", reason],
+    ].filter(([, value]) => value !== undefined)),
+  })
+}
+
+function assertKnownNotSentSubmissionCleanup({ callbackResult, order } = {}) {
+  const cleanup = callbackResult?.data ?? callbackResult
+  if (cleanup?.removed === true &&
+      (order?.side !== "SELL" || cleanup?.released === true)) {
+    return
+  }
+  throw new LegacyPositionReducerTransitionError({
+    code: LEGACY_POSITION_REDUCER_TRANSITION_ERROR_CODES.SUBMISSION_DEFERRED_CLEANUP_NOT_CONFIRMED,
+    message: "The known-not-sent order deferral did not confirm pending-order removal and SELL reservation release.",
+    operation: "cleanupRegisteredOrderDeferredBeforeBrokerPlacement",
+    context: {
+      clientOrderId: order?.clientOrderId,
+      side: order?.side,
+    },
+  })
+}
+
+async function notifySubmissionDeferred({ executionCallbacks, latchUnresolvedSubmission, input } = {}) {
+  let callbackError
+  let callbackResult
+  try {
+    callbackResult = await executionCallbacks.onSubmissionDeferred(input)
+  } catch (error) {
+    callbackError = error
+  }
+  if (input.order?.side === "SELL" && input.registered === true) {
+    await latchUnresolvedSubmission({
+      ...input,
+      outcome: "UNKNOWN",
+      reason: input.reason ?? "SOLE_SELL_SUBMISSION_DEFERRED",
+    })
+  }
+  if (callbackError) {
+    throw callbackError
+  }
+  return callbackResult
+}
+
+async function latchFailedKnownNotSentCleanup({ latchUnresolvedSubmission, input, error } = {}) {
+  try {
+    await latchUnresolvedSubmission({
+      ...input,
+      outcome: "UNKNOWN",
+      reason: "SUBMISSION_DEFERRED_CLEANUP_FAILED",
+      error,
+    })
+  } catch (stopError) {
+    throw new AggregateError(
+      [error, stopError],
+      "Known-not-sent submission cleanup failed and the unresolved STOP could not be durably acknowledged",
+      { cause: stopError },
+    )
+  }
+}
+
+async function cleanupKnownNotSentSubmission({ executionCallbacks, latchUnresolvedSubmission, input } = {}) {
+  const notSentError = createKnownNotSentSubmissionError(input)
+  try {
+    const callbackResult = await executionCallbacks.onSubmissionFailure({
+      order: input.order,
+      outcome: "REJECTED",
+      errors: [notSentError],
+    })
+    assertKnownNotSentSubmissionCleanup({
+      callbackResult,
+      order: input.order,
+    })
+    return callbackResult
+  } catch (error) {
+    await latchFailedKnownNotSentCleanup({
+      latchUnresolvedSubmission,
+      input,
+      error,
+    })
+    throw error
+  }
+}
+
 export function createSubmissionDeferredCallback({
   executionCallbacks,
   latchUnresolvedSubmission,
 } = {}) {
   return async (input = {}) => {
-    let callbackError
-    let callbackResult
-    try {
-      callbackResult = await executionCallbacks.onSubmissionDeferred(input)
-    } catch (error) {
-      callbackError = error
-    }
-    if (input.order?.side === "SELL" && input.registered === true) {
-      await latchUnresolvedSubmission({
-        ...input,
-        outcome: "UNKNOWN",
-        reason: input.reason ?? "SOLE_SELL_SUBMISSION_DEFERRED",
+    if (input.registered === true && input.brokerRequestAttempted === false) {
+      return cleanupKnownNotSentSubmission({
+        executionCallbacks,
+        latchUnresolvedSubmission,
+        input,
       })
     }
-    if (callbackError) {
-      throw callbackError
-    }
-    return callbackResult
+    return notifySubmissionDeferred({
+      executionCallbacks,
+      latchUnresolvedSubmission,
+      input,
+    })
   }
 }
 
@@ -403,7 +487,10 @@ function isRecoverableLprSellFilterRejection({
   return outcome === "REJECTED" &&
     order?.side === "SELL" &&
     errors?.length === 1 &&
-    submissionError?.code === "DEFINITE_EXCHANGE_FILTER_REJECTED" &&
+    [
+      "DEFINITE_EXCHANGE_FILTER_REJECTED",
+      LEGACY_POSITION_REDUCER_TRANSITION_ERROR_CODES.SUBMISSION_DEFERRED_BEFORE_BROKER,
+    ].includes(submissionError?.code) &&
     submissionError?.outcomeUnknown !== true
 }
 

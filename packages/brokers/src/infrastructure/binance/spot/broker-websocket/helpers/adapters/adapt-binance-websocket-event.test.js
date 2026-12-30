@@ -47,7 +47,7 @@ test("uses Binance transaction time rather than event publication time for fills
 E: eventPublicationTime,
 s: "ZROUSDT",
 c: "h-harvester-1",
-C: "",
+C: "previous-client-1",
 S: "BUY",
 o: "LIMIT",
 f: "GTC",
@@ -69,6 +69,8 @@ Z: "9.08",
 Y: "9.08",
   })
 
+  assert.equal(event.fill.clientOrderId, "h-harvester-1")
+  assert.equal(event.originalClientOrderId, "previous-client-1")
   assert.equal(event.fill.time, transactionTime)
   assert.notEqual(event.fill.time, eventPublicationTime)
 })

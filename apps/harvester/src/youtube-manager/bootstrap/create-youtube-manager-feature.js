@@ -128,7 +128,7 @@ function createServerDependencies({ config, database, sessions, application, log
   const { googleAccountUseCases, drafts, submissions, submissionUseCases } = application
   return {
     isReady: () => database.state === "connected",
-    pairSession: (input) => sessions.pair(input),
+    createSession: () => sessions.createSession(),
     resolveSession: (request) => sessions.resolve(readCookie({
       request,
       name: "youtube_manager_session",
@@ -171,7 +171,6 @@ async function initializeYoutubeManagerApplication({ config, database, logger } 
   try {
     sessions = createLocalSessionRepository({
       database,
-      pairingCode: config.pairingCode,
     })
     await sessions.initialize()
   } catch (cause) {
@@ -236,12 +235,6 @@ export async function createYoutubeManagerFeature({ env = process.env, logger } 
   let database
   try {
     const config = resolveServerConfig({ env })
-    if (!config.pairingCode) {
-      throw new YoutubeManagerInitializationError({
-        stage: "pairing",
-        cause: new Error("Set YOUTUBE_MANAGER_PAIRING_CODE to a deployment-managed secret containing 32–512 characters."),
-      })
-    }
     stage = "database-open"
     database = await createYoutubeManagerDatabase({ env })
     stage = "database-migration"

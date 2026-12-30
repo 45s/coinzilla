@@ -2,7 +2,6 @@ import type { CommentDraft, CommentSubmission, YouTubeAccount } from "../contrac
 import {
   canSubmitDraft,
   validateDraftInput,
-  validatePairingCode,
   type DraftInput,
 } from "../domain/youtube-manager-rules"
 
@@ -45,7 +44,6 @@ async function prepareCommentForSubmission({ api, draft, accounts }: {
 
 export interface YouTubeManagerApiPort {
   getSession(): Promise<{ readonly authenticated: boolean }>
-  pair(pairingCode: string): Promise<unknown>
   logout(): Promise<unknown>
   listAccounts(): Promise<{ readonly accounts: readonly YouTubeAccount[] }>
   beginGoogleAuthorization(): Promise<{ readonly authorizationUrl: string }>
@@ -63,10 +61,6 @@ export function createYouTubeManagerUseCases(api: YouTubeManagerApiPort) {
   return Object.freeze({
     getSession() {
       return api.getSession()
-    },
-
-    pair(pairingCode: string) {
-      return api.pair(validatePairingCode(pairingCode))
     },
 
     async loadDashboardData() {

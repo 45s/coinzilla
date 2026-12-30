@@ -5,10 +5,6 @@ const INITIALIZATION_FAILURES = Object.freeze({
     code: "YOUTUBE_MANAGER_CONFIGURATION_INVALID",
     message: "YouTube Manager configuration is invalid.",
   },
-  pairing: {
-    code: "YOUTUBE_MANAGER_PAIRING_CODE_NOT_CONFIGURED",
-    message: "YouTube Manager pairing is not configured.",
-  },
   "session-storage": {
     code: "YOUTUBE_MANAGER_SESSION_STORAGE_INITIALIZATION_FAILED",
     message: "YouTube Manager could not initialize its local session storage.",
@@ -74,7 +70,7 @@ function redactDiagnosticText(value) {
     .replace(/[A-Za-z]:\\[^\s"'<>|]+/g, "[redacted path]")
     .replace(/\/(?:[^\s"'<>]+\/)*[^\s"'<>]+/g, "[redacted path]")
     .replace(/\bBearer\s+[^\s,;]+/gi, "Bearer [redacted]")
-    .replace(/((?:access[_-]?token|refresh[_-]?token|id[_-]?token|client[_-]?secret|api[_-]?key|authorization|cookie|csrf[_-]?token|pairing[_-]?code|code[_-]?verifier|oauth[_-]?state|token|secret|password|credential|key)[\w-]*\s*[=:]\s*)[^&\s,;]+/gi, "$1[redacted]")
+    .replace(/((?:access[_-]?token|refresh[_-]?token|id[_-]?token|client[_-]?secret|api[_-]?key|authorization|cookie|csrf[_-]?token|code[_-]?verifier|oauth[_-]?state|token|secret|password|credential|key)[\w-]*\s*[=:]\s*)[^&\s,;]+/gi, "$1[redacted]")
     .slice(0, 240)
 }
 

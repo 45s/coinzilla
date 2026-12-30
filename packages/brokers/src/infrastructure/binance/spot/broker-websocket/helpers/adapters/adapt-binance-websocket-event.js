@@ -89,6 +89,7 @@ updatedAt: report.eventTime,
     ? {
         id: String(report.tradeId),
 orderId: String(report.orderId),
+clientOrderId: report.newClientOrderId,
 symbol: report.symbol,
 side: report.side,
 price: report.priceLastTrade,

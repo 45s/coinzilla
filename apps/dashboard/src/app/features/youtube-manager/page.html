@@ -4,7 +4,7 @@
       <div class="eyebrow">YOUTUBE / ACCOUNT WORKSPACE</div>
       <h1>YouTube Manager</h1>
     </div>
-    @if (pairingState() === 'authenticated') {
+    @if (sessionState() === 'authenticated') {
       <div class="page-actions">
         <div class="video-target page-video-target">
           <input
@@ -44,44 +44,17 @@
     <div class="request-notice" role="status">{{ notice }}</div>
   }
 
-  @if (pairingState() === 'checking') {
+  @if (sessionState() === 'checking') {
     <section class="state-panel" role="status">
       <span class="loading-mark"></span>
       <strong>Checking the local YouTube Manager session…</strong>
     </section>
-  } @else if (pairingState() === 'unavailable') {
+  } @else if (sessionState() === 'unavailable') {
     <section class="state-panel error-state">
       <strong>Local YouTube Manager unavailable</strong>
       <p>{{ errorMessage() ?? 'The optional YouTube Manager feature could not be initialized.' }}</p>
       <p>The feature runs inside Harvester and does not depend on Trading History. Correct the reported reason and retry.</p>
       <button type="button" class="quiet-button" (click)="initialize()">Retry connection</button>
-    </section>
-  } @else if (pairingState() === 'unpaired') {
-    <section class="panel pairing-panel">
-      <div class="panel-heading">
-        <div>
-          <h2>Pair this local Dashboard</h2>
-          <p>Enter the one-time pairing code configured for this Harvester instance.</p>
-        </div>
-        <span class="status-tag">NOT PAIRED</span>
-      </div>
-      <div class="pairing-form">
-        <label for="youtube-pairing-code">One-time pairing code</label>
-        <input
-          id="youtube-pairing-code"
-          name="pairingCode"
-          type="password"
-          autocomplete="off"
-          spellcheck="false"
-          [value]="pairingCode()" (input)="updatePairingCode($event)"
-          placeholder="Paste the deployment-provisioned code"
-          [disabled]="saving()"
-        />
-        <button type="button" class="primary-button" [disabled]="saving() || pairingCode().trim().length < 32" (click)="pair()">
-          {{ saving() ? 'Pairing…' : 'Pair Dashboard' }}
-        </button>
-      </div>
-      <p class="security-note">The code is used once and is not saved in browser storage. Google OAuth tokens stay on the local server and are never sent to this Dashboard.</p>
     </section>
   } @else {
     <section class="accounts-panel">

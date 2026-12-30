@@ -110,7 +110,7 @@ describe('YouTubeManagerComponent', () => {
     fixture = TestBed.createComponent(YouTubeManagerComponent);
     fixture.detectChanges();
     await vi.waitFor(() => {
-      expect(fixture.componentInstance.pairingState(), 'Session initializes before page assertions.')
+      expect(fixture.componentInstance.sessionState(), 'Local session initializes before page assertions.')
         .toBe('authenticated');
     });
     fixture.detectChanges();
@@ -366,20 +366,17 @@ describe('YouTubeManagerComponent', () => {
     expect(api.disconnectAccount, 'Disconnect on explicit click.').toHaveBeenCalledWith(account.id);
   });
 
-  it('renders the unpaired state when the local server has no valid session', async () => {
+  it('shows a local API error rather than a pairing prompt when session creation fails', async () => {
     fixture.destroy();
-    api.getSession.mockRejectedValue(new HttpErrorResponse({ status: 401 }));
+    api.getSession.mockRejectedValue(new HttpErrorResponse({ status: 503 }));
     fixture = TestBed.createComponent(YouTubeManagerComponent);
     fixture.detectChanges();
     await vi.waitFor(() => {
-      expect(fixture.componentInstance.pairingState(), 'Return expired sessions to pairing.')
-        .toBe('unpaired');
+      expect(fixture.componentInstance.sessionState()).toBe('unavailable');
     });
     fixture.detectChanges();
-    expect(
-      (fixture.nativeElement as HTMLElement).textContent,
-      'Explain how to restore local access.',
-    ).toContain('Pair this local Dashboard');
+    expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('Pair this local Dashboard');
+    expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('one-time pairing code');
   });
 
   it('preserves typed Google OAuth callback failures after account connection', async () => {

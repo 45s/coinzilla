@@ -36,7 +36,10 @@ test("composes isolated public order-event adapters for all strategy identities"
     recordBuyExecutionFill: () => {},
     recordSellExecutionFill: () => {},
   })
-  assert.equal(adapters.byStrategyId[StrategyId.COIN_GRABBER], adapters.defaultOrderEventAdapter)
+  assert.equal(adapters.defaultOrderEventAdapter, undefined,
+    "Unowned orders must never default to Conservative accounting.")
+  assert.equal(typeof adapters.byStrategyId[StrategyId.GRID].applyExecutionFill, "function")
+  assert.equal(typeof adapters.byStrategyId[StrategyId.GRID].reconcileTerminalOrder, "function")
   await adapters.byStrategyId[StrategyId.COIN_GRABBER].applyExecutionFill({
     fill: {
       side: "BUY",
@@ -100,7 +103,8 @@ test("binds order-status capabilities to the owning strategy adapter", () => {
     recordBuyExecutionFill: () => {},
     recordSellExecutionFill: () => {},
   })
-  assert.equal(typeof adapters.defaultOrderEventAdapter.handleOrderStatus, "function")
+  assert.equal(adapters.defaultOrderEventAdapter, undefined,
+    "The default adapter must not silently attribute unowned orders to Conservative.")
   assert.equal(
     adapters.byStrategyId[StrategyId.LEGACY_POSITION_REDUCER].handleOrderStatus,
     handleLegacyStatus,

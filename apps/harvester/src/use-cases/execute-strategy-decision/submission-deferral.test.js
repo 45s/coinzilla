@@ -137,3 +137,63 @@ test("explains uncertain durable-intent commits without authorizing a broker ret
   assert.match(result.data.explanation, /outcome is uncertain/)
   assert.match(result.data.explanation, /must not be retried/)
 })
+
+
+test("persists a durable REJECTED outcome before cleaning up a post-registration stale-price deferral", async () => {
+  const outcomes = []
+  const deferredEvents = []
+  const ctx = context({
+    getSubmissionDeferral: () => ({
+      reason: "MARKET_PRICE_STALE",
+      explanation: "REASON: Market price became stale after registration; broker placement was not attempted.",
+    }),
+    onDurableSubmissionOutcome: async (event) => {
+      outcomes.push(event)
+      return {
+        ok: true,
+        data: { durable: true },
+      }
+    },
+    onSubmissionDeferred: async (event) => deferredEvents.push(event),
+  })
+
+  const result = await handlePostRegistrationDeferral({
+    context: ctx,
+    candidate,
+  })
+
+  assert.equal(result.ok, true)
+  assert.equal(result.data.deferred, true)
+  assert.deepEqual(outcomes.map(({ outcome }) => outcome), ["REJECTED"],
+    "A post-registration gate deferral must close the durable intent with a known REJECTED/not-sent outcome.")
+  assert.equal(deferredEvents.length, 1)
+  assert.equal(deferredEvents[0].registered, true)
+  assert.equal(deferredEvents[0].brokerRequestAttempted, false)
+})
+
+test("durably closes a post-registration gate exception before returning the original error", async () => {
+  const gateError = new Error("freshness resolver failed")
+  const outcomes = []
+  const deferredEvents = []
+  const ctx = context({
+    getSubmissionDeferral: () => { throw gateError },
+    onDurableSubmissionOutcome: async (event) => {
+      outcomes.push(event)
+      return {
+        ok: true,
+        data: { durable: true },
+      }
+    },
+    onSubmissionDeferred: async (event) => deferredEvents.push(event),
+  })
+
+  const result = await handlePostRegistrationDeferral({
+    context: ctx,
+    candidate,
+  })
+
+  assert.equal(result.ok, false)
+  assert.equal(result.errors[0], gateError)
+  assert.deepEqual(outcomes.map(({ outcome }) => outcome), ["REJECTED"])
+  assert.equal(deferredEvents[0].brokerRequestAttempted, false)
+})

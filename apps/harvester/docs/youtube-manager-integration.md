@@ -24,13 +24,12 @@ The Dashboard preserves the page hostname for YouTube API requests so strict sam
 
 Configure the following values in Harvester's local `.env.development` (never commit real secrets):
 
-- `YOUTUBE_MANAGER_PAIRING_CODE`: required to pair the local Dashboard; 32–512 characters. It is a one-time deployment-managed secret.
 - `YOUTUBE_MANAGER_CREDENTIAL_KEYS` and `YOUTUBE_MANAGER_ACTIVE_CREDENTIAL_KEY_VERSION`: optional together. Leave both unset or blank to disable Google OAuth credential encryption. When enabling Google OAuth, set both: the JSON object maps key versions to 32-byte base64url-encoded keys (43 characters each), and the active version must name one of those keys. Generate a key with `node -e "console.log(require('node:crypto').randomBytes(32).toString('base64url'))"`. A partially configured pair is rejected.
 - `YOUTUBE_MANAGER_GOOGLE_CLIENT_ID` and `YOUTUBE_MANAGER_GOOGLE_CLIENT_SECRET`: required to connect Google accounts. Google OAuth is enabled only when both values and the credential key ring are configured.
 - `YOUTUBE_MANAGER_GOOGLE_REDIRECT_URI`: optional when using the default port; otherwise it must exactly match the local callback URL registered with the Google OAuth client, for example `http://127.0.0.1:4201/api/v1/youtube-manager/oauth/callback`.
 - `YOUTUBE_MANAGER_DASHBOARD_ORIGINS`: optional comma-separated exact loopback origins. Defaults cover `http://127.0.0.1:4200`, `http://localhost:4200` and `http://[::1]:4200`.
 
-YouTube Manager owns a dedicated SQLite database at `apps/harvester/data/youtube-manager/youtube-manager.db`, independent of `components.localTradingHistory.enabled`, trading-history migrations and MongoDB Ledger persistence. Override the absolute file path with `YOUTUBE_MANAGER_DATABASE_PATH`. Its directory is created with private permissions on POSIX systems and the database file is restricted to the Harvester process owner. The database is opened and migrated by the YouTube feature and closed during API shutdown. This is distinct from a browser network failure: HTTP status 0 means the Dashboard could not reach the listener/port; it is not evidence of missing Google OAuth credentials. A reachable API with no pairing secret remains unavailable; a reachable API with no Google OAuth/key-ring configuration cannot connect Google accounts.
+YouTube Manager owns a dedicated SQLite database at `apps/harvester/data/youtube-manager/youtube-manager.db`, independent of `components.localTradingHistory.enabled`, trading-history migrations and MongoDB Ledger persistence. Override the absolute file path with `YOUTUBE_MANAGER_DATABASE_PATH`. Its directory is created with private permissions on POSIX systems and the database file is restricted to the Harvester process owner. The database is opened and migrated by the YouTube feature and closed during API shutdown. This is distinct from a browser network failure: HTTP status 0 means the Dashboard could not reach the listener/port; it is not evidence of missing Google OAuth credentials. a reachable API with no Google OAuth/key-ring configuration cannot connect Google accounts.
 
 YouTube is optional. Its configuration, key, OAuth, migration or API failures must not prevent Harvester trading or the existing API from starting. When unavailable, its endpoints return an explicit unavailable response; they must never fabricate success. Its schema and `youtube_manager_schema_migrations` history table exist only in its dedicated SQLite file. It has no dependency on, or migration access to, trading-history persistence.
 
@@ -38,31 +37,29 @@ YouTube is optional. Its configuration, key, OAuth, migration or API failures mu
 
 All YouTube-owned initialization, readiness and request failures are classified inside `src/youtube-manager/`; the Trading History HTTP layer only delegates requests to the feature adapter. Do not add YouTube configuration parsing, database setup, error classification or error-message construction to Trading History bootstrap or routes.
 
-- Missing pairing configuration returns `YOUTUBE_MANAGER_PAIRING_CODE_NOT_CONFIGURED` with the exact environment variable and required length.
-- Invalid pairing configuration returns `YOUTUBE_MANAGER_PAIRING_CODE_INVALID`.
 - Startup failures use owner-specific stable codes: `YOUTUBE_MANAGER_CONFIGURATION_INVALID`, `YOUTUBE_MANAGER_DATABASE_OPEN_FAILED`, `YOUTUBE_MANAGER_DATABASE_MIGRATION_FAILED`, `YOUTUBE_MANAGER_SESSION_STORAGE_INITIALIZATION_FAILED`, `YOUTUBE_MANAGER_CREDENTIAL_STORAGE_INITIALIZATION_FAILED`, `YOUTUBE_MANAGER_APPLICATION_INITIALIZATION_FAILED`, and `YOUTUBE_MANAGER_INITIALIZATION_CLEANUP_FAILED`.
 - The unavailable API response is HTTP 503 with `error.code`, `error.message`, and a safe, actionable `error.reason`. The Dashboard displays both the message and reason; HTTP status 0 remains a separate listener/network failure.
 - Structured Harvester logs retain the concrete error name, stable code, stage, safe reason and redacted cause-chain summary. The typed error retains the original cause in memory; raw Error objects/stacks are never serialized to logs. Logging failure must never interrupt Harvester startup.
-- Never return stack traces, OAuth client secrets, pairing/session/CSRF codes, encryption keys, refresh tokens, or absolute database paths to the browser. Redact paths and credential-like assignments from diagnostic reasons.
+- Never return stack traces, OAuth client secrets, session/CSRF codes, encryption keys, refresh tokens, or absolute database paths to the browser. Redact paths and credential-like assignments from diagnostic reasons.
 - Runtime request failures are logged at the YouTube HTTP boundary and must not be silently converted into success or empty data.
 
 The error types and availability mapper live under `src/youtube-manager/application/errors/`; optional initialization composition lives under `src/youtube-manager/bootstrap/`; the HTTP route adapter and response mapping live under `src/youtube-manager/infrastructure/http/`. Keep those responsibilities in this bounded context.
 
 ## Identity and local security boundary
 
-This release supports one local installation owner, not remote Coinzilla identity or multiple human users. A deployment-managed one-time pairing secret establishes that owner. The owner may connect multiple independent Google accounts. Localhost access alone is not authentication.
+This release supports one local installation owner, not remote Coinzilla identity or multiple human users. Harvester creates one persistent local owner identity and automatically issues an independent opaque session to each browser on its first valid Dashboard session request. No pairing code, enrollment step or shared browser secret is required. The owner may connect multiple independent Google accounts. Access is limited to exact configured loopback Dashboard origins and validated local request context; do not expose the listener to a LAN or remote host.
 
-- Bind through Harvester's existing loopback listener; do not add a network listener or expose the feature publicly.
-- Enforce exact configured loopback Dashboard origins and validate Host, Origin and Fetch Metadata on browser mutations. Defaults allow `http://127.0.0.1:4200`, `http://localhost:4200` and `http://[::1]:4200`; custom Dashboard ports must be explicitly configured.
-- Require double-submit CSRF for authenticated browser mutations. Initial pairing uses the one-time code plus strict local request-context checks; the OAuth callback uses one-time state and PKCE.
+- Bind through Harvester's existing IPv4/IPv6 loopback listener; do not add a network listener or expose the feature publicly.
+- Enforce exact configured loopback Dashboard origins and validate Host, Origin and Fetch Metadata before creating a browser session or accepting browser mutations.
+- Require double-submit CSRF for every authenticated browser mutation. The OAuth callback uses one-time state and PKCE.
 - Use an HttpOnly, Secure, SameSite=Strict session cookie and a separate readable CSRF cookie echoed in the request header.
-- Persist only hashes of pairing, session, CSRF and OAuth state secrets. Sessions expire and can be revoked.
-- Keep Google access tokens in process memory only. Never expose access/refresh tokens, client secrets or PKCE verifiers in browser code, API responses, logs or diagnostics. OAuth state appears only in the one-time authorization URL required for the browser redirect; do not persist it in browser storage or log it.
+- Persist only hashes of session, CSRF and OAuth state secrets. Sessions expire and can be revoked. The forward migration removes obsolete pairing state while preserving the existing owner identity and Google account data.
+- Keep Google access tokens in process memory only. Never expose access/refresh tokens, client secrets, PKCE verifiers in browser code, API responses, logs or diagnostics. OAuth state appears only in the one-time authorization URL required for the browser redirect; do not persist it in browser storage or log it.
 - Encrypt refresh tokens and PKCE verifiers with versioned deployment-managed AES-256-GCM keys and identity/state-bound associated data. Missing historical keys fail closed.
 
 ## Google account lifecycle
 
-The operator explicitly starts OAuth from the paired Dashboard. Harvester creates short-lived one-time state and PKCE S256 material, binds the transaction to the exact callback URI and initiating Dashboard origin, and uses `@coinzilla/google-services` for authorization-code exchange, refresh, userinfo and revocation.
+The operator explicitly starts OAuth from the local Dashboard. Harvester creates short-lived one-time state and PKCE S256 material, binds the transaction to the exact callback URI and initiating Dashboard origin, and uses `@coinzilla/google-services` for authorization-code exchange, refresh, userinfo and revocation.
 
 The requested scopes are `openid`, `email`, `profile` and `youtube.force-ssl`. Harvester verifies the stable Google subject and required comment scope before persisting an owner-scoped account. Refresh credentials are encrypted before storage. Reconnect updates the same owner/Google-subject account; if Google omits a replacement refresh token, an existing valid credential is retained. Disconnect revokes at Google before clearing the local encrypted credential. Only safe account metadata is returned to Dashboard.
 
@@ -92,9 +89,7 @@ Harvester owns the YouTube schema and migrations. The YouTube feature creates it
 
 YouTube Data API rejection errors retain the HTTP status, stable local classification, operation, bounded provider message and bounded provider reason values in the typed adapter error. The safe provider message/reasons are persisted with the definite failed submission and shown in Dashboard history. A generic HTTP 403 is not proof that the OAuth grant is invalid: reconnect guidance is reserved for explicit authorization/scope failures. Video-specific restrictions, disabled comments, quota/rate limits and malformed requests remain distinct outcomes. Never include bearer tokens, request headers, OAuth credentials or unbounded provider payloads in diagnostics.
 
-
-
-YouTube Manager owns its initialization, OAuth, comment submission, persistence and HTTP failure types. Application and adapter errors preserve their native causes and safe operation context. The local API returns a stable error code, concise message and sanitized `reason` that includes the actionable underlying cause where it is safe to expose. The Dashboard displays the code, message and reason together so the operator can correlate the UI error with the Harvester log. Structured Harvester logs retain redacted error/cause summaries; credentials, tokens, pairing secrets, PKCE material and absolute filesystem paths are never returned to the Dashboard.
+YouTube Manager owns its initialization, OAuth, comment submission, persistence and HTTP failure types. Application and adapter errors preserve their native causes and safe operation context. The local API returns a stable error code, concise message and sanitized `reason` that includes the actionable underlying cause where it is safe to expose. The Dashboard displays the code, message and reason together so the operator can correlate the UI error with the Harvester log. Structured Harvester logs retain redacted error/cause summaries; credentials, tokens, session bootstrap secrets, PKCE material and absolute filesystem paths are never returned to the Dashboard.
 
 A comment submission is a durable result rather than a transient HTTP error once the attempt has been recorded. Its history row includes `errorCode` and `errorMessage`. The Dashboard shows the explanation next to the attempt. Unknown outcomes explicitly warn that YouTube may have accepted the comment and that the draft must not be retried automatically.
 
@@ -105,8 +100,7 @@ OAuth callback success and failure both return to the exact allowlisted Dashboar
 | Route | Methods | Required boundary |
 | --- | --- | --- |
 | `/api/v1/youtube-manager/health/live`, `/api/v1/youtube-manager/health/ready` | GET, HEAD | local readiness |
-| `/api/v1/youtube-manager/pairing` | POST | exact loopback context and one-time code |
-| `/api/v1/youtube-manager/session` | GET, DELETE | paired session; DELETE also requires CSRF |
+| `/api/v1/youtube-manager/session` | GET, DELETE | GET creates a per-browser session after exact local-origin validation when none exists; DELETE revokes the current session and requires CSRF |
 | `/api/v1/youtube-manager/oauth/authorize` | POST | paired session and CSRF |
 | `/api/v1/youtube-manager/oauth/callback` | GET | one-time OAuth state and PKCE |
 | `/api/v1/youtube-manager/accounts` | GET | authenticated owner scope |
@@ -120,7 +114,7 @@ OAuth callback success and failure both return to the exact allowlisted Dashboar
 ## Verification map
 
 - Harvester composition and optional API lifecycle: `src/infrastructure/http/start-trading-history-api.test.js`, `src/infrastructure/http/youtube-manager-api-mount.test.js`.
-- Local pairing, session hashing and revocation: `src/youtube-manager/infrastructure/persistence/create-local-session-repository.test.js`.
+- Local session creation, owner persistence, hashing and revocation: `src/youtube-manager/infrastructure/persistence/create-local-session-repository.local-access.test.js`.
 - OAuth, owner isolation, encryption, draft/submission idempotency and UNKNOWN behavior: colocated tests under `src/youtube-manager/`.
 - Shared database migration isolation: `packages/db/src/infrastructure/sqlite/migration-runner.test.js` and `src/youtube-manager/infrastructure/persistence/youtube-manager-persistence.test.js`.
 - Dashboard API and availability gating: `apps/dashboard/src/app/features/youtube-manager/api.spec.ts`, `apps/dashboard/src/app/app-navigation.spec.ts` and `apps/dashboard/src/app/app.spec.ts`.
