@@ -56,10 +56,10 @@ describe('SystemUi navigation policies', () => {
     expect(getSystemUiSectionUrl('github')).toBe('/github');
     expect(getSystemUiSectionUrl('scenario-runner')).toBe('/scenario-runner');
     expect(getSystemUiSectionUrl('youtube-manager')).toBe('/youtube-manager');
-    expect(getSystemUiPageUrl('bots', 'operator')).toBe('/bots/operators');
-    expect(getSystemUiPageUrl('bots', 'orders')).toBe('/bots/orders');
-    expect(getSystemUiPageUrl('orders', 'open-orders')).toBe('/orders/open');
-    expect(getSystemUiPageUrl('orders', 'exchanges')).toBe('/orders/exchanges');
+    expect(getSystemUiPageUrl('bots', 'operator')).toBe('/trading/bots/operators');
+    expect(getSystemUiPageUrl('bots', 'orders')).toBe('/trading/orders');
+    expect(getSystemUiPageUrl('orders', 'open-orders')).toBe('/trading/orders/open');
+    expect(getSystemUiPageUrl('orders', 'exchanges')).toBe('/trading/orders/exchanges');
     expect(getSystemUiPageUrl('trading', 'operator')).toBe('/trading/bots/operators');
     expect(getSystemUiPageUrl('trading', 'ledger')).toBe('/trading/ledger');
     expect(getSystemUiPageUrl('trading', 'fills')).toBe('/trading/ledger/history/fills');
