@@ -230,7 +230,12 @@ describe('AppComponent', () => {
     expect(fixture.nativeElement.textContent).toContain('Persisted history unavailable');
     expect(fixture.nativeElement.textContent).toContain('Orders');
 
-    const historyButton = Array.from(root.querySelectorAll('a.section-nav-item'))
+    const ledgerButton = Array.from(root.querySelectorAll('a.section-nav-item'))
+      .find((button) => button.textContent?.includes('Ledger')) as HTMLAnchorElement;
+    ledgerButton.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const historyButton = Array.from(root.querySelectorAll('a.context-subnav-item'))
       .find((button) => button.textContent?.includes('History')) as HTMLAnchorElement;
     historyButton.click();
     await fixture.whenStable();
@@ -358,9 +363,8 @@ describe('AppComponent', () => {
     fixture.detectChanges();
     const botTabs = Array.from(root.querySelectorAll('.section-nav-item'));
     expect(botTabs.map((tab) => tab.textContent?.trim())).toEqual([
-      'Overview', 'Bots', 'Markets', 'Trading Console', 'Orders', 'Ledger', 'History',
+      'Overview', 'Bots', 'Markets', 'Trading Console', 'Orders', 'Ledger',
     ]);
-    expect(botTabs[6]?.getAttribute('aria-current')).toBeNull();
     fixture.destroy();
   });
 
