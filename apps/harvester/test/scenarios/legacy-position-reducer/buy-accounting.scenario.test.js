@@ -134,6 +134,8 @@ function evaluateBuyPolicyCase({ overrides }) {
       },
     },
   })
+  assert.equal(result.failure, undefined,
+    `BUY policy must not fail closed unexpectedly: ${result.failure?.message ?? "unknown failure"}`)
   const { action } = result
   const { orderIdentity } = result.decision
   return {
