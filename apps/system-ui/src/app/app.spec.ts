@@ -1,5 +1,5 @@
 import { provideHttpClient } from '@angular/common/http';
-import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { HttpTestingController, provideHttpClientTesting, type TestRequest } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { signal } from '@angular/core';
@@ -319,12 +319,12 @@ describe('AppComponent', () => {
     const openPullRequestsUrl = 'https://api.github.com/repos/45s/coinzilla/pulls?state=open&per_page=100&page=1';
     const mergedPullRequestsUrl = 'https://api.github.com/repos/45s/coinzilla/pulls?state=closed&per_page=100&page=1';
     const flushMergedRefresh = async (message: string): Promise<void> => {
-      let mergedRequest: ReturnType<typeof http.expectOne> | null = null;
+      const pending: { value?: TestRequest } = {};
       await vi.waitFor(() => {
-        mergedRequest = http.expectOne(mergedPullRequestsUrl, message);
+        pending.value = http.expectOne(mergedPullRequestsUrl, message);
       });
-      if (!mergedRequest) throw new Error('The GitHub merged-PR refresh request did not arrive.');
-      mergedRequest.flush([]);
+      if (!pending.value) throw new Error('The GitHub merged-PR refresh request did not arrive.');
+      pending.value.flush([]);
     };
 
     const githubButton = Array.from(root.querySelectorAll('a.nav-item'))
