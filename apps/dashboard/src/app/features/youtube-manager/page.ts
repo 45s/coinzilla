@@ -172,6 +172,15 @@ export class YouTubeManagerComponent {
     void this.loadVideoTitle(videoUrl);
   }
 
+  clearVideoUrl(): void {
+    this.videoUrl.set('');
+    this.commentBodies.set({});
+    this.videoTitleRequest += 1;
+    this.videoTitle.set(null);
+    this.videoTitleError.set(false);
+    this.videoTitleLoading.set(false);
+  }
+
   private async loadVideoTitle(videoUrl: string): Promise<void> {
     const request = ++this.videoTitleRequest;
     this.videoTitle.set(null);
