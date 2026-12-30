@@ -43,9 +43,8 @@ export const SYSTEM_UI_ROUTES: Routes = [
   {
     path: 'trading',
     component: SystemUiRouteMarkerComponent,
-    canActivate: [requireHarvesterAvailability],
     children: [
-      workspace('', 'trading', 'overview'),
+      workspace('', 'trading', 'overview', false),
       workspace('bots', 'trading', 'bots'),
       workspace('markets', 'trading', 'markets'),
       workspace('console', 'trading', 'trading'),
