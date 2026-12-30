@@ -1,7 +1,7 @@
 import { StrategyId } from "../../../../shared/domain/strategy-ids.js"
 import { awaitWithShutdownSignal, throwIfShutdownAborted, updateStageDiagnostics, runStage } from "./shutdown/stage-execution.js"
 import { drainUserData } from "./shutdown/user-data-drain.js"
-import { CONSERVATIVE_SHUTDOWN_PRICE_REFRESH_TIMEOUT_MS, MAX_CONSERVATIVE_SHUTDOWN_SAFETY_PASSES_WITHOUT_SIGNAL } from "./shutdown/shutdown-limits.js"
+import { CONSERVATIVE_SHUTDOWN_PRICE_REFRESH_TIMEOUT_MS, MAX_CONSERVATIVE_SHUTDOWN_SAFETY_PASSES_WITHOUT_SIGNAL, MAX_CONSERVATIVE_SHUTDOWN_SAFETY_PASSES_WITH_SIGNAL } from "./shutdown/shutdown-limits.js"
 import { createMarketSafetyError, secureMarket } from "./shutdown/market-safety.js"
 
 
@@ -259,7 +259,9 @@ export async function waitForConservativeMarkets({
   // Both direct and signal-driven proof use a finite pass budget. The coordinator's
   // shared deadline remains an outer time bound, not permission to repeat transient
   // failures indefinitely. Exhaustion fails closed with the last market evidence.
-  const maxPasses = MAX_CONSERVATIVE_SHUTDOWN_SAFETY_PASSES_WITHOUT_SIGNAL
+  const maxPasses = signal
+    ? MAX_CONSERVATIVE_SHUTDOWN_SAFETY_PASSES_WITH_SIGNAL
+    : MAX_CONSERVATIVE_SHUTDOWN_SAFETY_PASSES_WITHOUT_SIGNAL
   for (let pass = 0; pass < maxPasses; pass += 1) {
     throwIfShutdownAborted(signal)
     const result = await secureUnsafeMarkets({
