@@ -7,6 +7,7 @@ import { resolveAggressiveMode } from "./resolve-mode.js"
 import { createAggressiveGridBuyPlan } from "./grid-buy-plan.js"
 import { StrategyId } from "../../../../shared/domain/strategy-ids.js"
 import { createAggressiveBlockers, createAggressiveDecision } from "./decision.js"
+import { resolveAggressiveFeeRate } from "./fee-rate.js"
 
 function validateAggressiveInputs({ marketPrice, pairConfig, portfolio } = {}) {
   if (!marketPrice || typeof marketPrice.symbol !== "string") {
@@ -294,7 +295,17 @@ function resolveAggressiveSellPlanState({
       blocker: modeState.blocker,
     }
   }
-  if (!inventoryBasisLedger || !marketId || !hasSellPlanInputs({
+  if (!inventoryBasisLedger || !marketId) {
+    return {
+      blocker: "AGGRESSIVE_SELL_PLAN_INPUTS_REQUIRED",
+    }
+  }
+  if (feeRate === undefined) {
+    return {
+      blocker: "AGGRESSIVE_FEE_CONFIGURATION_REQUIRED",
+    }
+  }
+  if (!hasSellPlanInputs({
     pairConfig,
     feeRate,
     marketRules,
@@ -365,7 +376,10 @@ function resolveAggressiveGridBuyPlanBlocker({
   ) {
     return "AGGRESSIVE_GRID_CONFIGURATION_REQUIRED"
   }
-  if (feeRate === undefined || !marketRules || typeof marketRules !== "object") {
+  if (feeRate === undefined) {
+    return "AGGRESSIVE_FEE_CONFIGURATION_REQUIRED"
+  }
+  if (!marketRules || typeof marketRules !== "object") {
     return "AGGRESSIVE_GRID_MARKET_RULES_REQUIRED"
   }
   return undefined
@@ -473,7 +487,6 @@ export function evaluateAggressiveStrategy({
   marketId,
   currentMode = "GRID",
   recoveryCycleCompleted = false,
-  feeRate,
   marketRules,
   gridState,
   activeSellOrders = [],
@@ -483,6 +496,11 @@ export function evaluateAggressiveStrategy({
     pairConfig,
     portfolio,
   })
+  const feeRate = pairConfig.fees === undefined
+    ? undefined
+    : resolveAggressiveFeeRate({
+      fees: pairConfig.fees,
+    })
   const position = portfolio.getPosition({
     symbol: marketPrice.symbol,
     strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE,

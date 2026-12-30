@@ -61,7 +61,7 @@ function appendSellPlanBlocker({
 } = {}) {
   const blocker = sellPlanState?.blocker
   const emptyInventory = blocker === "AGGRESSIVE_INVENTORY_EMPTY" && !hasInventory
-  if (blocker && blocker !== modeState?.blocker && !emptyInventory) {
+  if (blocker && blocker !== modeState?.blocker && !emptyInventory && !blockers.includes(blocker)) {
     blockers.push(blocker)
   }
 }
@@ -131,7 +131,8 @@ const AGGRESSIVE_BLOCKER_REASONS = Object.freeze({
   AGGRESSIVE_GRID_SELL_COVERAGE_RECONCILIATION_REQUIRED: "an active grid SELL does not cover its lot's required quantity and price",
   AGGRESSIVE_GRID_STATE_REQUIRED: "the grid state is unavailable because gridAnchorPrice, reservedQuote, or occupiedLevels is missing",
   AGGRESSIVE_GRID_CONFIGURATION_REQUIRED: "priceStepPercent, orderQuantity, or investmentLimit is missing from the grid configuration",
-  AGGRESSIVE_GRID_MARKET_RULES_REQUIRED: "the fee rate or normalized exchange market rules are unavailable",
+  AGGRESSIVE_FEE_CONFIGURATION_REQUIRED: "fees.makerRate and fees.takerRate are required fractional decimal rates for Aggressive LIMIT orders",
+  AGGRESSIVE_GRID_MARKET_RULES_REQUIRED: "normalized exchange market rules are unavailable",
   AGGRESSIVE_GRID_RESERVATION_STATE_UNCERTAIN: "the grid reservation state is not authoritatively reconciled",
   AGGRESSIVE_GRID_BUDGET_RECONCILIATION_REQUIRED: "active cost basis plus reserved quote exceeds the configured investment budget",
   AGGRESSIVE_GRID_ORDER_QUANTITY_BELOW_MINIMUM: "configured BUY quantity rounds below the exchange minimum quantity",
