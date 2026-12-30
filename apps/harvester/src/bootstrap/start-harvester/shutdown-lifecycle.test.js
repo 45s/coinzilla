@@ -85,7 +85,7 @@ nodeTest("does not add strategy shutdown participants when trading is disabled",
   assert.deepEqual(participants, [existing], "Read-only startup must not create trading strategy shutdown participants.")
 })
 
-nodeTest("composes every enabled strategy shutdown participant into the shared runtime lifecycle", () => {
+function createAllStrategyShutdownParticipants() {
   const aggressiveParticipant = {
     strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE,
     beginShutdown: () => ({ ok: true }),
@@ -102,7 +102,7 @@ nodeTest("composes every enabled strategy shutdown participant into the shared r
       fillReconciliationPendingCount: 0,
     }),
   }
-  const participants = createHarvesterStrategyShutdownParticipants({
+  return createHarvesterStrategyShutdownParticipants({
     startup: {
       tradingEnabled: true,
       logger: {},
@@ -119,7 +119,10 @@ nodeTest("composes every enabled strategy shutdown participant into the shared r
           ok: true,
           data: {
             covered: true,
-            symbols: [{ symbol: "ADAUSDT", covered: true }],
+            symbols: [{
+              symbol: "ADAUSDT",
+              covered: true,
+            }],
           },
         }),
       },
@@ -129,21 +132,17 @@ nodeTest("composes every enabled strategy shutdown participant into the shared r
       drainUserDataEvents: async () => ({ ok: true }),
     },
   })
+}
 
+nodeTest("composes every enabled strategy shutdown participant into the shared runtime lifecycle", () => {
+  const participants = createAllStrategyShutdownParticipants()
   const strategyIds = participants.map((participant) => participant.strategyId)
-  assert.deepEqual(
-    strategyIds,
-    [
-      StrategyId.COIN_GRABBER_AGGRESSIVE,
-      StrategyId.GRID,
-      StrategyId.LEGACY_POSITION_REDUCER,
-      StrategyId.COIN_GRABBER,
-    ],
-    "The runtime composition must register Aggressive, Grid, LPR, and Conservative shutdown participants in the shared lifecycle.",
-  )
-  assert.equal(
-    new Set(strategyIds).size,
-    strategyIds.length,
-    "Each enabled strategy must have exactly one shutdown participant.",
-  )
+
+  assert.deepEqual(strategyIds, [
+    StrategyId.COIN_GRABBER_AGGRESSIVE,
+    StrategyId.GRID,
+    StrategyId.LEGACY_POSITION_REDUCER,
+    StrategyId.COIN_GRABBER,
+  ])
+  assert.equal(new Set(strategyIds).size, strategyIds.length)
 })
