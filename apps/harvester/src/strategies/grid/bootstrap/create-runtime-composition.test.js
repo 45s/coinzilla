@@ -13,12 +13,12 @@ const GRID_PAIR = Object.freeze({
   enabled: true,
   broker: BROKER_IDS.BINANCE,
   tradingEnvironment: TRADING_ENVIRONMENTS.TESTNET,
-  minRangePrice: 10,
-  maxRangePrice: 14,
+  minRangePrice: "10",
+  maxRangePrice: "14",
   levels: 4,
-  amount: 80,
+  gridQuoteSizingAmount: "80",
   makerFee: 0.001,
-  takerFee: 0.001,
+  
   pricePrecision: 2,
   quantityPrecision: 5,
 })
