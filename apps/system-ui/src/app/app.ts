@@ -7,8 +7,10 @@ import {
   getSystemUiActiveLabel,
   getSystemUiHistoryResource,
   getSystemUiSecondaryNavigationItems,
+  getSystemUiTertiaryNavigationItems,
   getSystemUiSectionNavigationItems,
   isSystemUiPrimaryTabActive,
+  isSystemUiSecondaryTabActive,
   isSystemUiTheme,
   selectSystemUiSection,
   type SystemUiPage,
@@ -63,7 +65,7 @@ export class AppComponent {
 
   readonly navigationItems = computed(() => shouldShowHarvesterNavigation(this.harvesterAvailability.state())
     ? SYSTEM_UI_NAVIGATION_ITEMS
-    : SYSTEM_UI_NAVIGATION_ITEMS.filter((item) => item.section === 'overview' || item.section === 'github'));
+    : SYSTEM_UI_NAVIGATION_ITEMS.filter((item) => item.section === 'trading' || item.section === 'github'));
 
   readonly sectionNavigationItems = computed(() =>
     getSystemUiSectionNavigationItems(
@@ -78,6 +80,7 @@ export class AppComponent {
       harvesterAvailable: shouldShowHarvesterNavigation(this.harvesterAvailability.state()),
     }),
   );
+  readonly tertiaryNavigationItems = computed(() => getSystemUiTertiaryNavigationItems(this.activePage()));
   readonly theme = signal<SystemUiTheme>('light');
   readonly activePage = this.systemUiRouter.activePage;
   readonly activeSection = this.systemUiRouter.activeSection;
@@ -129,6 +132,10 @@ export class AppComponent {
       page: this.activePage(),
       item,
     });
+  }
+
+  isSecondaryTabActive(item: { readonly label: string; readonly page: SystemUiPage }): boolean {
+    return isSystemUiSecondaryTabActive(this.activePage(), item);
   }
 
   selectSubPage(page: SystemUiPage): void {

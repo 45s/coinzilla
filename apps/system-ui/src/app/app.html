@@ -2,7 +2,7 @@
   <main class="main-panel" id="overview">
     <div class="workspace-header">
     <header class="topbar">
-      <a class="brand" routerLink="/overview" aria-label="Coinzilla System UI home">
+      <a class="brand" routerLink="/trading" aria-label="Coinzilla System UI home">
         <img class="brand-mascot" src="/coinzilla-mark.svg" width="38" height="38" alt="" />
         <span class="brand-copy">
           <strong>coinzilla</strong>
@@ -85,7 +85,7 @@
     </header>
 
     @if (sectionNavigationItems().length > 0) {
-      <nav class="section-nav" [attr.aria-label]="'Bots navigation'">
+      <nav class="section-nav" [attr.aria-label]="activeSection() === 'trading' ? 'Trading navigation' : 'Bots navigation'">
         @for (item of sectionNavigationItems(); track item.label) {
           @if (item.enabled && item.page) {
             <a
@@ -103,11 +103,20 @@
       </nav>
     }
     @if (secondaryNavigationItems().length > 0) {
-      <nav
-        class="context-subnav"
-        [attr.aria-label]="activePage() === 'fills' || activePage() === 'commissions' ? 'History navigation' : 'Orders navigation'"
-      >
+      <nav class="context-subnav" aria-label="Trading workspace navigation">
         @for (item of secondaryNavigationItems(); track item.page) {
+          <a
+            class="context-subnav-item"
+            [routerLink]="pageUrl(item.page)"
+            [class.active]="isSecondaryTabActive(item)"
+            [attr.aria-current]="isSecondaryTabActive(item) ? 'page' : null"
+          >{{ item.label }}</a>
+        }
+      </nav>
+    }
+    @if (tertiaryNavigationItems().length > 0) {
+      <nav class="context-subnav ledger-history-subnav" aria-label="Ledger History record type">
+        @for (item of tertiaryNavigationItems(); track item.page) {
           <a
             class="context-subnav-item"
             [routerLink]="pageUrl(item.page)"

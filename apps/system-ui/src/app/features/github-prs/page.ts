@@ -78,6 +78,8 @@ export class GitHubPullRequestsComponent implements OnInit, OnDestroy {
   );
 
   ngOnInit(): void {
+    // The shell conditionally mounts this page, so every route entry gets a fresh snapshot.
+    // Keep the visible Refresh button as a manual fallback while the page remains open.
     void this.refresh();
     this.relativeTimeTimer.start();
   }
