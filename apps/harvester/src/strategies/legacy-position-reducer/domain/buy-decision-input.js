@@ -1,4 +1,5 @@
 import { assertDecimalString, compareDecimal } from "@coinzilla/utils"
+import { normalizeFeeConfiguration } from "../../../shared/domain/financial-configuration.js"
 
 function assertNonNegativeDecimal({ value, field }) {
   assertDecimalString({
