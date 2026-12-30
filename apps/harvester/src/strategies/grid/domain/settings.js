@@ -43,12 +43,18 @@ gridQuoteSizingAmount }) {
     throw createGridSettingsError({
       code: GRID_SETTINGS_ERROR_CODES.INVALID_NUMBER,
       message: "minRangePrice and maxRangePrice must be exact decimal strings",
-      context: { field: "minRangePrice,maxRangePrice" },
+      context: {
+        field: "minRangePrice,
+        maxRangePrice",
+      },
     })
   }
   for (const [field, value] of [["minRangePrice", minRangePrice], ["maxRangePrice", maxRangePrice]]) {
     try {
-      assertDecimalString({ value, field })
+      assertDecimalString({
+        value,
+        field,
+      })
     } catch {
       throw createGridSettingsError({
         code: GRID_SETTINGS_ERROR_CODES.INVALID_NUMBER,
@@ -57,14 +63,23 @@ gridQuoteSizingAmount }) {
       })
     }
   }
-  if (compareDecimal({ left: minRangePrice, right: "0" }) <= 0 ||
-      compareDecimal({ left: maxRangePrice, right: "0" }) <= 0) {
+  if (compareDecimal({
+    left: minRangePrice,
+    right: "0",
+  }) <= 0 ||
+      compareDecimal({
+        left: maxRangePrice,
+        right: "0",
+      }) <= 0) {
     throw createGridSettingsError({
       code: GRID_SETTINGS_ERROR_CODES.INVALID_RANGE,
       message: "grid range prices must be greater than zero",
     })
   }
-  if (compareDecimal({ left: minRangePrice, right: maxRangePrice }) >= 0) {
+  if (compareDecimal({
+    left: minRangePrice,
+    right: maxRangePrice,
+  }) >= 0) {
     throw createGridSettingsError({
       code: GRID_SETTINGS_ERROR_CODES.INVALID_RANGE,
       message: "minRangePrice must be below maxRangePrice",
@@ -171,13 +186,19 @@ quantityPrecision }) {
     secondDivisor: lastBuyPrice,
     precision: quantityPrecision,
   })
-  if (compareDecimal({ left: interval, right: "0" }) <= 0) {
+  if (compareDecimal({
+    left: interval,
+    right: "0",
+  }) <= 0) {
     throw createGridSettingsError({
       code: GRID_SETTINGS_ERROR_CODES.INVALID_INTERVAL,
       message: "grid interval must be greater than zero at configured precision",
     })
   }
-  if (compareDecimal({ left: positionSize, right: "0" }) <= 0) {
+  if (compareDecimal({
+    left: positionSize,
+    right: "0",
+  }) <= 0) {
     throw createGridSettingsError({
       code: GRID_SETTINGS_ERROR_CODES.INVALID_POSITION_SIZE,
       message: "grid position size must be greater than zero",
