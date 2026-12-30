@@ -290,12 +290,19 @@ test("classifies forbidden responses from provider evidence and preserves redact
         error: {
           code: 403,
           message: item.message,
-          errors: [{ domain: "youtube.commentThread", reason: item.reason }],
+          errors: [{
+            domain: "youtube.commentThread",
+            reason: item.reason,
+          }],
         },
       }), { status: 403 }),
     })
     await assert.rejects(
-      api.insertTopLevelComment({ accessToken: "secret-access-token", videoId: "video", commentText: "comment" }),
+      api.insertTopLevelComment({
+        accessToken: "secret-access-token",
+        videoId: "video",
+        commentText: "comment",
+      }),
       (error) => error instanceof YouTubeDataApiError
         && error.code === item.expected
         && error.status === 403
