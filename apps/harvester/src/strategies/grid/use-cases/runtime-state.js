@@ -61,7 +61,10 @@ export function createGridRuntimeState(options = {}) {
   }
 }
 
-function createRestoredGridOrder({ context, order }) {
+function createRestoredGridOrder({
+  context,
+  order,
+}) {
   const price = order.price?.amount ?? order.price
   const quantity = order.quantity?.amount ?? order.quantity
   const id = order.brokerOrderId ?? order.id ?? order.clientOrderId
@@ -72,10 +75,22 @@ function createRestoredGridOrder({ context, order }) {
   })
   let validFinancialValues
   try {
-    assertDecimalString({ value: price, field: "price" })
-    assertDecimalString({ value: quantity, field: "quantity" })
-    validFinancialValues = compareDecimal({ left: price, right: "0" }) > 0 &&
-      compareDecimal({ left: quantity, right: "0" }) > 0
+    assertDecimalString({
+      value: price,
+      field: "price",
+    })
+    assertDecimalString({
+      value: quantity,
+      field: "quantity",
+    })
+    validFinancialValues = compareDecimal({
+      left: price,
+      right: "0",
+    }) > 0 &&
+      compareDecimal({
+        left: quantity,
+        right: "0",
+      }) > 0
   } catch {
     validFinancialValues = false
   }
@@ -115,7 +130,10 @@ function isDuplicateRestoredOrder({
     (order.clientOrderId && item.clientOrderId === order.clientOrderId))
 }
 
-export function restoreGridRuntimeOrders({ context, orders } = {}) {
+export function restoreGridRuntimeOrders({
+  context,
+  orders,
+} = {}) {
   if (!Array.isArray(orders)) {
     throw new TypeError("Restored Grid orders must be an array")
   }
