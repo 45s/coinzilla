@@ -12,10 +12,10 @@ function createContext(overrides = {}) {
     minRangePrice: "10",
     maxRangePrice: "14",
     levels: 4,
-    amount: 80,
+    gridQuoteSizingAmount: "80",
     symbol: "TESTUSDT",
-    makerFee: 0,
-    takerFee: 0.001,
+    
+    
     pricePrecision: 4,
     quantityPrecision: 2,
     settingsId: "grid-manager-test",
