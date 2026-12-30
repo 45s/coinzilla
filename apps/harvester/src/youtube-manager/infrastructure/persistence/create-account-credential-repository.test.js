@@ -42,7 +42,7 @@ accountId: "account-1" }), "google-refresh-token-secret")
 accountId: "account-1" }), null)
 
       const stored = database.prepare(
-        "SELECT refresh_token_ciphertext, refresh_token_nonce, refresh_token_tag, encryption_key_version FROM youtube_accounts WHERE id = ?",
+        "SELECT refresh_token_ciphertext, refresh_token_nonce, refresh_token_tag, encryption_key_version, refresh_token_updated_at FROM youtube_accounts WHERE id = ?",
       ).get("account-1")
       assert.notEqual(stored.refresh_token_ciphertext, "google-refresh-token-secret")
       assert.deepEqual(Object.keys(stored).sort(), [
@@ -50,8 +50,11 @@ accountId: "account-1" }), null)
         "refresh_token_ciphertext",
         "refresh_token_nonce",
         "refresh_token_tag",
+        "refresh_token_updated_at",
       ])
       assert.equal(stored.encryption_key_version, "v1")
+      assert.ok(Number.isFinite(Date.parse(stored.refresh_token_updated_at)),
+        "Saving a refresh credential must persist its own lifetime timestamp.")
     },
   })
 })
@@ -67,8 +70,8 @@ cipher: createCipher("v1") })
         refreshToken: "preserve-this-refresh-token",
       })
       const before = database.prepare(
-        "SELECT refresh_token_ciphertext FROM youtube_accounts WHERE id = ?",
-      ).get("account-1").refresh_token_ciphertext
+        "SELECT refresh_token_ciphertext, refresh_token_updated_at FROM youtube_accounts WHERE id = ?",
+      ).get("account-1")
 
       const newRepository = createAccountCredentialRepository({ database,
 cipher: createCipher("v2") })
@@ -78,8 +81,10 @@ accountId: "account-1" }), "preserve-this-refresh-token")
       const after = database.prepare(
         "SELECT refresh_token_ciphertext, encryption_key_version FROM youtube_accounts WHERE id = ?",
       ).get("account-1")
-      assert.notEqual(after.refresh_token_ciphertext, before)
+      assert.notEqual(after.refresh_token_ciphertext, before.refresh_token_ciphertext)
       assert.equal(after.encryption_key_version, "v2")
+      assert.equal(after.refresh_token_updated_at, before.refresh_token_updated_at,
+        "Encrypting the same refresh token under a new key must not reset Google's token lifetime.")
       assert.equal(await newRepository.rotateRefreshTokens(), 0)
     },
   })
@@ -101,13 +106,15 @@ cipher: createCipher() })
         status: "revoked",
       }), true)
       const account = database.prepare(
-        "SELECT status, refresh_token_ciphertext, refresh_token_nonce, refresh_token_tag, encryption_key_version FROM youtube_accounts WHERE id = ?",
+        "SELECT status, refresh_token_ciphertext, refresh_token_nonce, refresh_token_tag, encryption_key_version, refresh_token_updated_at FROM youtube_accounts WHERE id = ?",
       ).get("account-1")
       assert.equal(account.status, "revoked")
       assert.equal(account.refresh_token_ciphertext, null)
       assert.equal(account.refresh_token_nonce, null)
       assert.equal(account.refresh_token_tag, null)
       assert.equal(account.encryption_key_version, null)
+      assert.equal(account.refresh_token_updated_at, null,
+        "Revoking a credential must clear its refresh-token lifetime timestamp.")
       assert.equal(repository.readRefreshToken({ ownerId: "local-owner",
 accountId: "account-1" }), null)
     },
