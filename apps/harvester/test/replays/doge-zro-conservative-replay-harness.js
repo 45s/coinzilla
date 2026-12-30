@@ -10,7 +10,7 @@ import {
   Quantity,
 } from "@coinzilla/entities";
 import { BinanceWebSocketBroker } from "@coinzilla/brokers";
-import { addDecimal, compareDecimal, multiplyDecimal, percentageToRate, subtractDecimal } from "@coinzilla/utils";
+import { addDecimal, compareDecimal, maxDecimal, multiplyDecimal, subtractDecimal } from "@coinzilla/utils";
 import { createBinanceBrokerAdapter } from "../../src/infrastructure/brokers/binance-broker-adapter.js";
 import { startHarvester } from "../../src/bootstrap/start-harvester.js";
 
@@ -627,13 +627,13 @@ function createDogeReplayCommission({
   commissionAmount,
   commissionAsset,
 }) {
-  const rate = percentageToRate({
-    percent: String(
-      order.type === "LIMIT_MAKER"
-        ? state.marketConfiguration.makerPercent
-        : state.marketConfiguration.takerPercent,
-    ),
-  });
+  const { makerRate, takerRate } = state.marketConfiguration.fees
+  const rate = order.type === "LIMIT_MAKER"
+    ? makerRate
+    : maxDecimal({
+      left: makerRate,
+      right: takerRate,
+    });
   const asset = order.side === "BUY" ? order.market.baseAsset : order.market.quoteAsset;
   const basis = order.side === "BUY" ? executedBaseQuantity : executedQuoteQuantity;
   return {
