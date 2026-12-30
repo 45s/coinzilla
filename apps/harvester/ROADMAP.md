@@ -821,6 +821,10 @@ Keep the YouTube module isolated from trading strategies, brokers, exchange adap
 
 The server modules and route adapter are hosted in Harvester; the Dashboard calls the existing listener and the standalone workspace has been removed. The remaining acceptance gate is exact-head verification and review. Deployment-owned Google OAuth smoke tests are not claimed without deployment credentials. See [PR #2179](https://github.com/45s/coinzilla/pull/2179) for the acceptance checklist.
 
+### Refresh-token lifetime metadata — PR #2320
+
+The YouTube-owned schema migration v5 adds `refresh_token_updated_at`, backfills existing encrypted credentials from `created_at`, updates the timestamp only when a refresh credential is created or replaced, and clears it when credentials are removed. Access-token refreshes and encryption-key rotation must not reset the refresh-token lifetime. The Dashboard uses this safe timestamp for its visual seven-day Google Testing lifetime bar; token values remain server-only.
+
 ### CI corrections — PR #2179
 
 - Added a separate `youtube_manager_schema_migrations` history namespace so optional YouTube schema upgrades can share Harvester's database without changing the trading migration history or becoming a prerequisite for trading persistence.

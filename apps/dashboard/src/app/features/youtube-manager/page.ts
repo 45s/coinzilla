@@ -1,9 +1,10 @@
 import { DatePipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
 
 import { createYouTubeManagerUseCases } from './application/youtube-manager-use-cases';
 import { YouTubeManagerApi } from './api';
 import { YouTubeManagerBrowserPlatform } from './platform/youtube-manager-browser-platform';
+import { refreshTokenHealth as calculateRefreshTokenHealth } from './domain/refresh-token-health';
 import type { CommentDraft, CommentSubmission, YouTubeAccount } from './contracts';
 import {
   accountLabel,
@@ -94,6 +95,7 @@ export class YouTubeManagerComponent {
   private readonly api = inject(YouTubeManagerApi);
   private readonly useCases = createYouTubeManagerUseCases(this.api);
   private readonly platform = inject(YouTubeManagerBrowserPlatform);
+  private readonly destroyRef = inject(DestroyRef);
 
   readonly sessionState = signal<SessionState>('checking');
   readonly accounts = signal<readonly YouTubeAccount[]>([]);
@@ -106,6 +108,7 @@ export class YouTubeManagerComponent {
   readonly unresolvedAccountVideos = signal<readonly string[]>([]);
   readonly errorMessage = signal<string | null>(null);
   readonly noticeMessage = signal<string | null>(null);
+  readonly healthNow = signal(Date.now());
   readonly videoTitle = signal<string | null>(null);
   readonly videoTitleLoading = signal(false);
   readonly videoTitleError = signal(false);
@@ -127,7 +130,19 @@ export class YouTubeManagerComponent {
   });
 
   constructor() {
+    const stopHealthClock = this.platform.startInterval(
+      () => this.healthNow.set(Date.now()),
+      60_000,
+    );
+    this.destroyRef.onDestroy(stopHealthClock);
     void this.initialize();
+  }
+
+  refreshTokenHealth(account: YouTubeAccount) {
+    return calculateRefreshTokenHealth({
+      refreshTokenUpdatedAt: account.refreshTokenUpdatedAt,
+      now: this.healthNow(),
+    });
   }
 
   async initialize(): Promise<void> {

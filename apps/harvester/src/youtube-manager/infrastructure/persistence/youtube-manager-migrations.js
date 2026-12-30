@@ -121,6 +121,11 @@ function addYouTubeChannelProfile(transaction) {
   transaction.exec("ALTER TABLE youtube_accounts ADD COLUMN avatar_url TEXT")
 }
 
+function addRefreshTokenUpdatedAt(transaction) {
+  transaction.exec("ALTER TABLE youtube_accounts ADD COLUMN refresh_token_updated_at TEXT")
+  transaction.exec("UPDATE youtube_accounts SET refresh_token_updated_at = created_at WHERE refresh_token_ciphertext IS NOT NULL")
+}
+
 export const YOUTUBE_MANAGER_RELATIONAL_MIGRATIONS = Object.freeze([
   Object.freeze({
     version: 1,
@@ -145,5 +150,11 @@ export const YOUTUBE_MANAGER_RELATIONAL_MIGRATIONS = Object.freeze([
     name: 'remove-obsolete-local-pairing-state',
     checksumSource: 'DROP TABLE IF EXISTS youtube_manager_pairing_state',
     up: removeLocalPairingState,
+  }),
+  Object.freeze({
+    version: 5,
+    name: "track-refresh-token-credential-age",
+    checksumSource: "ALTER TABLE youtube_accounts ADD COLUMN refresh_token_updated_at TEXT; UPDATE youtube_accounts SET refresh_token_updated_at = created_at WHERE refresh_token_ciphertext IS NOT NULL",
+    up: addRefreshTokenUpdatedAt,
   }),
 ])
