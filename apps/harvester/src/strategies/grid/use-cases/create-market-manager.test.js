@@ -12,11 +12,9 @@ function createContext(overrides = {}) {
     minRangePrice: "10",
     maxRangePrice: "14",
     levels: 4,
-    amount: 80,
+    gridQuoteSizingAmount: "80",
     symbol: "TESTUSDT",
-    makerFee: 0,
-    takerFee: 0.001,
-    pricePrecision: 4,
+            pricePrecision: 4,
     quantityPrecision: 2,
     settingsId: "grid-manager-test",
   })
@@ -42,7 +40,7 @@ import { createGridMarketManager } from "./create-market-manager.js"
 test("submits the previous empty BUY level on an exact price transition", async () => {
   const context = createContext()
   context.running = true
-  context.currentPrice = 12
+  context.currentPrice = "12"
   const submitted = []
   const manager = createGridMarketManager({
     context,
@@ -69,11 +67,9 @@ function createSequentialStartContext({ wait }) {
     minRangePrice: "1",
     maxRangePrice: "102",
     levels: 101,
-    amount: 101,
+    gridQuoteSizingAmount: "101",
     symbol: "TESTUSDT",
-    makerFee: 0,
-    takerFee: 0.001,
-    pricePrecision: 5,
+            pricePrecision: 5,
     quantityPrecision: 2,
     settingsId: "grid-sequential-start",
   })
