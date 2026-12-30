@@ -5,14 +5,27 @@ const CHANNELS_ENDPOINT = "https://youtube.googleapis.com/youtube/v3/channels"
 const REQUEST_TIMEOUT_MS = 15_000
 
 export class YouTubeDataApiError extends SystemCustomError {
-  constructor({ code, status = 0, outcome = "failed", operation = "insert-top-level-comment", cause }) {
-    super("The YouTube API request could not be completed.", {
+  constructor({
+    code,
+    status = 0,
+    outcome = "failed",
+    operation = "insert-top-level-comment",
+    message,
+    providerCode,
+    providerMessage,
+    providerReason,
+    cause,
+  }) {
+    super(message ?? "The YouTube API request could not be completed.", {
       code,
       context: {
         component: "youtube-manager",
         operation,
         status,
         outcome,
+        ...(providerCode === undefined ? {} : { providerCode }),
+        ...(providerMessage ? { providerMessage } : {}),
+        ...(providerReason ? { providerReason } : {}),
       },
       ...(cause === undefined ? {} : { cause }),
     })
@@ -178,28 +191,104 @@ function normalizeCommentUpdateResult({ payload, response, expectedCommentId, ex
   return Object.freeze({ commentId: payload.id })
 }
 
-function mapGoogleError({ payload, status }) {
-  const reasons = Array.isArray(payload?.error?.errors)
-    ? payload.error.errors.map((item) => item?.reason).filter((value) => typeof value === "string")
+function replaceProviderDiagnosticControlCharacters(value) {
+  return Array.from(value, (character) => {
+    const codePoint = character.charCodeAt(0)
+    return codePoint < 32 || codePoint === 127 ? " " : character
+  }).join("")
+}
+
+function normalizeProviderDiagnostic({ value, maxLength }) {
+  if (typeof value !== "string") {
+    return ""
+  }
+  return replaceProviderDiagnosticControlCharacters(value)
+    .replace(/\s+/g, " ")
+    .replace(/\bBearer\s+[-A-Za-z0-9._~+/]+=*/gi, "Bearer [REDACTED]")
+    .replace(/\b(authorization|proxy-authorization)\s*[:=]\s*[^,;]+/gi, "$1: [REDACTED]")
+    .replace(/\b(access_token|refresh_token|client_secret|api_key)\s*[:=]\s*["']?[^"'&\s,;]+/gi, "$1=[REDACTED]")
+    .replace(/\bya29\.[A-Za-z0-9._-]+/g, "[REDACTED]")
+    .replace(/\b1\/\/[A-Za-z0-9._-]+/g, "[REDACTED]")
+    .replace(/\bGOCSPX-[A-Za-z0-9_-]+/g, "[REDACTED]")
+    .replace(/\bAIza[0-9A-Za-z_-]{20,}/g, "[REDACTED]")
+    .slice(0, maxLength)
+    .trim()
+}
+
+function readProviderError({ payload }) {
+  const providerMessage = normalizeProviderDiagnostic({
+    value: payload?.error?.message,
+    maxLength: 500,
+  }) || "YouTube returned no diagnostic message."
+  const providerReasons = Array.isArray(payload?.error?.errors)
+    ? payload.error.errors
+      .map((item) => normalizeProviderDiagnostic({
+        value: item?.reason,
+        maxLength: 80,
+      }))
+      .filter(Boolean)
+      .slice(0, 5)
     : []
+  let providerCode
+  if (typeof payload?.error?.code === "number" && Number.isFinite(payload.error.code)) {
+    providerCode = payload.error.code
+  } else if (typeof payload?.error?.code === "string"
+    && /^[A-Za-z0-9_.-]{1,80}$/.test(payload.error.code)) {
+    providerCode = payload.error.code
+  }
+  return {
+    providerCode,
+    providerMessage,
+    providerReason: providerReasons.join(", "),
+    reasons: providerReasons,
+  }
+}
+
+function mapGoogleError({ status, providerMessage, reasons }) {
+  const message = providerMessage.toLowerCase()
   const quotaReasons = ["quotaExceeded", "dailyLimitExceeded", "rateLimitExceeded", "userRateLimitExceeded"]
   const authReasons = ["authError", "insufficientPermissions"]
   const invalidReasons = ["commentTextTooLong", "invalidComment", "videoNotFound"]
-  if (status === 429 || reasons.some((reason) => quotaReasons.includes(reason))) {return "quota_exceeded"}
-  if (reasons.some((reason) => ["commentsDisabled", "disabledComments"].includes(reason))) {return "comments_disabled"}
-  if (status === 401 || reasons.some((reason) => authReasons.includes(reason))) {return "reauthorization_required"}
-  if (status === 400 || reasons.some((reason) => invalidReasons.includes(reason))) {return "youtube_request_rejected"}
-  if (status === 403) {return "youtube_forbidden"}
+  if (status === 429 || reasons.some((reason) => quotaReasons.includes(reason))) {
+    return "quota_exceeded"
+  }
+  if (reasons.some((reason) => ["commentsDisabled", "disabledComments"].includes(reason))
+    || /comments? (?:are|is|have been) disabled|disabled comments/.test(message)) {
+    return "comments_disabled"
+  }
+  if (status === 401 || reasons.some((reason) => authReasons.includes(reason))
+    || /insufficient (?:authentication )?(?:scopes?|permissions?)|invalid credentials|login required/.test(message)) {
+    return "reauthorization_required"
+  }
+  if (/not allowed to comment on (?:this )?video|commenting (?:is|has been) restricted|video.{0,60}comment.{0,30}restrict/.test(message)) {
+    return "video_comment_restricted"
+  }
+  if (status === 400 || reasons.some((reason) => invalidReasons.includes(reason))) {
+    return "youtube_request_rejected"
+  }
+  if (status === 403) {
+    return "youtube_forbidden"
+  }
   return "youtube_outcome_unknown"
 }
 
-function throwRejectedResponse({ payload, response }) {
-  const code = mapGoogleError({ payload,
-status: response.status })
+function throwRejectedResponse({ payload, response, operation }) {
+  const provider = readProviderError({ payload })
+  const code = mapGoogleError({
+    status: response.status,
+    providerMessage: provider.providerMessage,
+    reasons: provider.reasons,
+  })
+  const operationLabel = operation === "update-top-level-comment" ? "comment update" : "comment publication"
   throw new YouTubeDataApiError({
     code,
     status: response.status,
     outcome: code === "youtube_outcome_unknown" ? "unknown" : "failed",
+    operation,
+    providerCode: provider.providerCode,
+    providerMessage: provider.providerMessage,
+    providerReason: provider.providerReason,
+    message: `YouTube rejected ${operationLabel} (HTTP ${response.status}; ${code}). ${provider.providerMessage}${provider.providerReason ? ` Reason: ${provider.providerReason}.` : ""}`,
   })
 }
 
@@ -262,6 +351,7 @@ async function insertTopLevelComment({ fetchImpl, accessToken, videoId, commentT
     throwRejectedResponse({
       payload,
       response,
+      operation: "insert-top-level-comment",
     })
   }
   return normalizeCommentResult({
@@ -296,14 +386,9 @@ async function updateTopLevelComment({ fetchImpl, accessToken, commentId, commen
     operation: "update-top-level-comment",
   })
   if (!response.ok) {
-    const error = mapGoogleError({
+    throwRejectedResponse({
       payload,
-      status: response.status,
-    })
-    throw new YouTubeDataApiError({
-      code: error,
-      status: response.status,
-      outcome: error === "youtube_outcome_unknown" ? "unknown" : "failed",
+      response,
       operation: "update-top-level-comment",
     })
   }

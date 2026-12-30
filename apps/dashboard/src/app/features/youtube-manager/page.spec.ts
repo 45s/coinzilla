@@ -74,6 +74,9 @@ describe('YouTubeManagerComponent', () => {
     createSubmissionKey: ReturnType<typeof vi.fn>;
     navigate: ReturnType<typeof vi.fn>;
     readOAuthCallbackResult: ReturnType<typeof vi.fn>;
+    fetchVideoTitle: ReturnType<typeof vi.fn>;
+    loadAccountOrder: ReturnType<typeof vi.fn>;
+    saveAccountOrder: ReturnType<typeof vi.fn>;
   };
 
   beforeEach(async () => {
@@ -93,6 +96,9 @@ describe('YouTubeManagerComponent', () => {
       createSubmissionKey: vi.fn().mockReturnValue('00000000-0000-4000-8000-000000000001'),
       navigate: vi.fn(),
       readOAuthCallbackResult: vi.fn().mockReturnValue(null),
+      fetchVideoTitle: vi.fn().mockResolvedValue('Video title'),
+      loadAccountOrder: vi.fn().mockReturnValue([]),
+      saveAccountOrder: vi.fn(),
     };
     await TestBed.configureTestingModule({
       imports: [YouTubeManagerComponent],
@@ -419,6 +425,61 @@ describe('YouTubeManagerComponent', () => {
 
     expect(root.querySelector('.account-comment-card .update-comment-button'), 'An existing comment has Edit only.').not.toBeNull();
     expect(root.querySelector('.account-comment-card .publish-comment-button'), 'An existing comment must not also show Publish.').toBeNull();
+  });
+
+
+  it('loads the selected video title and ignores a stale metadata response', async () => {
+    const resolveFirst = vi.fn();
+    platform.fetchVideoTitle
+      .mockImplementationOnce(() => new Promise<string>((resolve) => resolveFirst.mockImplementation(resolve)))
+      .mockResolvedValueOnce('Latest video');
+    const component = fixture.componentInstance;
+    component.updateVideoUrl({ target: { value: 'https://youtu.be/abcdefghijk' } } as unknown as Event);
+    component.updateVideoUrl({ target: { value: 'https://youtu.be/zyxwvutsrqp' } } as unknown as Event);
+    await vi.waitFor(() => expect(component.videoTitle()).toBe('Latest video'));
+    resolveFirst('Stale video');
+    await Promise.resolve();
+    expect(component.videoTitle(), 'A late response for the previous URL must not replace the current title.')
+      .toBe('Latest video');
+  });
+
+  it('reorders account cards and persists the selected order locally', () => {
+    const secondAccount: YouTubeAccount = { ...account, id: 'account-2', email: 'second@example.com' };
+    fixture.componentInstance.accounts.set([account, secondAccount]);
+    const transfer = {
+      effectAllowed: '',
+      dropEffect: '',
+      setData: vi.fn(),
+      getData: vi.fn().mockReturnValue('account-1'),
+    };
+    fixture.componentInstance.onAccountDragStart('account-1', { dataTransfer: transfer } as unknown as DragEvent);
+    fixture.componentInstance.onAccountDrop('account-2', {
+      preventDefault: vi.fn(),
+      dataTransfer: transfer,
+    } as unknown as DragEvent);
+    expect(fixture.componentInstance.connectedAccounts().map((item) => item.id),
+      'Dragging a card onto another card must change the rendered order.').toEqual(['account-2', 'account-1']);
+    expect(platform.saveAccountOrder, 'The new account order must persist in browser-local storage.')
+      .toHaveBeenCalledWith(['account-2', 'account-1']);
+  });
+
+
+  it('does not fetch video metadata for an invalid URL', () => {
+    const component = fixture.componentInstance;
+    component.updateVideoUrl({ target: { value: 'not a YouTube URL' } } as unknown as Event);
+    expect(platform.fetchVideoTitle, 'Invalid URLs must not trigger a third-party metadata request.')
+      .not.toHaveBeenCalled();
+    expect(component.videoTitleLoading()).toBe(false);
+    expect(component.videoTitleError()).toBe(false);
+  });
+
+  it('shows an unavailable state when video metadata cannot be fetched', async () => {
+    platform.fetchVideoTitle.mockRejectedValueOnce(new Error('YouTube metadata unavailable'));
+    const component = fixture.componentInstance;
+    component.updateVideoUrl({ target: { value: 'https://youtu.be/abcdefghijk' } } as unknown as Event);
+    await vi.waitFor(() => expect(component.videoTitleError()).toBe(true));
+    expect(component.videoTitleLoading()).toBe(false);
+    expect(component.videoTitle()).toBeNull();
   });
 
 });
