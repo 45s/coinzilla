@@ -97,20 +97,21 @@ const buyPolicyMarketMetadata = {
 
 
 function evaluateBuyPolicyCase({ overrides }) {
+  const defaultPairConfig = {
+    orderQuantity: "5",
+    priceStepPercent: "0.05",
+    investmentLimit: "100",
+    fees: {
+      makerRate: "0",
+      takerRate: "0.001",
+    },
+  }
+  const pairConfigOverrides = overrides.pairConfig ?? {}
   const result = evaluateLegacyPositionReducerBuyDecision({
     stopState: createLegacyPositionReducerStopState(),
     marketPrice: {
       symbol: "ZROUSDT",
       price: "2",
-    },
-    pairConfig: {
-      orderQuantity: "5",
-      priceStepPercent: "0.05",
-      investmentLimit: "100",
-      fees: {
-        makerRate: "0",
-        takerRate: "0.001",
-      },
     },
     marketMetadata: buyPolicyMarketMetadata,
     activeOrders: [],
@@ -124,6 +125,14 @@ function evaluateBuyPolicyCase({ overrides }) {
     cumulativeNetSellProceeds: "0",
     pendingBuyCommitment: "0",
     ...overrides,
+    pairConfig: {
+      ...defaultPairConfig,
+      ...pairConfigOverrides,
+      fees: {
+        ...defaultPairConfig.fees,
+        ...pairConfigOverrides.fees,
+      },
+    },
   })
   const { action } = result
   const { orderIdentity } = result.decision
