@@ -504,8 +504,8 @@ The audited strategy-level configuration is:
 | Pair | `legacyPosition.quantity` | Operator-declared original base quantity |
 | Pair | `minProfit` | Minimum required recovery/combined profit |
 | Pair | `priceStepPercent` | Price planning input |
-| Pair | `makerPercent` | Maker fee reserve |
-| Pair | `takerPercent` | Taker fee reserve |
+| Pair | `fees.makerRate` | Maker fee reserve |
+| Pair | `fees.takerRate` | Taker fee reserve |
 | Resolved runtime market metadata (not operator-authored pair fields) | `pricePrecision` | Exchange-derived price precision from token/market metadata |
 | Resolved runtime market metadata (not operator-authored pair fields) | `quantityPrecision` | Exchange-derived quantity precision from token/market metadata |
 
@@ -825,8 +825,8 @@ Use namespaced IDs such as:
 - `RS_PAIR.legacyPosition.quantity`
 - `RS_PAIR.minProfit`
 - `RS_PAIR.priceStepPercent`
-- `RS_PAIR.makerPercent`
-- `RS_PAIR.takerPercent`
+- `RS_PAIR.fees.makerRate`
+- `RS_PAIR.fees.takerRate`
 - `RS_MARKET.pricePrecision` (resolved runtime metadata, not an operator pair field)
 - `RS_MARKET.quantityPrecision` (resolved runtime metadata, not an operator pair field)
 
@@ -1723,7 +1723,7 @@ Required cases:
 13. All gates use actual net proceeds and actual fee assets, not gross order value.
 14. Mixed SELL target uses the maximum of recovery and combined-cycle net-proceeds requirements with exact fee gross-up; legacy break-even is diagnostic only.
 15. LIMIT_MAKER uses the configured maker fee reserve; ordinary LIMIT uses the approved higher maker/taker reserve.
-16. makerPercent zero/non-zero selects the owner-approved order type exactly.
+16. fees.makerRate zero/non-zero selects the owner-approved order type exactly.
 17. SELL price/quantity rounding at tick/step boundaries preserves required net proceeds.
 18. Missing/invalid fee configuration or filter metadata fails closed.
 19. No SELL intent is emitted if any required profitability or exchange-readiness gate fails.
@@ -1963,7 +1963,7 @@ Every family below explicitly answers the 22 contract questions required by the 
 | --- | --- |
 | 1. Purpose | Prove that SELL quantity is actual net recovery inventory plus only the currently eligible legacy slice, with no over-allocation. |
 | 2. Preconditions | Canonical recovery inventory exists; legacy basis and current Spot availability are verified; cycle is accumulating; no active/unknown SELL; account commitments and TradingRules are authoritative. |
-| 3. Configuration inputs | sellQuantity; minProfit; makerPercent; maker/taker fee assumptions; pair enabled/environment; market precision/filter metadata. |
+| 3. Configuration inputs | sellQuantity; minProfit; fees.makerRate; fees.makerRate / fees.takerRate fractional estimates; pair enabled/environment; market precision/filter metadata. |
 | 4. Runtime-derived inputs | Net recovery quantity; remaining authorized legacy quantity; verified unreserved Spot; shared base commitments; current fee reserves; tick/step/min/max price/quantity/notional. |
 | 5. Domain rules | SELL target is additive. A smaller authorized legacy remainder may be used within the current cycle. Recovery-only operation is allowed after legacy exhaustion. Candidate filter violations latch STOP; only post-completion constrained dust may be classified as dust. |
 | 6. Decision inputs | Recovery/legacy quantities, custody, account reservations, cycle state, fee assumptions, price target, TradingRules and market readiness. |
@@ -1990,7 +1990,7 @@ Every family below explicitly answers the 22 contract questions required by the 
 | --- | --- |
 | 1. Purpose | Prove that recovery, legacy and combined-cycle profitability each pass independently and cannot subsidize one another. |
 | 2. Preconditions | Canonical cost bases, allocated SELL quantities, actual or explicitly reserved fee assumptions and quote-currency proceeds are valid. |
-| 3. Configuration inputs | Pair minProfit; makerPercent; maker/taker fee assumptions; order type; market tick/step/quote precision. |
+| 3. Configuration inputs | Pair minProfit; fees.makerRate; fees.makerRate / fees.takerRate fractional estimates; order type; market tick/step/quote precision. |
 | 4. Runtime-derived inputs | Recovery cost basis; legacy cost consumed; recovery/legacy SELL quantities; gross proceeds; actual commissions; fee asset identity; market filters. |
 | 5. Domain rules | Recovery and combined profit must meet minProfit; legacy must meet its approved non-loss/break-even gate. Combined success cannot repair either allocation failure. |
 | 6. Decision inputs | Exact cost bases, net proceeds after fees, allocated quantities, fee reserve/actual fee facts and threshold precision. |
