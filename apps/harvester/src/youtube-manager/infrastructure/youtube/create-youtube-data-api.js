@@ -225,7 +225,7 @@ function readProviderError({ payload }) {
   }
 }
 
-function mapGoogleError({ payload, status, providerMessage, reasons }) {
+function mapGoogleError({ status, providerMessage, reasons }) {
   const message = providerMessage.toLowerCase()
   const quotaReasons = ["quotaExceeded", "dailyLimitExceeded", "rateLimitExceeded", "userRateLimitExceeded"]
   const authReasons = ["authError", "insufficientPermissions"]
