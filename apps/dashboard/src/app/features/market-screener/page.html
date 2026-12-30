@@ -52,6 +52,18 @@
         <option value="change4h">4h</option><option value="change24h">24h</option>
       </select>
     </label>
+    <label class="movement-filter sort-filter">
+      <span>SORT BY</span>
+      <select aria-label="Sort markets" [value]="sortBy()" (change)="updateSortBy($event)">
+        <option value="favorites">Favourites first</option>
+        <option value="change24h-desc">24h change · highest</option>
+        <option value="change24h-asc">24h change · lowest</option>
+        <option value="price-desc">Last price · highest</option>
+        <option value="price-asc">Last price · lowest</option>
+        <option value="volume-desc">24h volume · highest</option>
+        <option value="volume-asc">24h volume · lowest</option>
+      </select>
+    </label>
     <label class="movement-filter">
       <span>DIRECTION</span>
       <select aria-label="Movement direction" [value]="movementFilter()" [disabled]="!hasNativeMovementForSelectedWindow()" (change)="updateMovementFilter($event)">

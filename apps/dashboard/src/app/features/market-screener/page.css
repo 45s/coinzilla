@@ -167,7 +167,8 @@
   accent-color: var(--accent-strong);
 }
 
-.movement-filter {
+.movement-filter,
+.sort-filter {
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -177,7 +178,8 @@
   letter-spacing: 0.8px;
 }
 
-.movement-filter select {
+.movement-filter select,
+.sort-filter select {
   min-height: 35px;
   padding: 0 9px;
   border: 1px solid var(--line);
@@ -188,7 +190,8 @@
   font-size: 9px;
 }
 
-.movement-filter select:disabled {
+.movement-filter select:disabled,
+.sort-filter select:disabled {
   opacity: 0.55;
 }
 
