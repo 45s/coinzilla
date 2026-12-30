@@ -66,3 +66,80 @@ function validatePairTradingSettings({ pair,
   })
 }
 
+function validateLegacyPosition({ pair,
+  pairPath }) {
+  requireRecord({ value: pair.legacyPosition,
+    path: `${pairPath}.legacyPosition` })
+  requireNumber({ value: pair.legacyPosition.invested,
+    path: `${pairPath}.legacyPosition.invested`,
+    min: 0,
+    exclusiveMin: true })
+  requireNumber({ value: pair.legacyPosition.quantity,
+    path: `${pairPath}.legacyPosition.quantity`,
+    min: 0,
+    exclusiveMin: true })
+  requireNumber({ value: pair.sellQuantity,
+    path: `${pairPath}.sellQuantity`,
+    min: 0 })
+  if (pair.sellQuantity > pair.legacyPosition.quantity) {
+    fail({
+      path: `${pairPath}.sellQuantity`,
+      expectation: "no greater than the explicitly authorized original legacy quantity",
+    })
+  }
+}
+
+function validatePairPrecision({ pair,
+  pairPath }) {
+  requirePrecision({ value: pair.pricePrecision,
+    path: `${pairPath}.pricePrecision` })
+  requirePrecision({ value: pair.quantityPrecision,
+    path: `${pairPath}.quantityPrecision` })
+}
+
+function validatePair({ symbol,
+  pair }) {
+  const pairPath = `strategies.${StrategyId.LEGACY_POSITION_REDUCER}.pairs.${symbol}`
+  validatePairIdentity({ symbol,
+    pair,
+    pairPath })
+  validatePairTradingSettings({ pair,
+    pairPath })
+  validateLegacyPosition({ pair,
+    pairPath })
+  validatePairPrecision({ pair,
+    pairPath })
+}
+
+export function validateLegacyPositionReducerConfiguration(config) {
+  const strategy = config.strategies[StrategyId.LEGACY_POSITION_REDUCER]
+  if (strategy === undefined) {
+    return
+  }
+  const path = `strategies.${StrategyId.LEGACY_POSITION_REDUCER}`
+  requireRecord({ value: strategy,
+    path })
+  for (const key of Object.keys(strategy)) {
+    if (key !== "enabled" && key !== "pairs") {
+      fail({ path: `${path}.${key}`,
+        expectation: "only enabled and pairs are supported" })
+    }
+  }
+  requireBoolean({ value: strategy.enabled,
+    path: `${path}.enabled` })
+  requireRecord({ value: strategy.pairs,
+    path: `${path}.pairs` })
+  const pairs = Object.entries(strategy.pairs)
+  if (strategy.enabled && pairs.length === 0) {
+    fail({ path: `${path}.pairs`,
+      expectation: "at least one explicitly authorized market when LPR is enabled" })
+  }
+  for (const [symbol, pair] of pairs) {
+    validatePair({ symbol,
+      pair })
+  }
+  if (strategy.enabled && !pairs.some(([, pair]) => pair.enabled)) {
+    fail({ path: `${path}.pairs`,
+      expectation: "at least one enabled Legacy Position Reducer market" })
+  }
+}
