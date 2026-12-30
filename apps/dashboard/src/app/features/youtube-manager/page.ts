@@ -1,7 +1,5 @@
 import { DatePipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { interval } from 'rxjs';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
 
 import { createYouTubeManagerUseCases } from './application/youtube-manager-use-cases';
 import { YouTubeManagerApi } from './api';
@@ -97,6 +95,7 @@ export class YouTubeManagerComponent {
   private readonly api = inject(YouTubeManagerApi);
   private readonly useCases = createYouTubeManagerUseCases(this.api);
   private readonly platform = inject(YouTubeManagerBrowserPlatform);
+  private readonly destroyRef = inject(DestroyRef);
 
   readonly sessionState = signal<SessionState>('checking');
   readonly accounts = signal<readonly YouTubeAccount[]>([]);
@@ -131,9 +130,11 @@ export class YouTubeManagerComponent {
   });
 
   constructor() {
-    interval(60_000)
-      .pipe(takeUntilDestroyed())
-      .subscribe(() => this.healthNow.set(Date.now()));
+    const stopHealthClock = this.platform.startInterval(
+      () => this.healthNow.set(Date.now()),
+      60_000,
+    );
+    this.destroyRef.onDestroy(stopHealthClock);
     void this.initialize();
   }
 
