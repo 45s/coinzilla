@@ -760,3 +760,68 @@ button:focus-visible {
     padding-bottom: 14px;
   }
 }
+
+
+/* Make the selected-video clear affordance visible without competing with the input. */
+.video-url-input-wrap {
+  position: relative;
+  min-width: 0;
+}
+
+.video-url-input-wrap input {
+  padding-right: 38px;
+}
+
+.clear-video-url-button {
+  position: absolute;
+  top: 50%;
+  right: 8px;
+  display: grid;
+  width: 23px;
+  height: 23px;
+  padding: 0;
+  place-items: center;
+  transform: translateY(-50%);
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text-muted, var(--muted));
+  cursor: pointer;
+}
+
+.clear-video-url-button:hover:not(:disabled) {
+  background: var(--line);
+  color: var(--text-primary, var(--text));
+}
+
+.clear-video-url-button:disabled {
+  cursor: default;
+  opacity: .45;
+}
+
+.clear-video-url-button svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+}
+
+/* Publish creates a comment; Edit changes an existing one. Keep their actions distinct. */
+.account-publish-button.action-publish {
+  border-color: #16a34a;
+  background: #22c55e;
+  color: #082b16;
+}
+
+.account-publish-button.action-edit {
+  border-color: #d97706;
+  background: #f59e0b;
+  color: #352006;
+}
+
+.account-publish-button.action-publish:disabled,
+.account-publish-button.action-edit:disabled {
+  opacity: .45;
+}
