@@ -51,6 +51,7 @@ test("creates a safe owner-scoped account and stores only an encrypted refresh t
     assert.equal(account.youtubeChannelId, "channel-1", "The public account projection must retain the YouTube channel identifier.")
     assert.equal(account.channelTitle, "Owner Channel", "The public account projection must expose the YouTube channel title.")
     assert.equal(account.avatarUrl, "https://yt3.example/avatar.jpg", "The account card must receive the persisted HTTPS channel avatar.")
+    assert.equal(account.refreshTokenUpdatedAt, account.createdAt, "A newly stored refresh token must start its lifetime at the credential creation timestamp.")
     assert.deepEqual(account.scopes, ["openid", "https://www.googleapis.com/auth/youtube.force-ssl"])
     assert.equal("refreshToken" in account, false)
     assert.deepEqual(repository.list({ ownerId: "owner-b" }), [])
@@ -88,8 +89,36 @@ displayName: "New Name" },
     assert.equal(secondId, firstId)
     assert.equal(repository.list({ ownerId: "owner-a" }).length, 1)
     assert.equal(repository.list({ ownerId: "owner-a" })[0].email, "new@example.com")
+    assert.equal(repository.list({ ownerId: "owner-a" })[0].refreshTokenUpdatedAt, repository.list({ ownerId: "owner-a" })[0].createdAt,
+      "A reconnect that omits a replacement refresh token must preserve the stored credential age.")
     assert.equal(repository.getRefreshToken({ ownerId: "owner-a",
 accountId: firstId }), "existing-refresh-token")
+  })
+})
+
+test("resets the credential timestamp only when Google supplies a replacement refresh token", async () => {
+  await withRepository(async ({ database, repository }) => {
+    const accountId = await repository.upsertAuthorizedAccount({
+      ownerId: "owner-a",
+      identity: { subject: "google-subject-rotation", email: null, displayName: null },
+      scopes: ["openid"],
+      refreshToken: "initial-refresh-token",
+    })
+    const oldTimestamp = "2026-12-01T00:00:00.000Z"
+    database.prepare("UPDATE youtube_accounts SET refresh_token_updated_at = ? WHERE id = ?")
+      .run(oldTimestamp, accountId)
+    assert.equal(repository.replaceRefreshToken({
+      ownerId: "owner-a",
+      accountId,
+      refreshToken: "rotated-refresh-token",
+    }), true)
+    const [account] = repository.list({ ownerId: "owner-a" })
+    assert.notEqual(account.refreshTokenUpdatedAt, oldTimestamp,
+      "Persisting a replacement Google refresh token must reset its seven-day lifetime anchor.")
+    assert.equal(repository.getRefreshToken({ ownerId: "owner-a", accountId }), "rotated-refresh-token")
+    assert.equal(repository.markReauthorizationRequired({ ownerId: "owner-a", accountId }), true)
+    assert.equal(repository.list({ ownerId: "owner-a" })[0].refreshTokenUpdatedAt, null,
+      "Removing the refresh credential must clear its lifetime timestamp.")
   })
 })
 
