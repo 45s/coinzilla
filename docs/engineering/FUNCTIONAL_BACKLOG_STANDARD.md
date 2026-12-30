@@ -75,6 +75,7 @@ Group items by functional capability or lifecycle, not by file, developer, PR, i
 Update the master issue in the same task/PR when implementation, tests, scope, ownership, acceptance criteria, dependencies or verification materially change.
 
 Before closing a child issue:
+
 1. Move every still-relevant behavior/gap into the owning master as a distinct item.
 2. Link the child issue and its PR/commits.
 3. Record whether the child was completed, superseded, split or closed as duplicate.
@@ -99,4 +100,3 @@ Before handing off or completing work tracked by a master issue, verify:
 - [ ] Cross-domain work identifies provider and consumer ownership and links the request.
 - [ ] The issue body reflects current truth; significant chronology is in comments.
 - [ ] The PR links the owning master and records exact verification status.
-
