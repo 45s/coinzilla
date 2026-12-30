@@ -1,8 +1,8 @@
 import test from "node:test"
 import assert from "node:assert/strict"
 import * as support from "./strategy.test-support.js"
+
 const {
-  StrategyId,
   Portfolio,
   RecoveryLedger,
   evaluateConservativeStrategy,
@@ -16,9 +16,7 @@ const {
   marketPrice,
   makeBoughtState,
   withExchangeRuleOverrides,
-  createDustMarketMetadata,
   applyDustFill,
-  createDogeDustScenario,
   createZroDustScenario,
 } = support
 

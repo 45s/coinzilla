@@ -1,12 +1,11 @@
 import test from "node:test"
 import assert from "node:assert/strict"
 import * as support from "./strategy.test-support.js"
+
 const {
-  StrategyId,
   Portfolio,
   RecoveryLedger,
   evaluateConservativeStrategy,
-  evaluateRecoveryCompletion,
   baseAsset,
   quoteAsset,
   market,
@@ -18,8 +17,6 @@ const {
   withExchangeRuleOverrides,
   createDustMarketMetadata,
   applyDustFill,
-  createDogeDustScenario,
-  createZroDustScenario,
 } = support
 
 test("uses the market-specific minimum profit when planning its recovery SELL", () => {

@@ -1,12 +1,10 @@
 import test from "node:test"
 import assert from "node:assert/strict"
 import * as support from "./strategy.test-support.js"
+
 const {
-  StrategyId,
-  Portfolio,
   RecoveryLedger,
   evaluateConservativeStrategy,
-  evaluateRecoveryCompletion,
   baseAsset,
   quoteAsset,
   market,
@@ -17,9 +15,6 @@ const {
   makeBoughtState,
   withExchangeRuleOverrides,
   createDustMarketMetadata,
-  applyDustFill,
-  createDogeDustScenario,
-  createZroDustScenario,
 } = support
 
 test("blocks the next BUY while the recovery SELL acknowledgement is pending or unknown", () => {
