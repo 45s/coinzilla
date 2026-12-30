@@ -326,31 +326,11 @@ function createCycleNotReadyResult({ stopState }) {
   })
 }
 
-function resolveSellPolicyContext({
+function resolveSellPolicyFeeContext({
   pairConfig,
   marketMetadata,
-  cycleState,
-  stopState
+  stopState,
 }) {
-  try {
-    validateSellPolicyContext({
-      pairConfig,
-      marketMetadata,
-      cycleState,
-    })
-  } catch (error) {
-    return createContextFailure({
-      stopState,
-      error,
-      operation: "policy context validation",
-      marketMetadata,
-    })
-  }
-  if (cycleState.status !== "ACCUMULATING") {
-    return createCycleNotReadyResult({
-      stopState,
-    })
-  }
   let feePolicy
   try {
     feePolicy = resolveSellFeePolicy({
@@ -371,6 +351,17 @@ function resolveSellPolicyContext({
       explanation: `Exchange does not support required Legacy Position Reducer ${feePolicy.orderType} SELL orders`,
     })
   }
+  return Object.freeze({
+    feePolicy,
+  })
+}
+
+function resolveSellPolicyFilterContext({
+  pairConfig,
+  marketMetadata,
+  stopState,
+  feePolicy,
+}) {
   try {
     return Object.freeze({
       stopState,
@@ -388,6 +379,47 @@ function resolveSellPolicyContext({
       marketMetadata,
     })
   }
+}
+
+function resolveSellPolicyContext({
+  pairConfig,
+  marketMetadata,
+  cycleState,
+  stopState,
+}) {
+  try {
+    validateSellPolicyContext({
+      pairConfig,
+      marketMetadata,
+      cycleState,
+    })
+  } catch (error) {
+    return createContextFailure({
+      stopState,
+      error,
+      operation: "policy context validation",
+      marketMetadata,
+    })
+  }
+  if (cycleState.status !== "ACCUMULATING") {
+    return createCycleNotReadyResult({
+      stopState,
+    })
+  }
+  const feeContext = resolveSellPolicyFeeContext({
+    pairConfig,
+    marketMetadata,
+    stopState,
+  })
+  if (feeContext.decision) {
+    return feeContext
+  }
+  return resolveSellPolicyFilterContext({
+    pairConfig,
+    marketMetadata,
+    stopState,
+    feePolicy: feeContext.feePolicy,
+  })
 }
 
 function createSellPlanResult({
