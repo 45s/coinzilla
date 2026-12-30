@@ -197,6 +197,8 @@ function normalizeProviderDiagnostic(value, maxLength) {
     .replace(/[\u0000-\u001f\u007f]/g, " ")
     .replace(/\s+/g, " ")
     .replace(/\bBearer\s+[A-Za-z0-9._~+\/-]+=*/gi, "Bearer [REDACTED]")
+    .replace(/\b(authorization|proxy-authorization)\s*[:=]\s*[^,;]+/gi, "$1: [REDACTED]")
+    .replace(/\b(access_token|refresh_token|client_secret|api_key)\s*[:=]\s*["']?[^"'&\s,;]+/gi, "$1=[REDACTED]")
     .replace(/\bya29\.[A-Za-z0-9._-]+/g, "[REDACTED]")
     .replace(/\b1\/\/[A-Za-z0-9._-]+/g, "[REDACTED]")
     .replace(/\bGOCSPX-[A-Za-z0-9_-]+/g, "[REDACTED]")
@@ -216,7 +218,9 @@ function readProviderError({ payload }) {
     : []
   const providerCode = typeof payload?.error?.code === "number" && Number.isFinite(payload.error.code)
     ? payload.error.code
-    : undefined
+    : typeof payload?.error?.code === "string" && /^[A-Za-z0-9_.-]{1,80}$/.test(payload.error.code)
+      ? payload.error.code
+      : undefined
   return {
     providerCode,
     providerMessage,
