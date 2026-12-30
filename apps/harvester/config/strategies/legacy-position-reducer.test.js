@@ -95,7 +95,7 @@ function createEnabledLegacyPositionReducerConfig() {
         tradingEnvironment: "testnet",
         enableVolatilityProtection: true,
         investmentLimit: "100",
-        orderQuantity: 5,
+        orderQuantity: "5",
         sellQuantity: 0.01,
         minProfit: 0.01,
         priceStepPercent: 0.05,
