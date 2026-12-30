@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 
 import {
   SYSTEM_UI_NAVIGATION_ITEMS, SYSTEM_UI_THEMES, getSystemUiActiveLabel, getSystemUiHistoryResource,
-  getSystemUiSecondaryNavigationItems, getSystemUiSectionNavigationItems, getSystemUiPageUrl,
-  getSystemUiSectionUrl, isSystemUiPrimaryTabActive,
+  getSystemUiSecondaryNavigationItems, getSystemUiTertiaryNavigationItems, getSystemUiSectionNavigationItems, getSystemUiPageUrl,
+  getSystemUiSectionUrl, isSystemUiPrimaryTabActive, isSystemUiSecondaryTabActive,
   isSystemUiTheme, readSavedSystemUiTheme, selectSystemUiSection,
 } from './app-model';
 
@@ -14,13 +14,15 @@ describe('SystemUi navigation policies', () => {
     ]);
     expect(SYSTEM_UI_NAVIGATION_ITEMS.map((item) => item.label)).not.toContain('Brokers');
     expect(getSystemUiSectionNavigationItems('trading').map((item) => item.label))
-      .toEqual(['Overview', 'Bots', 'Markets', 'Trading Console', 'Orders', 'Ledger', 'History']);
+      .toEqual(['Overview', 'Bots', 'Markets', 'Trading Console', 'Orders', 'Ledger']);
     expect(getSystemUiSectionNavigationItems('bots').map((item) => item.label))
       .toEqual(['Operators', 'Orders', 'Positions', 'Portfolio']);
     expect(getSystemUiSectionNavigationItems('markets')).toEqual([]);
     expect(getSystemUiSecondaryNavigationItems({ section: 'trading', page: 'orders' }).map((item) => item.page))
-      .toEqual(['orders', 'open-orders', 'exchanges']);
+      .toEqual(['open-orders', 'exchanges']);
     expect(getSystemUiSecondaryNavigationItems({ section: 'trading', page: 'fills' }).map((item) => item.page))
+      .toEqual(['ledger', 'fills']);
+    expect(getSystemUiTertiaryNavigationItems('commissions').map((item) => item.page))
       .toEqual(['fills', 'commissions']);
     expect(getSystemUiSecondaryNavigationItems({ section: 'bots', page: 'bots' })).toEqual([]);
     expect(getSystemUiSecondaryNavigationItems({
@@ -29,7 +31,7 @@ describe('SystemUi navigation policies', () => {
   });
 
   it('resolves active labels and trading-history resource routing', () => {
-    expect(getSystemUiActiveLabel({ section: 'trading', page: 'commissions' })).toBe('Commissions');
+    expect(getSystemUiActiveLabel({ section: 'trading', page: 'commissions' })).toBe('History');
     expect(getSystemUiActiveLabel({ section: 'bots', page: 'operator' })).toBe('Operators');
     expect(getSystemUiActiveLabel({ section: 'overview', page: 'overview' })).toBe('Overview');
     expect(getSystemUiActiveLabel({ section: 'trading', page: 'ledger' })).toBe('Ledger');
@@ -75,12 +77,11 @@ describe('SystemUi navigation policies', () => {
     expect(isSystemUiPrimaryTabActive({
       section: 'orders', page: 'open-orders', item: { label: ordersTab.label, page: ordersTab.page, enabled: true },
     })).toBe(false);
-    const historyTab = getSystemUiSectionNavigationItems('trading').find((item) => item.label === 'History');
-    expect(historyTab, 'Trading must expose History as a child destination of Ledger.').toBeDefined();
+    const historyTab = getSystemUiSecondaryNavigationItems({ section: 'trading', page: 'commissions' })
+      .find((item) => item.label === 'History');
+    expect(historyTab, 'Ledger must expose History as a nested tab.').toBeDefined();
     if (!historyTab) throw new Error('Expected Ledger History navigation tab.');
-    expect(isSystemUiPrimaryTabActive({
-      section: 'trading', page: 'commissions', item: historyTab,
-    }), 'Both Fills and Commissions must activate the shared History destination.').toBe(true);
+    expect(isSystemUiSecondaryTabActive('commissions', historyTab), 'Both Fills and Commissions must activate the shared History tab.').toBe(true);
   });
 });
 
