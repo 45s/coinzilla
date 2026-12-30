@@ -159,7 +159,7 @@ function resolveFreeBalanceAmount({
 
 function createAccountSnapshot({
   baseQuantity = String(pairConfig.legacyPosition.quantity),
-  quoteQuantity = String(pairConfig.investment),
+  quoteQuantity = String(pairConfig.investmentLimit),
 } = {}) {
   return {
     balances: [
@@ -871,7 +871,7 @@ function createIntegrationRuntime({
   const executionState = createOrderEventState({ sharedState })
   const accountSnapshotRef = {
     baseQuantity: String(pairConfig.legacyPosition.quantity),
-    quoteQuantity: String(pairConfig.investment),
+    quoteQuantity: String(pairConfig.investmentLimit),
   }
   const gates = createProductionGates({
     executionState,
