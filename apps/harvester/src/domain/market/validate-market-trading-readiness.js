@@ -1,3 +1,4 @@
+import { normalizeFinancialConfiguration } from "../../shared/domain/financial-configuration.js"
 import { Market, TradingRules } from "@coinzilla/entities"
 import { compareDecimal, roundDecimalToIncrement } from "@coinzilla/utils"
 
@@ -43,12 +44,7 @@ function readRequiredConstraints({ symbol, tradingRules }) {
 }
 
 function validatePositivePairSettings({ pairConfig }) {
-  for (const field of ["orderQuantity", "investment"]) {
-    const value = pairConfig[field]
-    if (typeof value !== "number" || !Number.isFinite(value) || value <= 0) {
-      throw new TypeError(`pairConfig.${field} must be a positive finite number`)
-    }
-  }
+  normalizeFinancialConfiguration(pairConfig)
 }
 
 function validateEffectiveOrderQuantity({ symbol, pairConfig, market, constraints }) {
@@ -81,7 +77,7 @@ function validateEffectiveOrderQuantity({ symbol, pairConfig, market, constraint
 
 function validateInvestment({ symbol, pairConfig, market, constraints }) {
   if (compareDecimal({
-    left: String(pairConfig.investment),
+    left: String(pairConfig.investmentLimit),
     right: constraints.get("MIN_NOTIONAL").value.amount,
   }) < 0) {
     throw new RangeError(
@@ -91,16 +87,7 @@ function validateInvestment({ symbol, pairConfig, market, constraints }) {
 }
 
 function resolveRequiredOrderType({ symbol, pairConfig, supportedOrderTypes }) {
-  for (const field of ["makerPercent", "takerPercent"]) {
-    const percent = pairConfig[field]
-    if (typeof percent !== "number" ||
-        !Number.isFinite(percent) ||
-        percent < 0 ||
-        percent >= 100) {
-      throw new TypeError(`pairConfig.${field} must be a finite percentage from 0 inclusive to 100 exclusive`)
-    }
-  }
-  const orderType = pairConfig.makerPercent === 0 ? "LIMIT_MAKER" : "LIMIT"
+  const orderType = compareDecimal({ left: pairConfig.fees.makerRate, right: "0" }) === 0 ? "LIMIT_MAKER" : "LIMIT"
   if (!supportedOrderTypes.includes(orderType)) {
     throw new Error(`Exchange does not support required ${orderType} orders for ${symbol}`)
   }
