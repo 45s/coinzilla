@@ -102,7 +102,7 @@ export function getSystemUiActiveLabel(input: { readonly section: SystemUiSectio
   if (primary) return primary.label;
   const sectionItem = getSystemUiSectionNavigationItems(input.section).find((item) => item.page === input.page);
   if (sectionItem) return sectionItem.label;
-  return sectionItem?.label ?? 'Overview';
+  return 'Overview';
 }
 
 export function getSystemUiHistoryResource(page: SystemUiPage): TradingHistoryResource | null {
