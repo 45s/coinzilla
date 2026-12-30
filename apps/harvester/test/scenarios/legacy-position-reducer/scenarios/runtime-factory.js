@@ -4,8 +4,6 @@ import {
   multiplyDecimal,
 } from "@coinzilla/utils"
 import tokenSpecifications from "../../../../token-specification.json" with { type: "json" }
-import { createRuntimeFixtureExpectations } from "./runtime-financial-oracle.js"
-
 export { createRuntimeFixtureExpectations } from "./runtime-financial-oracle.js"
 
 export const RUNTIME_FIXTURE = Object.freeze({
