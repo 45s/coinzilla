@@ -82,7 +82,7 @@
                   <span>{{ account.email ?? accountLabel(account) }}</span>
                 </div>
                 @if (refreshTokenHealth(account); as health) {
-                  <div class="account-token-health" aria-hidden="true">
+                  <div class="account-token-health">
                     <span
                       class="account-token-health-fill"
                       role="progressbar"
