@@ -31,24 +31,28 @@ test("plans bounded BUY levels from the fixed anchor", () => {
       level: 1,
       price: "99.5",
       quantity: "2",
+      quoteFeeRate: "0.001",
       quoteCommitment: "199.199",
     },
     {
       level: 2,
       price: "99",
       quantity: "2",
+      quoteFeeRate: "0.001",
       quoteCommitment: "198.198",
     },
     {
       level: 3,
       price: "98.5",
       quantity: "2",
+      quoteFeeRate: "0.001",
       quoteCommitment: "197.197",
     },
     {
       level: 4,
       price: "98",
       quantity: "2",
+      quoteFeeRate: "0.001",
       quoteCommitment: "196.196",
     },
   ])
@@ -106,6 +110,7 @@ test("does not exceed investment and never shrinks configured order quantity", (
       level: 1,
       price: "99.5",
       quantity: "2",
+      quoteFeeRate: "0.001",
       quoteCommitment: "199.199",
     },
   ])
