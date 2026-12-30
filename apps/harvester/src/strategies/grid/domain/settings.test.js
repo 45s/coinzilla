@@ -284,3 +284,22 @@ test("returns typed Grid-owned failures for invalid market precision", () => {
       && error.code === GRID_SETTINGS_ERROR_CODES.INVALID_PRICE_PRECISION,
   )
 })
+
+test("keeps Grid range, interval, level keys and per-order sizing as exact decimal strings", () => {
+  const settings = createGridSettings({
+    minRangePrice: "9007199254740993.123456789",
+    maxRangePrice: "9007199254740993.123456791",
+    levels: 2,
+    gridQuoteSizingAmount: "100",
+    symbol: "EXACTUSDT",
+    pricePrecision: 9,
+    quantityPrecision: 18,
+    settingsId: "exact-decimal-settings",
+  })
+  assert.equal(settings.interval, "0.000000001")
+  assert.equal(typeof settings.positionSize, "string")
+  assert.deepEqual(Array.from(settings.levelsInfo.keys()), [
+    "9007199254740993.123456789",
+    "9007199254740993.123456790",
+  ])
+})

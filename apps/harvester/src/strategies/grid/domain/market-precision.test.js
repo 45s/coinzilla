@@ -68,3 +68,10 @@ test("rejects non-finite inputs and unsupported decimal precision", () => {
     precision: 101,
   }), /scale must be an integer from 0 to 100/)
 })
+
+test("preserves large exact decimal values as strings at market precision", () => {
+  assert.equal(roundToMarketPrecision({
+    value: "9007199254740993.123456789",
+    precision: 9,
+  }), "9007199254740993.123456789")
+})
