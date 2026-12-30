@@ -50,27 +50,53 @@ test("preserves fractional fee-rate units without interpreting them as percentag
 
 test("rejects missing or malformed financial configuration fields", () => {
   for (const configuration of [
-    { investmentLimit: "100", orderQuantity: "1", fees: { makerRate: "0.001" } },
-    { investmentLimit: "0", orderQuantity: "1", fees: {
-      makerRate: "0.001",
-      takerRate: "0.001"
-    } },
-    { investmentLimit: "100", orderQuantity: "0", fees: {
-      makerRate: "0.001",
-      takerRate: "0.001"
-    } },
-    { investmentLimit: "100", orderQuantity: "1", fees: {
-      makerRate: "-0.001",
-      takerRate: "0.001"
-    } },
-    { investmentLimit: "100", orderQuantity: "1", fees: {
-      makerRate: "0.001",
-      takerRate: "1"
-    } },
-    { investmentLimit: 100, orderQuantity: "1", fees: {
-      makerRate: "0.001",
-      takerRate: "0.001"
-    } },
+    {
+      investmentLimit: "100",
+      orderQuantity: "1",
+      fees: {
+        makerRate: "0.001",
+      },
+    },
+    {
+      investmentLimit: "0",
+      orderQuantity: "1",
+      fees: {
+        makerRate: "0.001",
+        takerRate: "0.001",
+      },
+    },
+    {
+      investmentLimit: "100",
+      orderQuantity: "0",
+      fees: {
+        makerRate: "0.001",
+        takerRate: "0.001",
+      },
+    },
+    {
+      investmentLimit: "100",
+      orderQuantity: "1",
+      fees: {
+        makerRate: "-0.001",
+        takerRate: "0.001",
+      },
+    },
+    {
+      investmentLimit: "100",
+      orderQuantity: "1",
+      fees: {
+        makerRate: "0.001",
+        takerRate: "1",
+      },
+    },
+    {
+      investmentLimit: 100,
+      orderQuantity: "1",
+      fees: {
+        makerRate: "0.001",
+        takerRate: "0.001",
+      },
+    },
   ]) {
     assert.throws(() => normalizeFinancialConfiguration(configuration),
       "Malformed financial configuration must be rejected before strategy evaluation.")

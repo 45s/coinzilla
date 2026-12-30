@@ -498,7 +498,7 @@ test("keeps recovery SELL eligible while investment limits cannot reopen BUY dur
     assertInvestmentCapScenario(scenario)
   }
 })
-test("reserves the higher takerPercent for recovery SELL planning when taker is more expensive", () => {
+test("reserves the higher takerRate for recovery SELL planning when taker is more expensive", () => {
   const { portfolio, recoveryLedger } = makeBoughtState()
   const decision = evaluateConservativeStrategy({
     marketPrice,

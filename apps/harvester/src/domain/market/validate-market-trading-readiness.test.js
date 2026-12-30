@@ -60,10 +60,14 @@ asset: baseAsset }) },
   unvalidatedConstraints: [],
 })
 
-const pairConfig = { fees: {
-  makerRate: "0",
-  takerRate: "0.001"
-}, investmentLimit: "100", orderQuantity: "100" }
+const pairConfig = {
+  fees: {
+    makerRate: "0",
+    takerRate: "0.001",
+  },
+  investmentLimit: "100",
+  orderQuantity: "100",
+}
 
 test("accepts a market with required increments, quantity/notional minimums and LIMIT_MAKER support", () => {
   const result = validateMarketTradingReadiness({
@@ -133,29 +137,35 @@ code: "ETH" }),
   )
   assert.throws(() => validateMarketTradingReadiness({
     symbol: "DOGEUSDT",
-    pairConfig: { ...pairConfig,
-fees: {
-  makerRate: "-0.01",
-  takerRate: "0.001"
-} },
+    pairConfig: {
+      ...pairConfig,
+      fees: {
+        makerRate: "-0.01",
+        takerRate: "0.001",
+      },
+    },
     marketMetadata: makeMetadata(),
   }), /makerRate/)
   assert.throws(() => validateMarketTradingReadiness({
     symbol: "DOGEUSDT",
-    pairConfig: { ...pairConfig,
-fees: {
-  makerRate: "1",
-  takerRate: "0.001"
-} },
+    pairConfig: {
+      ...pairConfig,
+      fees: {
+        makerRate: "1",
+        takerRate: "0.001",
+      },
+    },
     marketMetadata: makeMetadata(),
-  }), /makerPercent/)
+  }), /makerRate/)
   assert.throws(() => validateMarketTradingReadiness({
     symbol: "DOGEUSDT",
-    pairConfig: { ...pairConfig,
-fees: {
-  makerRate: "0",
-  takerRate: "1"
-} },
+    pairConfig: {
+      ...pairConfig,
+      fees: {
+        makerRate: "0",
+        takerRate: "1",
+      },
+    },
     marketMetadata: makeMetadata(),
   }), /takerRate/)
   assert.throws(() => validateMarketTradingReadiness({

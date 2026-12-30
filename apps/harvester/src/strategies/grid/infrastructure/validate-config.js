@@ -145,12 +145,30 @@ function validateGridQuoteSizingAmount({ pair, path }) {
 }
 
 function validateGridPairNumbers({ pair, path }) {
-  validateGridBroker({ pair, path })
-  validateGridNumericFields({ pair, path })
-  validateGridPriceRange({ pair, path })
-  validateGridLevelCount({ pair, path })
-  validateGridPrecision({ pair, path })
-  validateGridQuoteSizingAmount({ pair, path })
+  validateGridBroker({
+    pair,
+    path,
+  })
+  validateGridNumericFields({
+    pair,
+    path,
+  })
+  validateGridPriceRange({
+    pair,
+    path,
+  })
+  validateGridLevelCount({
+    pair,
+    path,
+  })
+  validateGridPrecision({
+    pair,
+    path,
+  })
+  validateGridQuoteSizingAmount({
+    pair,
+    path,
+  })
 }
 
 function validateGridPairPolicies({ pair, path }) {
