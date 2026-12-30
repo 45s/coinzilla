@@ -42,7 +42,7 @@ Once entered, RECOVERY is sticky. A price change, reduced market valuation or a 
 
 ## 5. BUY levels and investment reservation
 
-GC-aggressive uses the pair-level `priceStepPercent` and a required bounded `gridDepth` (integer 1..20, no default). It does not add a second grid-step setting.
+GC-aggressive uses the shared `investmentLimit` quote-asset budget and `orderQuantity` base-asset quantity, both represented as exact decimal strings. It does not configure maker/taker estimates; actual fill commissions remain authoritative. It uses the pair-level `priceStepPercent` and a required bounded `gridDepth` (integer 1..20, no default). It does not add a second grid-step setting.
 
 - Capture one `gridAnchorPrice` when entering each GRID cycle and retain it for that cycle. Do not re-anchor on each evaluation or derive later levels from previously rounded prices.
 - Level `n` (1-based) is calculated from the fixed anchor: `anchor * (1 - n * priceStepPercent / 100)`. `priceStepPercent` uses percentage points (0.5 means 0.5%). Require `gridDepth * priceStepPercent < 100`.
