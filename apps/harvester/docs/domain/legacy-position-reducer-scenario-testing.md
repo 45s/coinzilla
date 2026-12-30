@@ -819,7 +819,7 @@ Use namespaced IDs such as:
 - `RS_PAIR.enableVolatilityProtection`
 - `RS_PAIR.externalOrdersPolicy`
 - `RS_PAIR.orderQuantity`
-- `RS_PAIR.investment`
+- `RS_PAIR.investmentLimit`
 - `RS_PAIR.sellQuantity`
 - `RS_PAIR.legacyPosition.invested`
 - `RS_PAIR.legacyPosition.quantity`
