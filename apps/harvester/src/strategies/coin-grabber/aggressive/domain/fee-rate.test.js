@@ -50,3 +50,13 @@ test("rejects missing or malformed Aggressive fee configuration with the shared 
     "Rates outside the fractional [0, 1) interval must be rejected.",
   )
 })
+
+test("uses only the maker estimate for an explicitly maker-only Aggressive order", () => {
+  assert.equal(resolveAggressiveFeeRate({
+    fees: {
+      makerRate: "0.0001",
+      takerRate: "0.002",
+    },
+    orderType: "LIMIT_MAKER",
+  }), "0.0001", "A maker-only order cannot execute as taker and must reserve only its maker fee.")
+})

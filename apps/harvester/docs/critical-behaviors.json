@@ -4756,31 +4756,38 @@
         },
         {
           "name": "resolves the higher maker/taker estimate for ordinary Aggressive LIMIT orders",
-          "path": "src/strategies/coin-grabber/aggressive/domain/fee-rate.test.js"
+          "path": "src/strategies/coin-grabber/aggressive/domain/fee-rate.test.js",
+          "kind": "normal"
         },
         {
           "name": "accepts zero maker rate without changing fractional rate units",
-          "path": "src/strategies/coin-grabber/aggressive/domain/fee-rate.test.js"
+          "path": "src/strategies/coin-grabber/aggressive/domain/fee-rate.test.js",
+          "kind": "normal"
         },
         {
           "name": "rejects missing or malformed Aggressive fee configuration with the shared typed error",
-          "path": "src/strategies/coin-grabber/aggressive/domain/fee-rate.test.js"
+          "path": "src/strategies/coin-grabber/aggressive/domain/fee-rate.test.js",
+          "kind": "failure"
         },
         {
           "name": "reserves the higher configured maker/taker rate for ordinary LIMIT grid BUYs",
-          "path": "src/strategies/coin-grabber/aggressive/domain/strategy.test.js"
+          "path": "src/strategies/coin-grabber/aggressive/domain/strategy.test.js",
+          "kind": "normal"
         },
         {
           "name": "reserves the higher configured maker/taker rate for ordinary LIMIT grid SELLs",
-          "path": "src/strategies/coin-grabber/aggressive/domain/strategy.test.js"
+          "path": "src/strategies/coin-grabber/aggressive/domain/strategy.test.js",
+          "kind": "normal"
         },
         {
           "name": "blocks GRID planning when configured fee estimates are missing",
-          "path": "src/strategies/coin-grabber/aggressive/domain/strategy.test.js"
+          "path": "src/strategies/coin-grabber/aggressive/domain/strategy.test.js",
+          "kind": "failure"
         },
         {
           "name": "blocks GRID planning when authoritative exchange market rules are missing",
-          "path": "src/strategies/coin-grabber/aggressive/domain/strategy.test.js"
+          "path": "src/strategies/coin-grabber/aggressive/domain/strategy.test.js",
+          "kind": "failure"
         }
       ],
       "runtimeStatus": "offline-only",
@@ -8164,11 +8171,13 @@
         },
         {
           "name": "rejects missing fee objects and unsupported fee fields with typed configuration errors",
-          "path": "src/shared/domain/financial-configuration.test.js"
+          "path": "src/shared/domain/financial-configuration.test.js",
+          "kind": "failure"
         },
         {
           "name": "rejects non-object financial configuration with its shared typed error",
-          "path": "src/shared/domain/financial-configuration.test.js"
+          "path": "src/shared/domain/financial-configuration.test.js",
+          "kind": "failure"
         }
       ],
       "runtimeStatus": "active",
