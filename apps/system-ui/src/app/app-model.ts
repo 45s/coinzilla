@@ -102,8 +102,7 @@ export function getSystemUiActiveLabel(input: { readonly section: SystemUiSectio
   if (primary) return primary.label;
   const sectionItem = getSystemUiSectionNavigationItems(input.section).find((item) => item.page === input.page);
   if (sectionItem) return sectionItem.label;
-  const botTab = getSystemUiSectionNavigationItems(input.section).find((item) => item.page === input.page);
-  return botTab?.label ?? 'Overview';
+  return sectionItem?.label ?? 'Overview';
 }
 
 export function getSystemUiHistoryResource(page: SystemUiPage): TradingHistoryResource | null {
@@ -133,7 +132,7 @@ export function isSystemUiPrimaryTabActive(input: {
 export function getSystemUiSectionUrl(section: SystemUiSection): string {
   const urls: Record<SystemUiSection, string> = {
     overview: '/overview', bots: '/bots', markets: '/markets', trading: '/trading',
-    orders: '/orders', history: '/ledger/history/fills', ledger: '/ledger',
+    orders: '/orders', history: '/trading/ledger/history/fills', ledger: '/ledger',
     github: '/github', 'scenario-runner': '/scenario-runner', 'youtube-manager': '/youtube-manager',
   };
   return urls[section];
