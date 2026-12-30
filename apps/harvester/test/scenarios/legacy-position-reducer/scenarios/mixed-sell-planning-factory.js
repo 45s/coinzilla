@@ -587,7 +587,7 @@ const exchangeFilterScenario = {
     "issue-1780: RS-003 exchange-filter fail-closed behavior",
   ],
   layer: "DOMAIN",
-  configFields: ["RS_PAIR.minProfit", "RS_PAIR.makerPercent", "RS_PAIR.takerPercent"],
+  configFields: ["RS_PAIR.minProfit", "RS_PAIR.fees.makerRate", "RS_PAIR.fees.takerRate"],
   covers: {
     rules: ["RS_SELL_SUPPORTED_EXCHANGE_FILTERS_MUST_PASS"],
     decisions: ["RS_SELL_PLAN"],
@@ -658,7 +658,7 @@ const missingFilterScenario = {
     "issue-1780: RS-003 missing exchange-filter metadata",
   ],
   layer: "DOMAIN",
-  configFields: ["RS_PAIR.minProfit", "RS_PAIR.makerPercent", "RS_PAIR.takerPercent"],
+  configFields: ["RS_PAIR.minProfit", "RS_PAIR.fees.makerRate", "RS_PAIR.fees.takerRate"],
   covers: {
     rules: ["RS_SELL_REQUIRED_TRADING_RULES_METADATA_REQUIRED"],
     decisions: ["RS_SELL_PLAN"],
