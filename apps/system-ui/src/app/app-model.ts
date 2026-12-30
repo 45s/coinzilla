@@ -79,6 +79,9 @@ export function getSystemUiSecondaryNavigationItems(input: {
   readonly section: SystemUiSection; readonly page: SystemUiPage; readonly harvesterAvailable?: boolean;
 }): readonly SystemUiSecondaryNavigationItem[] {
   if (input.harvesterAvailable === false && isHarvesterDependentPage(input.page)) return [];
+  if (input.section === 'trading' && (input.page === 'bots' || input.page === 'operator')) {
+    return [{ label: 'Bots', page: 'bots' }, { label: 'Operators', page: 'operator' }];
+  }
   if ((input.section === 'orders' || input.section === 'trading')
     && (input.page === 'orders' || input.page === 'open-orders' || input.page === 'exchanges')) {
     return [
