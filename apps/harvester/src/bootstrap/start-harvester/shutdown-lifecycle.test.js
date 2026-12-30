@@ -106,13 +106,22 @@ nodeTest("composes every enabled strategy shutdown participant into the shared r
     startup: {
       tradingEnabled: true,
       logger: {},
-      eventPublisher: { flush: async () => ({ ok: true, durable: true }) },
+      eventPublisher: {
+        flush: async () => ({ ok: true, durable: true }),
+      },
       strategyShutdownParticipants: [aggressiveParticipant],
       gridRuntimes: new Map([["LINKUSDT", gridRuntime]]),
     },
     resources: {
       tradingEngine: {
         getLegacyPositionReducerShutdownSymbols: () => ["ADAUSDT"],
+        auditLegacyPositionReducerShutdownSellCoverage: async () => ({
+          ok: true,
+          data: {
+            covered: true,
+            symbols: [{ symbol: "ADAUSDT", covered: true }],
+          },
+        }),
       },
       userDataState: {},
     },
