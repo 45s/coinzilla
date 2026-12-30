@@ -16,7 +16,6 @@ import {
   resolveYoutubeManagerSafeFailureReason,
 } from "./log-youtube-manager-route-failure.js"
 import {
-  handlePairingRequest,
   handleSessionRequest,
   handleLogoutRequest,
   handleOAuthStart,
@@ -36,7 +35,6 @@ export { isYoutubeManagerRequest } from "./http-security.js"
 
 const HEALTH_PATHS = new Set(["/api/v1/youtube-manager/health/live", "/api/v1/youtube-manager/health/ready"])
 const SESSION_PATH = "/api/v1/youtube-manager/session"
-const PAIRING_PATH = "/api/v1/youtube-manager/pairing"
 const ACCOUNTS_PATH = "/api/v1/youtube-manager/accounts"
 const DRAFTS_PATH = "/api/v1/youtube-manager/drafts"
 const SUBMISSIONS_PATH = "/api/v1/youtube-manager/submissions"
@@ -167,31 +165,15 @@ function handleMethodNotAllowed({ request, response, allow, allowedOrigins }) {
   })
 }
 
-async function handlePairingRoute({ context, pathname }) {
-  const { request, response, server, pairSession, allowedOrigins } = context
-  if (pathname !== PAIRING_PATH) {return false}
-  if (request.method !== "POST") {
-    handleMethodNotAllowed({ request,
-response,
-allowedOrigins,
-allow: "POST, OPTIONS" })
-    return true
-  }
-  await handlePairingRequest({ request,
-response,
-server,
-pairSession,
-allowedOrigins })
-  return true
-}
-
 async function handleSessionRoute({ context, pathname }) {
-  const { request, response, resolveSession, revokeSession, server, allowedOrigins } = context
+  const { request, response, resolveSession, createSession, revokeSession, server, allowedOrigins } = context
   if (pathname !== SESSION_PATH) {return false}
   if (request.method === "GET" || request.method === "HEAD") {
     await handleSessionRequest({ request,
 response,
+server,
 resolveSession,
+createSession,
 allowedOrigins })
     return true
   }
@@ -472,7 +454,6 @@ allowedOrigins })
   const routeContext = { context,
 pathname }
   if (handleHealthRoute(routeContext)) {return}
-  if (await handlePairingRoute(routeContext)) {return}
   if (await handleSessionRoute(routeContext)) {return}
   if (await handleOAuthRoute(routeContext)) {return}
   if (await handleAccountRoute(routeContext)) {return}
@@ -489,7 +470,7 @@ export function createYoutubeManagerRequestHandler(options = {}) {
   const {
     isReady = () => true,
     resolveSession = () => null,
-    pairSession,
+    createSession,
     revokeSession,
     beginOAuthAuthorization,
     completeOAuthAuthorization,
@@ -514,7 +495,7 @@ export function createYoutubeManagerRequestHandler(options = {}) {
   const dependencies = {
     isReady,
     resolveSession,
-    pairSession,
+    createSession,
     revokeSession,
     beginOAuthAuthorization,
     completeOAuthAuthorization,
@@ -564,7 +545,7 @@ function createRequestHandler({ dependencies, getServer }) {
  * @param {{
  *   isReady?: () => boolean,
  *   resolveSession?: (request: import("node:http").IncomingMessage) => { ownerId: string, csrfHash?: string } | null | Promise<{ ownerId: string, csrfHash?: string } | null>,
- *   pairSession?: (input: { pairingCode: string, origin: string, host: string, fetchSite: string }) => Promise<{ sessionId: string, csrfToken: string, maxAgeSeconds: number } | null>,
+   * createSession?: () => Promise<{ sessionId: string, csrfToken: string, maxAgeSeconds: number }>,
  *   revokeSession?: (request: import("node:http").IncomingMessage) => Promise<boolean>,
  *   beginOAuthAuthorization?: (input: { ownerId: string, dashboardOrigin: string }) => Promise<{ authorizationUrl: string }>,
  *   completeOAuthAuthorization?: (input: { state: string | null, code: string | null, error: string | null }) => Promise<{ accountId: string, dashboardOrigin: string }>,
@@ -586,7 +567,7 @@ function createRequestHandler({ dependencies, getServer }) {
 export function createYoutubeManagerServer({
   isReady = () => true,
   resolveSession = () => null,
-  pairSession,
+  createSession,
   revokeSession,
   beginOAuthAuthorization,
   completeOAuthAuthorization,
@@ -609,7 +590,7 @@ allowedDashboardOrigins })
   const dependencies = {
     isReady,
 resolveSession,
-pairSession,
+createSession,
 revokeSession,
 beginOAuthAuthorization,
     completeOAuthAuthorization,

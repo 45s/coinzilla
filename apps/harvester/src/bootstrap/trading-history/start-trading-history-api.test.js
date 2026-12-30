@@ -1443,7 +1443,7 @@ test("automatically synchronizes MongoDB Ledger history during API startup and s
 })
 
 
-test("keeps Harvester API startup available when YouTube pairing is not configured", async () => {
+test("keeps Harvester API startup available when optional YouTube initialization fails", async () => {
   const { eventBus, service, serverInput } = await startApiForScenarioPlatform({
     platform: "linux",
     nodeEnvironment: "production",
@@ -1470,7 +1470,6 @@ test("keeps Harvester API startup available when its independent YouTube SQLite 
     env: {
       TRADING_MODE: "testnet",
       NODE_ENV: "test",
-      YOUTUBE_MANAGER_PAIRING_CODE: "test-only-pairing-code-32-characters",
       YOUTUBE_MANAGER_CREDENTIAL_KEYS: JSON.stringify({
         v1: Buffer.alloc(32, 9).toString("base64url"),
       }),
