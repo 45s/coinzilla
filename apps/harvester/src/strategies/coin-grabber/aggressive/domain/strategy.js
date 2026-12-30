@@ -6,7 +6,7 @@ import { calculateAggressiveRecoverySellPlan } from "./recovery-sell-plan.js"
 import { resolveAggressiveMode } from "./resolve-mode.js"
 import { createAggressiveGridBuyPlan } from "./grid-buy-plan.js"
 import { StrategyId } from "../../../../shared/domain/strategy-ids.js"
-import { createAggressiveDecision } from "./decision.js"
+import { createAggressiveBlockers, createAggressiveDecision } from "./decision.js"
 
 function validateAggressiveInputs({ marketPrice, pairConfig, portfolio } = {}) {
   if (!marketPrice || typeof marketPrice.symbol !== "string") {

@@ -9,7 +9,10 @@ const fees = ({ makerRate, takerRate }) => ({
 
 test("reserves zero when both configured execution fee rates are zero", () => {
   assert.deepEqual(calculateSellFeeRate({
-    fees: fees({ makerRate: "0", takerRate: "0" })
+    fees: fees({
+      makerRate: "0",
+      takerRate: "0",
+    })
   }), {
     feeRate: "0",
     reservedRate: "0",
@@ -19,7 +22,10 @@ test("reserves zero when both configured execution fee rates are zero", () => {
 
 test("reserves the higher taker rate for ordinary LIMIT orders", () => {
   assert.deepEqual(calculateSellFeeRate({
-    fees: fees({ makerRate: "0.00075", takerRate: "0.001" })
+    fees: fees({
+      makerRate: "0.00075",
+      takerRate: "0.001",
+    })
   }), {
     feeRate: "0.001",
     reservedRate: "0.001",
@@ -29,7 +35,10 @@ test("reserves the higher taker rate for ordinary LIMIT orders", () => {
 
 test("reserves the higher maker rate when maker is more expensive", () => {
   assert.deepEqual(calculateSellFeeRate({
-    fees: fees({ makerRate: "0.002", takerRate: "0.001" })
+    fees: fees({
+      makerRate: "0.002",
+      takerRate: "0.001",
+    })
   }), {
     feeRate: "0.002",
     reservedRate: "0.002",

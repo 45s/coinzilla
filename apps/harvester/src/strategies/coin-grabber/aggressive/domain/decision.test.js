@@ -35,7 +35,10 @@ test("describes an eligible Aggressive order plan without converting it into an 
       resumedGrid: false,
     },
     buyPlanState: {
-      orders: [{ price: "99", quantity: "1" }],
+      orders: [{
+        price: "99",
+        quantity: "1",
+      }],
       totalReservedQuote: "99",
       remainingBudget: "1",
       skippedLevels: [],

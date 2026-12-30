@@ -75,7 +75,7 @@ function appendSellDustBlocker({ blockers, sellPlanState } = {}) {
   }
 }
 
-function createAggressiveBlockers({
+export function createAggressiveBlockers({
   hasInventory,
   modeState,
   sellPlanState,
