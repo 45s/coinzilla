@@ -4408,7 +4408,8 @@
         "src/strategies/coin-grabber/aggressive/domain/sell-plan.js",
         "src/strategies/coin-grabber/aggressive/domain/strategy.js",
         "src/strategies/coin-grabber/aggressive/domain/recovery-sell-plan.js",
-        "src/domain/orders/sell-price.js"
+        "src/domain/orders/sell-price.js",
+        "src/strategies/coin-grabber/aggressive/domain/decision.js"
       ],
       "tests": [
         {
@@ -4564,6 +4565,16 @@
         {
           "path": "src/strategies/coin-grabber/aggressive/domain/strategy.test.js",
           "name": "explains an Aggressive no-plan decision when no grid budget remains",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/coin-grabber/aggressive/domain/decision.test.js",
+          "name": "describes an eligible Aggressive order plan without converting it into an order",
+          "kind": "normal"
+        },
+        {
+          "path": "src/strategies/coin-grabber/aggressive/domain/decision.test.js",
+          "name": "explains an Aggressive decision blocker with its stable reason code",
           "kind": "failure"
         }
       ],

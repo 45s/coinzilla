@@ -18,3 +18,36 @@ test("explains an Aggressive decision blocker with its stable reason code", () =
   assert.match(decision.reason, /grid state is unavailable/,
     "The decision explanation must describe the actual missing grid state.")
 })
+
+test("describes an eligible Aggressive order plan without converting it into an order", () => {
+  const decision = createAggressiveDecision({
+    marketPrice: {
+      symbol: "BTCUSDT",
+      price: "100",
+    },
+    blockers: [],
+    modeState: {
+      mode: "GRID",
+      threshold: "0.5",
+      activeBuyCostBasis: "10",
+      activeBaseQuantity: "1",
+      enteredRecovery: false,
+      resumedGrid: false,
+    },
+    buyPlanState: {
+      orders: [{ price: "99", quantity: "1" }],
+      totalReservedQuote: "99",
+      remainingBudget: "1",
+      skippedLevels: [],
+    },
+    sellPlanState: {
+      plans: [],
+      coverage: {},
+    },
+  })
+
+  assert.equal(decision.reasonCode, "ORDER_PLANS_READY",
+    "An eligible plan must be described without being submitted.")
+  assert.match(decision.reason, /Order plans are ready/,
+    "The decision explanation must distinguish eligible plans from blockers.")
+})
