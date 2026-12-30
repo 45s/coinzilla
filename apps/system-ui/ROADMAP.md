@@ -1,12 +1,14 @@
 # System UI application roadmap
 
 **Owner:** System UI application
-**Last reviewed:** 2026-12-29
+**Last reviewed:** 2026-12-30
 **Tracking:** [Issue #1623](https://github.com/45s/coinzilla/issues/1623)
 
 ## Active priorities
 
 - **Overview, Bots and Orders full-width layout:** [#2346](https://github.com/45s/coinzilla/issues/2346) / [PR #2347](https://github.com/45s/coinzilla/pull/2347) removes the shared centered 1440px content cap from these three workspaces by reusing the existing responsive full-width page container. Unrelated workspace layouts remain unchanged; presentation only, with no API, Harvester, broker or trading behavior changes.
+
+- **Orders subpage full-width layout and footer cleanup:** [System UI master #2328](https://github.com/45s/coinzilla/issues/2328) / [PR #2351](https://github.com/45s/coinzilla/pull/2351) extends the responsive full-width shell to Exchanges and Open Orders and removes redundant explanatory footer copy from Overview, Bots, Trading, Orders and Ledger. Functional pagination and the remaining page-specific status notes are retained; no API, Harvester, broker or trading behavior changes.
 
 - **Markets full-width layout:** [#2328](https://github.com/45s/coinzilla/issues/2328) / [PR #2342](https://github.com/45s/coinzilla/pull/2342) removes the shared centered content-width cap from the Markets Screener so its filters and market table use the available viewport width, retaining responsive outer gutters. System UI presentation only; no market-data or trading behavior changes.
 

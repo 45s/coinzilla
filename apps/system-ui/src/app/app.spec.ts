@@ -140,6 +140,62 @@ describe('AppComponent', () => {
     fixture.destroy();
   });
 
+  it('uses full width for Orders subpages and removes the specified explanatory footers', async () => {
+    vi.stubGlobal('WebSocket', BotsTestWebSocket as unknown as typeof WebSocket);
+    await TestBed.configureTestingModule({
+      imports: [AppComponent],
+      providers: [
+        { provide: HarvesterAvailabilityService, useValue: { state: signal<'available'>('available') } },
+        provideHttpClient(), provideRouter(SYSTEM_UI_ROUTES),
+      ],
+    }).compileComponents();
+
+    const fixture = TestBed.createComponent(AppComponent);
+    const router = TestBed.inject(Router);
+    fixture.detectChanges();
+
+    const root = fixture.nativeElement as HTMLElement;
+    const pageContent = (): HTMLElement => {
+      const element = root.querySelector('.page-content');
+      if (!(element instanceof HTMLElement)) {
+        throw new Error('The active workspace must render its shared page-content container.');
+      }
+      return element;
+    };
+    const removedFooterCopy = [
+      'Live runtime, market and Portfolio snapshots · Read only',
+      'Live Harvester strategy mode and market snapshots · BUY controls require confirmation',
+      'Explicitly confirmed Bitunix Futures orders · LIVE only',
+      'Read-only persisted Harvester records',
+      'Read-only Ledger · Harvester owns broker synchronization, persistence and accounting.',
+      'Broker execution history · Harvester-owned accounting · Read only',
+    ];
+
+    for (const route of ['/trading/orders/exchanges', '/trading/orders/open']) {
+      await router.navigateByUrl(route);
+      fixture.detectChanges();
+
+      expect(pageContent().classList.contains('page-content-wide'),
+        `${route} must use the full available workspace width.`).toBe(true);
+      for (const footerCopy of removedFooterCopy) {
+        expect(root.textContent).not.toContain(footerCopy);
+      }
+    }
+
+    for (const route of ['/trading', '/trading/bots', '/trading/console', '/trading/orders', '/trading/ledger']) {
+      await router.navigateByUrl(route);
+      fixture.detectChanges();
+
+      expect(root.querySelector('.page-footer'),
+        `${route} must not render the removed explanatory footer.`).toBeNull();
+      for (const footerCopy of removedFooterCopy) {
+        expect(root.textContent).not.toContain(footerCopy);
+      }
+    }
+
+    fixture.destroy();
+  });
+
   it('preserves a deep link while Harvester availability is still being checked', async () => {
     const state = signal<'checking' | 'available' | 'unavailable'>('checking');
     await TestBed.configureTestingModule({
