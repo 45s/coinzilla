@@ -11,14 +11,7 @@ function getOrderIdentity(order) {
   return order?.brokerOrderId ?? order?.orderId ?? order?.id
 }
 
-function validateOrderRequest({ context,
-side,
-price,
-quantity,
-level }) {
-  if (context.stopped || context.stopping || context.submissionUnresolved || price === "-1") {
-    return false
-  }
+function validateOrderFinancialValues({ context, price, quantity }) {
   try {
     assertDecimalString({
       value: price,
@@ -38,14 +31,24 @@ level }) {
       },
     })
   }
-  if (compareDecimal({
+  return compareDecimal({
     left: price,
     right: "0",
-  }) <= 0 ||
-      compareDecimal({
-        left: quantity,
-        right: "0",
-      }) <= 0) {
+  }) > 0 && compareDecimal({
+    left: quantity,
+    right: "0",
+  }) > 0
+}
+
+function validateOrderRequest({ context, side, price, quantity, level }) {
+  if (context.stopped || context.stopping || context.submissionUnresolved || price === "-1") {
+    return false
+  }
+  if (!validateOrderFinancialValues({
+    context,
+    price,
+    quantity,
+  })) {
     return false
   }
   if (side !== "BUY" && side !== "SELL") {
