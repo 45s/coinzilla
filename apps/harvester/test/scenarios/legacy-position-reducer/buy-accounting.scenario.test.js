@@ -106,7 +106,7 @@ function evaluateBuyPolicyCase({ overrides }) {
     pairConfig: {
       orderQuantity: "5",
       priceStepPercent: "0.05",
-      investment: "100",
+      investmentLimit: "100",
     },
     marketMetadata: buyPolicyMarketMetadata,
     activeOrders: [],

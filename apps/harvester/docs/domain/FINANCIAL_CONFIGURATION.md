@@ -42,6 +42,8 @@ the existing policy contract; when configured, it is enforced before an action
 is authorized. The account-wide allocator independently checks free quote
 balance and existing account reservations. `legacyPosition.invested` remains
 historical cost basis and is never substituted for this recovery budget.
+LPR policy and authorization fixtures must both use `investmentLimit`; a legacy
+`investment` fixture must not silently bypass the pair-budget contract.
 
 ## Grid-specific sizing distinction
 
