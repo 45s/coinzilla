@@ -1,7 +1,9 @@
 import { ensure } from "@coinzilla/utils"
 import { ConfigValidationError } from "./config-validation-error.js"
 
-export const isRecord = (value) => value !== null && typeof value === "object" && !Array.isArray(value)
+export const isRecord = (value) => value !== null &&
+  typeof value === "object" &&
+  !Array.isArray(value)
 
 export const fail = ({ path,
   expectation,
