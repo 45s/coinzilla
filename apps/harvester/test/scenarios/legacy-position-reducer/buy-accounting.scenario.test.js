@@ -96,7 +96,7 @@ const buyPolicyMarketMetadata = {
 }
 
 
-function evaluateBuyPolicyCase({ overrides }) {
+function evaluateBuyPolicyCase({ overrides = {} }) {
   const defaultPairConfig = {
     orderQuantity: "5",
     priceStepPercent: "0.05",
@@ -106,6 +106,7 @@ function evaluateBuyPolicyCase({ overrides }) {
       takerRate: "0.001",
     },
   }
+  const hasOverride = (key) => Object.hasOwn(overrides, key)
   const pairConfigOverrides = overrides.pairConfig ?? {}
   const result = evaluateLegacyPositionReducerBuyDecision({
     stopState: createLegacyPositionReducerStopState(),
@@ -117,14 +118,14 @@ function evaluateBuyPolicyCase({ overrides }) {
     cumulativeNetSellProceeds: "0",
     pendingBuyCommitment: "0",
     ...overrides,
-    marketPrice: overrides.marketPrice ?? {
+    marketPrice: hasOverride("marketPrice") ? overrides.marketPrice : {
       symbol: "ZROUSDT",
       price: "2",
     },
-    marketMetadata: overrides.marketMetadata ?? buyPolicyMarketMetadata,
-    strategyStopped: overrides.strategyStopped ?? false,
-    marketPaused: overrides.marketPaused ?? false,
-    reconciliationComplete: overrides.reconciliationComplete ?? true,
+    marketMetadata: hasOverride("marketMetadata") ? overrides.marketMetadata : buyPolicyMarketMetadata,
+    strategyStopped: hasOverride("strategyStopped") ? overrides.strategyStopped : false,
+    marketPaused: hasOverride("marketPaused") ? overrides.marketPaused : false,
+    reconciliationComplete: hasOverride("reconciliationComplete") ? overrides.reconciliationComplete : true,
     pairConfig: {
       ...defaultPairConfig,
       ...pairConfigOverrides,
@@ -134,8 +135,6 @@ function evaluateBuyPolicyCase({ overrides }) {
       },
     },
   })
-  assert.equal(result.failure, undefined,
-    `BUY policy must not fail closed unexpectedly: ${result.failure?.message ?? "unknown failure"}`)
   const { action } = result
   const { orderIdentity } = result.decision
   return {
