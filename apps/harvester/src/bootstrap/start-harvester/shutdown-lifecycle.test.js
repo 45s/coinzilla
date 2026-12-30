@@ -31,10 +31,12 @@ nodeTest("registers the LPR shutdown participant for configured LPR markets", ()
       ok: true,
       data: {
         covered: true,
-        symbols: [{
-          symbol: "ADAUSDT",
-          covered: true,
-        }],
+        symbols: [
+          {
+            symbol: "ADAUSDT",
+            covered: true,
+          },
+        ],
       },
     }),
   }
