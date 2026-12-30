@@ -437,7 +437,9 @@ function createRuntimeScenarioBuyFill({
   buyPrice,
   buyQuoteQuantity,
   buyCommissionAmount = "0",
+  buyCommissionAsset = "BASE",
 }) {
+  const commissionAsset = buyCommissionAsset === "QUOTE" ? quoteAsset : baseAsset
   const commissions = compareDecimal({
     left: buyCommissionAmount,
     right: "0",
@@ -445,7 +447,7 @@ function createRuntimeScenarioBuyFill({
     ? [new Commission({
       amount: new Money({
         amount: buyCommissionAmount,
-        asset: baseAsset,
+        asset: commissionAsset,
       }),
     })]
     : []
@@ -526,19 +528,25 @@ function createRuntimeScenarioWorkflowOptions({
 
 function calculateRuntimeScenarioBuyCommission({
   buyQuantity,
+  buyQuoteQuantity,
   buyCommissionRate,
+  buyCommissionAsset,
 }) {
-  const commissionRate = buyCommissionRate
+  const commissionBasis = buyCommissionAsset === "QUOTE"
+    ? buyQuoteQuantity
+    : buyQuantity
   const amount = multiplyDecimal({
-    left: buyQuantity,
-    right: commissionRate,
+    left: commissionBasis,
+    right: buyCommissionRate,
   })
   return {
     amount,
-    netQuantity: subtractDecimal({
-      left: buyQuantity,
-      right: amount,
-    }),
+    netQuantity: buyCommissionAsset === "QUOTE"
+      ? buyQuantity
+      : subtractDecimal({
+        left: buyQuantity,
+        right: amount,
+      }),
   }
 }
 
@@ -546,6 +554,7 @@ function createRuntimeScenarioBuyAmounts({
   pairConfig,
   initialBuyPrice,
   buyCommissionRate,
+  buyCommissionAsset,
 }) {
   const buyQuantity = String(pairConfig.orderQuantity)
   const buyQuoteQuantity = multiplyDecimal({
@@ -557,13 +566,16 @@ function createRuntimeScenarioBuyAmounts({
     netQuantity: netBuyQuantity,
   } = calculateRuntimeScenarioBuyCommission({
     buyQuantity,
+    buyQuoteQuantity,
     buyCommissionRate,
+    buyCommissionAsset,
   })
   return {
     buyQuantity,
     buyPrice: initialBuyPrice,
     buyQuoteQuantity,
     buyCommissionAmount,
+    buyCommissionAsset,
     netBuyQuantity,
     legacyInvested: String(pairConfig.legacyPosition.invested),
     legacyQuantity: String(pairConfig.legacyPosition.quantity),
@@ -610,12 +622,14 @@ async function createRuntimeScenarioWorkflow({
   pairConfig,
   initialBuyPrice,
   buyCommissionRate = "0",
+  buyCommissionAsset = "BASE",
   operationalStateStore,
 }) {
   const amounts = createRuntimeScenarioBuyAmounts({
     pairConfig,
     initialBuyPrice,
     buyCommissionRate,
+    buyCommissionAsset,
   })
   const { buyOrder, workflow } = createRuntimeScenarioAccountingWorkflow({
     market,
@@ -633,6 +647,7 @@ async function createRuntimeScenarioWorkflow({
     buyPrice: amounts.buyPrice,
     buyQuoteQuantity: amounts.buyQuoteQuantity,
     buyCommissionAmount: amounts.buyCommissionAmount,
+    buyCommissionAsset: amounts.buyCommissionAsset,
   })
   const applied = await workflow.applyBuyFill({ fill })
   if (applied?.ok !== true) {
@@ -1024,6 +1039,7 @@ async function createRuntimeScenarioState({
     pairConfig,
     initialBuyPrice: effectiveInput.initialBuyPrice,
     buyCommissionRate: effectiveInput.buyCommissionRate ?? "0",
+    buyCommissionAsset: effectiveInput.buyCommissionAsset ?? "BASE",
     operationalStateStore,
   })
   const accountSnapshot = createRuntimeScenarioAccountSnapshot({
