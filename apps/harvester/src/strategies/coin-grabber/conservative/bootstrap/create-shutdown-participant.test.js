@@ -2290,10 +2290,9 @@ test("does not retry a permanent Recovery SELL exchange-filter rejection during 
     engine,
     calls,
   })
-  const controller = new AbortController()
   participant.beginShutdown()
   await assert.rejects(
-    participant.waitUntilSafe({ signal: controller.signal }),
+    participant.waitUntilSafe({ signal: new AbortController().signal }),
     (error) => {
       assert.equal(error.code, "CONSERVATIVE_SHUTDOWN_SAFETY_UNPROVEN")
       assert.match(error.message, /DOGEUSDT/)
