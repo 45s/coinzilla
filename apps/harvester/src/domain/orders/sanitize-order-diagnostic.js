@@ -12,7 +12,7 @@ const DECIMAL_FIELDS = new Set([
   "verifiedUnreservedLegacyQuantity", "recoveryCostBasis", "legacyAverageCost",
   "thirdAssetFeeQuoteValue", "cumulativeNetSellProceeds", "pendingBuyCommitment",
   "minProfit", "gridStep", "priceStep", "priceStepPercent", "orderQuantity", "investmentLimit", "makerRate", "takerRate", "gridQuoteSizingAmount",
-  "quoteFeeRate", "quoteCommitment", "buyQuoteCommitment", "feeReserve", "notional",
+  "quoteFeeRate", "quoteCommitment", "buyQuoteCommitment", "feeReserve",
   "lastBuyPrice", "keepQuantity", "configuredQuantity",
   "quantityStepSize", "minimumQuantity", "minimumNotional", "minimumPrice",
   "maximumPrice", "maximumQuantity", "maximumNotional", "minQty", "minNotional",
@@ -86,7 +86,7 @@ const OBJECT_FIELDS = {
   ],
   authorizationSummary: ["ok", "allowed", "reasonCode", "reason", "explanation"],
   submissionSummary: ["ok", "submitted", "deferred", "reasonCode", "reason", "explanation", "submittedOrderCount"],
-  orderIntent: ["side", "type", "quantity", "plannedPrice", "price", "clientOrderId"],
+  orderIntent: ["side", "type", "quantity", "notional", "plannedPrice", "price", "quoteFeeRate", "quoteCommitment", "clientOrderId"],
   plan: ["price", "quantity", "notional", "minProfit", "quoteFeeRate", "quoteCommitment", "expectedQuote", "expectedProfit", "profit", "profitPercent"],
   classification: ["kind", "reasonCode", "executedQuantity"],
   gates: [
@@ -121,20 +121,20 @@ const OBJECT_FIELDS = {
   ],
   decision: [
     "outcome", "reason", "reasonCode", "explanation", "code", "side", "purpose", "symbol", "price",
-    "quantity", "targetPrice", "currentPrice",
+    "quantity", "notional", "quoteFeeRate", "quoteCommitment", "buyQuoteCommitment", "targetPrice", "currentPrice",
   ],
   lifecycleDecision: [
     "outcome", "reason", "reasonCode", "explanation", "code", "side", "purpose", "symbol", "price",
-    "quantity", "targetPrice", "currentPrice",
+    "quantity", "notional", "quoteFeeRate", "quoteCommitment", "buyQuoteCommitment", "targetPrice", "currentPrice",
   ],
   previousDecision: [
     "outcome", "reason", "reasonCode", "explanation", "code", "side", "purpose", "symbol", "price",
-    "quantity", "targetPrice", "currentPrice",
+    "quantity", "notional", "quoteFeeRate", "quoteCommitment", "buyQuoteCommitment", "targetPrice", "currentPrice",
   ],
   sellPlan: [
     "symbol", "side", "price", "quantity", "targetPrice", "minPrice",
     "expectedQuote", "expectedProfit", "profit", "profitPercent", "reason",
-    "code", "outcome", "priceSource", "minProfit", "plannedPrice",
+    "code", "outcome", "priceSource", "minProfit", "plannedPrice", "quoteFeeRate", "baseFeeRate", "thirdAssetFeeQuoteValue",
   ],
   planInput: [
     "quantity", "spent", "quoteNetCashFlow", "averageBuyPrice", "currentPrice",
