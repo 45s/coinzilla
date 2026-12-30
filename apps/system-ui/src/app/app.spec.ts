@@ -319,10 +319,11 @@ describe('AppComponent', () => {
     const openPullRequestsUrl = 'https://api.github.com/repos/45s/coinzilla/pulls?state=open&per_page=100&page=1';
     const mergedPullRequestsUrl = 'https://api.github.com/repos/45s/coinzilla/pulls?state=closed&per_page=100&page=1';
     const flushMergedRefresh = async (message: string): Promise<void> => {
-      let mergedRequest: ReturnType<typeof http.expectOne> | undefined;
+      let mergedRequest: ReturnType<typeof http.expectOne> | null = null;
       await vi.waitFor(() => {
         mergedRequest = http.expectOne(mergedPullRequestsUrl, message);
       });
+      if (!mergedRequest) throw new Error('The GitHub merged-PR refresh request did not arrive.');
       mergedRequest.flush([]);
     };
 
