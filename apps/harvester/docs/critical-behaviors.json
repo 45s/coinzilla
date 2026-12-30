@@ -1441,7 +1441,7 @@
           "kind": "failure"
         },
         {
-          "path": "src/strategies/coin-grabber/conservative/domain/strategy.test.js",
+          "path": "src/strategies/coin-grabber/conservative/domain/strategy.exchange-boundaries.test.js",
           "name": "plans only a recovery SELL while a filled Position remains active",
           "kind": "normal"
         },
@@ -1451,7 +1451,7 @@
           "kind": "normal"
         },
         {
-          "path": "src/strategies/coin-grabber/conservative/domain/strategy.test.js",
+          "path": "src/strategies/coin-grabber/conservative/domain/strategy.recovery-accounting.test.js",
           "name": "blocks the next BUY while the recovery SELL acknowledgement is pending or unknown",
           "kind": "failure"
         },
@@ -1566,22 +1566,22 @@
           "kind": "integration"
         },
         {
-          "path": "src/strategies/coin-grabber/conservative/domain/strategy.test.js",
+          "path": "src/strategies/coin-grabber/conservative/domain/strategy.exchange-boundaries.test.js",
           "name": "fails closed when an active Position is missing its RecoveryLedger",
           "kind": "failure"
         },
         {
-          "path": "src/strategies/coin-grabber/conservative/domain/strategy.test.js",
+          "path": "src/strategies/coin-grabber/conservative/domain/strategy.recovery.test.js",
           "name": "fails closed when Position.spent and RecoveryLedger buyCost diverge",
           "kind": "failure"
         },
         {
-          "path": "src/strategies/coin-grabber/conservative/domain/strategy.test.js",
+          "path": "src/strategies/coin-grabber/conservative/domain/strategy.exchange-boundaries.test.js",
           "name": "fails closed when active recovery SELL commitments exceed sellable Position inventory",
           "kind": "failure"
         },
         {
-          "path": "src/strategies/coin-grabber/conservative/domain/strategy.test.js",
+          "path": "src/strategies/coin-grabber/conservative/domain/strategy.recovery.test.js",
           "name": "rejects a negative remaining quantity on an active recovery SELL",
           "kind": "failure"
         },
@@ -12832,7 +12832,6 @@
         "functions": 80
       }
     },
-
     {
       "path": "src/strategies/grid/index.js",
       "baselineStatus": "new",
