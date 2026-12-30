@@ -8,8 +8,8 @@ import { StrategyId } from "../../../../../src/shared/domain/strategy-ids.js"
 
 const BASE_INPUT = Object.freeze({
   ...RUNTIME_FIXTURE.input,
-  investment: 10,
-  orderQuantity: 5,
+  investmentLimit: "10",
+  orderQuantity: "5",
   externalOrdersPolicy: "IGNORE",
   conservativeBuyEnabled: true,
   conservativeInvestment: 100,
