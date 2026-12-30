@@ -7,6 +7,7 @@ import {
 } from "@coinzilla/utils"
 import { calculateInitialBuyPrice } from "../../../../shared/domain/initial-buy-price.js"
 import { hasActivePosition } from "./state-predicates.js"
+import { calculateSellFeeRate } from "./sell-fee-rate.js"
 
 function getBuyFilterReason({
   quantityMeetsMinimum,
@@ -57,7 +58,7 @@ field: "lastBuyPrice" })
   }).price
 }
 
-function evaluateBuyOrderLimits({ context, accounting, buyPrice, buyQuantity, buyNotional, investmentLimit }) {
+function evaluateBuyOrderLimits({ context, accounting, buyPrice, buyQuantity, buyNotional, buyQuoteCommitment, investmentLimit }) {
   const quantityMeetsMinimum = compareDecimal({ left: buyQuantity,
 right: context.minQuantity }) >= 0
   const notionalMeetsMinimum = compareDecimal({ left: buyNotional,
@@ -75,7 +76,7 @@ right: context.minPrice }) >= 0) &&
 right: context.maxPrice }) <= 0)
   const withinInvestmentLimit = investmentLimit === undefined || compareDecimal({
     left: addDecimal({ left: accounting.outstandingRecovery,
-right: buyNotional }),
+right: buyQuoteCommitment }),
     right: investmentLimit,
   }) <= 0
   return {
@@ -103,18 +104,32 @@ function createStandingBuyCandidate({
     increment: context.quantityStepSize,
     direction: "down",
   })
+  const buyNotional = compareDecimal({
+    left: buyQuantity,
+    right: "0",
+  }) > 0
+    ? multiplyDecimal({
+      left: buyPrice,
+      right: buyQuantity,
+    })
+    : "0"
+  const { feeRate: quoteFeeRate } = calculateSellFeeRate({
+    fees: context.pairConfig.fees,
+    orderType: context.marketMetadata.orderType,
+  })
+  const buyQuoteCommitment = addDecimal({
+    left: buyNotional,
+    right: multiplyDecimal({
+      left: buyNotional,
+      right: quoteFeeRate,
+    }),
+  })
   return {
     buyPrice,
     buyQuantity,
-    buyNotional: compareDecimal({
-      left: buyQuantity,
-      right: "0",
-    }) > 0
-      ? multiplyDecimal({
-        left: buyPrice,
-        right: buyQuantity,
-      })
-      : "0",
+    buyNotional,
+    quoteFeeRate,
+    buyQuoteCommitment,
     investmentLimit: String(context.pairConfig.investmentLimit),
   }
 }
@@ -152,6 +167,7 @@ function createStandingBuyDecisionFromCandidate({
     buyPrice: candidate.buyPrice,
     buyQuantity: candidate.buyQuantity,
     buyNotional: candidate.buyNotional,
+    buyQuoteCommitment: candidate.buyQuoteCommitment,
     investmentLimit: candidate.investmentLimit,
   })
   if (!limits.quantityMeetsMinimum || !limits.notionalMeetsMinimum ||
@@ -194,6 +210,7 @@ function createStandingBuyDecisionFromCandidate({
       type: context.marketMetadata.orderType,
       price: candidate.buyPrice,
       quantity: candidate.buyQuantity,
+      quoteFeeRate: candidate.quoteFeeRate,
       reason: accounting.position ? "NEXT_STANDING_BUY" : "INITIAL_BUY",
     }),
   }
