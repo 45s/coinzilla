@@ -109,7 +109,10 @@ function createAllStrategyShutdownParticipants() {
       tradingEnabled: true,
       logger: {},
       eventPublisher: {
-        flush: async () => ({ ok: true, durable: true }),
+        flush: async () => ({
+          ok: true,
+          durable: true,
+        }),
       },
       strategyShutdownParticipants: [aggressiveParticipant],
       gridRuntimes: new Map([["LINKUSDT", gridRuntime]]),
