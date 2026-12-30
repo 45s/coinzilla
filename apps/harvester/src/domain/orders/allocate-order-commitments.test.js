@@ -870,3 +870,34 @@ test("RS-008-018-D: rejects aggregate CG and LPR SELL commitments that oversell 
   assert.match(result.errors[0].message, /active inventory after commitments/,
     "The rejection must identify the shared active-inventory commitment boundary.")
 })
+
+
+test("reserves estimated BUY commission against quote availability and pair investment limit", () => {
+  const action = {
+    side: "BUY",
+    price: "10",
+    quantity: "9.91",
+    quoteFeeRate: "0.01",
+  }
+  const result = allocateOrderCommitments({
+    actions: [action],
+    quoteFreeBalance: "200",
+    baseFreeBalance: "0",
+    quoteCashFlow: "0",
+    activeBaseQuantity: "0",
+    portfolioBaseBalance: "0",
+    outstandingRecoveryAmount: "0",
+    committedQuote: "0",
+    committedBase: "0",
+    investmentLimit: "100",
+  })
+
+  assert.equal(result.ok, true)
+  assert.deepEqual(result.data.executableActions, [])
+  assert.deepEqual(result.data.deferredActions, [{
+    action,
+    reason: "PAIR_INVESTMENT_LIMIT",
+  }])
+  assert.equal(result.data.remainingQuoteBalance, "200")
+  assert.equal(result.data.remainingInvestment, "100")
+})
