@@ -16,8 +16,14 @@ function isPositiveDecimalPrice(value) {
     return false
   }
   try {
-    assertDecimalString({ value, field: "currentPrice" })
-    return compareDecimal({ left: value, right: "0" }) > 0
+    assertDecimalString({
+      value,
+      field: "currentPrice",
+    })
+    return compareDecimal({
+      left: value,
+      right: "0",
+    }) > 0
   } catch {
     return false
   }
@@ -137,8 +143,14 @@ function isPriceWithinGridRange({
       context,
       currentPrice,
     }) {
-  return compareDecimal({ left: currentPrice, right: context.settings.minRangePrice }) >= 0 &&
-    compareDecimal({ left: currentPrice, right: context.settings.maxRangePrice }) <= 0
+  return compareDecimal({
+    left: currentPrice,
+    right: context.settings.minRangePrice,
+  }) >= 0 &&
+    compareDecimal({
+      left: currentPrice,
+      right: context.settings.maxRangePrice,
+    }) <= 0
 }
 
 async function startIfWarm({
