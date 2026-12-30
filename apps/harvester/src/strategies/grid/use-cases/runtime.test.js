@@ -19,11 +19,9 @@ function fixture({ submitLimitOrder, cancelOwnedOrders } = {}) {
     minRangePrice: "10",
     maxRangePrice: "14",
     levels: 4,
-    amount: 80,
+    gridQuoteSizingAmount: "80",
     symbol: "TESTUSDT",
-    makerFee: 0,
-    takerFee: 0.1,
-    pricePrecision: 4,
+            pricePrecision: 4,
     quantityPrecision: 2,
     settingsId: "grid-test",
   })
@@ -73,9 +71,9 @@ test("submits initial BUY levels below current price in descending order", async
   price }) => [side,
   price]),
   [["BUY",
-  11],
+  "11"],
   ["BUY",
-  10]])
+  "10"]])
 })
 
 test("matches owned fills and submits the paired opposite order", async () => {
@@ -188,11 +186,9 @@ test("requires an ownership-aware submission port", () => {
   const settings = createGridSettings({ minRangePrice: "10",
   maxRangePrice: "14",
   levels: 4,
-  amount: 80,
+  gridQuoteSizingAmount: "80",
   symbol: "TESTUSDT",
-  makerFee: 0,
-  takerFee: 0.1,
-  pricePrecision: 4,
+      pricePrecision: 4,
   quantityPrecision: 2 })
   assert.throws(() => createGridRuntime({ settings }),
   /ownership-aware submitLimitOrder/)
@@ -204,11 +200,9 @@ test("waits for user-data readiness warm-up before initial placement", async () 
   const settings = createGridSettings({ minRangePrice: "10",
   maxRangePrice: "14",
   levels: 4,
-  amount: 80,
+  gridQuoteSizingAmount: "80",
   symbol: "TESTUSDT",
-  makerFee: 0,
-  takerFee: 0.1,
-  pricePrecision: 4,
+      pricePrecision: 4,
   quantityPrecision: 2 })
   const submitted = []
   const runtime = createGridRuntime({
@@ -274,11 +268,9 @@ test("unresolved submission outcome blocks shutdown until owned-order reconcilia
   const settings = createGridSettings({ minRangePrice: "10",
   maxRangePrice: "14",
   levels: 4,
-  amount: 80,
+  gridQuoteSizingAmount: "80",
   symbol: "TESTUSDT",
-  makerFee: 0,
-  takerFee: 0.1,
-  pricePrecision: 4,
+      pricePrecision: 4,
   quantityPrecision: 2 })
   let reconciliationInput
   const runtime = createGridRuntime({
@@ -378,11 +370,9 @@ test("runtime does not latch running before readiness and a market price are ava
   const settings = createGridSettings({ minRangePrice: "10",
   maxRangePrice: "14",
   levels: 4,
-  amount: 80,
+  gridQuoteSizingAmount: "80",
   symbol: "TESTUSDT",
-  makerFee: 0,
-  takerFee: 0.1,
-  pricePrecision: 4,
+      pricePrecision: 4,
   quantityPrecision: 2 })
   const submitted = []
   const runtime = createGridRuntime({
@@ -457,9 +447,7 @@ test("initial placement preserves Farmzilla's single wait before the 100th BUY",
     levels: 102,
     amount: 102,
     symbol: "TESTUSDT",
-    makerFee: 0,
-    takerFee: 0.1,
-    pricePrecision: 4,
+            pricePrecision: 4,
     quantityPrecision: 2,
   })
   const submitted = []
@@ -491,11 +479,9 @@ test("runtime requires an authoritative readiness port", () => {
   const settings = createGridSettings({ minRangePrice: "10",
   maxRangePrice: "14",
   levels: 4,
-  amount: 80,
+  gridQuoteSizingAmount: "80",
   symbol: "TESTUSDT",
-  makerFee: 0,
-  takerFee: 0.1,
-  pricePrecision: 4,
+      pricePrecision: 4,
   quantityPrecision: 2 })
   assert.throws(() => createGridRuntime({
     settings,
@@ -542,11 +528,9 @@ test("runtime fails shutdown closed when cancellation cannot prove reconciliatio
   const settings = createGridSettings({ minRangePrice: "10",
   maxRangePrice: "14",
   levels: 4,
-  amount: 80,
+  gridQuoteSizingAmount: "80",
   symbol: "TESTUSDT",
-  makerFee: 0,
-  takerFee: 0.1,
-  pricePrecision: 4,
+      pricePrecision: 4,
   quantityPrecision: 2 })
   const runtime = createGridRuntime({
     settings,
