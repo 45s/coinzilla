@@ -155,3 +155,40 @@ test("reports invalid shared financial configuration with owner-specific codes a
       error.context.field === "investment",
   )
 })
+
+test("rejects missing fee objects and unsupported fee fields with typed configuration errors", () => {
+  assert.throws(
+    () => normalizeFinancialConfiguration({
+      investmentLimit: "100",
+      orderQuantity: "1",
+    }),
+    (error) => error instanceof HarvesterFinancialConfigurationError &&
+      error.code === FINANCIAL_CONFIGURATION_ERROR_CODES.FEES_REQUIRED &&
+      error.context.field === "fees",
+    "The common financial contract requires both maker and taker estimates.",
+  )
+  assert.throws(
+    () => normalizeFinancialConfiguration({
+      investmentLimit: "100",
+      orderQuantity: "1",
+      fees: {
+        makerRate: "0.001",
+        takerRate: "0.001",
+        feeRate: "0.001",
+      },
+    }),
+    (error) => error instanceof HarvesterFinancialConfigurationError &&
+      error.code === FINANCIAL_CONFIGURATION_ERROR_CODES.UNSUPPORTED_FEE_FIELD &&
+      error.context.field === "fees.feeRate",
+    "The common fee object must not silently accept a legacy scalar fee field.",
+  )
+})
+
+test("rejects non-object financial configuration with its shared typed error", () => {
+  assert.throws(
+    () => normalizeFinancialConfiguration(null),
+    (error) => error instanceof HarvesterFinancialConfigurationError &&
+      error.code === FINANCIAL_CONFIGURATION_ERROR_CODES.INVALID_CONFIGURATION,
+    "Non-object configuration must be rejected at the shared contract boundary.",
+  )
+})

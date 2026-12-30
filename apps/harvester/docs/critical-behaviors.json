@@ -8161,6 +8161,14 @@
           "path": "src/shared/domain/financial-configuration.test.js",
           "name": "rejects legacy financial aliases even when the new contract is also present",
           "kind": "failure"
+        },
+        {
+          "name": "rejects missing fee objects and unsupported fee fields with typed configuration errors",
+          "path": "src/shared/domain/financial-configuration.test.js"
+        },
+        {
+          "name": "rejects non-object financial configuration with its shared typed error",
+          "path": "src/shared/domain/financial-configuration.test.js"
         }
       ],
       "runtimeStatus": "active",
