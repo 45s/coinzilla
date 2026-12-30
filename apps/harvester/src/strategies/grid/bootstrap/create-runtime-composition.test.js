@@ -76,8 +76,8 @@ function createScenarioEngine({ orders, positionId, reconciliationResult, reconc
           symbol: "BTCUSDT",
           side: "BUY",
           type: "LIMIT",
-          quantity: 1,
-          price: 11,
+          quantity: "1",
+          price: "11",
         }],
       },
     }),
@@ -166,7 +166,7 @@ test("restores owned Grid orders into configured levels and reconciles by strate
 
   fixture.composition.restoreOwnedOrders()
   const runtime = fixture.startup.gridRuntimes.get("BTCUSDT")
-  assert.equal(runtime.getSnapshot().levels.get(11).orders.length, 1)
+  assert.equal(runtime.getSnapshot().levels.get("11").orders.length, 1)
 
   await fixture.composition.reconcileRestoredOrders()
   assert.deepEqual(fixture.reconciliations, [{
