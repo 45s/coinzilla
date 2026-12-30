@@ -1,4 +1,8 @@
-import { assertDecimalString, compareDecimal, maxDecimal } from "@coinzilla/utils"
+import {
+  assertDecimalString,
+  compareDecimal,
+  maxDecimal
+} from "@coinzilla/utils"
 
 /**
  * Resolve the SELL fee reserve from the configured order type. LIMIT_MAKER
@@ -8,12 +12,30 @@ import { assertDecimalString, compareDecimal, maxDecimal } from "@coinzilla/util
  * @param {{fees: {makerRate: string, takerRate: string}, orderType?: string}} input
  * @returns {{feeRate: string, reservedRate: string, reservedRole: string}}
  */
-export function calculateSellFeeRate({ fees, orderType } = {}) {
-  const { makerRate, takerRate } = fees ?? {}
-  for (const [field, value] of Object.entries({ makerRate, takerRate })) {
-    assertDecimalString({ value, field })
-    if (compareDecimal({ left: value, right: "0" }) < 0 ||
-        compareDecimal({ left: value, right: "1" }) >= 0) {
+export function calculateSellFeeRate({
+  fees,
+  orderType
+} = {}) {
+  const {
+    makerRate,
+    takerRate
+  } = fees ?? {}
+  for (const [field, value] of Object.entries({
+    makerRate,
+    takerRate
+  })) {
+    assertDecimalString({
+      value,
+      field
+    })
+    if (compareDecimal({
+      left: value,
+      right: "0"
+    }) < 0 ||
+        compareDecimal({
+          left: value,
+          right: "1"
+        }) >= 0) {
       throw new RangeError(`${field} must be a fractional fee rate from 0 inclusive to 1 exclusive`)
     }
   }
@@ -25,5 +47,9 @@ export function calculateSellFeeRate({ fees, orderType } = {}) {
     left: makerRate,
     right: takerRate,
   })
-  return Object.freeze({ feeRate: reservedRate, reservedRate, reservedRole })
+  return Object.freeze({
+    feeRate: reservedRate,
+    reservedRate,
+    reservedRole
+  })
 }
