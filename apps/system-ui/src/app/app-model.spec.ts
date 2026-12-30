@@ -46,13 +46,13 @@ describe('SystemUi navigation policies', () => {
   });
 
   it('provides stable paths for every workspace and contextual subpage', () => {
-    expect(getSystemUiSectionUrl('overview')).toBe('/overview');
-    expect(getSystemUiSectionUrl('bots')).toBe('/bots');
-    expect(getSystemUiSectionUrl('markets')).toBe('/markets');
+    expect(getSystemUiSectionUrl('overview')).toBe('/trading');
+    expect(getSystemUiSectionUrl('bots')).toBe('/trading/bots');
+    expect(getSystemUiSectionUrl('markets')).toBe('/trading/markets');
     expect(getSystemUiSectionUrl('trading')).toBe('/trading');
-    expect(getSystemUiSectionUrl('orders')).toBe('/orders');
+    expect(getSystemUiSectionUrl('orders')).toBe('/trading/orders');
     expect(getSystemUiSectionUrl('history')).toBe('/trading/ledger/history/fills');
-    expect(getSystemUiSectionUrl('ledger')).toBe('/ledger');
+    expect(getSystemUiSectionUrl('ledger')).toBe('/trading/ledger');
     expect(getSystemUiSectionUrl('github')).toBe('/github');
     expect(getSystemUiSectionUrl('scenario-runner')).toBe('/scenario-runner');
     expect(getSystemUiSectionUrl('youtube-manager')).toBe('/youtube-manager');
