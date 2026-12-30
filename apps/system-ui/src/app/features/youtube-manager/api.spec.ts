@@ -103,7 +103,7 @@ describe('YouTubeManagerApi', () => {
     const request = http.expectOne('http://127.0.0.1:4201/api/v1/youtube-manager/session');
     expect(request.request.method).toBe('DELETE');
     expect(request.request.withCredentials, 'Comment edits must use the local session cookie.').toBe(true);
-    expect(request.request.headers.get('X-CSRF-Token')).toBe('csrf-token-test-0123456789');
+    expect(request.request.headers.get('X-CSRF-Token'), 'The shared URL mutation must carry the session CSRF token.').toBe('csrf-token-test-0123456789');
     expect(request.request.headers.has('Authorization')).toBe(false);
     request.flush({ authenticated: false });
     await expect(result).resolves.toEqual({ authenticated: false });
@@ -155,4 +155,27 @@ describe('YouTubeManagerApi', () => {
     await expect(result, 'The adapter must return the updated comment record after the PATCH succeeds.')
       .resolves.toEqual({ comment: { id: "draft-1", body: "edited comment" } });
   });
+
+
+  it('loads the persisted video URL and revision through the shared Harvester resource', async () => {
+    const result = api.getVideoUrl();
+    const request = http.expectOne('http://127.0.0.1:4201/api/v1/youtube-manager/video-url');
+    expect(request.request.method, 'The selected video URL must be read from Harvester, not browser storage.').toBe('GET');
+    expect(request.request.withCredentials, 'The shared setting must use the authenticated browser session.').toBe(true);
+    request.flush({ videoUrl: 'https://youtu.be/abcdefghijk', revision: 4 });
+    await expect(result, 'The adapter must return the shared URL and server revision.').resolves.toEqual({ videoUrl: 'https://youtu.be/abcdefghijk', revision: 4 });
+  });
+
+  it('saves and clears the shared URL with CSRF and optimistic revision checks', async () => {
+    const saved = api.saveVideoUrl({ videoUrl: 'https://youtu.be/abcdefghijk', expectedRevision: 4 });
+    const request = http.expectOne('http://127.0.0.1:4201/api/v1/youtube-manager/video-url');
+    expect(request.request.method, 'Shared URL changes must use the Harvester mutation endpoint.').toBe('PUT');
+    expect(request.request.body, 'The mutation must send only the selected URL and expected revision.').toEqual({ videoUrl: 'https://youtu.be/abcdefghijk', expectedRevision: 4 });
+    expect(request.request.withCredentials, 'The mutation must use the authenticated local session cookie.').toBe(true);
+    expect(request.request.headers.get('X-CSRF-Token')).toBe('csrf-token-test-0123456789');
+    request.flush({ videoUrl: 'https://youtu.be/abcdefghijk', revision: 5 });
+    await expect(saved, 'The adapter must return the authoritative persisted revision.').resolves.toEqual({ videoUrl: 'https://youtu.be/abcdefghijk', revision: 5 });
+  });
+
 });
+

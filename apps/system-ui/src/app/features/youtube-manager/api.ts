@@ -34,12 +34,27 @@ interface SubmissionsResponse { readonly submissions: readonly CommentSubmission
 interface DraftResponse { readonly draft: CommentDraft; }
 interface SubmissionResponse { readonly submission: CommentSubmission; }
 interface AuthorizationResponse { readonly authorizationUrl: string; }
+interface SharedVideoUrlResponse { readonly videoUrl: string; readonly revision: number; }
 
 @Injectable({ providedIn: 'root' })
 export class YouTubeManagerApi implements YouTubeManagerApiPort {
   private readonly http = inject(HttpClient);
   private readonly document = inject(DOCUMENT);
   private readonly baseUrl = inject(YOUTUBE_MANAGER_API_BASE_URL);
+
+  getVideoUrl(): Promise<SharedVideoUrlResponse> {
+    return firstValueFrom(this.http.get<SharedVideoUrlResponse>(`${this.baseUrl}/video-url`, {
+      withCredentials: true,
+    }));
+  }
+
+  saveVideoUrl(input: { readonly videoUrl: string; readonly expectedRevision: number }): Promise<SharedVideoUrlResponse> {
+    return firstValueFrom(this.http.put<SharedVideoUrlResponse>(
+      `${this.baseUrl}/video-url`,
+      input,
+      { withCredentials: true, headers: this.csrfHeaders() },
+    ));
+  }
 
   getSession(): Promise<SessionResponse> {
     return firstValueFrom(this.http.get<SessionResponse>(`${this.baseUrl}/session`, {
