@@ -1,6 +1,7 @@
 import test from "node:test"
 import assert from "node:assert/strict"
 import * as support from "./strategy.test-support.js"
+
 const {
   StrategyId,
   Portfolio,
@@ -16,10 +17,7 @@ const {
   marketPrice,
   makeBoughtState,
   withExchangeRuleOverrides,
-  createDustMarketMetadata,
-  applyDustFill,
   createDogeDustScenario,
-  createZroDustScenario,
 } = support
 
 test("does not duplicate an already active BUY on repeated price events", () => {
