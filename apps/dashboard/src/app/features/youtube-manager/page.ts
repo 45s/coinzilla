@@ -1,9 +1,12 @@
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { interval } from 'rxjs';
 
 import { createYouTubeManagerUseCases } from './application/youtube-manager-use-cases';
 import { YouTubeManagerApi } from './api';
 import { YouTubeManagerBrowserPlatform } from './platform/youtube-manager-browser-platform';
+import { refreshTokenHealth as calculateRefreshTokenHealth } from './domain/refresh-token-health';
 import type { CommentDraft, CommentSubmission, YouTubeAccount } from './contracts';
 import {
   accountLabel,
@@ -106,6 +109,10 @@ export class YouTubeManagerComponent {
   readonly unresolvedAccountVideos = signal<readonly string[]>([]);
   readonly errorMessage = signal<string | null>(null);
   readonly noticeMessage = signal<string | null>(null);
+  readonly healthNow = signal(Date.now());
+  private readonly healthClock = interval(60_000)
+    .pipe(takeUntilDestroyed())
+    .subscribe(() => this.healthNow.set(Date.now()));
   readonly videoTitle = signal<string | null>(null);
   readonly videoTitleLoading = signal(false);
   readonly videoTitleError = signal(false);
@@ -128,6 +135,14 @@ export class YouTubeManagerComponent {
 
   constructor() {
     void this.initialize();
+  }
+
+  refreshTokenHealth(account: YouTubeAccount) {
+    return calculateRefreshTokenHealth({
+      createdAt: account.createdAt,
+      updatedAt: account.updatedAt,
+      now: this.healthNow(),
+    });
   }
 
   async initialize(): Promise<void> {
