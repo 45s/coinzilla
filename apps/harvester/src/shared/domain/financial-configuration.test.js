@@ -69,5 +69,5 @@ test("rejects legacy financial aliases even when the new contract is also presen
     fees: { makerRate: "0.001", takerRate: "0.001" },
     makerPercent: "0.1",
     takerPercent: "0.1",
-  }), /fees/i, "The common financial contract must require the single nested fees vocabulary.")
+  }), /legacy field makerPercent/i, "Legacy percentage fields must be rejected even if the new fee object is also supplied.")
 })
