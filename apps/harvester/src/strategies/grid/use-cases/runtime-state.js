@@ -70,7 +70,7 @@ function createRestoredGridOrder({ context, order }) {
     side: order.side,
     price,
   })
-  let validFinancialValues = false
+  let validFinancialValues
   try {
     assertDecimalString({ value: price, field: "price" })
     assertDecimalString({ value: quantity, field: "quantity" })
