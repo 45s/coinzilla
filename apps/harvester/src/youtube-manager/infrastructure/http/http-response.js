@@ -37,7 +37,7 @@ export function corsHeaders({ origin, allowedOrigins }) {
   return {
     "access-control-allow-origin": origin,
     "access-control-allow-credentials": "true",
-    "access-control-allow-methods": "GET, POST, PATCH, DELETE, OPTIONS",
+    "access-control-allow-methods": "GET, POST, PATCH, PUT, DELETE, OPTIONS",
     "access-control-allow-headers": "content-type, x-csrf-token",
     "access-control-max-age": "600",
     vary: "Origin",
@@ -51,4 +51,36 @@ export function sendNoContent({ response, headers = {} }) {
   }
   response.writeHead(204)
   response.end()
+}
+
+
+export function sendNotFound({ request, response, allowedOrigins }) {
+  sendError({
+    request,
+    response,
+    statusCode: 404,
+    code: "NOT_FOUND",
+    message: "The requested resource was not found.",
+    headers: corsHeaders({
+      origin: request.headers.origin,
+      allowedOrigins,
+    }),
+  })
+}
+
+export function sendMethodNotAllowed({ request, response, allow, allowedOrigins }) {
+  sendError({
+    request,
+    response,
+    statusCode: 405,
+    code: "METHOD_NOT_ALLOWED",
+    message: "The requested method is not supported.",
+    headers: {
+      allow,
+      ...corsHeaders({
+        origin: request.headers.origin,
+        allowedOrigins,
+      }),
+    },
+  })
 }

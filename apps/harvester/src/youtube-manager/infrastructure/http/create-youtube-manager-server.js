@@ -5,6 +5,8 @@ import {
   corsHeaders,
   sendError,
   sendJson,
+  sendMethodNotAllowed,
+  sendNotFound,
 } from "./http-response.js"
 import {
   hasValidLocalRequestContext,
@@ -22,6 +24,7 @@ import {
   handleOAuthCallback,
 } from "./session-routes.js"
 import { handleAccountsList, handleAccountDisconnect } from "./account-routes.js"
+import { handleSharedVideoUrlRoute } from "./video-url-routes.js"
 import {
   handleDraftsList,
   handleDraftCreate,
@@ -112,7 +115,7 @@ function sendPreflight({ request, response, server, allowedOrigins }) {
     !hasValidLocalRequestContext({ request,
 server,
 allowedOrigins })
-    || !["GET", "POST", "PATCH", "DELETE"].includes(requestedMethod)
+    || !["GET", "POST", "PATCH", "PUT", "DELETE"].includes(requestedMethod)
     || requestedHeaders.some((header) => !["content-type", "x-csrf-token"].includes(header))
   ) {
     sendError({
@@ -134,36 +137,6 @@ allowedOrigins }))
   response.end()
 }
 
-function handleNotFound({ request, response, allowedOrigins }) {
-  sendError({
-    request,
-    response,
-    statusCode: 404,
-    code: "NOT_FOUND",
-    message: "The requested resource was not found.",
-    headers: corsHeaders({
-      origin: request.headers.origin,
-      allowedOrigins,
-    }),
-  })
-}
-
-function handleMethodNotAllowed({ request, response, allow, allowedOrigins }) {
-  sendError({
-    request,
-    response,
-    statusCode: 405,
-    code: "METHOD_NOT_ALLOWED",
-    message: "The requested method is not supported.",
-    headers: {
-      allow,
-      ...corsHeaders({
-        origin: request.headers.origin,
-        allowedOrigins,
-      }),
-    },
-  })
-}
 
 async function handleSessionRoute({ context, pathname }) {
   const { request, response, resolveSession, createSession, revokeSession, server, allowedOrigins } = context
@@ -186,7 +159,7 @@ revokeSession,
 allowedOrigins })
     return true
   }
-  handleMethodNotAllowed({ request,
+  sendMethodNotAllowed({ request,
 response,
 allowedOrigins,
 allow: "GET, HEAD, DELETE, OPTIONS" })
@@ -197,7 +170,7 @@ async function handleOAuthRoute({ context, pathname }) {
   const { request, response, server, resolveSession, beginOAuthAuthorization, completeOAuthAuthorization, allowedOrigins } = context
   if (pathname === OAUTH_START_PATH) {
     if (request.method !== "POST") {
-      handleMethodNotAllowed({ request,
+      sendMethodNotAllowed({ request,
 response,
 allowedOrigins,
 allow: "POST, OPTIONS" })
@@ -213,7 +186,7 @@ allowedOrigins })
   }
   if (pathname === OAUTH_CALLBACK_PATH) {
     if (request.method !== "GET") {
-      handleMethodNotAllowed({ request,
+      sendMethodNotAllowed({ request,
 response,
 allowedOrigins,
 allow: "GET" })
@@ -233,7 +206,7 @@ async function handleAccountRoute({ context, pathname }) {
   const { request, response, resolveSession, listAccounts, disconnectAccount, server, allowedOrigins } = context
   if (pathname === ACCOUNTS_PATH) {
     if (request.method !== "GET" && request.method !== "HEAD") {
-      handleMethodNotAllowed({ request,
+      sendMethodNotAllowed({ request,
 response,
 allowedOrigins,
 allow: "GET, HEAD, OPTIONS" })
@@ -249,7 +222,7 @@ allowedOrigins })
   const accountMatch = pathname.match(/^\/api\/v1\/youtube-manager\/accounts\/([A-Za-z0-9-]{1,128})$/)
   if (!accountMatch) {return false}
   if (request.method !== "DELETE") {
-    handleMethodNotAllowed({ request,
+    sendMethodNotAllowed({ request,
 response,
 allowedOrigins,
 allow: "DELETE, OPTIONS" })
@@ -287,7 +260,7 @@ createDraft,
 allowedOrigins })
     return true
   }
-  handleMethodNotAllowed({ request,
+  sendMethodNotAllowed({ request,
 response,
 allowedOrigins,
 allow: "GET, HEAD, POST, OPTIONS" })
@@ -300,7 +273,7 @@ async function handleDraftActionRoute({ context, pathname }) {
   if (!actionMatch) {return false}
   const [, draftId, actionName] = actionMatch
   if (request.method !== "POST") {
-    handleMethodNotAllowed({ request,
+    sendMethodNotAllowed({ request,
 response,
 allowedOrigins,
 allow: "POST, OPTIONS" })
@@ -332,7 +305,7 @@ async function handleDraftItemRoute({ context, pathname }) {
   const draftMatch = pathname.match(/^\/api\/v1\/youtube-manager\/drafts\/([A-Za-z0-9-]{1,128})$/)
   if (!draftMatch) {return false}
   if (request.method !== "PATCH") {
-    handleMethodNotAllowed({ request,
+    sendMethodNotAllowed({ request,
 response,
 allowedOrigins,
 allow: "PATCH, OPTIONS" })
@@ -368,7 +341,7 @@ async function handlePublishedCommentRoute({ context, pathname }) {
   const match = pathname.match(/^\/api\/v1\/youtube-manager\/comments\/([A-Za-z0-9-]{1,128})$/)
   if (!match) {return false}
   if (request.method !== "PATCH") {
-    handleMethodNotAllowed({
+    sendMethodNotAllowed({
       request,
       response,
       allowedOrigins,
@@ -392,7 +365,7 @@ async function handleSubmissionRoute({ context, pathname }) {
   const { request, response, resolveSession, listSubmissionHistory, allowedOrigins } = context
   if (pathname !== SUBMISSIONS_PATH) {return false}
   if (request.method !== "GET" && request.method !== "HEAD") {
-    handleMethodNotAllowed({ request,
+    sendMethodNotAllowed({ request,
 response,
 allowedOrigins,
 allow: "GET, HEAD, OPTIONS" })
@@ -406,11 +379,12 @@ allowedOrigins })
   return true
 }
 
+
 function handleHealthRoute({ context, pathname }) {
   const { request, response, isReady, logger, allowedOrigins } = context
   if (!HEALTH_PATHS.has(pathname)) {return false}
   if (request.method !== "GET" && request.method !== "HEAD") {
-    handleMethodNotAllowed({ request,
+    sendMethodNotAllowed({ request,
 response,
 allowedOrigins,
 allow: HEALTH_ALLOWED_METHODS })
@@ -460,13 +434,18 @@ pathname }
   if (await handleDraftRoute(routeContext)) {return}
   if (await handlePublishedCommentRoute(routeContext)) {return}
   if (await handleSubmissionRoute(routeContext)) {return}
-  handleNotFound({ request,
+  if (await handleSharedVideoUrlRoute({
+    context,
+    pathname,
+    handleMethodNotAllowed: sendMethodNotAllowed,
+  })) {return}
+  sendNotFound({ request,
 response,
 allowedOrigins })
 }
 
 
-export function createYoutubeManagerRequestHandler(options = {}) {
+function createRequestHandlerDependencies(options) {
   const {
     isReady = () => true,
     resolveSession = () => null,
@@ -484,6 +463,8 @@ export function createYoutubeManagerRequestHandler(options = {}) {
     submitComment,
     listSubmissionHistory,
     updatePublishedComment,
+    getSharedVideoUrl,
+    setSharedVideoUrl,
     allowedDashboardOrigins = DEFAULT_DASHBOARD_ORIGINS,
     logger,
   } = options
@@ -492,7 +473,7 @@ export function createYoutubeManagerRequestHandler(options = {}) {
     resolveSession,
     allowedDashboardOrigins,
   })
-  const dependencies = {
+  return {
     isReady,
     resolveSession,
     createSession,
@@ -509,9 +490,16 @@ export function createYoutubeManagerRequestHandler(options = {}) {
     submitComment,
     listSubmissionHistory,
     updatePublishedComment,
+    getSharedVideoUrl,
+    setSharedVideoUrl,
     allowedOrigins,
     logger,
   }
+}
+
+export function createYoutubeManagerRequestHandler(options = {}) {
+  const dependencies = createRequestHandlerDependencies(options)
+  const { logger, allowedOrigins } = dependencies
   return ({ request, response, server } = {}) => handleRequest({
     ...dependencies,
     request,
@@ -559,6 +547,8 @@ function createRequestHandler({ dependencies, getServer }) {
  *   submitComment?: (input: { ownerId: string, draftId: string, submissionKey: string, confirmed: true }) => unknown,
  *   listSubmissionHistory?: (input: { ownerId: string, draftId?: string }) => unknown[],
  *   updatePublishedComment?: (input: { ownerId: string, submissionId: string, body: string }) => unknown,
+ *   getSharedVideoUrl?: (input: { ownerId: string }) => { videoUrl: string, revision: number },
+ *   setSharedVideoUrl?: (input: { ownerId: string, videoUrl: string, expectedRevision: number }) => { videoUrl: string, revision: number },
  *   allowedDashboardOrigins?: string[],
  *   logger?: object
  * }} [options]
@@ -581,6 +571,8 @@ export function createYoutubeManagerServer({
   submitComment,
   listSubmissionHistory,
   updatePublishedComment,
+  getSharedVideoUrl,
+  setSharedVideoUrl,
   allowedDashboardOrigins = DEFAULT_DASHBOARD_ORIGINS,
   logger,
 } = {}) {
@@ -604,6 +596,8 @@ cancelDraft,
 submitComment,
     listSubmissionHistory,
 updatePublishedComment,
+getSharedVideoUrl,
+setSharedVideoUrl,
 allowedOrigins,
     logger,
   }
