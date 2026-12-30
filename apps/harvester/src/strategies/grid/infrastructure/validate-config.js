@@ -101,7 +101,10 @@ function validateGridPriceRange({
       })
     }
     try {
-      assertDecimalString({ value: pair[field], field: `${path}.${field}` })
+      assertDecimalString({
+        value: pair[field],
+        field: `${path}.${field}`,
+      })
     } catch {
       fail({
         path: `${path}.${field}`,
