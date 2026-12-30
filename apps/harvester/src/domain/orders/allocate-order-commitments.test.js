@@ -901,3 +901,53 @@ test("reserves estimated BUY commission against quote availability and pair inve
   assert.equal(result.data.remainingQuoteBalance, "200")
   assert.equal(result.data.remainingInvestment, "100")
 })
+
+
+test("accepts a fee-inclusive BUY at exact quote-balance and investment boundaries", () => {
+  const action = {
+    side: "BUY",
+    price: "10",
+    quantity: "9.9",
+    quoteFeeRate: "0.01",
+  }
+  const result = allocateOrderCommitments({
+    actions: [action],
+    quoteFreeBalance: "100",
+    baseFreeBalance: "0",
+    quoteCashFlow: "0",
+    activeBaseQuantity: "0",
+    portfolioBaseBalance: "0",
+    outstandingRecoveryAmount: "0",
+    committedQuote: "0",
+    committedBase: "0",
+    investmentLimit: "100",
+  })
+
+  assert.equal(result.ok, true)
+  assert.deepEqual(result.data.executableActions, [action])
+  assert.equal(result.data.remainingQuoteBalance, "0.01")
+  assert.equal(result.data.remainingInvestment, "0.01")
+})
+
+test("rejects malformed estimated BUY fee rates", () => {
+  const result = allocateOrderCommitments({
+    actions: [{
+      side: "BUY",
+      price: "10",
+      quantity: "1",
+      quoteFeeRate: "1",
+    }],
+    quoteFreeBalance: "100",
+    baseFreeBalance: "0",
+    quoteCashFlow: "0",
+    activeBaseQuantity: "0",
+    portfolioBaseBalance: "0",
+    outstandingRecoveryAmount: "0",
+    committedQuote: "0",
+    committedBase: "0",
+    investmentLimit: "100",
+  })
+
+  assert.equal(result.ok, false)
+  assert.match(result.errors[0].message, /quoteFeeRate must be in the range/)
+})
