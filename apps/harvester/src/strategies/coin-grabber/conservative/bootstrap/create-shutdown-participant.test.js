@@ -2401,7 +2401,7 @@ test("re-proves Recovery SELL coverage after a late partial BUY fill during sign
     recoveryAttempts += 1
     calls.push(`recovery:${symbols[0]}:${recoveryAttempts}`)
     if (recoveryAttempts > 1) {
-      replacementSellQuantity = "10.5"
+      replacementSellQuantity = String(10 + Number(lateBuyOrder.executedQuantity.amount))
     }
     return { ok: true }
   }
