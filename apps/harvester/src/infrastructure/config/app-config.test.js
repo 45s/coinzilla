@@ -38,15 +38,14 @@ const createAppConfig = () => ({
           enabled: true,
           tradingEnvironment: TRADING_ENVIRONMENTS.BOTH,
           enableVolatilityProtection: true,
-          investment: 100,
-          orderQuantity: 5,
+          investmentLimit: "100",
+          orderQuantity: "5",
           keepQuantity: 0.01,
           minProfit: 0.01,
           priceStepPercent: 0.05,
           pricePrecision: 3,
           quantityPrecision: 1,
-          makerPercent: 0,
-          takerPercent: 0.1,
+          fees: { makerRate: "0", takerRate: "0.001" },
         },
       },
     },
@@ -103,7 +102,7 @@ test("validates strategy-owned pairs without requiring exchange-mode configurati
   "runtime"),
   false,
   "Exchange selection must not be stored in config/index.js.")
-  assert.equal(config.strategies.CG_coinGrabber.pairs.ZROFDUSD.investment,
+  assert.equal(config.strategies.CG_coinGrabber.pairs.ZROFDUSD.investmentLimit,
   100,
   "The pair investment setting must remain part of strategy configuration.")
 })
