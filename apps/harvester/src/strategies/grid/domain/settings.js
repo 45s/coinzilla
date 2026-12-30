@@ -41,7 +41,7 @@ gridQuoteSizingAmount }) {
     throw createGridSettingsError({
       code: GRID_SETTINGS_ERROR_CODES.INVALID_NUMBER,
       message: "minRangePrice and maxRangePrice must be exact decimal strings",
-      context: { fields: ["minRangePrice", "maxRangePrice"] },
+      context: { field: "minRangePrice,maxRangePrice" },
     })
   }
   for (const [field, value] of [["minRangePrice", minRangePrice], ["maxRangePrice", maxRangePrice]]) {
