@@ -33,7 +33,7 @@ describe('SystemUi navigation policies', () => {
   it('resolves active labels and trading-history resource routing', () => {
     expect(getSystemUiActiveLabel({ section: 'trading', page: 'commissions' })).toBe('History');
     expect(getSystemUiActiveLabel({ section: 'bots', page: 'operator' })).toBe('Operators');
-    expect(getSystemUiActiveLabel({ section: 'overview', page: 'overview' })).toBe('Overview');
+    expect(getSystemUiActiveLabel({ section: 'trading', page: 'overview' })).toBe('Overview');
     expect(getSystemUiActiveLabel({ section: 'trading', page: 'ledger' })).toBe('Ledger');
     expect(getSystemUiHistoryResource('scenario-runner')).toBe('orders');
     expect(getSystemUiHistoryResource('trading')).toBe('orders');
