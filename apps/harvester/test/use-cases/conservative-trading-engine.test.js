@@ -218,7 +218,7 @@ function createFixtureBroker({
 
 function createFixtureAppConfig({
   externalOrdersPolicy,
-  orderQuantity = 10,
+  orderQuantity = "10",
 } = {}) {
   return {
     strategies: {
@@ -238,8 +238,8 @@ function createFixtureAppConfig({
             keepQuantity: 1,
             minProfit: 0.01,
             fees: {
-            makerRate: "0",
-            takerRate: "0",
+              makerRate: "0",
+              takerRate: "0",
             },
             investmentLimit: "1000",
           },
@@ -435,7 +435,7 @@ const createFixture = ({
   getVolatilityData,
   pausedMarkets = [],
   initialOrderRegistry,
-  orderQuantity = 10,
+  orderQuantity = "10",
 } = {}) => {
   const { baseAsset, quoteAsset, market, marketMetadata, accountSnapshot } = createMarketFixture()
   const brokerState = createFixtureBroker({
