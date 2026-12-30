@@ -4720,7 +4720,7 @@
         },
         {
           "path": "src/strategies/coin-grabber/aggressive/domain/grid-buy-plan.test.js",
-          "name": "rejects non-positive price step, anchor, investment, and order quantity",
+          "name": "rejects non-positive price step, anchor, investmentLimit, and order quantity",
           "kind": "normal"
         },
         {
@@ -14792,6 +14792,24 @@
     },
     {
       "path": "src/ledger/infrastructure/ledger-store-write-operations.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/coin-grabber/aggressive/domain/decision.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/shared/domain/financial-configuration.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,

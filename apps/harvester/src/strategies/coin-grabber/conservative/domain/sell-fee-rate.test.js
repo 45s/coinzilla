@@ -62,12 +62,30 @@ test("uses maker rate for LIMIT_MAKER even when taker rate is higher", () => {
 
 test("rejects invalid fractional fee rates", () => {
   for (const feeRates of [
-    { makerRate: "-0.001", takerRate: "0.001" },
-    { makerRate: "1", takerRate: "0.001" },
-    { makerRate: "0.001", takerRate: "-0.001" },
-    { makerRate: "0.001", takerRate: "1" },
-    { makerRate: undefined, takerRate: "0.001" },
-    { makerRate: "0.001", takerRate: undefined },
+    {
+      makerRate: "-0.001",
+      takerRate: "0.001",
+    },
+    {
+      makerRate: "1",
+      takerRate: "0.001",
+    },
+    {
+      makerRate: "0.001",
+      takerRate: "-0.001",
+    },
+    {
+      makerRate: "0.001",
+      takerRate: "1",
+    },
+    {
+      makerRate: undefined,
+      takerRate: "0.001",
+    },
+    {
+      makerRate: "0.001",
+      takerRate: undefined,
+    },
   ]) {
     assert.throws(() => calculateSellFeeRate({
       fees: feeRates,
