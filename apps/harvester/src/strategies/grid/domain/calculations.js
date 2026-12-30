@@ -125,14 +125,18 @@ function validateReplacementInput({ executedOrder, settings }) {
     executedOrder,
     settings,
   })
-  const { side, commission, price, quantity } = executedOrder
+  const { side,
+ commission,
+ price,
+ quantity } = executedOrder
   validateReplacementOrderValues({
     side,
     price,
     quantity,
     commission,
   })
-  const { levelInfo, boundaryBuyPrice } = resolveReplacementLevel({
+  const { levelInfo,
+ boundaryBuyPrice } = resolveReplacementLevel({
     settings,
     side,
     price,
