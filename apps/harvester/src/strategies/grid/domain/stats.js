@@ -23,6 +23,27 @@ function fix({
   }))
 }
 
+function validateGridStatsUpdate({ side, price, quantity, interval }) {
+  if (side !== "BUY" && side !== "SELL") {
+    throw createGridCalculationError({
+      code: GRID_CALCULATION_ERROR_CODES.INVALID_ORDER_SIDE,
+      message: "Grid stats side must be BUY or SELL",
+      context: { field: "side" },
+    })
+  }
+  try {
+    assertDecimalString({ value: price, field: "price" })
+    assertDecimalString({ value: quantity, field: "quantity" })
+    assertDecimalString({ value: interval, field: "interval" })
+  } catch {
+    throw createGridCalculationError({
+      code: GRID_CALCULATION_ERROR_CODES.INVALID_ORDER_QUANTITY,
+      message: "Grid stats require exact decimal-string price, quantity and interval values",
+      context: { field: "quantity" },
+    })
+  }
+}
+
 /** Statistics ported from Farmzilla's classic Grid Stats. */
 export class GridStats {
   constructor({ now = Date.now } = {}) {
@@ -104,33 +125,12 @@ export class GridStats {
     quantity,
     interval,
   } = {}) {
-    if (side !== "BUY" && side !== "SELL") {
-      throw createGridCalculationError({
-        code: GRID_CALCULATION_ERROR_CODES.INVALID_ORDER_SIDE,
-        message: "Grid stats side must be BUY or SELL",
-        context: { field: "side" },
-      })
-    }
-    try {
-      assertDecimalString({
-        value: price,
-        field: "price",
-      })
-      assertDecimalString({
-        value: quantity,
-        field: "quantity",
-      })
-      assertDecimalString({
-        value: interval,
-        field: "interval",
-      })
-    } catch {
-      throw createGridCalculationError({
-        code: GRID_CALCULATION_ERROR_CODES.INVALID_ORDER_QUANTITY,
-        message: "Grid stats require exact decimal-string price, quantity and interval values",
-        context: { field: "quantity" },
-      })
-    }
+    validateGridStatsUpdate({
+      side,
+      price,
+      quantity,
+      interval,
+    })
     const key = side.toLowerCase()
     this.volume[key] = addDecimal({
       left: this.volume[key],
