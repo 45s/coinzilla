@@ -123,12 +123,18 @@ test("resets the credential timestamp only when Google supplies a replacement re
     assert.notEqual(account.refreshTokenUpdatedAt, oldTimestamp,
       "Persisting a replacement Google refresh token must reset its seven-day lifetime anchor.")
     assert.equal(
-      repository.getRefreshToken({ ownerId: "owner-a", accountId }),
+      repository.getRefreshToken({
+        ownerId: "owner-a",
+        accountId,
+      }),
       "rotated-refresh-token",
       "The repository must return the newly encrypted refresh credential after rotation.",
     )
     assert.equal(
-      repository.markReauthorizationRequired({ ownerId: "owner-a", accountId }),
+      repository.markReauthorizationRequired({
+        ownerId: "owner-a",
+        accountId,
+      }),
       true,
       "The owner-scoped account must transition to reauthorization-required when its refresh credential is removed.",
     )
