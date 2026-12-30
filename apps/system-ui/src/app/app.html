@@ -103,13 +103,22 @@
       </nav>
     }
     @if (secondaryNavigationItems().length > 0) {
-      <nav
-        class="context-subnav"
-        [attr.aria-label]="activePage() === 'fills' || activePage() === 'commissions' ? 'Ledger history navigation' : 'Orders navigation'"
-      >
+      <nav class="context-subnav" aria-label="Trading workspace navigation">
         @for (item of secondaryNavigationItems(); track item.page) {
           <a
             class="context-subnav-item"
+            [routerLink]="pageUrl(item.page)"
+            [class.active]="isSecondaryTabActive(item)"
+            [attr.aria-current]="isSecondaryTabActive(item) ? 'page' : null"
+          >{{ item.label }}</a>
+        }
+      </nav>
+    }
+    @if (tertiaryNavigationItems().length > 0) {
+      <nav class="history-subnav" aria-label="Ledger History record type">
+        @for (item of tertiaryNavigationItems(); track item.page) {
+          <a
+            class="history-subnav-item"
             [routerLink]="pageUrl(item.page)"
             [class.active]="activePage() === item.page"
             [attr.aria-current]="activePage() === item.page ? 'page' : null"
