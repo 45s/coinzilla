@@ -7,16 +7,32 @@
     @if (sessionState() === 'authenticated') {
       <div class="page-actions">
         <div class="video-target page-video-target">
-          <input
-            id="youtube-video-url"
-            name="videoUrl"
-            type="url"
-            aria-label="YouTube video URL"
-            [value]="videoUrl()"
-            (input)="updateVideoUrl($event)"
-            placeholder="Paste a YouTube video link…"
-            [disabled]="saving()"
-          />
+          <div class="video-url-input-wrap">
+            <input
+              id="youtube-video-url"
+              name="videoUrl"
+              type="url"
+              aria-label="YouTube video URL"
+              [value]="videoUrl()"
+              (input)="updateVideoUrl($event)"
+              placeholder="Paste a YouTube video link…"
+              [disabled]="saving()"
+            />
+            @if (videoUrl()) {
+              <button
+                type="button"
+                class="clear-video-url-button"
+                aria-label="Clear video URL"
+                title="Clear video URL"
+                [disabled]="saving()"
+                (click)="clearVideoUrl()"
+              >
+                <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+                  <path d="M4 4l8 8M12 4l-8 8" />
+                </svg>
+              </button>
+            }
+          </div>
           @if (videoTitleLoading()) {
             <span class="video-title-preview" role="status">Loading video title…</span>
           } @else if (videoTitle(); as title) {
@@ -113,14 +129,14 @@
               @if (existingPublishedComment(account.id)) {
                 <button
                   type="button"
-                  class="primary-button account-publish-button update-comment-button"
+                  class="primary-button account-publish-button update-comment-button action-edit"
                   [disabled]="!canUpdateForAccount(account.id)"
                   (click)="updatePublishedComment(account.id)"
                 >{{ saving() ? 'Updating…' : 'Edit' }}</button>
               } @else {
                 <button
                   type="button"
-                  class="primary-button account-publish-button publish-comment-button"
+                  class="primary-button account-publish-button publish-comment-button action-publish"
                   [disabled]="!canPublishForAccount(account.id)"
                   (click)="publishComment(account.id)"
                 >{{ saving() ? 'Publishing…' : 'Publish' }}</button>
