@@ -113,7 +113,7 @@ describe('AppComponent', () => {
     await fixture.whenStable();
     fixture.detectChanges();
 
-    expect(router.url, 'the startup checking state must not replace a directly requested URL').toBe('/markets');
+    expect(router.url, 'the startup checking state must preserve the requested Market Screener after its legacy URL redirects').toBe('/trading/markets');
     expect(fixture.componentInstance.activePage()).toBe('markets');
 
     state.set('unavailable');
@@ -328,7 +328,7 @@ describe('AppComponent', () => {
     fixture.destroy();
   });
 
-  it('exposes Markets, Orders, History and Ledger as primary destinations', async () => {
+  it('exposes independent tools and groups all trading destinations', async () => {
     await TestBed.configureTestingModule({
       imports: [AppComponent],
       providers: [
