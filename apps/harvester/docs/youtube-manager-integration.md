@@ -101,7 +101,7 @@ OAuth callback success and failure both return to the exact allowlisted Dashboar
 | --- | --- | --- |
 | `/api/v1/youtube-manager/health/live`, `/api/v1/youtube-manager/health/ready` | GET, HEAD | local readiness |
 | `/api/v1/youtube-manager/session` | GET, DELETE | GET creates a per-browser session after exact local-origin validation when none exists; DELETE revokes the current session and requires CSRF |
-| `/api/v1/youtube-manager/oauth/authorize` | POST | paired session and CSRF |
+| `/api/v1/youtube-manager/oauth/authorize` | POST | authenticated session and CSRF |
 | `/api/v1/youtube-manager/oauth/callback` | GET | one-time OAuth state and PKCE |
 | `/api/v1/youtube-manager/accounts` | GET | authenticated owner scope |
 | `/api/v1/youtube-manager/accounts/:id` | DELETE | owner scope, CSRF and remote revoke |
@@ -109,7 +109,7 @@ OAuth callback success and failure both return to the exact allowlisted Dashboar
 | `/api/v1/youtube-manager/drafts/:id` | PATCH | owner scope and CSRF |
 | `/api/v1/youtube-manager/drafts/:id/ready`, `/cancel`, `/submit` | POST | owner scope and CSRF; submit also requires explicit confirmation |
 | `/api/v1/youtube-manager/submissions` | GET | authenticated owner-scoped history |
-| `/api/v1/youtube-manager/comments/:submissionId` | PATCH | owner-scoped successful comment ID, paired session and CSRF; updates the existing YouTube comment |
+| `/api/v1/youtube-manager/comments/:submissionId` | PATCH | owner-scoped successful comment ID, authenticated session and CSRF; updates the existing YouTube comment |
 
 ## Verification map
 
