@@ -24,18 +24,18 @@ describe('SystemUi deep-link routes', () => {
     expect(trading?.children?.map((route) => route.path)).toEqual([
       '', 'bots', 'markets', 'console', 'orders', 'ledger',
     ]);
-    expect(nestedRouteAt(['trading', '']).data).toMatchObject({ section: 'trading', page: 'overview' });
-    expect(nestedRouteAt(['trading', 'bots']).data).toMatchObject({ section: 'trading', page: 'bots' });
-    expect(nestedRouteAt(['trading', 'markets']).data).toMatchObject({ section: 'trading', page: 'markets' });
-    expect(nestedRouteAt(['trading', 'console']).data).toMatchObject({ section: 'trading', page: 'trading' });
-    expect(nestedRouteAt(['trading', 'ledger', '']).data).toMatchObject({ section: 'trading', page: 'ledger' });
+    expect(nestedRouteAt(['trading', ''])?.data).toMatchObject({ section: 'trading', page: 'overview' });
+    expect(nestedRouteAt(['trading', 'bots'])?.data).toMatchObject({ section: 'trading', page: 'bots' });
+    expect(nestedRouteAt(['trading', 'markets'])?.data).toMatchObject({ section: 'trading', page: 'markets' });
+    expect(nestedRouteAt(['trading', 'console'])?.data).toMatchObject({ section: 'trading', page: 'trading' });
+    expect(nestedRouteAt(['trading', 'ledger', ''])?.data).toMatchObject({ section: 'trading', page: 'ledger' });
   });
 
   it('nests Orders and Ledger History under Trading', () => {
-    expect(nestedRouteAt(['trading', 'orders', 'open']).data).toMatchObject({ section: 'trading', page: 'open-orders' });
-    expect(nestedRouteAt(['trading', 'orders', 'exchanges']).data).toMatchObject({ section: 'trading', page: 'exchanges' });
-    expect(nestedRouteAt(['trading', 'ledger', 'history', 'fills']).data).toMatchObject({ section: 'trading', page: 'fills' });
-    expect(nestedRouteAt(['trading', 'ledger', 'history', 'commissions']).data).toMatchObject({ section: 'trading', page: 'commissions' });
+    expect(nestedRouteAt(['trading', 'orders', 'open'])?.data).toMatchObject({ section: 'trading', page: 'open-orders' });
+    expect(nestedRouteAt(['trading', 'orders', 'exchanges'])?.data).toMatchObject({ section: 'trading', page: 'exchanges' });
+    expect(nestedRouteAt(['trading', 'ledger', 'history', 'fills'])?.data).toMatchObject({ section: 'trading', page: 'fills' });
+    expect(nestedRouteAt(['trading', 'ledger', 'history', 'commissions'])?.data).toMatchObject({ section: 'trading', page: 'commissions' });
   });
 
   it('keeps independent tools as separate first-level destinations', () => {
@@ -50,9 +50,9 @@ describe('SystemUi deep-link routes', () => {
     expect(routeAt('markets')?.redirectTo).toBe('trading/markets');
     expect(routeAt('trading-console')?.redirectTo).toBe('trading/console');
     expect(routeAt('orders')?.redirectTo).toBe('trading/orders');
-    expect(routeAt('ledger')?.redirectTo).toBe('trading/ledger');
-    expect(routeAt('history/fills')?.redirectTo).toBe('trading/ledger/history/fills');
-    expect(routeAt('history/commissions')?.redirectTo).toBe('trading/ledger/history/commissions');
+    expect(routeAt('ledger')?.children?.find((route) => route.path === '')?.redirectTo).toBe('/trading/ledger');
+    expect(routeAt('history')?.children?.find((route) => route.path === 'fills')?.redirectTo).toBe('/trading/ledger/history/fills');
+    expect(routeAt('history')?.children?.find((route) => route.path === 'commissions')?.redirectTo).toBe('/trading/ledger/history/commissions');
     expect(routeAt('')?.redirectTo).toBe('trading');
     expect(routeAt('**')?.redirectTo).toBe('trading');
   });
