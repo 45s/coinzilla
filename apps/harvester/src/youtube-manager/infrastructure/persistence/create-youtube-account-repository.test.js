@@ -68,8 +68,8 @@ accountId }), null, "A different local owner must not decrypt this account crede
   })
 })
 
-test("reconnects an existing Google identity without duplicating the account or discarding its refresh token", async () => {
-  await withRepository(async ({ repository }) => {
+test("reconnects an existing Google identity without resetting refresh-token age when Google omits a replacement", async () => {
+  await withRepository(async ({ database, repository }) => {
     const identity = { subject: "google-subject-a",
 email: "old@example.com",
 displayName: "Old Name" }
@@ -79,6 +79,9 @@ displayName: "Old Name" }
       scopes: ["openid"],
       refreshToken: "existing-refresh-token",
     })
+    const originalCredentialTimestamp = "2026-12-01T00:00:00.000Z"
+    database.prepare("UPDATE youtube_accounts SET refresh_token_updated_at = ? WHERE id = ?")
+      .run(originalCredentialTimestamp, firstId)
     const secondId = await repository.upsertAuthorizedAccount({
       ownerId: "owner-a",
       identity: { ...identity,
@@ -89,8 +92,8 @@ displayName: "New Name" },
     assert.equal(secondId, firstId, "Reauthorizing the same Google identity must update its existing account rather than duplicate it.")
     assert.equal(repository.list({ ownerId: "owner-a" }).length, 1, "Reauthorization must not create a duplicate account for the same Google identity.")
     assert.equal(repository.list({ ownerId: "owner-a" })[0].email, "new@example.com", "Reauthorization must refresh the verified account profile.")
-    assert.equal(repository.list({ ownerId: "owner-a" })[0].refreshTokenUpdatedAt, repository.list({ ownerId: "owner-a" })[0].createdAt,
-      "A reconnect that omits a replacement refresh token must preserve the stored credential age.")
+    assert.equal(repository.list({ ownerId: "owner-a" })[0].refreshTokenUpdatedAt, originalCredentialTimestamp,
+      "A reconnect that omits a replacement refresh token must preserve the original seven-day lifetime anchor.")
     assert.equal(repository.getRefreshToken({ ownerId: "owner-a",
 accountId: firstId }), "existing-refresh-token")
   })
