@@ -69,8 +69,11 @@ unused `fees` configuration. If Grid later adds a genuine fee-estimation
 requirement, it must adopt the shared `fees.makerRate` / `fees.takerRate`
 contract with strategy-owned reservation policy and tests.
 
-GC Aggressive remains disabled and currently has no configured market fee
-estimates. Do not invent fee settings for it while its independent execution
+GC Aggressive remains disabled and has no configured market-specific fee
+estimates. Its domain contract nevertheless accepts the same `fees.makerRate` /
+`fees.takerRate` shape as CG-C and LPR. Because its current BUY and SELL orders
+are ordinary `LIMIT` orders, its strategy-owned policy reserves the higher of
+the two rates. No market values are invented while its independent execution
 lifecycle remains unavailable.
 
 ## Migration invariants
