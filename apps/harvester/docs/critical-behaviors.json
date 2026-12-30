@@ -8081,7 +8081,8 @@
         "src/strategies/coin-grabber/aggressive/infrastructure/validate-config.js",
         "src/strategies/coin-grabber/conservative/infrastructure/validate-config.js",
         "src/strategies/legacy-position-reducer/infrastructure/validate-config.js",
-        "src/strategies/grid/infrastructure/validate-config.js"
+        "src/strategies/grid/infrastructure/validate-config.js",
+        "src/shared/domain/financial-configuration.js"
       ],
       "integrationRequired": false,
       "tests": [
@@ -8104,6 +8105,21 @@
           "path": "src/strategies/grid/infrastructure/validate-config.test.js",
           "name": "accepts an enabled Grid market with token-derived exchange precision",
           "kind": "normal"
+        },
+        {
+          "path": "src/shared/domain/financial-configuration.test.js",
+          "name": "normalizes shared quote budget, base quantity, and fractional fee rates without unit conversion",
+          "kind": "normal"
+        },
+        {
+          "path": "src/shared/domain/financial-configuration.test.js",
+          "name": "rejects missing or malformed financial configuration fields",
+          "kind": "failure"
+        },
+        {
+          "path": "src/shared/domain/financial-configuration.test.js",
+          "name": "rejects legacy financial aliases even when the new contract is also present",
+          "kind": "failure"
         }
       ],
       "runtimeStatus": "active",
