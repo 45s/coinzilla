@@ -15,9 +15,7 @@ const GRID_PAIR_FIELDS = new Set([
   "minRangePrice",
   "maxRangePrice",
   "levels",
-  "amount",
-  "makerFee",
-  "takerFee",
+  "gridQuoteSizingAmount",
   "pricePrecision",
   "quantityPrecision",
   "enableVolatilityProtection",
@@ -71,9 +69,7 @@ function validateGridPairNumbers({
     "minRangePrice",
     "maxRangePrice",
     "levels",
-    "amount",
-    "makerFee",
-    "takerFee",
+    "gridQuoteSizingAmount",
     "pricePrecision",
     "quantityPrecision",
   ]
@@ -91,10 +87,10 @@ function validateGridPairNumbers({
       expectation: "a positive range where minRangePrice is below maxRangePrice",
     })
   }
-  if (!Number.isInteger(pair.levels) || pair.levels < 1 || pair.amount <= 0) {
+  if (!Number.isInteger(pair.levels) || pair.levels < 1 || pair.gridQuoteSizingAmount <= 0) {
     fail({
       path,
-      expectation: "a positive level count and quote amount",
+      expectation: "a positive level count and quote gridQuoteSizingAmount",
     })
   }
   if (!Number.isInteger(pair.pricePrecision) || pair.pricePrecision < 0 || pair.pricePrecision > 100) {

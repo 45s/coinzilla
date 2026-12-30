@@ -20,7 +20,7 @@ function validateNumericSettings(settings) {
     minRangePrice: settings.minRangePrice,
     maxRangePrice: settings.maxRangePrice,
     levels: settings.levels,
-    amount: settings.amount,
+    gridQuoteSizingAmount: settings.gridQuoteSizingAmount,
     pricePrecision: settings.pricePrecision,
     quantityPrecision: settings.quantityPrecision,
   }
@@ -39,7 +39,7 @@ function validateNumericSettings(settings) {
 function validateGridRange({ minRangePrice,
 maxRangePrice,
 levels,
-amount }) {
+gridQuoteSizingAmount }) {
   if (minRangePrice <= 0 || maxRangePrice <= 0) {
     throw createGridSettingsError({
       code: GRID_SETTINGS_ERROR_CODES.INVALID_RANGE,
@@ -59,11 +59,11 @@ amount }) {
       context: { field: "levels" },
     })
   }
-  if (amount <= 0) {
+  if (gridQuoteSizingAmount <= 0) {
     throw createGridSettingsError({
       code: GRID_SETTINGS_ERROR_CODES.INVALID_AMOUNT,
-      message: "amount must be greater than zero",
-      context: { field: "amount" },
+      message: "gridQuoteSizingAmount must be greater than zero",
+      context: { field: "gridQuoteSizingAmount" },
     })
   }
 }
@@ -86,21 +86,12 @@ quantityPrecision }) {
   }
 }
 
-function validateMarketSettings({ symbol,
-makerFee,
-takerFee }) {
+function validateMarketSettings({ symbol }) {
   if (typeof symbol !== "string" || !symbol.trim()) {
     throw createGridSettingsError({
       code: GRID_SETTINGS_ERROR_CODES.INVALID_SYMBOL,
       message: "symbol must be a non-empty string",
       context: { field: "symbol" },
-    })
-  }
-  if (!Number.isFinite(makerFee) || !Number.isFinite(takerFee)) {
-    throw createGridSettingsError({
-      code: GRID_SETTINGS_ERROR_CODES.INVALID_FEES,
-      message: "makerFee and takerFee must be finite numbers",
-      context: { field: "makerFee,takerFee" },
     })
   }
 }
@@ -120,7 +111,7 @@ function resolveSettingsId(settingsId) {
 function calculateGridDimensions({ minRangePrice,
 maxRangePrice,
 levels,
-amount,
+gridQuoteSizingAmount,
 pricePrecision,
 quantityPrecision }) {
   const interval = subtractDivideToMarketPrecision({
@@ -135,7 +126,7 @@ quantityPrecision }) {
     precision: pricePrecision,
   })
   const positionSize = divideByProductToMarketPrecision({
-    dividend: amount,
+    dividend: gridQuoteSizingAmount,
     firstDivisor: levels,
     secondDivisor: lastBuyPrice,
     precision: quantityPrecision,
@@ -206,10 +197,8 @@ export function createGridSettings(settings = {}) {
     minRangePrice: settings.minRangePrice,
     maxRangePrice: settings.maxRangePrice,
     levels: settings.levels,
-    amount: settings.amount,
+    gridQuoteSizingAmount: settings.gridQuoteSizingAmount,
     symbol: settings.symbol.trim(),
-    makerFee: settings.makerFee,
-    takerFee: settings.takerFee,
     pricePrecision: settings.pricePrecision,
     quantityPrecision: settings.quantityPrecision,
     settingsId,
