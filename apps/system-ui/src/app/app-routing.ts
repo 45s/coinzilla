@@ -45,7 +45,14 @@ export const SYSTEM_UI_ROUTES: Routes = [
     component: SystemUiRouteMarkerComponent,
     children: [
       workspace('', 'trading', 'overview', false),
-      workspace('bots', 'trading', 'bots'),
+      {
+        path: 'bots',
+        component: SystemUiRouteMarkerComponent,
+        children: [
+          workspace('', 'trading', 'bots'),
+          workspace('operators', 'trading', 'operator'),
+        ],
+      },
       workspace('markets', 'trading', 'markets'),
       workspace('console', 'trading', 'trading'),
       {
@@ -87,7 +94,7 @@ export const SYSTEM_UI_ROUTES: Routes = [
     component: SystemUiRouteMarkerComponent,
     children: [
       { path: '', pathMatch: 'full', redirectTo: '/trading/bots' },
-      { path: 'operators', pathMatch: 'full', redirectTo: '/trading/bots' },
+      { path: 'operators', pathMatch: 'full', redirectTo: '/trading/bots/operators' },
       { path: 'orders', pathMatch: 'full', redirectTo: '/trading/orders' },
     ],
   },
