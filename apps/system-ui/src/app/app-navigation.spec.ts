@@ -92,11 +92,11 @@ describe('workspace navigation shell', () => {
     fixture.detectChanges();
     expect(router.url, 'Opening Ledger History must select the canonical Fills landing route.')
       .toBe('/trading/ledger/history/fills');
-    expect(Array.from(root.querySelectorAll('.context-subnav-item')).map((link) => link.textContent?.trim()),
+    expect(Array.from(root.querySelectorAll('.ledger-history-subnav .context-subnav-item')).map((link) => link.textContent?.trim()),
       'Ledger History must expose Fills and Commissions as its record-type tabs.')
       .toEqual(['Fills', 'Commissions']);
 
-    const commissionsLink = Array.from(root.querySelectorAll('.context-subnav-item'))
+    const commissionsLink = Array.from(root.querySelectorAll('.ledger-history-subnav .context-subnav-item'))
       .find((link) => link.textContent?.trim() === 'Commissions') as HTMLAnchorElement;
     expect(commissionsLink.getAttribute('href'), 'Commissions must use its canonical Ledger History URL.')
       .toBe('/trading/ledger/history/commissions');
@@ -105,12 +105,11 @@ describe('workspace navigation shell', () => {
     fixture.detectChanges();
     expect(router.url, 'Selecting Commissions must retain the nested Ledger History route.')
       .toBe('/trading/ledger/history/commissions');
-    expect(root.querySelector('.context-subnav-item.active')?.textContent?.trim(),
+    expect(root.querySelector('.ledger-history-subnav .context-subnav-item.active')?.textContent?.trim(),
       'The selected Commissions record type must remain visibly active.').toBe('Commissions');
 
-    const strips = [root.querySelector('.primary-nav'), root.querySelector('.section-nav'), root.querySelector('.context-subnav')]
-      .filter((element): element is HTMLElement => element !== null);
-    expect(strips, 'The shell must show only the three intentional navigation levels on Commissions.').toHaveLength(3);
+    const strips = Array.from(root.querySelectorAll('.primary-nav, .section-nav, .context-subnav'));
+    expect(strips, 'The shell must show primary, Trading, Ledger and Ledger History navigation on Commissions.').toHaveLength(4);
     for (const strip of strips) {
       expect(getComputedStyle(strip).overflowY, 'Navigation strips must remain horizontal without vertical scrolling.').toBe('hidden');
     }
