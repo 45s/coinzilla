@@ -57,8 +57,8 @@ test("every configured TESTNET pair uses 0.1% maker and taker commission", () =>
 
   assert.ok(testnetPairs.length > 0, "The configuration must contain TESTNET pairs.")
   for (const [symbol, pair] of testnetPairs) {
-    assert.equal(pair.makerPercent, 0.1, `${symbol} TESTNET maker commission must be 0.1%.`)
-    assert.equal(pair.takerPercent, 0.1, `${symbol} TESTNET taker commission must be 0.1%.`)
+    assert.equal(pair.fees.makerRate, 0.1, `${symbol} TESTNET maker commission must be 0.1%.`)
+    assert.equal(pair.fees.takerRate, 0.1, `${symbol} TESTNET taker commission must be 0.1%.`)
   }
 })
 
@@ -67,8 +67,8 @@ test("TESTNET fee alignment does not change configured LIVE pair rates", () => {
     Object.entries(tradingPairs)
       .filter(([, pair]) => pair.tradingEnvironment === TRADING_ENVIRONMENTS.LIVE)
       .map(([symbol, pair]) => [symbol, {
-        makerPercent: pair.makerPercent,
-        takerPercent: pair.takerPercent,
+        makerPercent: pair.fees.makerRate,
+        takerPercent: pair.fees.takerRate,
       }]),
   )
 
