@@ -1039,8 +1039,10 @@ function createExchangeFilterScenarioDecision({ input }) {
   const decision = evaluateLegacyPositionReducerSellDecision({
     pairConfig: {
       minProfit: 0.01,
-      makerPercent: 0,
-      takerPercent: 0.075,
+      fees: {
+        makerRate: "0",
+        takerRate: "0.00075",
+      },
     },
     marketMetadata,
     cycleState: createLegacyPositionReducerCycleState({
