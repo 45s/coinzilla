@@ -27,14 +27,16 @@ const MARKET = new Market({
   quoteAsset: QUOTE_ASSET,
 })
 const PAIR_CONFIG = Object.freeze({
-  investment: 100,
-  orderQuantity: 50,
+  investmentLimit: "100",
+  orderQuantity: "50",
   sellQuantity: 50,
   keepQuantity: 0,
   minProfit: 0.05,
   priceStepPercent: 0.05,
-  makerPercent: 0.1,
-  takerPercent: 0.1,
+  fees: Object.freeze({
+  makerRate: "0.001",
+  takerRate: "0.001",
+}),
   thirdAssetFeeQuoteValue: "0",
   pricePrecision: 4,
   quantityPrecision: 1,
@@ -429,8 +431,7 @@ function createBuyAndSellDecisionTraceSteps({
       label: "Generate the recovery SELL through the production Conservative strategy",
       inputs: {
         minProfit: PAIR_CONFIG.minProfit,
-        makerPercent: PAIR_CONFIG.makerPercent,
-        takerPercent: PAIR_CONFIG.takerPercent,
+        fees: PAIR_CONFIG.fees,
         priceTickSize: "0.0001",
         quantityStepSize: "0.1",
       },
