@@ -28,13 +28,7 @@ export const SYSTEM_UI_THEMES: readonly { readonly value: SystemUiTheme; readonl
 ];
 
 export const SYSTEM_UI_NAVIGATION_ITEMS = [
-  { label: 'Overview', icon: '◫', section: 'overview', page: 'overview' },
-  { label: 'Bots', icon: '◉', section: 'bots', page: 'bots' },
-  { label: 'Markets', icon: '◈', section: 'markets', page: 'markets' },
-  { label: 'Trading', icon: '⇧', section: 'trading', page: 'trading' },
-  { label: 'Orders', icon: '⇄', section: 'orders', page: 'orders' },
-  { label: 'History', icon: '◷', section: 'history', page: 'fills' },
-  { label: 'Ledger', icon: '▤', section: 'ledger', page: 'ledger' },
+  { label: 'Trading', icon: '⇧', section: 'trading', page: 'overview' },
   { label: 'GitHub', icon: 'github', section: 'github', page: 'github-prs' },
   { label: 'Scenario Runner', icon: '▶', section: 'scenario-runner', page: 'scenario-runner' },
   { label: 'YouTube Manager', icon: 'YT', section: 'youtube-manager', page: 'youtube-manager' },
@@ -61,6 +55,15 @@ export function readSavedSystemUiTheme(storage: SystemUiThemeStorageReader | nul
 export function getSystemUiSectionNavigationItems(
   section: SystemUiSection, _harvesterAvailable = true,
 ): readonly SystemUiSectionNavigationItem[] {
+  if (section === 'trading') return [
+    { label: 'Overview', page: 'overview', enabled: true },
+    { label: 'Bots', page: 'bots', enabled: true },
+    { label: 'Markets', page: 'markets', enabled: true },
+    { label: 'Trading Console', page: 'trading', enabled: true },
+    { label: 'Orders', page: 'orders', enabled: true },
+    { label: 'Ledger', page: 'ledger', enabled: true },
+    { label: 'History', page: 'fills', enabled: true },
+  ];
   if (section === 'bots') return [
     { label: 'Operators', page: 'operator', enabled: true },
     { label: 'Orders', page: 'orders', enabled: true },
@@ -74,7 +77,7 @@ export function getSystemUiSecondaryNavigationItems(input: {
   readonly section: SystemUiSection; readonly page: SystemUiPage; readonly harvesterAvailable?: boolean;
 }): readonly SystemUiSecondaryNavigationItem[] {
   if (input.harvesterAvailable === false && isHarvesterDependentPage(input.page)) return [];
-  if (input.section === 'orders'
+  if ((input.section === 'orders' || input.section === 'trading')
     && (input.page === 'orders' || input.page === 'open-orders' || input.page === 'exchanges')) {
     return [
       { label: 'Orders', page: 'orders' },
@@ -82,7 +85,8 @@ export function getSystemUiSecondaryNavigationItems(input: {
       { label: 'Exchanges', page: 'exchanges' },
     ];
   }
-  if (input.section === 'history' && (input.page === 'fills' || input.page === 'commissions')) {
+  if ((input.section === 'history' || input.section === 'trading')
+    && (input.page === 'fills' || input.page === 'commissions')) {
     return [{ label: 'Fills', page: 'fills' }, { label: 'Commissions', page: 'commissions' }];
   }
   return [];
@@ -93,12 +97,14 @@ export function getSystemUiActiveLabel(input: { readonly section: SystemUiSectio
   if (secondary) return secondary.label;
   const primary = SYSTEM_UI_NAVIGATION_ITEMS.find((item) => item.page === input.page);
   if (primary) return primary.label;
+  const sectionItem = getSystemUiSectionNavigationItems(input.section).find((item) => item.page === input.page);
+  if (sectionItem) return sectionItem.label;
   const botTab = getSystemUiSectionNavigationItems(input.section).find((item) => item.page === input.page);
   return botTab?.label ?? 'Overview';
 }
 
 export function getSystemUiHistoryResource(page: SystemUiPage): TradingHistoryResource | null {
-  if (page === 'youtube-manager') return null
+  if (page === 'youtube-manager') return null;
   return page === 'overview' || page === 'operator' || page === 'bots' || page === 'markets'
     || page === 'exchanges' || page === 'open-orders' || page === 'github-prs'
     || page === 'scenario-runner' || page === 'ledger' || page === 'trading' ? 'orders' : page;
@@ -107,7 +113,8 @@ export function getSystemUiHistoryResource(page: SystemUiPage): TradingHistoryRe
 export function selectSystemUiSection(section: SystemUiSection): { readonly section: SystemUiSection; readonly page: SystemUiPage } {
   const pageBySection: Record<SystemUiSection, SystemUiPage> = {
     overview: 'overview', bots: 'bots', markets: 'markets', orders: 'orders', history: 'fills',
-    trading: 'trading', ledger: 'ledger', github: 'github-prs', 'scenario-runner': 'scenario-runner', 'youtube-manager': 'youtube-manager',
+    trading: 'overview', ledger: 'ledger', github: 'github-prs',
+    'scenario-runner': 'scenario-runner', 'youtube-manager': 'youtube-manager',
   };
   return { section, page: pageBySection[section] };
 }
@@ -115,29 +122,31 @@ export function selectSystemUiSection(section: SystemUiSection): { readonly sect
 export function isSystemUiPrimaryTabActive(input: {
   readonly section: SystemUiSection; readonly page: SystemUiPage; readonly item: SystemUiSectionNavigationItem;
 }): boolean {
+  if (input.item.label === 'History') return input.page === 'fills' || input.page === 'commissions';
   return input.item.page === input.page;
 }
-
 
 /** Stable canonical URL for a top-level workspace. */
 export function getSystemUiSectionUrl(section: SystemUiSection): string {
   const urls: Record<SystemUiSection, string> = {
-    overview: '/overview',
-    bots: '/bots',
-    markets: '/markets',
-    trading: '/trading-console',
-    orders: '/orders',
-    history: '/history/fills',
-    ledger: '/ledger',
-    github: '/github',
-    'scenario-runner': '/scenario-runner',
-    'youtube-manager': '/youtube-manager',
+    overview: '/overview', bots: '/bots', markets: '/markets', trading: '/trading',
+    orders: '/orders', history: '/ledger/history/fills', ledger: '/ledger',
+    github: '/github', 'scenario-runner': '/scenario-runner', 'youtube-manager': '/youtube-manager',
   };
   return urls[section];
 }
 
 /** Stable URL for a page, taking its parent workspace into account. */
 export function getSystemUiPageUrl(section: SystemUiSection, page: SystemUiPage): string {
+  if (section === 'trading') {
+    const urls: Partial<Record<SystemUiPage, string>> = {
+      overview: '/trading', bots: '/trading/bots', markets: '/trading/markets',
+      trading: '/trading/console', orders: '/trading/orders', 'open-orders': '/trading/orders/open',
+      exchanges: '/trading/orders/exchanges', ledger: '/trading/ledger',
+      fills: '/trading/ledger/history/fills', commissions: '/trading/ledger/history/commissions',
+    };
+    return urls[page] ?? '/trading';
+  }
   if (section === 'bots') {
     if (page === 'operator') return '/bots/operators';
     if (page === 'orders') return '/bots/orders';
