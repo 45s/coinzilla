@@ -1,5 +1,7 @@
 import { randomUUID } from "node:crypto"
-import { assertDecimalString, compareDecimal, ensure } from "@coinzilla/utils"
+import { assertDecimalString,
+ compareDecimal,
+ ensure } from "@coinzilla/utils"
 import {
   createGridSettingsError,
   GRID_SETTINGS_ERROR_CODES,
