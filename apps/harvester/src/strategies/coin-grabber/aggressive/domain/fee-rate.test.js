@@ -4,7 +4,7 @@ import {
   HarvesterFinancialConfigurationError,
   FINANCIAL_CONFIGURATION_ERROR_CODES,
 } from "../../../../shared/domain/financial-configuration-error.js"
-import { resolveAggressiveFeeRate } from "./fee-rate.js"
+import { AGGRESSIVE_ORDER_TYPES, resolveAggressiveFeeRate } from "./fee-rate.js"
 
 test("resolves the higher maker/taker estimate for ordinary Aggressive LIMIT orders", () => {
   assert.equal(resolveAggressiveFeeRate({
@@ -57,6 +57,6 @@ test("uses only the maker estimate for an explicitly maker-only Aggressive order
       makerRate: "0.0001",
       takerRate: "0.002",
     },
-    orderType: "LIMIT_MAKER",
+    orderType: AGGRESSIVE_ORDER_TYPES.LIMIT_MAKER,
   }), "0.0001", "A maker-only order cannot execute as taker and must reserve only its maker fee.")
 })

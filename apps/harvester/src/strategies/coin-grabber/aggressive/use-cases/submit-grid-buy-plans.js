@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto"
 import { toResult } from "@coinzilla/utils"
 import { StrategyId } from "../../../../shared/domain/strategy-ids.js"
+import { AGGRESSIVE_ORDER_TYPES } from "../domain/fee-rate.js"
 import {
   markAggressiveGridBuySubmitted,
   releaseAggressiveGridBuyReservation,
@@ -27,7 +28,7 @@ function createAggressiveGridBuyIntents({ buyPlans, marketId } = {}) {
       action: {
         clientOrderId: reservationId,
         side: "BUY",
-        type: "LIMIT",
+        type: AGGRESSIVE_ORDER_TYPES.LIMIT,
         price: plan.price,
         quantity: plan.quantity,
         strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE,

@@ -7,7 +7,7 @@ import { resolveAggressiveMode } from "./resolve-mode.js"
 import { createAggressiveGridBuyPlan } from "./grid-buy-plan.js"
 import { StrategyId } from "../../../../shared/domain/strategy-ids.js"
 import { createAggressiveBlockers, createAggressiveDecision } from "./decision.js"
-import { resolveAggressiveFeeRate } from "./fee-rate.js"
+import { AGGRESSIVE_ORDER_TYPES, resolveAggressiveFeeRate } from "./fee-rate.js"
 
 function validateAggressiveInputs({ marketPrice, pairConfig, portfolio } = {}) {
   if (!marketPrice || typeof marketPrice.symbol !== "string") {
@@ -500,6 +500,7 @@ export function evaluateAggressiveStrategy({
     ? undefined
     : resolveAggressiveFeeRate({
       fees: pairConfig.fees,
+      orderType: AGGRESSIVE_ORDER_TYPES.LIMIT,
     })
   const position = portfolio.getPosition({
     symbol: marketPrice.symbol,
