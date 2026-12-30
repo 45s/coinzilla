@@ -139,6 +139,7 @@ function evaluateBuyPolicyCase({ overrides }) {
       price: action.price,
       quantity: action.quantity,
       notional: action.notional,
+      quoteFeeRate: action.quoteFeeRate,
       reason: action.reason,
     } : null,
     stopStatus: result.stopState.status,
