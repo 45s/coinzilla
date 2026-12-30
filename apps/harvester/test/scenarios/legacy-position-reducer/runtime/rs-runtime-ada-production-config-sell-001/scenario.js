@@ -17,7 +17,7 @@ export const scenario = defineScenario({
     "LPR_PAIR.tradingEnvironment",
     "LPR_PAIR.enableVolatilityProtection",
     "LPR_PAIR.orderQuantity",
-    "LPR_PAIR.investment",
+    "LPR_PAIR.investmentLimit",
     "LPR_PAIR.sellQuantity",
     "LPR_PAIR.legacyPosition.invested",
     "LPR_PAIR.legacyPosition.quantity",
