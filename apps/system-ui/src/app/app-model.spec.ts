@@ -58,6 +58,7 @@ describe('SystemUi navigation policies', () => {
     expect(getSystemUiPageUrl('bots', 'orders')).toBe('/bots/orders');
     expect(getSystemUiPageUrl('orders', 'open-orders')).toBe('/orders/open');
     expect(getSystemUiPageUrl('orders', 'exchanges')).toBe('/orders/exchanges');
+    expect(getSystemUiPageUrl('trading', 'operator')).toBe('/trading/bots/operators');
     expect(getSystemUiPageUrl('trading', 'ledger')).toBe('/trading/ledger');
     expect(getSystemUiPageUrl('trading', 'fills')).toBe('/trading/ledger/history/fills');
     expect(getSystemUiPageUrl('trading', 'commissions')).toBe('/trading/ledger/history/commissions');
@@ -75,6 +76,10 @@ describe('SystemUi navigation policies', () => {
     expect(openOrdersTab, 'Orders must expose Open Orders as a contextual subpage.').toBeDefined();
     if (!openOrdersTab) throw new Error('Expected Open Orders context tab.');
     expect(isSystemUiSecondaryTabActive('open-orders', openOrdersTab), 'The selected Open Orders subpage must be active.').toBe(true);
+    const botsWorkspaceTab = getSystemUiSectionNavigationItems('trading').find((item) => item.page === 'bots');
+    expect(botsWorkspaceTab, 'Operators must remain nested beneath the Trading Bots destination.').toBeDefined();
+    if (!botsWorkspaceTab) throw new Error('Expected Trading Bots workspace tab.');
+    expect(isSystemUiPrimaryTabActive({ section: 'trading', page: 'operator', item: botsWorkspaceTab }), 'Operators must keep Bots active in the Trading navigation.').toBe(true);
     const ordersWorkspaceTab = getSystemUiSectionNavigationItems('trading').find((item) => item.page === 'orders');
     expect(ordersWorkspaceTab, 'Nested order pages must retain their Trading workspace parent tab.').toBeDefined();
     if (!ordersWorkspaceTab) throw new Error('Expected Trading Orders workspace tab.');
