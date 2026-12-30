@@ -88,7 +88,10 @@ function createRuntimeScenarioAppConfig({ input }) {
     externalOrdersPolicy: input.externalOrdersPolicy,
     investmentLimit: input.investmentLimit,
     orderQuantity: input.orderQuantity,
-    fees: input.fees,
+    fees: {
+      makerRate: input.makerRate,
+      takerRate: input.takerRate,
+    },
     sellQuantity: input.sellQuantity,
     keepQuantity: input.keepQuantity,
     minProfit: input.minProfit,
