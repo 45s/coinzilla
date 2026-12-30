@@ -278,7 +278,8 @@ function createStrategyDecisionInputsWithBalances({ context, balances, pairs } =
     orderQuantity: String(pairs[symbol].orderQuantity),
     keepQuantity: String(pairs[symbol].keepQuantity),
     priceStepPercent: String(pairs[symbol].priceStepPercent),
-    fees: pairs[symbol].fees,
+    makerRate: pairs[symbol].fees.makerRate,
+    takerRate: pairs[symbol].fees.takerRate,
     minProfit: String(pairs[symbol].minProfit),
   }
 }
