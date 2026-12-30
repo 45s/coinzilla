@@ -1,5 +1,19 @@
 import { StrategyId } from "../../../../../src/shared/domain/strategy-ids.js"
 
+export const INITIAL_MARKET_TICK = Object.freeze({
+  type: "MARKET_TICK",
+  price: "2",
+})
+export const RECOVERY_BUY_FILL = Object.freeze({
+  type: "BUY_FILL",
+  strategyId: StrategyId.LEGACY_POSITION_REDUCER,
+  price: "2",
+})
+export const CONCURRENT_MARKET_TICK = Object.freeze({
+  type: "MARKET_TICK",
+  price: "12.3",
+})
+
 export const GRAPH = {
   startNodeId: "start",
   maxTransitions: 8,
@@ -452,11 +466,11 @@ export const GRAPH = {
   ],
 }
 
-const INITIAL_ORDERS_STEP = {
+export const INITIAL_ORDERS_STEP = {
   transitionId: "initial-orders-open",
   event: INITIAL_MARKET_TICK,
 }
-const RECOVERY_BUY_STEP = {
+export const RECOVERY_BUY_STEP = {
   transitionId: "recovery-buy-filled",
   event: RECOVERY_BUY_FILL,
 }
@@ -465,12 +479,12 @@ const CONCURRENT_ORDERS_STEP = {
   event: CONCURRENT_MARKET_TICK,
 }
 // The Legacy Position Reducer BUY fill establishes an active cycle before the two strategies open concurrent commitments.
-const GRAPH_PREFIX = [
+export const GRAPH_PREFIX = [
   INITIAL_ORDERS_STEP,
   RECOVERY_BUY_STEP,
   CONCURRENT_ORDERS_STEP,
 ]
-const BUY_PARTIAL_STEP = {
+export const BUY_PARTIAL_STEP = {
   transitionId: "buy-partial",
   event: {
     type: "BUY_PARTIAL_FILL",
@@ -478,7 +492,7 @@ const BUY_PARTIAL_STEP = {
     quantity: "2",
   },
 }
-const SELL_PARTIAL_TERMINAL_STEP = {
+export const SELL_PARTIAL_TERMINAL_STEP = {
   transitionId: "sell-partial-terminal",
   event: {
     type: "SELL_PARTIAL_FILL",
@@ -486,7 +500,7 @@ const SELL_PARTIAL_TERMINAL_STEP = {
     quantity: "2",
   },
 }
-const SELL_PARTIAL_CONTINUE_STEP = {
+export const SELL_PARTIAL_CONTINUE_STEP = {
   transitionId: "sell-partial-continue",
   event: {
     type: "SELL_PARTIAL_FILL",
@@ -494,7 +508,7 @@ const SELL_PARTIAL_CONTINUE_STEP = {
     quantity: "2",
   },
 }
-const SELL_PARTIAL_FIRST_STEP = {
+export const SELL_PARTIAL_FIRST_STEP = {
   transitionId: "sell-partial-first",
   event: {
     type: "SELL_PARTIAL_FILL",
@@ -502,7 +516,7 @@ const SELL_PARTIAL_FIRST_STEP = {
     quantity: "2",
   },
 }
-const BUY_PARTIAL_TERMINAL_STEP = {
+export const BUY_PARTIAL_TERMINAL_STEP = {
   transitionId: "buy-partial-terminal",
   event: {
     type: "BUY_PARTIAL_FILL",
@@ -510,7 +524,7 @@ const BUY_PARTIAL_TERMINAL_STEP = {
     quantity: "2",
   },
 }
-const BUY_PARTIAL_CONTINUE_STEP = {
+export const BUY_PARTIAL_CONTINUE_STEP = {
   transitionId: "buy-partial-continue",
   event: {
     type: "BUY_PARTIAL_FILL",

@@ -5,7 +5,21 @@ import {
 } from "../../scenarios/runtime-factory.js"
 
 import { StrategyId } from "../../../../../src/shared/domain/strategy-ids.js"
-import { GRAPH } from "./graph.js"
+import {
+  GRAPH,
+  INITIAL_MARKET_TICK,
+  RECOVERY_BUY_FILL,
+  CONCURRENT_MARKET_TICK,
+  INITIAL_ORDERS_STEP,
+  RECOVERY_BUY_STEP,
+  GRAPH_PREFIX,
+  BUY_PARTIAL_STEP,
+  SELL_PARTIAL_TERMINAL_STEP,
+  SELL_PARTIAL_CONTINUE_STEP,
+  SELL_PARTIAL_FIRST_STEP,
+  BUY_PARTIAL_TERMINAL_STEP,
+  BUY_PARTIAL_CONTINUE_STEP,
+} from "./graph.js"
 
 const BASE_INPUT = Object.freeze({
   ...RUNTIME_FIXTURE.input,
@@ -30,19 +44,6 @@ const SELL_REJECTED_INPUT = Object.freeze({
   rejectStrategyId: StrategyId.LEGACY_POSITION_REDUCER,
 })
 
-const INITIAL_MARKET_TICK = Object.freeze({
-  type: "MARKET_TICK",
-  price: "2",
-})
-const RECOVERY_BUY_FILL = Object.freeze({
-  type: "BUY_FILL",
-  strategyId: StrategyId.LEGACY_POSITION_REDUCER,
-  price: "2",
-})
-const CONCURRENT_MARKET_TICK = Object.freeze({
-  type: "MARKET_TICK",
-  price: "12.3",
-})
 const RETRY_MARKET_TICK = Object.freeze({
   type: "MARKET_TICK",
   price: "12.4",
