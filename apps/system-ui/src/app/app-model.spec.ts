@@ -56,6 +56,8 @@ describe('SystemUi navigation policies', () => {
     expect(getSystemUiPageUrl('bots', 'orders')).toBe('/bots/orders');
     expect(getSystemUiPageUrl('orders', 'open-orders')).toBe('/orders/open');
     expect(getSystemUiPageUrl('orders', 'exchanges')).toBe('/orders/exchanges');
+    expect(getSystemUiPageUrl('trading', 'ledger')).toBe('/trading/ledger');
+    expect(getSystemUiPageUrl('trading', 'fills')).toBe('/trading/ledger/history/fills');
     expect(getSystemUiPageUrl('trading', 'commissions')).toBe('/trading/ledger/history/commissions');
   });
 
@@ -73,6 +75,12 @@ describe('SystemUi navigation policies', () => {
     expect(isSystemUiPrimaryTabActive({
       section: 'orders', page: 'open-orders', item: { label: ordersTab.label, page: ordersTab.page, enabled: true },
     })).toBe(false);
+    const historyTab = getSystemUiSectionNavigationItems('trading').find((item) => item.label === 'History');
+    expect(historyTab, 'Trading must expose History as a child destination of Ledger.').toBeDefined();
+    if (!historyTab) throw new Error('Expected Ledger History navigation tab.');
+    expect(isSystemUiPrimaryTabActive({
+      section: 'trading', page: 'commissions', item: historyTab,
+    }), 'Both Fills and Commissions must activate the shared History destination.').toBe(true);
   });
 });
 
