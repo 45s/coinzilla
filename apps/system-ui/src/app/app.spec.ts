@@ -186,11 +186,8 @@ describe('AppComponent', () => {
       await router.navigateByUrl(route);
       fixture.detectChanges();
 
-      const expectedFooter = route === '/trading/console' ? null : '.page-footer';
-      if (expectedFooter) {
-        expect(root.querySelector(expectedFooter),
-          `${route} must not render the removed explanatory footer.`).toBeNull();
-      }
+      expect(root.querySelector('.page-footer'),
+        `${route} must not render the removed explanatory footer.`).toBeNull();
       for (const footerCopy of removedFooterCopy) {
         expect(root.textContent).not.toContain(footerCopy);
       }
