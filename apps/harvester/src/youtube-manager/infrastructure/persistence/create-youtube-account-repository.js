@@ -186,6 +186,7 @@ function replaceRefreshToken({ database, cipher, ownerId, accountId, refreshToke
     associatedData: credentialAssociatedData({ ownerId,
 accountId }),
   })
+  const timestamp = nowIso()
   const result = database.prepare(
     "UPDATE youtube_accounts SET status = 'connected', refresh_token_ciphertext = ?, refresh_token_nonce = ?, refresh_token_tag = ?, encryption_key_version = ?, refresh_token_updated_at = ?, updated_at = ?, disconnected_at = NULL WHERE id = ? AND owner_id = ?",
   ).run(
@@ -193,8 +194,8 @@ accountId }),
     envelope.nonce,
     envelope.tag,
     envelope.keyVersion,
-    nowIso(),
-    nowIso(),
+    timestamp,
+    timestamp,
     accountId,
     ownerId,
   )
