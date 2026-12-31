@@ -13,22 +13,27 @@
  * @property {number} totalItems
  */
 
+function requireRecord(value, label) {
+  if (value === null || typeof value !== "object" || Array.isArray(value)) {
+    throw new TypeError(`${label} must be an object`)
+  }
+}
+
 /**
  * Validate and freeze a copy of OHLC candle data.
  *
- * @param {Candle[]} candles
+ * @param {readonly Candle[]} candles
  * @returns {ReadonlyArray<Readonly<Candle>>}
- * @throws {TypeError|RangeError} When the dataset or an OHLC record is invalid.
  */
 export function normalizeCandles(candles) {
   if (!Array.isArray(candles)) {
     throw new TypeError("Candles must be an array")
   }
 
-  return Object.freeze(candles.map((candle, index) => {
-    if (candle === null || typeof candle !== "object" || Array.isArray(candle)) {
-      throw new TypeError(`Candle at index ${index} must be an object`)
-    }
+  const normalized = []
+  for (let index = 0; index < candles.length; index += 1) {
+    const candle = candles[index]
+    requireRecord(candle, `Candle at index ${index}`)
 
     const { open, high, low, close } = candle
     const values = [open, high, low, close]
@@ -39,8 +44,15 @@ export function normalizeCandles(candles) {
       throw new RangeError(`Candle at index ${index} must contain finite, consistent OHLC values`)
     }
 
-    return Object.freeze({ open, high, low, close })
-  }))
+    normalized.push(Object.freeze({
+      open,
+      high,
+      low,
+      close,
+    }))
+  }
+
+  return Object.freeze(normalized)
 }
 
 /**
@@ -53,9 +65,7 @@ export function normalizeCandles(candles) {
  * @returns {Readonly<ChartViewport>}
  */
 export function createViewport(options) {
-  if (options === null || typeof options !== "object" || Array.isArray(options)) {
-    throw new TypeError("Viewport options must be an object")
-  }
+  requireRecord(options, "Viewport options")
 
   const {
     totalItems,
@@ -73,7 +83,44 @@ export function createViewport(options) {
     throw new RangeError("Viewport startIndex must select a complete range within the dataset")
   }
 
-  return Object.freeze({ startIndex, visibleCount, totalItems })
+  return Object.freeze({
+    startIndex,
+    visibleCount,
+    totalItems,
+  })
+}
+
+function validateZoomOptions(options) {
+  requireRecord(options, "Zoom options")
+  const {
+    viewport,
+    totalItems,
+    delta,
+    anchorRatio = 0.5,
+    minVisibleCount = Math.min(6, totalItems),
+  } = options
+  const current = createViewport(viewport)
+
+  if (current.totalItems !== totalItems) {
+    throw new RangeError("Viewport totalItems must match the zoom dataset")
+  }
+  if (!Number.isFinite(delta)) {
+    throw new RangeError("Zoom delta must be finite")
+  }
+  if (!Number.isFinite(anchorRatio) || anchorRatio < 0 || anchorRatio > 1) {
+    throw new RangeError("Zoom anchorRatio must be between zero and one")
+  }
+  if (!Number.isInteger(minVisibleCount) || minVisibleCount < 1 || minVisibleCount > totalItems) {
+    throw new RangeError("Zoom minVisibleCount must be within the dataset")
+  }
+
+  return {
+    current,
+    totalItems,
+    delta,
+    anchorRatio,
+    minVisibleCount,
+  }
 }
 
 /**
@@ -89,31 +136,14 @@ export function createViewport(options) {
  * @returns {Readonly<ChartViewport>}
  */
 export function zoomViewport(options) {
-  if (options === null || typeof options !== "object" || Array.isArray(options)) {
-    throw new TypeError("Zoom options must be an object")
-  }
-
   const {
-    viewport,
+    current,
     totalItems,
     delta,
-    anchorRatio = 0.5,
-    minVisibleCount = Math.min(6, totalItems),
-  } = options
+    anchorRatio,
+    minVisibleCount,
+  } = validateZoomOptions(options)
 
-  const current = createViewport(viewport)
-  if (current.totalItems !== totalItems) {
-    throw new RangeError("Viewport totalItems must match the zoom dataset")
-  }
-  if (!Number.isFinite(delta)) {
-    throw new RangeError("Zoom delta must be finite")
-  }
-  if (!Number.isFinite(anchorRatio) || anchorRatio < 0 || anchorRatio > 1) {
-    throw new RangeError("Zoom anchorRatio must be between zero and one")
-  }
-  if (!Number.isInteger(minVisibleCount) || minVisibleCount < 1 || minVisibleCount > totalItems) {
-    throw new RangeError("Zoom minVisibleCount must be within the dataset")
-  }
   if (delta === 0) {
     return current
   }
@@ -132,7 +162,11 @@ export function zoomViewport(options) {
   const startIndex = Math.max(0, Math.min(maximumStart,
     Math.round(anchorIndex - anchorRatio * visibleCount)))
 
-  return createViewport({ totalItems, visibleCount, startIndex })
+  return createViewport({
+    totalItems,
+    visibleCount,
+    startIndex,
+  })
 }
 
 /**
@@ -144,12 +178,10 @@ export function zoomViewport(options) {
  * @returns {number}
  */
 export function selectCandleIndex(options) {
-  if (options === null || typeof options !== "object" || Array.isArray(options)) {
-    throw new TypeError("Candle selection options must be an object")
-  }
-
+  requireRecord(options, "Candle selection options")
   const { viewport, pointerRatio } = options
   const current = createViewport(viewport)
+
   if (!Number.isFinite(pointerRatio)) {
     throw new RangeError("Pointer ratio must be finite")
   }
@@ -163,17 +195,14 @@ export function selectCandleIndex(options) {
  * Map a vertical pointer ratio to a linearly interpolated price in the visible range.
  *
  * @param {object} options
- * @param {Candle[]} options.candles
+ * @param {readonly Candle[]} options.candles
  * @param {ChartViewport} options.viewport
  * @param {number} options.pointerRatio
  * @param {number} [options.paddingRatio=0.08]
  * @returns {number}
  */
 export function getPriceAtPointer(options) {
-  if (options === null || typeof options !== "object" || Array.isArray(options)) {
-    throw new TypeError("Price mapping options must be an object")
-  }
-
+  requireRecord(options, "Price mapping options")
   const {
     candles,
     viewport,
@@ -216,26 +245,8 @@ export function getPriceAtPointer(options) {
  * }} CandleGeometry
  */
 
-/**
- * Build renderer-independent candle coordinates in a caller-supplied rectangle.
- *
- * @param {object} options
- * @param {Candle[]} options.candles Visible candles only.
- * @param {number} [options.startIndex=0] Absolute index of the first visible candle.
- * @param {number} [options.width=920]
- * @param {number} [options.height=360]
- * @param {number} [options.left=12]
- * @param {number} [options.right=850]
- * @param {number} [options.top=18]
- * @param {number} [options.bottom=320]
- * @param {number} [options.paddingRatio=0.08]
- * @returns {ReadonlyArray<Readonly<CandleGeometry>>}
- */
-export function buildCandleGeometry(options) {
-  if (options === null || typeof options !== "object" || Array.isArray(options)) {
-    throw new TypeError("Candle geometry options must be an object")
-  }
-
+function validateGeometryOptions(options) {
+  requireRecord(options, "Candle geometry options")
   const {
     candles,
     startIndex = 0,
@@ -247,33 +258,83 @@ export function buildCandleGeometry(options) {
     bottom = 320,
     paddingRatio = 0.08,
   } = options
-  const data = normalizeCandles(candles)
 
-  if (data.length === 0) {
-    return Object.freeze([])
-  }
   if (!Number.isInteger(startIndex) || startIndex < 0) {
     throw new RangeError("Candle geometry startIndex must be a non-negative integer")
   }
-  if (![width, height, left, right, top, bottom, paddingRatio].every(Number.isFinite)
-    || width <= 0 || height <= 0 || left < 0 || right > width || right <= left
-    || top < 0 || bottom > height || bottom <= top || paddingRatio < 0) {
+
+  const dimensions = [width, height, left, right, top, bottom, paddingRatio]
+  const validDimensions = dimensions.every(Number.isFinite)
+    && width > 0
+    && height > 0
+    && left >= 0
+    && right <= width
+    && right > left
+    && top >= 0
+    && bottom <= height
+    && bottom > top
+    && paddingRatio >= 0
+
+  if (!validDimensions) {
     throw new RangeError("Candle geometry bounds, dimensions and padding must be finite and valid")
   }
 
-  const minimum = Math.min(...data.map((candle) => candle.low))
-  const maximum = Math.max(...data.map((candle) => candle.high))
+  return {
+    candles: normalizeCandles(candles),
+    startIndex,
+    left,
+    right,
+    top,
+    bottom,
+    paddingRatio,
+  }
+}
+
+/**
+ * Build renderer-independent candle coordinates in a caller-supplied rectangle.
+ *
+ * @param {object} options
+ * @param {readonly Candle[]} options.candles Visible candles only.
+ * @param {number} [options.startIndex=0] Absolute index of the first visible candle.
+ * @param {number} [options.width=920]
+ * @param {number} [options.height=360]
+ * @param {number} [options.left=12]
+ * @param {number} [options.right=850]
+ * @param {number} [options.top=18]
+ * @param {number} [options.bottom=320]
+ * @param {number} [options.paddingRatio=0.08]
+ * @returns {ReadonlyArray<Readonly<CandleGeometry>>}
+ */
+export function buildCandleGeometry(options) {
+  const {
+    candles,
+    startIndex,
+    left,
+    right,
+    top,
+    bottom,
+    paddingRatio,
+  } = validateGeometryOptions(options)
+
+  if (candles.length === 0) {
+    return Object.freeze([])
+  }
+
+  const minimum = Math.min(...candles.map((candle) => candle.low))
+  const maximum = Math.max(...candles.map((candle) => candle.high))
   const padding = (maximum - minimum) * paddingRatio || 1
   const domainMinimum = minimum - padding
   const domainMaximum = maximum + padding
   const yFor = (value) => bottom
     - ((value - domainMinimum) / (domainMaximum - domainMinimum)) * (bottom - top)
-  const slotWidth = (right - left) / data.length
+  const slotWidth = (right - left) / candles.length
+  const geometry = []
 
-  return Object.freeze(data.map((candle, index) => {
+  for (let index = 0; index < candles.length; index += 1) {
+    const candle = candles[index]
     const openY = yFor(candle.open)
     const closeY = yFor(candle.close)
-    return Object.freeze({
+    geometry.push(Object.freeze({
       ...candle,
       index: startIndex + index,
       x: left + slotWidth * (index + 0.5),
@@ -282,8 +343,46 @@ export function buildCandleGeometry(options) {
       wickTop: yFor(candle.high),
       wickBottom: yFor(candle.low),
       rising: candle.close >= candle.open,
-    })
-  }))
+    }))
+  }
+
+  return Object.freeze(geometry)
+}
+
+function validatePriceTickOptions(options) {
+  requireRecord(options, "Price tick options")
+  const {
+    minimum,
+    maximum,
+    count = 6,
+    top = 18,
+    bottom = 320,
+    precision = 2,
+  } = options
+
+  const validDomain = Number.isFinite(minimum)
+    && Number.isFinite(maximum)
+    && maximum > minimum
+  const validCount = Number.isInteger(count) && count >= 2
+  const validCoordinates = Number.isFinite(top)
+    && Number.isFinite(bottom)
+    && bottom > top
+  const validPrecision = Number.isInteger(precision)
+    && precision >= 0
+    && precision <= 100
+
+  if (!validDomain || !validCount || !validCoordinates || !validPrecision) {
+    throw new RangeError("Price tick domain, count, coordinates and precision must be valid")
+  }
+
+  return {
+    minimum,
+    maximum,
+    count,
+    top,
+    bottom,
+    precision,
+  }
 }
 
 /**
@@ -299,30 +398,27 @@ export function buildCandleGeometry(options) {
  * @returns {ReadonlyArray<Readonly<{ value: number, y: number, label: string }>>}
  */
 export function getPriceTicks(options) {
-  if (options === null || typeof options !== "object" || Array.isArray(options)) {
-    throw new TypeError("Price tick options must be an object")
-  }
-
   const {
     minimum,
     maximum,
-    count = 6,
-    top = 18,
-    bottom = 320,
-    precision = 2,
-  } = options
-
-  if (!Number.isFinite(minimum) || !Number.isFinite(maximum) || maximum <= minimum
-    || !Number.isInteger(count) || count < 2
-    || !Number.isFinite(top) || !Number.isFinite(bottom) || bottom <= top
-    || !Number.isInteger(precision) || precision < 0 || precision > 100) {
-    throw new RangeError("Price tick domain, count, coordinates and precision must be valid")
-  }
+    count,
+    top,
+    bottom,
+    precision,
+  } = validatePriceTickOptions(options)
 
   const step = (maximum - minimum) / (count - 1)
-  return Object.freeze(Array.from({ length: count }, (_, index) => {
+  const ticks = []
+
+  for (let index = 0; index < count; index += 1) {
     const value = maximum - step * index
     const y = top + (index / (count - 1)) * (bottom - top)
-    return Object.freeze({ value, y, label: value.toFixed(precision) })
-  }))
+    ticks.push(Object.freeze({
+      value,
+      y,
+      label: value.toFixed(precision),
+    }))
+  }
+
+  return Object.freeze(ticks)
 }
