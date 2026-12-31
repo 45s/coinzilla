@@ -56,24 +56,8 @@ function createSubmitOrder({ orders, calls, submit }) {
   }
 }
 
-function fixture({ cancel, submit, onRead } = {}) {
-  const orders = [
-    source({
-      id: "1",
-      price: "1",
-    }),
-    source({
-      id: "2",
-      price: "2",
-    }),
-    source({
-      id: "3",
-      price: "3",
-    }),
-  ]
-  const calls = []
-  const port = {
-    isMutationReady: () => true,
+function createMergeOrderReadOperations({ orders, calls, onRead }) {
+  return {
     async listMergeableOrders({ symbol }) {
       calls.push(["listMergeable", symbol])
       return {
@@ -101,25 +85,59 @@ function fixture({ cancel, submit, onRead } = {}) {
         data: { ...marketRules },
       }
     },
-    async cancelOrder(input) {
-      calls.push(["cancel", input.brokerOrderId])
-      const result = cancel
-        ? await cancel({
-          input,
-          orders,
-        })
-        : {
-          ok: true,
-          mutationOutcome: "CONFIRMED",
-        }
-      if (result?.ok === true || result?.mutationOutcome === "CONFIRMED") {
-        const order = orders.find(item => item.brokerOrderId === input.brokerOrderId)
-        if (order) {
-          order.status = "CANCELED"
-        }
+  }
+}
+
+function createCancelOrder({ orders, calls, cancel }) {
+  return async function cancelOrder(input) {
+    calls.push(["cancel", input.brokerOrderId])
+    const result = cancel
+      ? await cancel({
+        input,
+        orders,
+      })
+      : {
+        ok: true,
+        mutationOutcome: "CONFIRMED",
       }
-      return result
-    },
+    if (result?.ok === true || result?.mutationOutcome === "CONFIRMED") {
+      const order = orders.find(item => item.brokerOrderId === input.brokerOrderId)
+      if (order) {
+        order.status = "CANCELED"
+      }
+    }
+    return result
+  }
+}
+
+function fixture({ cancel, submit, onRead } = {}) {
+  const orders = [
+    source({
+      id: "1",
+      price: "1",
+    }),
+    source({
+      id: "2",
+      price: "2",
+    }),
+    source({
+      id: "3",
+      price: "3",
+    }),
+  ]
+  const calls = []
+  const port = {
+    isMutationReady: () => true,
+    ...createMergeOrderReadOperations({
+      orders,
+      calls,
+      onRead,
+    }),
+    cancelOrder: createCancelOrder({
+      orders,
+      calls,
+      cancel,
+    }),
     submitOrder: createSubmitOrder({
       orders,
       calls,
