@@ -76,9 +76,9 @@ Examples:
 - Repository engineering standards: `ENGINEERING_STANDARDS.md`
 - Agent collaboration and branch/PR lifecycle: `AI_AGENT_WORKFLOW.md`
 - Domain/path ownership: `docs/engineering/DOMAIN_OWNERSHIP.md`
-- Harvester trading priority and safety: `apps/harvester/docs/TRADING_FIRST.md`
+- Harvester trading priority and safety: `apps/harvester/docs/operations/trading-first.md`
 - Harvester domain behavior: the explicitly designated canonical domain specification
-- Current domain work: that domain's `ROADMAP.md`
+- Current domain work: that domain's `ROADMAP.md` only when task scope, priority, dependencies or delivery status require it
 - Current task state: its GitHub Issue/PR
 
 If two documents conflict, follow the explicitly designated canonical source only within its stated scope. Record and resolve ambiguous conflicts; do not guess or silently choose the newest-looking file. Historical evidence is not overridden by current policy; current policy determines current behavior.
@@ -253,13 +253,13 @@ Documentation reorganization is a controlled migration, not a bulk cleanup:
 
 - Inventory before moving, merging, splitting, superseding or archiving.
 - Record every source path and its disposition in a migration inventory.
-- Check inbound links, anchors, issue/PR references and agent instructions before a rename/move.
+- Check inbound links, anchors, issue/PR references and agent instructions before a rename/move. Maintained documents must retain resolvable local links; archived snapshots may preserve historical source-relative paths that no longer exist in the current tree.
 - Preserve Git history where practical; use GitHub rename/move detection and update all references.
 - Do not merge documents merely because filenames are similar; compare authority, purpose, date, evidence and scope.
 - Do not split or rewrite large audit/evidence documents without preserving their original content and provenance.
 - Keep migrations in small, reviewable PRs. Separate structural moves from substantive factual rewrites.
 - Never delete an audit, incident report, raw evidence snapshot or decision record as a substitute for archiving.
-- After each migration phase, validate links, indexes, policy checks and document counts/dispositions.
+- After each migration phase, validate maintained-document links, indexes, policy checks and document counts/dispositions. Archived evidence is excluded from local-path enforcement, but current canonical guidance must be linked from active indexes.
 
 ## 15. Review and continuous maintenance
 
@@ -274,3 +274,25 @@ Review documentation when the owning implementation changes, during PR review, a
 - Is this document discoverable from the appropriate index?
 
 Do not create scheduled maintenance overhead without a defined owner and useful deliverable. Prefer review during normal code/PR work; periodic audits can be added where a domain has demonstrated drift.
+
+## 14. Source-aligned, task-scoped documentation
+
+Application and package documentation MUST follow the ownership boundaries visible in the owning source tree. The nearest domain/application owns its specifications, contracts, runbooks and test guidance; do not force unrelated bounded contexts into one central document hierarchy.
+
+Each application/package documentation root MUST provide a short `README.md` that maps source ownership to the relevant documentation entrypoint and states when each context should be read. Each owning context MUST provide a concise local README when it has enough documentation to justify one. The index is a router, not an encyclopedia.
+
+AI agents MUST load documentation progressively:
+
+1. Read repository and owning-domain agent instructions.
+2. Identify the source-level owner of the requested change.
+3. Read only that context's entrypoint and the specific linked contracts required by the task.
+4. Read cross-context documents only when the change crosses those public contracts.
+5. Treat source, tests, schemas and configuration as executable truth.
+
+A link is not an instruction to read its target. Do not recursively load every linked document, all strategy specifications, all ADRs, full roadmaps, or historical archives by default. Roadmaps are consulted when task scope, priority or delivery status changes; ADRs when a decision is relevant; test inventories when test ownership or reliability coverage changes.
+
+Historical audits, investigations, incidents, completed task briefs and superseded plans MUST be separated from active task guidance. Preserve evidence and provenance, but place historical records in an explicitly named archive that is excluded from default context discovery. Do not delete evidence as a cleanup shortcut. Extract still-valid rules into one authoritative living document and link to the historical record only when provenance matters.
+
+Do not create documentation that duplicates current GitHub issue status, PR discussion, source inventories, implementation walkthroughs or class/function catalogues. Every active document must have a clear owner, purpose, canonical location and inbound index link. Before moving, deleting or superseding a document, preserve still-valid knowledge and update all known inbound references.
+
+These requirements apply to all AI agents, coding assistants, human contributors and automation. The owning application's `AGENTS.md` MUST define the task-to-document routing rules and prohibit indiscriminate documentation loading.

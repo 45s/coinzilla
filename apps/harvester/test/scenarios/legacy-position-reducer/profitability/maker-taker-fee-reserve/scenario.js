@@ -48,7 +48,7 @@ export const scenario = defineScenario({
   name: "LIMIT_MAKER reserves maker fees while ordinary LIMIT reserves the higher maker/taker fee",
   priority: "P0",
   authority: [
-    "apps/harvester/docs/domain/legacy-position-reducer-domain-specification.md",
+    "apps/harvester/docs/strategies/lpr/legacy-position-reducer-domain-specification.md",
     "issue-1780: D.15-D.16",
   ],
   layer: "DOMAIN",

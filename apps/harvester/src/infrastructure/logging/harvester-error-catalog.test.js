@@ -44,7 +44,7 @@ test("returns no catalog guidance for unknown codes instead of misclassifying th
 
 test("operator error vocabulary documents every catalog entry", async () => {
   const documentation = await readFile(
-    new URL("../../../docs/error-vocabulary.md", import.meta.url),
+    new URL("../../../docs/architecture/error-vocabulary.md", import.meta.url),
     "utf8",
   )
   const generatedStart = documentation.indexOf("<!-- BEGIN GENERATED HARVESTER ERROR CATALOG -->")

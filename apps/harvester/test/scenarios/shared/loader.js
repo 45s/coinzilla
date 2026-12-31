@@ -13,7 +13,7 @@ import {
 } from "../conservative/registry/index.js"
 
 export const PACKAGE_ROOT = fileURLToPath(new URL("../../../", import.meta.url))
-const CRITICAL_BEHAVIOR_PATH = resolve(PACKAGE_ROOT, "docs/critical-behaviors.json")
+const CRITICAL_BEHAVIOR_PATH = resolve(PACKAGE_ROOT, "docs/testing/critical-behaviors.json")
 
 function uniqueBy({ items, keyOf }) {
   const seen = new Set()

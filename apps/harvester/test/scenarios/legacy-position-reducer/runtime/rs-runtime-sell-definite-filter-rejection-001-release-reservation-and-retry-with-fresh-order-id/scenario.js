@@ -11,8 +11,8 @@ export const scenario = defineScenario({
   name: "A definite Binance SELL filter rejection releases only its unacknowledged LPR reservation and permits a fresh profitable SELL while the market remains below its floor",
   priority: "P0",
   authority: [
-    "apps/harvester/docs/domain/legacy-position-reducer-domain-specification.md",
-    "apps/harvester/docs/exchange-trading-constraints.md",
+    "apps/harvester/docs/strategies/lpr/legacy-position-reducer-domain-specification.md",
+    "apps/harvester/docs/operations/exchange-trading-constraints.md",
   ],
   layer: "APPLICATION",
   configFields: [],

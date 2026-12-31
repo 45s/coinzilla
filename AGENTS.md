@@ -6,7 +6,7 @@ Use this file as a short repository map, not a reading checklist.
 
 1. Read [Engineering Standards](ENGINEERING_STANDARDS.md), [AI Agent Workflow](AI_AGENT_WORKFLOW.md), and the [AI Task Compliance Standard](docs/engineering/AI_TASK_COMPLIANCE_STANDARD.md).
 2. For non-trivial work, use the GitHub Issue as the task contract. Select the smallest relevant checklist in [Task Workflows](docs/engineering/TASK_WORKFLOWS.md).
-3. Read the owning app/package `AGENTS.md` and `ROADMAP.md` only when that domain is affected.
+3. Read the owning app/package `AGENTS.md`. Read its `ROADMAP.md` only when task scope, priorities, dependencies or delivery status require it.
 4. Load additional standards and domain documents only when the task touches them or they explicitly apply. Follow canonical links as needed; do not recursively read every linked document.
 5. Inspect the actual implementation, callers/consumers, configuration and tests before changing behavior.
 
@@ -44,7 +44,7 @@ Use this file as a short repository map, not a reading checklist.
 
 ## Domain-specific entry points
 
-- Harvester trading priority and safety: [TRADING_FIRST.md](apps/harvester/docs/TRADING_FIRST.md).
+- Harvester trading priority and safety: [TRADING_FIRST.md](apps/harvester/docs/operations/trading-first.md).
 - Bitunix Spot implementation workflow and reference audit: [Brokers AGENTS.md](packages/brokers/AGENTS.md) and [BITUNIX_WORKFLOW.md](packages/brokers/docs/BITUNIX_WORKFLOW.md).
 
 Keep this file limited to repository-wide navigation and invariants. Put detailed rules in their canonical standards and link to them rather than copying them here.

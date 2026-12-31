@@ -74,7 +74,7 @@ function createUnknownSellReconciliationRecord({
     name,
     priority: "P0",
     authority: [
-      "apps/harvester/docs/domain/legacy-position-reducer-domain-specification.md",
+      "apps/harvester/docs/strategies/lpr/legacy-position-reducer-domain-specification.md",
       "issue-1780: RS-007 UNKNOWN SELL identity-scoped reconciliation",
     ],
     layer: "APPLICATION",

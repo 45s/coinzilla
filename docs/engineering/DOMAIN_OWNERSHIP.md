@@ -84,7 +84,7 @@ Apply this matrix only to packages that already use the relevant layers. It desc
 | Composition/bootstrap/runtime | Application use cases, concrete infrastructure adapters, validated configuration | Becoming the owner of domain policy or duplicating domain decisions |
 | Public package facade | Stable public contracts and supported implementations/adapters required by the package API | Business orchestration or private cross-package source imports |
 
-A package may use a simpler structure when it has no meaningful application/infrastructure split. Do not create layers or wrappers solely to match this table. The existing [Brokers architecture guide](../../packages/brokers/ARCHITECTURE.md), [Harvester architecture guide](../../apps/harvester/docs/architecture.md), and [ADR-0001](../architecture/decisions/ADR-0001-clean-hexagonal-architecture.md) provide package-specific context.
+A package may use a simpler structure when it has no meaningful application/infrastructure split. Do not create layers or wrappers solely to match this table. The existing [Brokers architecture guide](../../packages/brokers/ARCHITECTURE.md), [Harvester architecture guide](../../apps/harvester/docs/architecture/overview.md), and [ADR-0001](../architecture/decisions/ADR-0001-clean-hexagonal-architecture.md) provide package-specific context.
 
 ## Architecture exceptions and approval
 

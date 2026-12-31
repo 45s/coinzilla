@@ -12,8 +12,8 @@ export const scenario = defineScenario({
   name: "Production ADAUSDT LPR runtime reports WAITING for its pair-specific external-order BLOCK policy",
   priority: "P0",
   authority: [
-    "apps/harvester/docs/domain/legacy-position-reducer-domain-specification.md",
-    "apps/harvester/docs/domain/legacy-position-reducer-scenario-testing.md",
+    "apps/harvester/docs/strategies/lpr/legacy-position-reducer-domain-specification.md",
+    "apps/harvester/docs/strategies/lpr/legacy-position-reducer-scenario-testing.md",
   ],
   layer: "APPLICATION",
   covers: {

@@ -179,7 +179,8 @@ export function findOwnershipGaps(...args) {
 
 
 /**
- * Find broken relative Markdown links in all discovered repository Markdown/MDX documents.
+ * Find broken relative Markdown links in maintained repository Markdown/MDX documents.
+ * Archived snapshots are excluded because their source-relative paths preserve historical context.
  * Inline links and reference definitions are checked; code examples and HTML comments are ignored.
  * External URLs, mail links, and same-document anchors are intentionally ignored.
  *
@@ -192,6 +193,7 @@ export function findMissingLocalLinks(...args) {
   const gaps = [];
 
   for (const document of documents) {
+    if (document.path.split('/').includes('archive')) {continue;}
     for (const target of extractMarkdownLinkDestinations(document.content)) {
       if (/^(?:[a-z][a-z\d+.-]*:|\/\/|#)/i.test(target)) {continue;}
 
@@ -421,6 +423,7 @@ export function findMissingLocalAnchors(...args) {
   const anchorCache = new Map();
 
   for (const document of documents) {
+    if (document.path.split('/').includes('archive')) {continue;}
     for (const target of extractMarkdownLinkDestinations(document.content)) {
       const gap = findMissingAnchorForTarget({
         root,

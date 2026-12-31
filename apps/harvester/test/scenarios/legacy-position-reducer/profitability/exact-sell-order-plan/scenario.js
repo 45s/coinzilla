@@ -32,7 +32,7 @@ export const scenario = defineScenario({
   name: "the SELL intent exposes exact price, quantity, fee reserve, net proceeds and allocation split",
   priority: "P0",
   authority: [
-    "apps/harvester/docs/domain/legacy-position-reducer-domain-specification.md",
+    "apps/harvester/docs/strategies/lpr/legacy-position-reducer-domain-specification.md",
     "issue-1780: D.20",
   ],
   layer: "DOMAIN",

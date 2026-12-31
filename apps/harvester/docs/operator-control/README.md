@@ -49,7 +49,7 @@ The System UI can request market pause/resume and global BUY pause/resume only. 
 
 ## Separate capability: outbound Telegram notifications
 
-Outbound event notifications are not part of the Command Center. They use the independent `notifications.telegram` policy and `@coinzilla/notifiers` delivery boundary. See [Harvester notification architecture](../architecture.md#operational-notifications) and [Notifiers documentation](../../../../packages/notifiers/README.md).
+Outbound event notifications are not part of the Command Center. They use the independent `notifications.telegram` policy and `@coinzilla/notifiers` delivery boundary. See [Harvester notification architecture](../architecture/overview.md#operational-notifications) and [Notifiers documentation](../../../../packages/notifiers/README.md).
 
 ## CC-4 usability and hardening — merged
 
@@ -61,7 +61,7 @@ The Telegram adapter assigns `telegram:<update_id>` to each inbound interaction 
 
 Callback acknowledgement failure does not advance the polling offset. The same update is retried, and the application operation is not invoked until the confirmation interaction is acknowledged. A failed Telegram response after a completed application operation is distinguishable from a failed application operation through the completion/state-change flags.
 
-Implementation and mocked regression coverage are merged in PR #1215. A live Telegram smoke test remains an operator-controlled verification step; no live pause/resume command is issued by CI. See [Harvester logging](../LOGGING.md) and the [operator runbook](../operations/telegram-command-center.md).
+Implementation and mocked regression coverage are merged in PR #1215. A live Telegram smoke test remains an operator-controlled verification step; no live pause/resume command is issued by CI. See [Harvester logging](../observability/logging.md) and the [operator runbook](../operations/telegram-command-center.md).
 
 ## Ownership
 

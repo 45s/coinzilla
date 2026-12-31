@@ -10,7 +10,7 @@ export const scenario = defineScenario({
   name: "an unknown SELL submission preserves its original identity and reservation and cannot be blindly retried",
   priority: "P0",
   authority: [
-    "apps/harvester/docs/domain/legacy-position-reducer-domain-specification.md",
+    "apps/harvester/docs/strategies/lpr/legacy-position-reducer-domain-specification.md",
     "issue-1780: RS-007 unknown outcomes and no blind retry",
   ],
   layer: "APPLICATION",

@@ -113,7 +113,7 @@ export const scenario = defineScenario({
   name: "unknown fee assets, unsupported third-asset valuation and unsupported exchange rules fail closed",
   priority: "P0",
   authority: [
-    "apps/harvester/docs/domain/legacy-position-reducer-domain-specification.md",
+    "apps/harvester/docs/strategies/lpr/legacy-position-reducer-domain-specification.md",
     "issue-1780: D.18",
   ],
   layer: "DOMAIN",
