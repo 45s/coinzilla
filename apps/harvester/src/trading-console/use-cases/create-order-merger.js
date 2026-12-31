@@ -390,23 +390,30 @@ async function submitReplacement({ port, replacement, cancelled } = {}) {
   }
 }
 
-/**
- * Server-authoritative, exchange-neutral merge workflow.
- * The browser supplies only selected IDs; the broker port owns snapshots and filters.
- */
-export function createOrderMerger({ port, calculate = calculateMergedLimitOrder } = {}) {
-  if (!port || typeof port.readOrders !== "function"
-    || typeof port.listMergeableOrders !== "function"
-    || typeof port.readMarketRules !== "function"
-    || typeof port.cancelOrder !== "function"
-    || typeof port.submitOrder !== "function"
-    || typeof port.isMutationReady !== "function") {
-    throw new TypeError("Order merger requires authoritative reads, market rules, mutation readiness, cancel and submit operations")
+function isValidMergeableOrder({ order, symbol, identities }) {
+  const valid = typeof order?.brokerOrderId === "string"
+    && order.brokerOrderId.trim() !== ""
+    && !identities.has(order.brokerOrderId)
+    && order.symbol === symbol
+    && order.type === "LIMIT"
+    && isOpen(order)
+    && typeof order.providerInstanceId === "string"
+    && typeof order.accountId === "string"
+    && typeof order.environment === "string"
+    && typeof order.originalQuantity === "string"
+    && typeof order.executedQuantity === "string"
+    && typeof order.remainingQuantity === "string"
+    && typeof order.limitPrice === "string"
+    && typeof order.timeInForce === "string"
+    && order.timeInForce.trim() !== ""
+  if (valid) {
+    identities.add(order.brokerOrderId)
   }
+  return valid
+}
 
-  let running = false
-
-  async function listMergeableOrders({ symbol } = {}) {
+function createMergeableOrdersReader({ port }) {
+  return async function listMergeableOrders({ symbol } = {}) {
     if (typeof symbol !== "string" || symbol.trim() === "") {
       return failure({
         code: "TRADING_CONSOLE_MERGE_MARKET_REQUIRED",
@@ -427,25 +434,11 @@ export function createOrderMerger({ port, calculate = calculateMergedLimitOrder 
       })
     }
     const identities = new Set()
-    const valid = result.data.every(order => {
-      const validOrder = typeof order?.brokerOrderId === "string"
-        && order.brokerOrderId.trim() !== ""
-        && !identities.has(order.brokerOrderId)
-        && order.symbol === symbol
-        && order.type === "LIMIT"
-        && isOpen(order)
-        && typeof order.providerInstanceId === "string"
-        && typeof order.accountId === "string"
-        && typeof order.environment === "string"
-        && typeof order.originalQuantity === "string"
-        && typeof order.executedQuantity === "string"
-        && typeof order.remainingQuantity === "string"
-        && typeof order.limitPrice === "string"
-        && typeof order.timeInForce === "string"
-        && order.timeInForce.trim() !== ""
-      if (validOrder) identities.add(order.brokerOrderId)
-      return validOrder
-    })
+    const valid = result.data.every(order => isValidMergeableOrder({
+      order,
+      symbol,
+      identities,
+    }))
     if (!valid) {
       return failure({
         code: "TRADING_CONSOLE_MERGE_ORDERS_INVALID",
@@ -454,9 +447,11 @@ export function createOrderMerger({ port, calculate = calculateMergedLimitOrder 
     }
     return { ok: true, data: result.data }
   }
+}
 
-  async function previewOrders({ sourceOrderIds } = {}) {
-    if (running) {
+function createMergePreview({ port, calculate, state }) {
+  return async function previewOrders({ sourceOrderIds } = {}) {
+    if (state.running) {
       return failure({
         code: "TRADING_CONSOLE_MERGE_IN_PROGRESS",
         message: "Another merge operation is already running.",
@@ -484,9 +479,18 @@ export function createOrderMerger({ port, calculate = calculateMergedLimitOrder 
       },
     }
   }
+}
 
-  async function mergeOrders({ sourceOrderIds, confirmation } = {}) {
-    if (running) {
+function mutationNotReadyFailure() {
+  return failure({
+    code: "TRADING_CONSOLE_MERGE_MUTATION_NOT_READY",
+    message: "Verified private-session reconciliation and explicit order-mutation authorization are required before merging.",
+  })
+}
+
+function createMergeExecutor({ port, calculate, state }) {
+  return async function mergeOrders({ sourceOrderIds, confirmation } = {}) {
+    if (state.running) {
       return failure({
         code: "TRADING_CONSOLE_MERGE_IN_PROGRESS",
         message: "Another merge operation is already running.",
@@ -496,16 +500,10 @@ export function createOrderMerger({ port, calculate = calculateMergedLimitOrder 
     try {
       mutationReady = port.isMutationReady() === true
     } catch {
-      return failure({
-        code: "TRADING_CONSOLE_MERGE_MUTATION_NOT_READY",
-        message: "Verified private-session reconciliation and explicit order-mutation authorization are required before merging.",
-      })
+      return mutationNotReadyFailure()
     }
     if (!mutationReady) {
-      return failure({
-        code: "TRADING_CONSOLE_MERGE_MUTATION_NOT_READY",
-        message: "Verified private-session reconciliation and explicit order-mutation authorization are required before merging.",
-      })
+      return mutationNotReadyFailure()
     }
     if (confirmation !== "MERGE SELECTED ORDERS") {
       return failure({
@@ -513,10 +511,12 @@ export function createOrderMerger({ port, calculate = calculateMergedLimitOrder 
         message: "Explicitly confirm the order merge.",
       })
     }
-    running = true
+    state.running = true
     try {
       const prepared = await prepareMerge({ port, calculate, sourceOrderIds })
-      if (!prepared.ok) return prepared
+      if (!prepared.ok) {
+        return prepared
+      }
       const { sourceOrders, calculation } = prepared.data
       const preflight = await verifyPreflight({ port, orders: sourceOrders })
       if (!preflight.ok) {
@@ -532,13 +532,32 @@ export function createOrderMerger({ port, calculate = calculateMergedLimitOrder 
         cancelled: cancellation.data,
       })
     } finally {
-      running = false
+      state.running = false
     }
   }
+}
 
+/**
+ * Server-authoritative, exchange-neutral merge workflow.
+ * The browser supplies only selected IDs; the broker port owns snapshots and filters.
+ */
+export function createOrderMerger({ port, calculate = calculateMergedLimitOrder } = {}) {
+  const requiredMethods = [
+    "readOrders",
+    "listMergeableOrders",
+    "readMarketRules",
+    "cancelOrder",
+    "submitOrder",
+    "isMutationReady",
+  ]
+  const invalidPort = !port || requiredMethods.some(method => typeof port[method] !== "function")
+  if (invalidPort) {
+    throw new TypeError("Order merger requires authoritative reads, market rules, mutation readiness, cancel and submit operations")
+  }
+  const state = { running: false }
   return Object.freeze({
-    listMergeableOrders,
-    previewOrders,
-    mergeOrders,
+    listMergeableOrders: createMergeableOrdersReader({ port }),
+    previewOrders: createMergePreview({ port, calculate, state }),
+    mergeOrders: createMergeExecutor({ port, calculate, state }),
   })
 }
