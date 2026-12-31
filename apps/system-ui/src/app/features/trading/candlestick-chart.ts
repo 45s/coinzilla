@@ -158,6 +158,10 @@ export class DemoCandlestickChartComponent implements AfterViewInit, OnDestroy {
   constructor(private readonly changeDetector?: ChangeDetectorRef) {}
 
   ngAfterViewInit(): void {
+    if (typeof ResizeObserver === "undefined") {
+      this.resizeChart(this.chartFrame.nativeElement.getBoundingClientRect().width || this.chartWidth)
+      return
+    }
     this.resizeObserver = new ResizeObserver(([entry]) => {
       const nextWidth = Math.max(280, Math.floor(entry.contentRect.width))
       if (nextWidth === this.chartWidth) return
@@ -224,8 +228,16 @@ export class DemoCandlestickChartComponent implements AfterViewInit, OnDestroy {
     if (!this.activeCandles.length) return
     const target = Math.max(1, Math.min(this.activeCandles.length, Math.floor(this.plotWidth / PLOT.minSlot)))
     let guard = 0
-    while (this.visibleCount > target && guard++ < 80) this.chartModel.zoom({ delta: -1, anchorRatio: 1 })
-    while (!this.userHasZoomed && this.visibleCount < target && guard++ < 160) this.chartModel.zoom({ delta: 1, anchorRatio: 1 })
+    while (this.visibleCount > target && guard++ < 160) {
+      const previousCount = this.visibleCount
+      this.chartModel.zoom({ delta: -1, anchorRatio: 1 })
+      if (this.visibleCount === previousCount) break
+    }
+    while (!this.userHasZoomed && this.visibleCount < target && guard++ < 320) {
+      const previousCount = this.visibleCount
+      this.chartModel.zoom({ delta: 1, anchorRatio: 1 })
+      if (this.visibleCount === previousCount) break
+    }
   }
 
   setTimeframe(timeframeId: string): void {
