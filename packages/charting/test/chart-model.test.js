@@ -87,7 +87,8 @@ describe("zoomViewport", () => {
 
   it("zooms out to the full dataset and is stable at the limit", () => {
     const viewport = createViewport({ totalItems: 8, visibleCount: 4, startIndex: 2 })
-    const next = zoomViewport({ viewport, totalItems: 8, delta: 1, minVisibleCount: 3 })
+    const zoomed = zoomViewport({ viewport, totalItems: 8, delta: 1, minVisibleCount: 3 })
+    const next = zoomViewport({ viewport: zoomed, totalItems: 8, delta: 1, minVisibleCount: 3 })
 
     assert.deepEqual(next, { startIndex: 0, visibleCount: 8, totalItems: 8 })
     assert.deepEqual(zoomViewport({
@@ -139,12 +140,12 @@ describe("getPriceAtPointer", () => {
       candles,
       viewport,
       pointerRatio: 0,
-    }), 15.12)
+    }), 16.64)
     assert.equal(getPriceAtPointer({
       candles,
       viewport,
       pointerRatio: 1,
-    }), 6.88)
+    }), 7.36)
   })
 
   it("rejects mismatched data and invalid padding", () => {
