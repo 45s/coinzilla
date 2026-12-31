@@ -90,7 +90,12 @@ function createExchangeAccountsMessage({ accounts, type } = {}) {
 }
 
 export function sendInitialExchangeAccountSnapshot({ client, exchangeAccounts, sendJson, closeClient } = {}) {
+  const generation = (client.accountSnapshotGeneration ?? 0) + 1
+  client.accountSnapshotGeneration = generation
   void createExchangeAccountsSnapshot({ exchangeAccounts }).then((accounts) => {
+    if (client.accountSnapshotGeneration !== generation) {
+      return
+    }
     sendJson({
       client,
       message: createExchangeAccountsMessage({
@@ -108,6 +113,12 @@ export function sendInitialExchangeAccountSnapshot({ client, exchangeAccounts, s
 }
 
 function broadcastExchangeAccountUpdate({ clients, exchangeAccounts, sendJson, isCurrent = () => true } = {}) {
+  const generations = new Map()
+  for (const client of clients) {
+    const generation = (client.accountSnapshotGeneration ?? 0) + 1
+    client.accountSnapshotGeneration = generation
+    generations.set(client, generation)
+  }
   void createExchangeAccountsSnapshot({ exchangeAccounts }).then((accounts) => {
     if (!isCurrent()) {
       return
@@ -117,6 +128,9 @@ function broadcastExchangeAccountUpdate({ clients, exchangeAccounts, sendJson, i
       type: "exchange-accounts.updated",
     })
     for (const client of clients) {
+      if (client.accountSnapshotGeneration !== generations.get(client)) {
+        continue
+      }
       sendJson({
         client,
         message,
