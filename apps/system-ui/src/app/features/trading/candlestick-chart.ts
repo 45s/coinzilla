@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component } from "@angular/core"
+import { AfterViewInit, ChangeDetectionStrategy, ChangeDetectorRef, Component, ElementRef, OnDestroy, ViewChild } from "@angular/core"
 
 import {
   aggregateCandles,
@@ -16,60 +16,29 @@ export interface DemoCandle extends Candle {
   readonly time: number
 }
 
-const CHART = Object.freeze({
-  width: 920,
-  height: 360,
-  left: 12,
-  right: 850,
-  top: 18,
-  bottom: 320,
-  candleWidth: 15,
-})
-
-const DEMO_SEED_CANDLES = normalizeCandles([
-  { open: 102.4, high: 104.2, low: 101.8, close: 103.6 },
-  { open: 103.6, high: 105.1, low: 102.9, close: 104.7 },
-  { open: 104.7, high: 105.4, low: 102.7, close: 103.2 },
-  { open: 103.2, high: 104.0, low: 101.9, close: 102.5 },
-  { open: 102.5, high: 103.8, low: 101.6, close: 103.4 },
-  { open: 103.4, high: 106.0, low: 103.0, close: 105.5 },
-  { open: 105.5, high: 107.2, low: 104.8, close: 106.4 },
-  { open: 106.4, high: 107.0, low: 104.9, close: 105.2 },
-  { open: 105.2, high: 106.1, low: 103.7, close: 104.1 },
-  { open: 104.1, high: 105.0, low: 102.8, close: 103.0 },
-  { open: 103.0, high: 104.4, low: 102.4, close: 104.0 },
-  { open: 104.0, high: 106.3, low: 103.6, close: 105.8 },
-  { open: 105.8, high: 108.1, low: 105.2, close: 107.4 },
-  { open: 107.4, high: 108.0, low: 105.7, close: 106.2 },
-  { open: 106.2, high: 107.0, low: 104.6, close: 105.0 },
-  { open: 105.0, high: 106.5, low: 104.1, close: 106.0 },
-  { open: 106.0, high: 109.0, low: 105.6, close: 108.3 },
-  { open: 108.3, high: 110.2, low: 107.8, close: 109.4 },
-  { open: 109.4, high: 110.0, low: 107.2, close: 107.9 },
-  { open: 107.9, high: 108.6, low: 105.8, close: 106.5 },
-  { open: 106.5, high: 107.4, low: 104.9, close: 105.4 },
-  { open: 105.4, high: 107.0, low: 104.8, close: 106.7 },
-  { open: 106.7, high: 109.3, low: 106.1, close: 108.8 },
-  { open: 108.8, high: 111.0, low: 108.2, close: 110.1 },
-  { open: 110.1, high: 111.4, low: 108.9, close: 109.3 },
-  { open: 109.3, high: 110.0, low: 107.0, close: 107.8 },
-  { open: 107.8, high: 109.2, low: 107.1, close: 108.6 },
-  { open: 108.6, high: 112.0, low: 108.0, close: 111.2 },
-])
-
+const PLOT = Object.freeze({ height: 360, left: 12, top: 18, bottom: 320, axisWidth: 72, minSlot: 7, maxBody: 12 })
 const DEMO_START_TIME = 1_735_689_600
 
+// Deterministic random-walk demo series: varied candle bodies/wicks without repeating a short seed pattern.
 function createSyntheticCandles(): readonly DemoCandle[] {
   const candles: DemoCandle[] = []
+  let close = 102.4
+  let seed = 0x5eed1234
+  const random = () => {
+    seed = (1664525 * seed + 1013904223) >>> 0
+    return seed / 0x1_0000_0000
+  }
   for (let index = 0; index < 1440; index += 1) {
-    const seed = DEMO_SEED_CANDLES[index % DEMO_SEED_CANDLES.length]
-    const drift = Math.floor(index / DEMO_SEED_CANDLES.length) * 0.035
+    const open = close
+    const drift = Math.sin(index / 47) * 0.12 + Math.cos(index / 131) * 0.055
+    close = Math.max(12, open + drift + (random() - 0.49) * 1.05)
+    const wick = random() * 0.55 + 0.08
     candles.push(Object.freeze({
       time: DEMO_START_TIME + index * 60,
-      open: seed.open + drift,
-      high: seed.high + drift,
-      low: seed.low + drift,
-      close: seed.close + drift,
+      open,
+      high: Math.max(open, close) + wick * (0.5 + random()),
+      low: Math.min(open, close) - wick * (0.5 + random()),
+      close,
     }))
   }
   return Object.freeze(candles)
@@ -83,187 +52,177 @@ export const DEMO_CANDLES = createSyntheticCandles()
   template: `
     <section class="chart-panel" aria-labelledby="demo-chart-title">
       <header class="chart-heading">
-        <div>
-          <span class="chart-eyebrow">CHART PROOF OF CONCEPT</span>
-          <h2 id="demo-chart-title">Candlesticks</h2>
-        </div>
-        <span class="demo-label">SYNTHETIC DEMO DATA</span>
+        <div><span class="eyebrow">MARKET OVERVIEW</span><h2 id="demo-chart-title">Candlesticks</h2></div>
+        <span class="demo-label">SYNTHETIC DATA</span>
       </header>
       <div class="ohlc-strip" aria-live="polite">
-        <span class="ohlc-index">BAR {{ activeCandleIndex + 1 }} / {{ activeCandles.length }}</span>
+        <span class="bar-index">BAR {{ activeCandleIndex + 1 }} / {{ activeCandles.length }}</span>
         <span>O <b>{{ activeCandle.open.toFixed(2) }}</b></span>
         <span>H <b class="up">{{ activeCandle.high.toFixed(2) }}</b></span>
         <span>L <b class="down">{{ activeCandle.low.toFixed(2) }}</b></span>
         <span>C <b [class.up]="activeCandle.close >= activeCandle.open" [class.down]="activeCandle.close < activeCandle.open">{{ activeCandle.close.toFixed(2) }}</b></span>
       </div>
-      <div class="chart-toolbar" aria-label="Chart timeframe">
-        <div class="timeframe-buttons">
+      <div class="toolbar">
+        <div class="timeframes" aria-label="Chart timeframe">
           @for (timeframe of timeframeOptions; track timeframe.id) {
-            <button type="button" class="timeframe-button" [class.active]="activeTimeframe === timeframe.id"
-              [attr.aria-pressed]="activeTimeframe === timeframe.id" (click)="setTimeframe(timeframe.id)">
-              {{ timeframe.label }}
-            </button>
+            <button type="button" [class.active]="activeTimeframe === timeframe.id"
+              [attr.aria-pressed]="activeTimeframe === timeframe.id" (click)="setTimeframe(timeframe.id)">{{ timeframe.label }}</button>
           }
         </div>
-        <div class="zoom-controls">
-          <button type="button" class="zoom-button" aria-label="Zoom in" (click)="zoomIn()">+</button>
-          <button type="button" class="zoom-button" aria-label="Zoom out" (click)="zoomOut()">−</button>
-          <button type="button" class="zoom-button" (click)="resetZoom()">Reset</button>
+        <div class="zoom">
+          <button type="button" aria-label="Zoom in" (click)="zoomIn()">+</button>
+          <button type="button" aria-label="Zoom out" (click)="zoomOut()">−</button>
+          <button type="button" (click)="resetZoom()">Reset</button>
         </div>
       </div>
-      <p class="chart-note">Scroll to zoom around the pointer; drag to pan. Synthetic OHLC data.</p>
-      <div class="chart-frame">
-        <svg class="candlestick-svg" viewBox="0 0 920 360" role="img"
-          aria-label="Interactive synthetic candlestick chart. Mouse wheel zooms and pointer crosshair shows candle OHLC values."
+      <div class="chart-frame" #chartFrame>
+        <svg class="chart" [attr.viewBox]="'0 0 ' + chartWidth + ' ' + chartHeight"
+          [attr.width]="chartWidth" [attr.height]="chartHeight" role="img"
+          aria-label="Interactive candlestick chart. Scroll to zoom, drag to pan, move pointer to inspect OHLC."
           (wheel)="onWheel($event)" (pointerdown)="onPointerDown($event)" (pointermove)="onPointerMove($event)"
           (pointerup)="onPointerUp($event)" (pointercancel)="onPointerUp($event)" (pointerleave)="onPointerLeave()">
+          <defs><clipPath id="candle-plot-clip"><rect [attr.x]="plotLeft" [attr.y]="plotTop" [attr.width]="plotWidth" [attr.height]="plotHeight"/></clipPath></defs>
           @for (tick of ticks; track tick.label) {
-            <line x1="12" x2="850" [attr.y1]="tick.y" [attr.y2]="tick.y" class="grid-line" />
-            <text x="862" [attr.y]="tick.y + 4" class="price-label">{{ tick.label }}</text>
+            <line [attr.x1]="plotLeft" [attr.x2]="plotRight" [attr.y1]="tick.y" [attr.y2]="tick.y" class="grid"/>
+            <text [attr.x]="plotRight + 9" [attr.y]="tick.y + 4" class="price-label">{{ tick.label }}</text>
           }
-          @for (candle of geometry; track candle.index) {
-            <line [attr.x1]="candle.x" [attr.x2]="candle.x" [attr.y1]="candle.wickTop"
-              [attr.y2]="candle.wickBottom" [attr.class]="candle.rising ? 'wick rising' : 'wick falling'" />
-            <rect [attr.x]="candle.x - candleWidth / 2" [attr.y]="candle.bodyY" [attr.width]="candleWidth"
-              [attr.height]="candle.bodyHeight" [attr.class]="candle.rising ? 'body rising' : 'body falling'"
-              [class.selected]="candle.index === activeCandleIndex" />
-          }
+          <g clip-path="url(#candle-plot-clip)">
+            @for (candle of geometry; track candle.index) {
+              <line [attr.x1]="candle.x" [attr.x2]="candle.x" [attr.y1]="candle.wickTop" [attr.y2]="candle.wickBottom"
+                [class.up]="candle.rising" [class.down]="!candle.rising" class="wick"/>
+              <rect [attr.x]="candle.x - candleBodyWidth / 2" [attr.y]="candle.bodyY"
+                [attr.width]="candleBodyWidth" [attr.height]="candle.bodyHeight"
+                [class.up]="candle.rising" [class.down]="!candle.rising" class="body"/>
+            }
+            @if (crosshairVisible) {
+              <line [attr.x1]="crosshairX" [attr.x2]="crosshairX" [attr.y1]="plotTop" [attr.y2]="plotBottom" class="crosshair"/>
+              <line [attr.x1]="plotLeft" [attr.x2]="plotRight" [attr.y1]="crosshairY" [attr.y2]="crosshairY" class="crosshair"/>
+              <circle [attr.cx]="crosshairX" [attr.cy]="crosshairY" r="3" class="crosshair-dot"/>
+            }
+          </g>
+          <line [attr.x1]="plotRight" [attr.x2]="plotRight" [attr.y1]="plotTop" [attr.y2]="plotBottom" class="axis"/>
+          <line [attr.x1]="plotLeft" [attr.x2]="plotRight" [attr.y1]="plotBottom" [attr.y2]="plotBottom" class="axis"/>
           @if (crosshairVisible) {
-            <line [attr.x1]="crosshairX" [attr.x2]="crosshairX" y1="18" y2="320" class="crosshair" />
-            <line x1="12" x2="850" [attr.y1]="crosshairY" [attr.y2]="crosshairY" class="crosshair" />
-            <circle [attr.cx]="crosshairX" [attr.cy]="crosshairY" r="3" class="crosshair-dot" />
-            <rect x="850" [attr.y]="crosshairY - 10" width="68" height="20" rx="3" class="crosshair-tag" />
-            <text x="884" [attr.y]="crosshairY + 4" text-anchor="middle" class="crosshair-tag-text">{{ crosshairPrice.toFixed(2) }}</text>
+            <rect [attr.x]="plotRight + 2" [attr.y]="crosshairY - 10" [attr.width]="axisWidth - 4" height="20" rx="3" class="price-tag"/>
+            <text [attr.x]="plotRight + axisWidth / 2" [attr.y]="crosshairY + 4" text-anchor="middle" class="price-tag-text">{{ crosshairPrice.toFixed(2) }}</text>
           }
-          <line x1="850" x2="850" y1="18" y2="320" class="axis-line" />
-          <line x1="12" x2="850" y1="320" y2="320" class="axis-line" />
         </svg>
       </div>
-      <footer class="chart-footer">
-        <span>{{ activeTimeframe }} · {{ visibleCount }} visible candles</span>
-        <span>{{ activeCandleTimeLabel }}</span>
-      </footer>
+      <footer class="chart-footer"><span>{{ activeTimeframe }} · {{ visibleCount }} candles visible</span><span>{{ activeCandleTimeLabel }}</span></footer>
+      <p class="hint">Scroll to zoom around pointer · Drag to pan · Latest candle stays in view on resize</p>
     </section>
   `,
   styles: [`
-    :host { display: block; min-width: 0; }
-    .chart-panel { min-width: 0; padding: 16px; border: 1px solid var(--border); border-radius: 10px; background: var(--panel); color: var(--text); }
-    .chart-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-    .chart-eyebrow { color: var(--muted); font-size: 9px; font-weight: 800; letter-spacing: 1px; }
-    h2 { margin: 5px 0 0; font-size: 16px; }
-    .demo-label { padding: 5px 8px; border: 1px solid var(--border); border-radius: 5px; color: var(--muted); font-size: 9px; font-weight: 700; letter-spacing: .5px; white-space: nowrap; }
-    .ohlc-strip { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-top: 14px; color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
-    .ohlc-strip b { color: var(--text); font-weight: 700; }
-    .ohlc-strip b.up { color: #159b75; } .ohlc-strip b.down { color: #d65a62; }
-    .ohlc-index { color: var(--muted); font-size: 9px; font-weight: 700; letter-spacing: .5px; }
-    .chart-toolbar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
-    .timeframe-buttons, .zoom-controls { display: flex; align-items: center; gap: 4px; }
-    .timeframe-button, .zoom-button { border: 1px solid var(--border); border-radius: 5px; padding: 5px 8px; color: var(--muted); background: transparent; font: inherit; font-size: 10px; cursor: pointer; }
-    .timeframe-button.active { color: var(--text); border-color: var(--text); background: var(--surface-hover, var(--border)); font-weight: 700; }
-    .chart-note { margin: 8px 0 12px; color: var(--muted); font-size: 10px; }
-    .chart-frame { width: 100%; min-width: 0; overflow: hidden; }
-    .candlestick-svg { display: block; width: 100%; height: auto; min-height: 220px; overflow: visible; cursor: crosshair; touch-action: none; user-select: none; }
-    .grid-line { stroke: var(--border); stroke-width: 1; stroke-dasharray: 3 5; }
-    .axis-line { stroke: var(--muted); stroke-width: 1; opacity: .55; }
-    .price-label { fill: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
-    .wick { stroke-width: 1.5; pointer-events: none; }
-    .body { stroke-width: 1; pointer-events: none; }
-    .body.selected { stroke: var(--text); stroke-width: 2; }
-    .rising { stroke: #159b75; fill: #159b75; }
-    .falling { stroke: #d65a62; fill: #d65a62; }
-    .crosshair { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 4 4; opacity: .85; pointer-events: none; }
-    .crosshair-dot { fill: var(--text); stroke: var(--panel); stroke-width: 1.5; pointer-events: none; }
-    .crosshair-tag { fill: var(--text); pointer-events: none; }
-    .crosshair-tag-text { fill: var(--panel); font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums; pointer-events: none; }
-    .chart-footer { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 8px; color: var(--muted); font-size: 10px; font-variant-numeric: tabular-nums; }
-    .zoom-button:hover, .timeframe-button:hover { background: var(--surface-hover, var(--border)); }
-    @media (max-width: 640px) { .chart-panel { padding: 12px; } .candlestick-svg { min-height: 180px; } .price-label { font-size: 14px; } .ohlc-strip { gap: 8px; } }
+    :host{display:block;min-width:0;color:var(--text)}
+    .chart-panel{min-width:0;padding:18px;border:1px solid var(--border);border-radius:12px;background:var(--panel);box-shadow:0 8px 28px #0000000a}
+    .chart-heading,.toolbar,.chart-footer{display:flex;align-items:center;justify-content:space-between;gap:12px}
+    .eyebrow{font-size:9px;font-weight:800;letter-spacing:1.1px;color:var(--muted)}
+    h2{margin:5px 0 0;font-size:17px;font-weight:650;letter-spacing:-.2px}
+    .demo-label{padding:5px 8px;border:1px solid var(--border);border-radius:5px;color:var(--muted);font-size:9px;font-weight:700;letter-spacing:.5px}
+    .ohlc-strip{display:flex;align-items:center;flex-wrap:wrap;gap:14px;margin:16px 0 13px;color:var(--muted);font-size:11px;font-variant-numeric:tabular-nums}
+    .ohlc-strip b{color:var(--text);font-weight:650}.ohlc-strip b.up,.up{color:#16a078}.ohlc-strip b.down,.down{color:#e05c68}
+    .bar-index{font-size:9px;font-weight:750;letter-spacing:.5px}
+    .toolbar{flex-wrap:wrap;margin-bottom:9px}
+    .timeframes,.zoom{display:flex;gap:4px}
+    button{border:1px solid var(--border);border-radius:5px;padding:6px 9px;background:transparent;color:var(--muted);font:inherit;font-size:10px;cursor:pointer}
+    button:hover{background:var(--surface-hover,var(--border));color:var(--text)}
+    button.active{background:var(--surface-hover,var(--border));border-color:var(--muted);color:var(--text);font-weight:750}
+    .chart-frame{width:100%;min-width:0;overflow:hidden}
+    .chart{display:block;width:100%;height:auto;min-height:220px;overflow:visible;touch-action:none;user-select:none;cursor:crosshair}
+    .grid{stroke:var(--border);stroke-width:1;stroke-dasharray:2 5}
+    .axis{stroke:var(--muted);stroke-width:1;opacity:.45}
+    .price-label{fill:var(--muted);font-size:11px;font-variant-numeric:tabular-nums}
+    .wick{stroke:currentColor;stroke-width:1.25}.body{fill:currentColor;stroke:currentColor;stroke-width:.7}
+    .crosshair{stroke:var(--muted);stroke-width:1;stroke-dasharray:4 4;opacity:.8;pointer-events:none}
+    .crosshair-dot{fill:var(--text);stroke:var(--panel);stroke-width:1.5}
+    .price-tag{fill:var(--text)}.price-tag-text{fill:var(--panel);font-size:10px;font-weight:700;font-variant-numeric:tabular-nums}
+    .chart-footer{margin-top:8px;color:var(--muted);font-size:10px;font-variant-numeric:tabular-nums}
+    .hint{margin:9px 0 0;color:var(--muted);font-size:10px}
+    @media(max-width:640px){.chart-panel{padding:12px}.ohlc-strip{gap:8px}.chart{min-height:190px}}
   `],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class DemoCandlestickChartComponent {
-  readonly DEMO_CANDLES = DEMO_CANDLES
+export class DemoCandlestickChartComponent implements AfterViewInit, OnDestroy {
+  @ViewChild("chartFrame", { static: true }) private chartFrame!: ElementRef<HTMLDivElement>
   readonly timeframeOptions = TIMEFRAMES
-  readonly candleWidth = CHART.candleWidth
+  readonly chartHeight = PLOT.height
+  readonly axisWidth = PLOT.axisWidth
   activeTimeframe = "15m"
+  chartWidth = 920
   private selectedCandles = aggregateCandles({ candles: DEMO_CANDLES, intervalSeconds: 900 })
-  private chartModel = createChartInteractionModel({
-    candles: this.selectedCandles,
-    minVisibleCount: 8,
-  })
+  private chartModel = createChartInteractionModel({ candles: this.selectedCandles, minVisibleCount: 1 })
+  private resizeObserver: ResizeObserver | null = null
   private dragLastX: number | null = null
   private dragRemainder = 0
+  private userHasZoomed = false
 
-  get visibleCount(): number {
-    return this.chartModel.getSnapshot().viewport.visibleCount
-  }
+  constructor(private readonly changeDetector: ChangeDetectorRef) {}
 
-  get startIndex(): number {
-    return this.chartModel.getSnapshot().viewport.startIndex
-  }
-
-  get crosshairVisible(): boolean {
-    return this.chartModel.getSnapshot().crosshair !== null
-  }
-
-  get crosshairX(): number {
-    const crosshair = this.chartModel.getSnapshot().crosshair
-    return crosshair
-      ? CHART.left + crosshair.horizontalRatio * (CHART.right - CHART.left)
-      : 0
-  }
-
-  get crosshairY(): number {
-    const crosshair = this.chartModel.getSnapshot().crosshair
-    return crosshair
-      ? CHART.top + crosshair.verticalRatio * (CHART.bottom - CHART.top)
-      : 0
-  }
-
-  get crosshairPrice(): number {
-    return this.chartModel.getSnapshot().crosshair?.price ?? 0
-  }
-
-  get activeCandles(): readonly DemoCandle[] {
-    return this.selectedCandles
-  }
-
-  get visibleCandles(): readonly Candle[] {
-    return this.chartModel.getSnapshot().visibleCandles
-  }
-
-  get geometry(): readonly CandleGeometry[] {
-    return buildCandleGeometry({
-      candles: this.visibleCandles,
-      startIndex: this.chartModel.getSnapshot().viewport.startIndex,
-      width: CHART.width,
-      height: CHART.height,
-      left: CHART.left,
-      right: CHART.right,
-      top: CHART.top,
-      bottom: CHART.bottom,
+  ngAfterViewInit(): void {
+    this.resizeObserver = new ResizeObserver(([entry]) => {
+      const nextWidth = Math.max(280, Math.floor(entry.contentRect.width))
+      if (nextWidth === this.chartWidth) return
+      this.chartWidth = nextWidth
+      this.fitViewportToWidth()
+      this.changeDetector.markForCheck()
     })
+    this.resizeObserver.observe(this.chartFrame.nativeElement)
+    this.fitViewportToWidth()
   }
 
-  get activeCandleIndex(): number {
-    return this.chartModel.getSnapshot().selectedIndex
-  }
+  ngOnDestroy(): void { this.resizeObserver?.disconnect() }
 
-  get activeCandle(): DemoCandle {
-    return this.activeCandles[this.activeCandleIndex]
+  get plotLeft(): number { return PLOT.left }
+  get plotRight(): number { return this.chartWidth - PLOT.axisWidth }
+  get plotTop(): number { return PLOT.top }
+  get plotBottom(): number { return PLOT.bottom }
+  get plotWidth(): number { return Math.max(1, this.plotRight - this.plotLeft) }
+  get plotHeight(): number { return this.plotBottom - this.plotTop }
+  get candleBodyWidth(): number {
+    const slot = this.plotWidth / Math.max(1, this.visibleCount)
+    return Math.max(1, Math.min(PLOT.maxBody, slot * 0.68))
   }
-
+  get snapshot() { return this.chartModel.getSnapshot() }
+  get visibleCount(): number { return this.snapshot.viewport.visibleCount }
+  get startIndex(): number { return this.snapshot.viewport.startIndex }
+  get crosshairVisible(): boolean { return this.snapshot.crosshair !== null }
+  get crosshairX(): number { return this.plotLeft + (this.snapshot.crosshair?.horizontalRatio ?? 0) * this.plotWidth }
+  get crosshairY(): number { return this.plotTop + (this.snapshot.crosshair?.verticalRatio ?? 0) * this.plotHeight }
+  get crosshairPrice(): number { return this.snapshot.crosshair?.price ?? 0 }
+  get activeCandles(): readonly DemoCandle[] { return this.selectedCandles }
+  get activeCandleIndex(): number { return this.snapshot.selectedIndex }
+  get activeCandle(): DemoCandle { return this.activeCandles[this.activeCandleIndex] }
   get activeCandleTimeLabel(): string {
     return new Date(this.activeCandle.time * 1000).toISOString().slice(0, 16).replace("T", " ")
   }
-
+  get geometry(): readonly CandleGeometry[] {
+    return buildCandleGeometry({
+      candles: this.snapshot.visibleCandles,
+      startIndex: this.startIndex,
+      width: this.chartWidth,
+      height: this.chartHeight,
+      left: this.plotLeft,
+      right: this.plotRight,
+      top: this.plotTop,
+      bottom: this.plotBottom,
+    })
+  }
   get ticks(): readonly PriceTick[] {
     return getPriceTicksForViewport({
       candles: this.selectedCandles,
-      viewport: this.chartModel.getSnapshot().viewport,
-      top: CHART.top,
-      bottom: CHART.bottom,
+      viewport: this.snapshot.viewport,
+      top: this.plotTop,
+      bottom: this.plotBottom,
+      count: Math.max(3, Math.min(7, Math.floor(this.plotHeight / 48))),
     })
+  }
+
+  private fitViewportToWidth(): void {
+    if (!this.activeCandles.length) return
+    const target = Math.max(1, Math.min(this.activeCandles.length, Math.floor(this.plotWidth / PLOT.minSlot)))
+    let guard = 0
+    while (this.visibleCount > target && guard++ < 80) this.chartModel.zoom({ delta: -1, anchorRatio: 1 })
+    while (!this.userHasZoomed && this.visibleCount < target && guard++ < 160) this.chartModel.zoom({ delta: 1, anchorRatio: 1 })
   }
 
   setTimeframe(timeframeId: string): void {
@@ -271,26 +230,21 @@ export class DemoCandlestickChartComponent {
     if (!timeframe) return
     this.activeTimeframe = timeframe.id
     this.selectedCandles = aggregateCandles({ candles: DEMO_CANDLES, intervalSeconds: timeframe.seconds })
-    this.chartModel = createChartInteractionModel({
-      candles: this.activeCandles,
-      minVisibleCount: Math.min(8, this.activeCandles.length),
-    })
+    this.chartModel = createChartInteractionModel({ candles: this.selectedCandles, minVisibleCount: 1 })
+    this.userHasZoomed = false
     this.dragLastX = null
     this.dragRemainder = 0
+    this.fitViewportToWidth()
   }
 
   onWheel(event: WheelEvent): void {
     event.preventDefault()
     const rect = (event.currentTarget as SVGSVGElement).getBoundingClientRect()
     if (rect.width <= 0) return
-
-    const pointerX = ((event.clientX - rect.left) / rect.width) * CHART.width
-    const anchorRatio = Math.max(0, Math.min(1,
-      (pointerX - CHART.left) / (CHART.right - CHART.left)))
-    this.chartModel.zoom({
-      delta: Math.sign(event.deltaY),
-      anchorRatio,
-    })
+    const x = (event.clientX - rect.left) / rect.width * this.chartWidth
+    const anchorRatio = Math.max(0, Math.min(1, (x - this.plotLeft) / this.plotWidth))
+    this.chartModel.zoom({ delta: Math.sign(event.deltaY), anchorRatio })
+    this.userHasZoomed = true
   }
 
   onPointerDown(event: PointerEvent): void {
@@ -301,27 +255,21 @@ export class DemoCandlestickChartComponent {
 
   onPointerMove(event: PointerEvent): void {
     const rect = (event.currentTarget as SVGSVGElement).getBoundingClientRect()
-    if (rect.width <= 0 || rect.height <= 0) {
-      this.chartModel.clearInspection()
-      return
-    }
-
+    if (rect.width <= 0 || rect.height <= 0) return
     if (this.dragLastX !== null) {
       const deltaX = event.clientX - this.dragLastX
       this.dragLastX = event.clientX
-      const deltaItems = (deltaX / rect.width) * this.chartModel.getSnapshot().viewport.visibleCount
-        + this.dragRemainder
+      const deltaItems = deltaX / rect.width * this.visibleCount + this.dragRemainder
       const wholeItems = Math.round(deltaItems)
       this.dragRemainder = deltaItems - wholeItems
-      if (wholeItems !== 0) this.chartModel.pan({ deltaItems: wholeItems })
+      if (wholeItems) this.chartModel.pan({ deltaItems: wholeItems })
       return
     }
-
-    const x = ((event.clientX - rect.left) / rect.width) * CHART.width
-    const y = ((event.clientY - rect.top) / rect.height) * CHART.height
+    const x = (event.clientX - rect.left) / rect.width * this.chartWidth
+    const y = (event.clientY - rect.top) / rect.height * this.chartHeight
     this.chartModel.inspect({
-      horizontalRatio: (x - CHART.left) / (CHART.right - CHART.left),
-      verticalRatio: (y - CHART.top) / (CHART.bottom - CHART.top),
+      horizontalRatio: (x - this.plotLeft) / this.plotWidth,
+      verticalRatio: (y - this.plotTop) / this.plotHeight,
     })
   }
 
@@ -332,21 +280,14 @@ export class DemoCandlestickChartComponent {
     if (target.hasPointerCapture(event.pointerId)) target.releasePointerCapture(event.pointerId)
   }
 
-  onPointerLeave(): void {
-    if (this.dragLastX === null) this.chartModel.clearInspection()
-  }
-
-  zoomIn(): void {
-    this.chartModel.zoom({ delta: -1, anchorRatio: 0.5 })
-  }
-
-  zoomOut(): void {
-    this.chartModel.zoom({ delta: 1, anchorRatio: 0.5 })
-  }
-
+  onPointerLeave(): void { if (this.dragLastX === null) this.chartModel.clearInspection() }
+  zoomIn(): void { this.chartModel.zoom({ delta: -1, anchorRatio: 1 }); this.userHasZoomed = true }
+  zoomOut(): void { this.chartModel.zoom({ delta: 1, anchorRatio: 1 }); this.userHasZoomed = true }
   resetZoom(): void {
+    this.userHasZoomed = false
     this.dragLastX = null
     this.dragRemainder = 0
     this.chartModel.reset()
+    this.fitViewportToWidth()
   }
 }
