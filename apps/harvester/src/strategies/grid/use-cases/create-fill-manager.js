@@ -72,10 +72,6 @@ function sumBaseCommission(fill) {
   return total
 }
 
-function validateFillQuantity(quantity) {
-  validateFillQuantity(quantity)
-}
-
 function resolveCanonicalFillQuantity(fill) {
   const quantity = fill.quantity?.amount ?? fill.quantity ?? "0"
   try {
