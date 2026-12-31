@@ -668,3 +668,88 @@ test("broadcasts fresh open-order snapshots immediately for submitted, updated a
     )
   }
 })
+
+test("drops an older account snapshot when a newer order event has already been published", async (t) => {
+  const eventBus = new EventBus()
+  let reads = 0
+  let releaseFirstRead
+  let markFirstReadStarted
+  const firstReadStarted = new Promise(resolve => {
+    markFirstReadStarted = resolve
+  })
+  const staleRead = new Promise(resolve => {
+    releaseFirstRead = resolve
+  })
+  let latestOrder = {
+    symbol: "BTCUSDT",
+    side: "BUY",
+    type: "LIMIT",
+    price: "65000.00000000",
+    originalQuantity: "0.01",
+    executedQuantity: "0",
+    remainingQuantity: "0.01",
+    status: "NEW",
+  }
+  const account = createExchangeAccount()
+  account.readOpenOrders = () => {
+    reads += 1
+    if (reads === 2) {
+      markFirstReadStarted()
+      return staleRead
+    }
+    return Promise.resolve({
+      ok: true,
+      data: [{ value: latestOrder }],
+    })
+  }
+  const api = await startApi({
+    t,
+    eventBus,
+    exchangeAccounts: [account],
+  })
+  const socket = new WebSocket(`ws://127.0.0.1:${api.address.port}/api/v1/trading/events`)
+  t.after(() => socket.close())
+
+  await waitForSocketOpen(socket)
+  await waitForMessage(socket)
+
+  eventBus.publish({
+    name: "order.updated",
+    source: "test.order-lifecycle",
+    data: { symbol: "BTCUSDT" },
+  })
+  await firstReadStarted
+
+  latestOrder = {
+    ...latestOrder,
+    price: "64000.00000000",
+    status: "PARTIALLY_FILLED",
+    executedQuantity: "0.004",
+    remainingQuantity: "0.006",
+  }
+  eventBus.publish({
+    name: "order.updated",
+    source: "test.order-lifecycle",
+    data: { symbol: "BTCUSDT" },
+  })
+
+  const latestMessage = await waitForMessage(socket)
+  assert.equal(latestMessage.accounts[0].openOrders[0].status, "PARTIALLY_FILLED")
+  releaseFirstRead({
+    ok: true,
+    data: [{
+      value: {
+        ...latestOrder,
+        price: "65000.00000000",
+        status: "NEW",
+        executedQuantity: "0",
+        remainingQuantity: "0.01",
+      },
+    }],
+  })
+  const staleMessage = await Promise.race([
+    waitForMessage(socket),
+    new Promise(resolve => setTimeout(() => resolve(null), 100)),
+  ])
+  assert.equal(staleMessage, null, "A delayed older snapshot must not overwrite the latest live order status.")
+})
