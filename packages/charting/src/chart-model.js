@@ -35,9 +35,9 @@ export function normalizeCandles(candles) {
   for (let index = 0; index < candles.length; index += 1) {
     const candle = candles[index]
     requireRecord({
-    value: candle,
-    label: `Candle at index ${index}`,
-  })
+      value: candle,
+      label: `Candle at index ${index}`,
+    })
 
     const { open, high, low, close } = candle
     const values = [open, high, low, close]
@@ -513,9 +513,9 @@ function getInteractionSnapshot(state) {
 function createZoomHandler({ state, totalItems, minVisibleCount }) {
   return function zoom(options) {
     requireRecord({
-    value: options,
-    label: "Chart zoom options",
-  })
+      value: options,
+      label: "Chart zoom options",
+    })
     const {
       delta,
       anchorRatio = 0.5,
@@ -541,9 +541,9 @@ function createZoomHandler({ state, totalItems, minVisibleCount }) {
 function createInspectHandler({ state, candles }) {
   return function inspect(pointer) {
     requireRecord({
-    value: pointer,
-    label: "Chart pointer options",
-  })
+      value: pointer,
+      label: "Chart pointer options",
+    })
     const {
       horizontalRatio,
       verticalRatio,
