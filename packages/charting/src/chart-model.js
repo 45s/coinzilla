@@ -228,7 +228,6 @@ export function getPriceAtPointer(options) {
  * @param {number} [options.right=850]
  * @param {number} [options.top=18]
  * @param {number} [options.bottom=320]
- * @param {number} [options.candleWidth=15]
  * @param {number} [options.paddingRatio=0.08]
  * @returns {ReadonlyArray<Readonly<CandleGeometry>>}
  */
@@ -246,7 +245,6 @@ export function buildCandleGeometry(options) {
     right = 850,
     top = 18,
     bottom = 320,
-    candleWidth = 15,
     paddingRatio = 0.08,
   } = options
   const data = normalizeCandles(candles)
@@ -257,7 +255,7 @@ export function buildCandleGeometry(options) {
   if (!Number.isInteger(startIndex) || startIndex < 0) {
     throw new RangeError("Candle geometry startIndex must be a non-negative integer")
   }
-  if (![width, height, left, right, top, bottom, candleWidth, paddingRatio].every(Number.isFinite)
+  if (![width, height, left, right, top, bottom, paddingRatio].every(Number.isFinite)
     || width <= 0 || height <= 0 || left < 0 || right > width || right <= left
     || top < 0 || bottom > height || bottom <= top || candleWidth <= 0 || paddingRatio < 0) {
     throw new RangeError("Candle geometry bounds, dimensions and padding must be finite and valid")
