@@ -1,27 +1,18 @@
 import { ChangeDetectionStrategy, Component } from "@angular/core"
 
-export interface DemoCandle {
-  readonly open: number
-  readonly high: number
-  readonly low: number
-  readonly close: number
-}
+import {
+  buildCandleGeometry,
+  createViewport,
+  getPriceAtPointer,
+  getPriceTicks,
+  selectCandleIndex,
+  zoomViewport,
+  type Candle,
+  type CandleGeometry,
+  type PriceTick,
+} from "@coinzilla/charting"
 
-export interface CandleGeometry extends DemoCandle {
-  readonly index: number
-  readonly x: number
-  readonly bodyY: number
-  readonly bodyHeight: number
-  readonly wickTop: number
-  readonly wickBottom: number
-  readonly rising: boolean
-}
-
-export interface PriceTick {
-  readonly value: number
-  readonly y: number
-  readonly label: string
-}
+export interface DemoCandle extends Candle {}
 
 const CHART = Object.freeze({
   width: 920,
@@ -63,55 +54,6 @@ export const DEMO_CANDLES: readonly DemoCandle[] = Object.freeze([
   { open: 107.8, high: 109.2, low: 107.1, close: 108.6 },
   { open: 108.6, high: 112.0, low: 108.0, close: 111.2 },
 ])
-
-export function getPriceTicks(minimum: number, maximum: number, count = 6): readonly PriceTick[] {
-  if (!Number.isFinite(minimum) || !Number.isFinite(maximum) || maximum <= minimum || count < 2) {
-    throw new RangeError("Price tick range must be finite, increasing, and contain at least two ticks")
-  }
-
-  const step = (maximum - minimum) / (count - 1)
-  return Object.freeze(Array.from({ length: count }, (_, index) => {
-    const value = maximum - step * index
-    const y = CHART.top + (index / (count - 1)) * (CHART.bottom - CHART.top)
-    return Object.freeze({ value, y, label: value.toFixed(2) })
-  }))
-}
-
-export function buildCandleGeometry(candles: readonly DemoCandle[]): readonly CandleGeometry[] {
-  if (candles.length === 0) return Object.freeze([])
-
-  for (const candle of candles) {
-    const values = [candle.open, candle.high, candle.low, candle.close]
-    if (!values.every(Number.isFinite) || candle.high < Math.max(candle.open, candle.close)
-      || candle.low > Math.min(candle.open, candle.close) || candle.high < candle.low) {
-      throw new RangeError("Each candle must contain finite OHLC values with high/low enclosing open and close")
-    }
-  }
-
-  const minimum = Math.min(...candles.map((candle) => candle.low))
-  const maximum = Math.max(...candles.map((candle) => candle.high))
-  const padding = (maximum - minimum) * 0.08 || 1
-  const domainMinimum = minimum - padding
-  const domainMaximum = maximum + padding
-  const yFor = (value: number) => CHART.bottom
-    - ((value - domainMinimum) / (domainMaximum - domainMinimum)) * (CHART.bottom - CHART.top)
-  const slotWidth = (CHART.right - CHART.left) / candles.length
-
-  return Object.freeze(candles.map((candle, index) => {
-    const openY = yFor(candle.open)
-    const closeY = yFor(candle.close)
-    return Object.freeze({
-      ...candle,
-      index,
-      x: CHART.left + slotWidth * (index + 0.5),
-      bodyY: Math.min(openY, closeY),
-      bodyHeight: Math.max(Math.abs(closeY - openY), 1.5),
-      wickTop: yFor(candle.high),
-      wickBottom: yFor(candle.low),
-      rising: candle.close >= candle.open,
-    })
-  }))
-}
 
 @Component({
   selector: "app-demo-candlestick-chart",
@@ -214,7 +156,17 @@ export class DemoCandlestickChartComponent {
   }
 
   get geometry(): readonly CandleGeometry[] {
-    return buildCandleGeometry(this.visibleCandles)
+    return buildCandleGeometry({
+      candles: this.visibleCandles,
+      startIndex: this.startIndex,
+      width: CHART.width,
+      height: CHART.height,
+      left: CHART.left,
+      right: CHART.right,
+      top: CHART.top,
+      bottom: CHART.bottom,
+      candleWidth: CHART.candleWidth,
+    })
   }
 
   get activeCandleIndex(): number {
@@ -230,7 +182,12 @@ export class DemoCandlestickChartComponent {
     const minimum = Math.min(...candles.map((candle) => candle.low))
     const maximum = Math.max(...candles.map((candle) => candle.high))
     const padding = (maximum - minimum) * 0.08 || 1
-    return getPriceTicks(minimum - padding, maximum + padding)
+    return getPriceTicks({
+      minimum: minimum - padding,
+      maximum: maximum + padding,
+      top: CHART.top,
+      bottom: CHART.bottom,
+    })
   }
 
   onWheel(event: WheelEvent): void {
@@ -238,14 +195,23 @@ export class DemoCandlestickChartComponent {
     const rect = (event.currentTarget as SVGSVGElement).getBoundingClientRect()
     const pointerX = ((event.clientX - rect.left) / rect.width) * CHART.width
     const anchor = Math.max(0, Math.min(1, (pointerX - CHART.left) / (CHART.right - CHART.left)))
-    const nextCount = Math.max(6, Math.min(DEMO_CANDLES.length,
-      this.visibleCount + (event.deltaY < 0 ? -Math.max(2, Math.round(this.visibleCount * 0.18)) : Math.max(2, Math.round(this.visibleCount * 0.18)))))
-    if (nextCount === this.visibleCount) return
-    const anchorIndex = this.startIndex + anchor * this.visibleCount
-    this.visibleCount = nextCount
-    this.startIndex = Math.max(0, Math.min(DEMO_CANDLES.length - nextCount,
-      Math.round(anchorIndex - anchor * nextCount)))
-    this.activeVisibleIndex = Math.max(0, Math.min(nextCount - 1, Math.floor(anchor * nextCount)))
+    const viewport = zoomViewport({
+      viewport: createViewport({
+        totalItems: DEMO_CANDLES.length,
+        visibleCount: this.visibleCount,
+        startIndex: this.startIndex,
+      }),
+      totalItems: DEMO_CANDLES.length,
+      delta: event.deltaY,
+      anchorRatio: anchor,
+      minVisibleCount: 6,
+    })
+    this.visibleCount = viewport.visibleCount
+    this.startIndex = viewport.startIndex
+    this.activeVisibleIndex = selectCandleIndex({
+      viewport,
+      pointerRatio: anchor,
+    }) - viewport.startIndex
     this.crosshairVisible = false
   }
 
@@ -257,18 +223,22 @@ export class DemoCandlestickChartComponent {
       this.crosshairVisible = false
       return
     }
+    const viewport = createViewport({
+      totalItems: DEMO_CANDLES.length,
+      visibleCount: this.visibleCount,
+      startIndex: this.startIndex,
+    })
+    const horizontalRatio = (x - CHART.left) / (CHART.right - CHART.left)
+    const selectedIndex = selectCandleIndex({ viewport, pointerRatio: horizontalRatio })
     const slotWidth = (CHART.right - CHART.left) / this.visibleCount
-    this.activeVisibleIndex = Math.max(0, Math.min(this.visibleCount - 1,
-      Math.floor((x - CHART.left) / slotWidth)))
-    const candles = this.visibleCandles
-    const minimum = Math.min(...candles.map((candle) => candle.low))
-    const maximum = Math.max(...candles.map((candle) => candle.high))
-    const padding = (maximum - minimum) * 0.08 || 1
-    const domainMinimum = minimum - padding
-    const domainMaximum = maximum + padding
+    this.activeVisibleIndex = selectedIndex - this.startIndex
     this.crosshairX = CHART.left + slotWidth * (this.activeVisibleIndex + 0.5)
     this.crosshairY = y
-    this.crosshairPrice = domainMaximum - ((y - CHART.top) / (CHART.bottom - CHART.top)) * (domainMaximum - domainMinimum)
+    this.crosshairPrice = getPriceAtPointer({
+      candles: DEMO_CANDLES,
+      viewport,
+      pointerRatio: (y - CHART.top) / (CHART.bottom - CHART.top),
+    })
     this.crosshairVisible = true
   }
 
