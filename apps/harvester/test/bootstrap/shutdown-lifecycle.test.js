@@ -229,7 +229,7 @@ function createShutdownBuyCancellationConfig() {
           ...appConfig.strategies.CG_coinGrabber.pairs,
           BTCUSDT: {
             ...appConfig.strategies.CG_coinGrabber.pairs.BTCUSDT,
-            orderQuantity: 0.001,
+            orderQuantity: "0.001",
           },
         },
       },
