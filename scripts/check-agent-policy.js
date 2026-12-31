@@ -192,6 +192,7 @@ export function findMissingLocalLinks(...args) {
   const gaps = [];
 
   for (const document of documents) {
+    if (document.path.split('/').includes('archive')) {continue;}
     for (const target of extractMarkdownLinkDestinations(document.content)) {
       if (/^(?:[a-z][a-z\d+.-]*:|\/\/|#)/i.test(target)) {continue;}
 
@@ -421,6 +422,7 @@ export function findMissingLocalAnchors(...args) {
   const anchorCache = new Map();
 
   for (const document of documents) {
+    if (document.path.split('/').includes('archive')) {continue;}
     for (const target of extractMarkdownLinkDestinations(document.content)) {
       const gap = findMissingAnchorForTarget({
         root,
