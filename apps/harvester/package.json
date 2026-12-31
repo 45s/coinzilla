@@ -267,7 +267,7 @@
       "src/trading-console/domain/calculate-merged-limit-order.test.js",
       "src/trading-console/use-cases/merge-orders/create-order-merger.test.js",
       "src/trading-console/use-cases/merge-orders/create-mergeable-orders-reader.test.js",
-      "src/trading-console/use-cases/merge-orders/merge-orders-helpers.test.js",
+      "src/trading-console/use-cases/merge-orders/merge-order-results.test.js",
       "src/trading-console/use-cases/create-futures-trading-console.test.js",
       "src/infrastructure/http/trading-history-bots-websocket.test.js",
       "src/bootstrap/trading-history/start-trading-history-api.test.js",
