@@ -6,6 +6,7 @@ export {
   getPriceTicks,
   getPriceTicksForViewport,
   normalizeCandles,
+  panViewport,
   selectCandleIndex,
   zoomViewport,
 } from "./chart-model.js"
