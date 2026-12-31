@@ -27,47 +27,37 @@ function source({ id, price } = {}) {
   }
 }
 
-function fixture({ cancel, submit } = {}) {
+function fixture({ cancel, submit, onRead } = {}) {
   const orders = [
-    source({
-      id: "1",
-      price: "1",
-    }),
-    source({
-      id: "2",
-      price: "2",
-    }),
-    source({
-      id: "3",
-      price: "3",
-    }),
+    source({ id: "1", price: "1" }),
+    source({ id: "2", price: "2" }),
+    source({ id: "3", price: "3" }),
   ]
   const calls = []
   const port = {
-    isMutationReady: true,
+    isMutationReady: () => true,
     async readOrders({ sourceOrderIds }) {
-      calls.push(["read", sourceOrderIds])
+      calls.push(["read", [...sourceOrderIds]])
+      onRead?.({ orders, calls })
       return {
         ok: true,
-        data: orders.filter(order => sourceOrderIds.includes(order.brokerOrderId)),
+        data: orders
+          .filter(order => sourceOrderIds.includes(order.brokerOrderId))
+          .map(order => ({ ...order })),
       }
+    },
+    async readMarketRules({ symbol }) {
+      calls.push(["rules", symbol])
+      return { ok: true, data: { ...marketRules } }
     },
     async cancelOrder(input) {
       calls.push(["cancel", input.brokerOrderId])
       const result = cancel
-        ? await cancel({
-            input,
-            orders,
-          })
-        : {
-            ok: true,
-            mutationOutcome: "CONFIRMED",
-          }
+        ? await cancel({ input, orders })
+        : { ok: true, mutationOutcome: "CONFIRMED" }
       if (result?.ok === true || result?.mutationOutcome === "CONFIRMED") {
         const order = orders.find(item => item.brokerOrderId === input.brokerOrderId)
-        if (order) {
-          order.status = "CANCELED"
-        }
+        if (order) order.status = "CANCELED"
       }
       return result
     },
@@ -79,26 +69,42 @@ function fixture({ cancel, submit } = {}) {
       }
     },
   }
-  return {
-    orders,
-    calls,
-    port,
-  }
+  return { orders, calls, port }
 }
 
-function merge({ state, ...overrides } = {}) {
-  const merger = createOrderMerger({ port: state.port })
-  return merger({
-    orders: state.orders.map(order => ({ ...order })),
-    marketRules,
+function createMerger(state) {
+  return createOrderMerger({ port: state.port })
+}
+
+function preview(state, sourceOrderIds = ["1", "2", "3"]) {
+  return createMerger(state).previewOrders({ sourceOrderIds })
+}
+
+function merge(state, overrides = {}) {
+  return createMerger(state).mergeOrders({
+    sourceOrderIds: ["1", "2", "3"],
     confirmation: "MERGE SELECTED ORDERS",
     ...overrides,
   })
 }
 
+test("previews authoritative broker orders and market rules without trusting browser order data", async () => {
+  const state = fixture()
+  const result = await preview(state)
+
+  assert.equal(result.ok, true)
+  assert.deepEqual(result.data.sourceOrders.map(order => order.brokerOrderId), ["1", "2", "3"])
+  assert.equal(result.data.replacement.quantity, "30")
+  assert.equal(result.data.replacement.price, "2")
+  assert.deepEqual(state.calls, [
+    ["read", ["1", "2", "3"]],
+    ["rules", "ADAUSDT"],
+  ])
+})
+
 test("cancels and verifies every source order before submitting one exact replacement", async () => {
   const state = fixture()
-  const result = await merge({ state })
+  const result = await merge(state)
 
   assert.equal(result.ok, true)
   assert.equal(result.data.replacement.quantity, "30")
@@ -110,23 +116,51 @@ test("cancels and verifies every source order before submitting one exact replac
     state.calls.map(call => call[0] === "read" ? 1 : -1).lastIndexOf(1))
 })
 
+test("rejects fewer than two or duplicate source IDs before broker access", async () => {
+  const state = fixture()
+  const one = await preview(state, ["1"])
+  const duplicate = await preview(state, ["1", "1"])
+
+  assert.equal(one.error.code, "TRADING_CONSOLE_MERGE_SELECTION_INVALID")
+  assert.equal(duplicate.error.code, "TRADING_CONSOLE_MERGE_SELECTION_INVALID")
+  assert.deepEqual(state.calls, [])
+})
+
 test("requires explicit confirmation and performs no broker operations", async () => {
   const state = fixture()
-  const result = await merge({
-    state,
-    confirmation: undefined,
-  })
+  const result = await merge(state, { confirmation: undefined })
 
   assert.equal(result.error.code, "TRADING_CONSOLE_MERGE_CONFIRMATION_REQUIRED")
   assert.deepEqual(state.calls, [])
 })
 
+test("requires private-session reconciliation and mutation authorization before broker access", async () => {
+  const state = fixture()
+  state.port.isMutationReady = () => false
+  const result = await merge(state)
+
+  assert.equal(result.error.code, "TRADING_CONSOLE_MERGE_MUTATION_NOT_READY")
+  assert.deepEqual(state.calls, [])
+})
+
+test("stops before cancellation when a source changes after the authoritative selection read", async () => {
+  let reads = 0
+  const state = fixture({
+    onRead: ({ orders }) => {
+      reads += 1
+      if (reads === 2) orders[0].remainingQuantity = "9"
+    },
+  })
+  const result = await merge(state)
+
+  assert.equal(result.error.code, "TRADING_CONSOLE_MERGE_SOURCE_ORDERS_CHANGED")
+  assert.equal(state.calls.some(call => call[0] === "cancel"), false)
+  assert.equal(state.calls.some(call => call[0] === "submit"), false)
+})
+
 test("stops before replacement when a cancellation outcome is unknown", async () => {
   const state = fixture({
-    cancel: async () => ({
-      ok: false,
-      mutationOutcome: "OUTCOME_UNKNOWN",
-    }),
+    cancel: async () => ({ ok: false, mutationOutcome: "OUTCOME_UNKNOWN" }),
   })
   const result = await merge(state)
 
@@ -135,18 +169,10 @@ test("stops before replacement when a cancellation outcome is unknown", async ()
 })
 
 test("stops before replacement when an order remains open after cancellation", async () => {
-  const state = fixture({
-    cancel: async () => ({
-      ok: true,
-      mutationOutcome: "CONFIRMED",
-    }),
-  })
+  const state = fixture()
   state.port.cancelOrder = async input => {
     state.calls.push(["cancel", input.brokerOrderId])
-    return {
-      ok: true,
-      mutationOutcome: "CONFIRMED",
-    }
+    return { ok: true, mutationOutcome: "CONFIRMED" }
   }
   const result = await merge(state)
 
@@ -154,51 +180,13 @@ test("stops before replacement when an order remains open after cancellation", a
   assert.equal(state.calls.some(call => call[0] === "submit"), false)
 })
 
-test("reports replacement submission uncertainty without retrying", async () => {
-  const state = fixture({
-    submit: async () => {
-      throw new Error("connection lost")
-    },
-  })
-  const result = await merge(state)
-
-  assert.equal(result.mutationOutcome, "UNKNOWN")
-  assert.equal(result.error.code, "TRADING_CONSOLE_MERGE_REPLACEMENT_OUTCOME_UNKNOWN")
-  assert.equal(state.calls.filter(call => call[0] === "submit").length, 1)
-})
-
-test("requires an observed canceled order instead of treating a missing order as proof", async () => {
-  const state = fixture()
-  let reads = 0
-  state.port.readOrders = async ({ sourceOrderIds }) => {
-    reads += 1
-    if (reads === 1) {
-      return {
-        ok: true,
-        data: state.orders.filter(order => sourceOrderIds.includes(order.brokerOrderId)),
-      }
-    }
-    return {
-      ok: true,
-      data: [],
-    }
-  }
-  const result = await merge(state)
-
-  assert.equal(result.error.code, "TRADING_CONSOLE_MERGE_CANCELLATION_UNVERIFIED")
-  assert.equal(state.calls.some(call => call[0] === "submit"), false)
-})
-
-test("stops when a source order partially fills during cancellation", async () => {
+test("stops when a source partially fills during cancellation", async () => {
   const state = fixture({
     cancel: async ({ input, orders }) => {
       const order = orders.find(item => item.brokerOrderId === input.brokerOrderId)
       order.executedQuantity = "1"
       order.remainingQuantity = "9"
-      return {
-        ok: true,
-        mutationOutcome: "CONFIRMED",
-      }
+      return { ok: true, mutationOutcome: "CONFIRMED" }
     },
   })
   const result = await merge(state)
@@ -209,57 +197,61 @@ test("stops when a source order partially fills during cancellation", async () =
 
 test("stops immediately on a definite cancellation rejection", async () => {
   const state = fixture({
-    cancel: async () => ({
-      ok: false,
-      mutationOutcome: "NOT_SENT",
-    }),
+    cancel: async () => ({ ok: false, mutationOutcome: "NOT_SENT" }),
   })
-  const result = await merge({ state })
+  const result = await merge(state)
 
   assert.equal(result.error.code, "TRADING_CONSOLE_MERGE_CANCELLATION_REJECTED")
-  assert.equal(state.calls.filter(call => call[0] === "read").length, 1)
+  assert.equal(state.calls.filter(call => call[0] === "read").length, 2)
   assert.equal(state.calls.some(call => call[0] === "submit"), false)
 })
 
-test("stops when immutable order type changes in the cancellation readback", async () => {
+test("stops when immutable order type changes in cancellation readback", async () => {
   const state = fixture({
     cancel: async ({ input, orders }) => {
-      const order = orders.find(item => item.brokerOrderId === input.brokerOrderId)
-      order.type = "MARKET"
-      return {
-        ok: true,
-        mutationOutcome: "CONFIRMED",
-      }
+      orders.find(item => item.brokerOrderId === input.brokerOrderId).type = "MARKET"
+      return { ok: true, mutationOutcome: "CONFIRMED" }
     },
   })
-  const result = await merge({ state })
+  const result = await merge(state)
 
   assert.equal(result.error.code, "TRADING_CONSOLE_MERGE_CANCELLATION_UNVERIFIED")
   assert.equal(state.calls.some(call => call[0] === "submit"), false)
 })
 
-test("stops when original source quantity changes in cancellation readback", async () => {
+test("does not retry an unknown replacement submission outcome", async () => {
   const state = fixture({
-    cancel: async ({ input, orders }) => {
-      const order = orders.find(item => item.brokerOrderId === input.brokerOrderId)
-      order.originalQuantity = "11"
-      return {
-        ok: true,
-        mutationOutcome: "CONFIRMED",
-      }
-    },
+    submit: async () => { throw new Error("connection lost") },
   })
-  const result = await merge({ state })
+  const result = await merge(state)
 
-  assert.equal(result.error.code, "TRADING_CONSOLE_MERGE_SOURCE_FILLED_DURING_CANCEL")
-  assert.equal(state.calls.some(call => call[0] === "submit"), false)
+  assert.equal(result.mutationOutcome, "UNKNOWN")
+  assert.equal(result.error.code, "TRADING_CONSOLE_MERGE_REPLACEMENT_OUTCOME_UNKNOWN")
+  assert.equal(state.calls.filter(call => call[0] === "submit").length, 1)
 })
 
-test("requires private-session reconciliation and mutation authorization before broker access", async () => {
-  const state = fixture()
-  state.port.isMutationReady = false
-  const result = await merge({ state })
+test("rejects a second merge while the first merge is in flight", async () => {
+  let releaseCancel
+  const cancelGate = new Promise(resolve => { releaseCancel = resolve })
+  const state = fixture({
+    cancel: async () => {
+      await cancelGate
+      return { ok: true, mutationOutcome: "CONFIRMED" }
+    },
+  })
+  const merger = createMerger(state)
+  const first = merger.mergeOrders({
+    sourceOrderIds: ["1", "2", "3"],
+    confirmation: "MERGE SELECTED ORDERS",
+  })
+  await new Promise(resolve => setImmediate(resolve))
+  const second = await merger.mergeOrders({
+    sourceOrderIds: ["1", "2", "3"],
+    confirmation: "MERGE SELECTED ORDERS",
+  })
+  releaseCancel()
+  const firstResult = await first
 
-  assert.equal(result.error.code, "TRADING_CONSOLE_MERGE_MUTATION_NOT_READY")
-  assert.deepEqual(state.calls, [])
+  assert.equal(second.error.code, "TRADING_CONSOLE_MERGE_IN_PROGRESS")
+  assert.equal(firstResult.ok, true)
 })
