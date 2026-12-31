@@ -10,7 +10,6 @@
       <button type="button" (click)="reconcile()" [disabled]="reconciling() || !workspace()?.connected || !supportedSelection()">{{reconciling() ? 'Reconciling…' : 'Reconcile private session'}}</button>
     </div>
   </header>
-  <app-demo-candlestick-chart />
   <div class="dashboard-grid">
     <aside class="configuration-panel" aria-labelledby="configuration-title">
       <div class="configuration-heading">
