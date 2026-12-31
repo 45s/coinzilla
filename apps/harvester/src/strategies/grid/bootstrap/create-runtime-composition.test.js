@@ -17,7 +17,7 @@ const GRID_PAIR = Object.freeze({
   maxRangePrice: "14",
   levels: 4,
   gridQuoteSizingAmount: "80",
-  makerFee: 0.001,
+  
   
   pricePrecision: 2,
   quantityPrecision: 5,
@@ -362,11 +362,11 @@ test("submits initial Grid BUYs through the neutral strategy decision engine aft
   })), [
     {
       side: "BUY",
-      price: 11,
+      price: "11",
     },
     {
       side: "BUY",
-      price: 10,
+      price: "10",
     },
   ])
   assert.equal(runtime.getSnapshot().levels.get("11").orders.length, 1)
