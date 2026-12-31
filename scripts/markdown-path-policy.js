@@ -25,7 +25,7 @@ function matchesAny({ path, patterns }) {
 }
 
 function normalizeRepositoryMarkdownPath(path) {
-  const normalizedPath = path.replaceAll("\", "/").replace(/^\.\//, "")
+  const normalizedPath = path.replaceAll("\\", "/").replace(/^\.\//, "")
   if (/^(?:apps|docs|\.github)\//.test(normalizedPath)) {
     return normalizedPath
   }
