@@ -6769,7 +6769,7 @@ function createRecoveryOnlyStrategyPolicy(observedReferences) {
         ...input,
         pairConfig: {
           ...input.pairConfig,
-          orderQuantity: 1.1,
+          orderQuantity: "1.1",
           keepQuantity: 1,
         },
       })
