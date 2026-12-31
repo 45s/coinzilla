@@ -117,7 +117,9 @@ function createAllocationContext(options = {}) {
     committedBaseBalanceBaseline = "0",
     investmentLimit,
   } = options
-  if (!Array.isArray(actions)) throw new TypeError("actions must be an array")
+  if (!Array.isArray(actions)) {
+    throw new TypeError("actions must be an array")
+  }
   const { accountCommittedQuote, accountCommittedBase, values } = createAllocationContextValues(options)
   assertAllocationContextBalances({
     values,
