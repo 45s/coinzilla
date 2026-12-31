@@ -1082,6 +1082,7 @@ test("reconciles actual DOGE fills and keeps the 1.8 DOGE excess as MIN_NOTIONAL
 price: "0.07185",
 timestamp: 100 },
     pairConfig: {
+      investmentLimit: "100",
       priceStepPercent: 0.05,
       orderQuantity: "400",
       keepQuantity: 1,
@@ -1130,6 +1131,7 @@ test("reconciles actual ZRO fills and keeps the 0.04 excess as MIN_NOTIONAL dust
 price: "1.606",
 timestamp: 100 },
     pairConfig: {
+      investmentLimit: "100",
       priceStepPercent: 0.05,
       orderQuantity: "5",
       keepQuantity: 0.01,
@@ -1211,6 +1213,7 @@ function evaluateAdaResidualState({ state, metadata }) {
       timestamp: 100,
     },
     pairConfig: {
+      investmentLimit: "100",
       priceStepPercent: 0.3,
       orderQuantity: "50",
       keepQuantity: 0,
