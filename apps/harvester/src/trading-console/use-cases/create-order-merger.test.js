@@ -106,9 +106,7 @@ test("cancels and verifies every source order before submitting one exact replac
   assert.equal(state.calls.filter(call => call[0] === "cancel").length, 3)
   assert.equal(state.calls.filter(call => call[0] === "submit").length, 1)
   assert.ok(state.calls.findIndex(call => call[0] === "submit") >
-    Math.max(...state.calls.map((call, index) => call[0] === "read"
-      ? index
-      : -1)))
+    state.calls.map(call => call[0] === "read" ? 1 : -1).lastIndexOf(1))
 })
 
 test("requires explicit confirmation and performs no broker operations", async () => {
