@@ -223,15 +223,16 @@ async function cancelAndVerify({ port, orders } = {}) {
   const cancelled = []
   for (const source of orders) {
     let outcome
+    let outcomeUnknown = false
     try {
       outcome = await port.cancelOrder({
         brokerOrderId: source.brokerOrderId,
         symbol: source.symbol,
       })
     } catch {
-      outcome = null
+      outcomeUnknown = true
     }
-    if (["UNKNOWN", "OUTCOME_UNKNOWN"].includes(outcome?.mutationOutcome)) {
+    if (outcomeUnknown || ["UNKNOWN", "OUTCOME_UNKNOWN"].includes(outcome?.mutationOutcome)) {
       return cancellationFailure({
         code: "TRADING_CONSOLE_MERGE_CANCELLATION_OUTCOME_UNKNOWN",
         message: "A cancellation outcome is unknown. Reconcile open orders before any replacement is submitted.",
@@ -373,7 +374,13 @@ export function createOrderMerger({ port, calculate = calculateMergedLimitOrder 
         message: "Another merge operation is already running.",
       })
     }
-    if (port.isMutationReady() !== true) {
+    let mutationReady = false
+    try {
+      mutationReady = port.isMutationReady() === true
+    } catch {
+      mutationReady = false
+    }
+    if (!mutationReady) {
       return failure({
         code: "TRADING_CONSOLE_MERGE_MUTATION_NOT_READY",
         message: "Verified private-session reconciliation and explicit order-mutation authorization are required before merging.",
