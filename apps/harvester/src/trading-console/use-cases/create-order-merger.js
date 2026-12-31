@@ -396,17 +396,14 @@ export function createOrderMerger({ port, calculate = calculateMergedLimitOrder 
     try {
       const prepared = await prepareMerge({ port, calculate, sourceOrderIds })
       if (!prepared.ok) return prepared
-      const { sourceOrders, marketRules, calculation } = prepared.data
+      const { sourceOrders, calculation } = prepared.data
       const preflight = await verifyPreflight({ port, orders: sourceOrders })
       if (!preflight.ok) return preflight
       const cancellation = await cancelAndVerify({ port, orders: preflight.data })
       if (!cancellation.ok) return cancellation
       return await submitReplacement({
         port,
-        replacement: calculate({
-          orders: cancellation.data,
-          marketRules,
-        }),
+        replacement: calculation,
         cancelled: cancellation.data,
       })
     } finally {
