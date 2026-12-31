@@ -234,7 +234,7 @@ pricePrecision }) {
   const getPrice = (index) => addMultiplyToMarketPrecision({
     base: minRangePrice,
     increment: interval,
-    multiplier: index,
+    multiplier: String(index),
     precision: pricePrecision,
   })
   for (let index = 0; index < levels; index += 1) {
