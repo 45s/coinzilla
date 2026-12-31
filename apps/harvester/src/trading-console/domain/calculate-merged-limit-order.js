@@ -159,7 +159,8 @@ function validateOrders(orders) {
     })
   }
   const [first] = orders
-  if (typeof first.symbol !== "string" || !/^[A-Z0-9]{2,30}$/.test(first.symbol)
+  if (!first || typeof first !== "object"
+    || typeof first.symbol !== "string" || !/^[A-Z0-9]{2,30}$/.test(first.symbol)
     || !["BUY", "SELL"].includes(first.side)) {
     fail({
       code: "TRADING_CONSOLE_MERGE_SELECTION_INVALID",
