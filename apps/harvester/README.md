@@ -119,7 +119,7 @@ SQLite is the supported relational trading-history provider, but runtime persist
 
 The database is an ordinary lifecycle-event projection, not the Operational State Store. With the default configuration, SQLite history remains unopened. The normal `main()` path constructs the Operational State Store for enabled LPR durable facts, but the strategy-level `CG_coinGrabber.settings.processRecovery.enabled: false` prevents previous-session state restoration/replay. The `recoveryOperationStore` component switch controls only whether the store is available to that capability. Restart restoration remains disabled. When SQLite history is explicitly enabled, its session observer does not change Journal ordering, acknowledgement, flush, durability, or failure behavior. Database/history failures are logged and isolated; they do not add a trading-readiness gate or fallback to another persistence system.
 
-See the [SQLite integration blueprint](./docs/persistence/sqlite-integration-blueprint.md) for the source-verified inventory, target architecture, repository contracts, TESTNET/LIVE isolation, operational constraints, migration phases, and unresolved decisions; see the [trading-session repository contract](./docs/persistence/README.md) for the existing implementation.
+See the [SQLite integration blueprint](./docs/archive/plans/sqlite-integration-blueprint.md) for the source-verified inventory, target architecture, repository contracts, TESTNET/LIVE isolation, operational constraints, migration phases, and unresolved decisions; see the [trading-session repository contract](./docs/persistence/README.md) for the existing implementation.
 
 ## Configuration
 
@@ -288,7 +288,7 @@ Harvester's high-volatility protection is implemented and wired into the runtime
 ## Documentation
 
 - [Harvester documentation index](./docs/README.md) — all architecture, domain, operations, testing, audits and plans.
-- [SQLite integration blueprint](./docs/persistence/sqlite-integration-blueprint.md) — source-verified persistence architecture and migration plan.
+- [SQLite integration blueprint](./docs/archive/plans/sqlite-integration-blueprint.md) — source-verified persistence architecture and migration plan.
 - [Operations index](./docs/operations/README.md) — Journal, logging, TESTNET runbooks and safety.
 - [Architecture](./docs/architecture/overview.md) and [architecture diagrams](./docs/architecture/README.md).
 - [Volatility Protection](./docs/strategies/conservative/volatility-protection.md) — implemented runtime protection; provisional thresholds still require offline historical calibration.
@@ -487,7 +487,7 @@ The optional inbound operator interface, its inline navigation and control-confi
 
 The optional **Ledger** workspace reads Harvester's compact broker-authoritative market positions, pending/unresolved orders, coverage and durable synchronization status. It does not create permanent per-fill Ledger records; legacy execution records remain read-only compatibility data. The **Sync history** action performs a read-only broker-history reconciliation and never submits, modifies or cancels orders.
 
-MongoDB Ledger is independently controlled by `components.ledger.enabled` (enabled by default) and uses `HARVESTER_LEDGER_MONGODB_URI` plus optional `HARVESTER_LEDGER_MONGODB_DATABASE`. Local SQLite Trading History is independently enabled through `components.localTradingHistory.enabled` and uses the existing `TRADING_MODE`-isolated `harvester.db`. Both stores are optional to trading startup and are not fallbacks for each other. If one required store is unavailable, the healthy peer continues and sync status is `partially_completed`; when the missing store returns, broker history is replayed to converge the projections. If no enabled store is available, Ledger data routes return HTTP 503 rather than an empty successful response. See the [Ledger persistence contract](./docs/persistence/ledger.md) and [Ledger API routes](./docs/trading-console/api/trading-history.md#ledger-execution-history).
+MongoDB Ledger is independently controlled by `components.ledger.enabled` (enabled by default) and uses `HARVESTER_LEDGER_MONGODB_URI` plus optional `HARVESTER_LEDGER_MONGODB_DATABASE`. Local SQLite Trading History is independently enabled through `components.localTradingHistory.enabled` and uses the existing `TRADING_MODE`-isolated `harvester.db`. Both stores are optional to trading startup and are not fallbacks for each other. If one required store is unavailable, the healthy peer continues and sync status is `partially_completed`; when the missing store returns, broker history is replayed to converge the projections. If no enabled store is available, Ledger data routes return HTTP 503 rather than an empty successful response. See the [Ledger persistence contract](./docs/ledger/persistence.md) and [Ledger API routes](./docs/trading-console/api/trading-history.md#ledger-execution-history).
 
 ## System UI operator controls
 
