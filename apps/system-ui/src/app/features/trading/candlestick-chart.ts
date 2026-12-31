@@ -15,7 +15,7 @@ export interface DemoCandle extends Candle {
   readonly time: number
 }
 
-const PLOT = Object.freeze({ height: 360, left: 12, top: 18, bottom: 320, axisWidth: 72, minSlot: 7, maxBody: 12 })
+const PLOT = Object.freeze({ height: 360, left: 12, top: 18, bottom: 320, axisWidth: 72, minSlot: 6, maxBody: 12 })
 const DEMO_START_TIME = 1_735_689_600
 
 // Deterministic random-walk demo series: varied candle bodies/wicks without repeating a short seed pattern.
@@ -158,6 +158,7 @@ export class DemoCandlestickChartComponent implements AfterViewInit, OnDestroy {
   constructor(private readonly changeDetector?: ChangeDetectorRef) {}
 
   ngAfterViewInit(): void {
+    if (typeof ResizeObserver === "undefined") return
     this.resizeObserver = new ResizeObserver(([entry]) => {
       const nextWidth = Math.max(280, Math.floor(entry.contentRect.width))
       if (nextWidth === this.chartWidth) return
