@@ -3,6 +3,7 @@ import { describe, it } from "node:test"
 
 import {
   buildCandleGeometry,
+  createChartInteractionModel,
   createViewport,
   getPriceAtPointer,
   getPriceTicks,
@@ -455,6 +456,123 @@ describe("getPriceTicks", () => {
       minimum: 10,
       maximum: 20,
       precision: 101,
+    }), RangeError)
+  })
+})
+
+describe("createChartInteractionModel", () => {
+  it("starts with the full dataset and the latest candle selected", () => {
+    const model = createChartInteractionModel({
+      candles,
+      minVisibleCount: 3,
+    })
+    const snapshot = model.getSnapshot()
+
+    assert.equal(snapshot.viewport.visibleCount, candles.length)
+    assert.equal(snapshot.selectedIndex, candles.length - 1)
+    assert.equal(snapshot.crosshair, null)
+    assert.equal(Object.isFrozen(snapshot), true)
+  })
+
+  it("zooms around a normalized pointer anchor and clears inspection", () => {
+    const model = createChartInteractionModel({
+      candles,
+      minVisibleCount: 3,
+    })
+    model.inspect({
+      horizontalRatio: 0.5,
+      verticalRatio: 0.5,
+    })
+
+    const snapshot = model.zoom({
+      delta: -1,
+      anchorRatio: 0.75,
+    })
+
+    assert.equal(snapshot.viewport.visibleCount, 6)
+    assert.equal(snapshot.crosshair, null)
+    assert.ok(snapshot.viewport.startIndex >= 0)
+    assert.ok(snapshot.viewport.startIndex + snapshot.viewport.visibleCount <= candles.length)
+  })
+
+  it("updates selection and crosshair price from normalized pointer ratios", () => {
+    const model = createChartInteractionModel({
+      candles,
+      minVisibleCount: 3,
+    })
+    const snapshot = model.inspect({
+      horizontalRatio: 0.5,
+      verticalRatio: 0.25,
+    })
+
+    assert.equal(snapshot.selectedIndex, 4)
+    assert.equal(snapshot.crosshair.candleIndex, 4)
+    assert.equal(snapshot.crosshair.horizontalRatio, 0.5625)
+    assert.equal(snapshot.crosshair.verticalRatio, 0.25)
+    assert.ok(Number.isFinite(snapshot.crosshair.price))
+  })
+
+  it("clears the crosshair for an out-of-chart pointer and on leave", () => {
+    const model = createChartInteractionModel({
+      candles,
+      minVisibleCount: 3,
+    })
+    model.inspect({
+      horizontalRatio: 0.5,
+      verticalRatio: 0.5,
+    })
+
+    assert.equal(model.inspect({
+      horizontalRatio: 1.1,
+      verticalRatio: 0.5,
+    }).crosshair, null)
+    model.inspect({
+      horizontalRatio: 0.5,
+      verticalRatio: 0.5,
+    })
+    assert.equal(model.clearInspection().crosshair, null)
+  })
+
+  it("resets zoom and selection to the full synthetic dataset", () => {
+    const model = createChartInteractionModel({
+      candles,
+      minVisibleCount: 3,
+    })
+    model.zoom({
+      delta: -1,
+      anchorRatio: 0.5,
+    })
+
+    const snapshot = model.reset()
+
+    assert.equal(snapshot.viewport.startIndex, 0)
+    assert.equal(snapshot.viewport.visibleCount, candles.length)
+    assert.equal(snapshot.selectedIndex, candles.length - 1)
+    assert.equal(snapshot.crosshair, null)
+  })
+
+  it("rejects invalid model and interaction options", () => {
+    assert.throws(createChartInteractionModel.bind(null, null), TypeError)
+    assert.throws(createChartInteractionModel.bind(null, {
+      candles: [],
+    }), RangeError)
+    assert.throws(createChartInteractionModel.bind(null, {
+      candles,
+      minVisibleCount: 0,
+    }), RangeError)
+
+    const model = createChartInteractionModel({
+      candles,
+      minVisibleCount: 3,
+    })
+    assert.throws(model.zoom.bind(null, null), TypeError)
+    assert.throws(model.zoom.bind(null, {
+      delta: NaN,
+    }), RangeError)
+    assert.throws(model.inspect.bind(null, null), TypeError)
+    assert.throws(model.inspect.bind(null, {
+      horizontalRatio: NaN,
+      verticalRatio: 0.5,
     }), RangeError)
   })
 })
