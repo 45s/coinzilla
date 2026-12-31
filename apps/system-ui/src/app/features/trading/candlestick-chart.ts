@@ -108,7 +108,7 @@ export const DEMO_CANDLES = createSyntheticCandles()
         </svg>
       </div>
       <footer class="chart-footer"><span>{{ activeTimeframe }} · {{ visibleCount }} candles visible</span><span>{{ activeCandleTimeLabel }}</span></footer>
-      <p class="hint">Scroll to zoom around pointer · Drag to pan · Latest candle stays in view on resize</p>
+      <p class="hint">Scroll to zoom around pointer · Drag to pan · Resize preserves your current view</p>
     </section>
   `,
   styles: [`
