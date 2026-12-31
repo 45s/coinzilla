@@ -111,6 +111,7 @@ describe("order merge controller", () => {
       userDataReady: false,
       allowLiveOrderMutations: true,
       orderMutationState: "RECONCILIATION_REQUIRED",
+      mergeAvailable: true,
       data: { mergeableOrders: { ok: true, data: orders } },
     })
     state.controller.setConfirmation("MERGE SELECTED ORDERS")
