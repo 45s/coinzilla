@@ -253,13 +253,13 @@ Documentation reorganization is a controlled migration, not a bulk cleanup:
 
 - Inventory before moving, merging, splitting, superseding or archiving.
 - Record every source path and its disposition in a migration inventory.
-- Check inbound links, anchors, issue/PR references and agent instructions before a rename/move.
+- Check inbound links, anchors, issue/PR references and agent instructions before a rename/move. Maintained documents must retain resolvable local links; archived snapshots may preserve historical source-relative paths that no longer exist in the current tree.
 - Preserve Git history where practical; use GitHub rename/move detection and update all references.
 - Do not merge documents merely because filenames are similar; compare authority, purpose, date, evidence and scope.
 - Do not split or rewrite large audit/evidence documents without preserving their original content and provenance.
 - Keep migrations in small, reviewable PRs. Separate structural moves from substantive factual rewrites.
 - Never delete an audit, incident report, raw evidence snapshot or decision record as a substitute for archiving.
-- After each migration phase, validate links, indexes, policy checks and document counts/dispositions.
+- After each migration phase, validate maintained-document links, indexes, policy checks and document counts/dispositions. Archived evidence is excluded from local-path enforcement, but current canonical guidance must be linked from active indexes.
 
 ## 15. Review and continuous maintenance
 
