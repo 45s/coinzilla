@@ -56,7 +56,10 @@ function assertAllocationContextBalances({
       field,
     })
   }
-  assertDecimalString({ value: quoteCashFlow, field: "quoteCashFlow" })
+  assertDecimalString({
+    value: quoteCashFlow,
+    field: "quoteCashFlow",
+  })
   assertAllocationInventoryConsistency({
     activeBaseQuantity,
     accountTrackedBaseBalance: addDecimal({
