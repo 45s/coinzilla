@@ -928,6 +928,7 @@ test("wires server-authoritative merge only when the provider supplies exact man
   const submitted = []
   const port = {
     ...fixture.broker,
+    get isPrivateSessionReady() { return fixture.broker.isPrivateSessionReady },
     listMergeableOrders: async ({ symbol }) => ({
       ok: true,
       data: orders.filter(order => order.symbol === symbol && order.status === "OPEN"),
