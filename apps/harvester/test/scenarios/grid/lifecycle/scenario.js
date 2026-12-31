@@ -17,7 +17,7 @@ export const gridLifecycleScenario = defineScenario({
     maxRangePrice: "20",
     levels: 5,
     amount: "100",
-    currentPrice: 16,
+    currentPrice: "16",
     baseCommission: "0.01",
   },
   when: [
