@@ -227,12 +227,7 @@ test("waits for user-data readiness warm-up before initial placement", async () 
   assert.deepEqual(submitted.map(({ side,
   price }) => [side,
   price]),
-  [["BUY",
-  12],
-  ["BUY",
-  11],
-  ["BUY",
-  10]])
+  [["BUY", "12"], ["BUY", "11"], ["BUY", "10"]])
 })
 
 test("price-level transition submits the previous level BUY only when it is empty", async () => {
@@ -401,12 +396,7 @@ test("runtime does not latch running before readiness and a market price are ava
   assert.deepEqual(submitted.map(({ side,
   price }) => [side,
   price]),
-  [["BUY",
-  12],
-  ["BUY",
-  11],
-  ["BUY",
-  10]])
+  [["BUY", "12"], ["BUY", "11"], ["BUY", "10"]])
 })
 
 test("incomplete base commission defers a filled order until reconciliation", async () => {
