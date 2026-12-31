@@ -1248,7 +1248,7 @@ test("reserves the higher configured maker/taker rate for ordinary LIMIT grid SE
 
   assert.equal(
     decision.sellPlans[0].price,
-    "12.03",
-    "LIMIT SELL profitability must reserve the higher 0.2% taker estimate so net proceeds still meet the configured profit target",
+    "12.27",
+    "LIMIT SELL must reserve the higher taker rate for both fee-adjusted base quantity and net quote proceeds",
   )
 })
