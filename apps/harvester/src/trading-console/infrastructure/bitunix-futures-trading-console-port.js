@@ -32,16 +32,6 @@ async function readProviderOperation(operation) {
   }
 }
 
-function notImplemented(operation) {
-  return {
-    ok: false,
-    errors: [{
-      code: "NOT_IMPLEMENTED",
-      message: "Bitunix Futures " + operation + " is not implemented by this provider adapter.",
-    }],
-  }
-}
-
 export function createBitunixFuturesPort({ broker }) {
   return {
     environment: "live",
@@ -53,9 +43,6 @@ export function createBitunixFuturesPort({ broker }) {
     readPositions: () => readProviderOperation(() => broker.getFuturesPositions()),
     readPendingOrders: () => readProviderOperation(() => readBitunixPendingOrders({ broker })),
     readPendingConditionalOrders: () => readProviderOperation(() => readBitunixPendingConditionalOrders({ broker })),
-    listMergeableOrders: () => notImplemented("mergeable-order listing"),
-    readOrders: () => notImplemented("authoritative order readback"),
-    cancelOrder: () => notImplemented("order cancellation for merge"),
     readMarketRules: input => readProviderOperation(() => broker.getSymbolFilters(input)),
     readMarketPrices: input => readProviderOperation(() => broker.getPrices(input)),
     readTradingSettings: input => readProviderOperation(() => broker.getFuturesTradingSettings(input)),
