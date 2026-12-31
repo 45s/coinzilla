@@ -7,6 +7,7 @@ import {
   createViewport,
   getPriceAtPointer,
   getPriceTicks,
+  getPriceTicksForViewport,
   normalizeCandles,
   selectCandleIndex,
   zoomViewport,
@@ -474,6 +475,7 @@ describe("createChartInteractionModel state", () => {
     const snapshot = model.getSnapshot()
 
     assert.equal(snapshot.viewport.visibleCount, candles.length)
+    assert.deepEqual(snapshot.visibleCandles, candles)
     assert.equal(snapshot.selectedIndex, candles.length - 1)
     assert.equal(snapshot.crosshair, null)
     assert.equal(Object.isFrozen(snapshot), true)
@@ -582,6 +584,49 @@ describe("createChartInteractionModel validation", () => {
     assert.throws(model.inspect.bind(null, {
       horizontalRatio: NaN,
       verticalRatio: 0.5,
+    }), RangeError)
+  })
+})
+
+describe("getPriceTicksForViewport", () => {
+  it("builds ticks from the selected candle range", () => {
+    const viewport = createViewport({
+      totalItems: candles.length,
+      visibleCount: 4,
+      startIndex: 0,
+    })
+    const ticks = getPriceTicksForViewport({
+      candles,
+      viewport,
+      count: 3,
+      top: 10,
+      bottom: 50,
+    })
+
+    assert.deepEqual(valuesFor({
+      records: ticks,
+      key: "value",
+    }), [16.64, 12.32, 8])
+    assert.deepEqual(valuesFor({
+      records: ticks,
+      key: "y",
+    }), [10, 30, 50])
+  })
+
+  it("rejects mismatched candles and invalid padding", () => {
+    const viewport = createViewport({
+      totalItems: candles.length,
+    })
+
+    assert.throws(getPriceTicksForViewport.bind(null, null), TypeError)
+    assert.throws(getPriceTicksForViewport.bind(null, {
+      candles: candles.slice(0, 2),
+      viewport,
+    }), RangeError)
+    assert.throws(getPriceTicksForViewport.bind(null, {
+      candles,
+      viewport,
+      paddingRatio: -1,
     }), RangeError)
   })
 })
