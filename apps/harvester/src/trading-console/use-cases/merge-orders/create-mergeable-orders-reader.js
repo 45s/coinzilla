@@ -5,6 +5,8 @@ function hasMergeOrderIdentity({ order, symbol, identities }) {
     && order.brokerOrderId.trim() !== ""
     && !identities.has(order.brokerOrderId)
     && order.symbol === symbol
+    && typeof order.side === "string"
+    && order.side.trim() !== ""
 }
 
 function hasMergeOrderDetails(order) {
