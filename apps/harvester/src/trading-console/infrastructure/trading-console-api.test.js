@@ -51,12 +51,14 @@ function createConsole({
       reconciled: true,
     },
   }),
+  mergeOrders,
 } = {}) {
   return {
     available: true,
     getWorkspace,
     reconcile,
     placeOrder,
+    ...(typeof mergeOrders === "function" ? { mergeOrders } : {}),
   }
 }
 
