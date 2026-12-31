@@ -1,7 +1,7 @@
 const HISTORICAL_PATHS = [
-  /^apps\\/harvester\\/docs\\/archive\\/audits\\/sessions\\/AUDIT_SESSION_.+\\.md$/,
-  /^apps\\/harvester\\/docs\\/archive\\/plans\\/domain-first-delivery-plan\\.md$/,
-  /^apps\\/harvester\\/docs\\/archive\\/task-records\\/.+/,
+  /^apps\/harvester\/docs\/archive\/audits\/sessions\/AUDIT_SESSION_.+\.md$/,
+  /^apps\/harvester\/docs\/archive\/plans\/domain-first-delivery-plan\.md$/,
+  /^apps\/harvester\/docs\/archive\/task-records\/.+/,
   /^apps\/harvester\/AUDIT(?:_|\.|$)/,
   /^apps\/harvester\/docs\/audits\/(?:README_HISTORY|ROADMAP_HISTORY)\.md$/,
   /^apps\/harvester\/docs\/audits\/AUDIT(?:_[A-Z0-9_-]+)?\.md$/,
@@ -25,7 +25,7 @@ function matchesAny({ path, patterns }) {
 }
 
 function normalizeRepositoryMarkdownPath(path) {
-  const normalizedPath = path.replaceAll("\\", "/").replace(/^\.\//, "")
+  const normalizedPath = path.replaceAll("\", "/").replace(/^\.\//, "")
   if (/^(?:apps|docs|\.github)\//.test(normalizedPath)) {
     return normalizedPath
   }
