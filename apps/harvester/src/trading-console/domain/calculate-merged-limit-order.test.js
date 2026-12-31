@@ -15,6 +15,7 @@ function order(overrides = {}) {
     symbol: "ADAUSDT",
     side: "SELL",
     type: "LIMIT",
+    timeInForce: "GTC",
     status: "OPEN",
     originalQuantity: "10",
     executedQuantity: "0",
@@ -41,6 +42,7 @@ test("calculates a quantity-weighted limit price and combines remaining quantiti
     quantity: "30",
     price: "2",
     quoteNotional: "60",
+    timeInForce: "GTC",
     sourceOrderIds: ["1001", "1002", "1003"],
   }, "Three equal remaining quantities must merge at their exact weighted-average price.")
 })
