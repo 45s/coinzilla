@@ -328,7 +328,10 @@ test("merge endpoint sends only broker order IDs after explicit confirmation", a
     tradingConsoles: createConsoleRegistry({
       mergeOrders: async input => {
         received = input
-        return { ok: true, data: { merged: true } }
+        return {
+          ok: true,
+          data: { merged: true },
+        }
       },
     }),
   })
@@ -355,13 +358,24 @@ test("merge preview delegates only selected IDs to broker-authoritative reads", 
     tradingConsoles: createConsoleRegistry({
       previewMergeOrders: async input => {
         received = input
-        return { ok: true, data: { replacement: { quantity: "2", price: "1" } } }
+        return {
+          ok: true,
+          data: {
+            replacement: {
+              quantity: "2",
+              price: "1",
+            },
+          },
+        }
       },
     }),
   })
   assert.equal(response.status, 200)
   assert.deepEqual(received, { sourceOrderIds })
-  assert.deepEqual(response.body.data.replacement, { quantity: "2", price: "1" })
+  assert.deepEqual(response.body.data.replacement, {
+    quantity: "2",
+    price: "1",
+  })
 })
 
 test("merge endpoint fails closed when a provider adapter has no verified merge capability", async () => {
