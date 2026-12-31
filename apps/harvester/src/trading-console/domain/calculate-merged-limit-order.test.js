@@ -247,3 +247,19 @@ test("rejects null or malformed source order records", () => {
     code: "TRADING_CONSOLE_MERGE_SELECTION_INVALID",
   })
 })
+
+test("rejects JavaScript numbers so decimal precision cannot be lost before calculation", () => {
+  assert.throws(() => calculateMergedLimitOrder({
+    orders: [
+      order({
+        limitPrice: 0.1,
+      }),
+      order({
+        brokerOrderId: "1002",
+      }),
+    ],
+    marketRules,
+  }), {
+    code: "TRADING_CONSOLE_MERGE_SELECTION_INVALID",
+  })
+})
