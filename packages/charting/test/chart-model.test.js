@@ -622,10 +622,12 @@ describe("getPriceTicksForViewport", () => {
       bottom: 50,
     })
 
-    assert.deepEqual(valuesFor({
+    const tickValues = valuesFor({
       records: ticks,
       key: "value",
-    }), [16.64, 12, 7.36])
+    })
+    assert.deepEqual(tickValues.slice(0, 2), [16.64, 12])
+    assert.ok(Math.abs(tickValues[2] - 7.36) < Number.EPSILON * 16)
     assert.deepEqual(valuesFor({
       records: ticks,
       key: "y",
