@@ -204,10 +204,127 @@ export function getPriceAtPointer(options) {
   return domainMaximum - ratio * (domainMaximum - domainMinimum)
 }
 
-export function buildCandleGeometry() {
-  return null
+/**
+ * @typedef {Candle & {
+ *   index: number,
+ *   x: number,
+ *   bodyY: number,
+ *   bodyHeight: number,
+ *   wickTop: number,
+ *   wickBottom: number,
+ *   rising: boolean
+ * }} CandleGeometry
+ */
+
+/**
+ * Build renderer-independent candle coordinates in a caller-supplied rectangle.
+ *
+ * @param {object} options
+ * @param {Candle[]} options.candles Visible candles only.
+ * @param {number} [options.startIndex=0] Absolute index of the first visible candle.
+ * @param {number} [options.width=920]
+ * @param {number} [options.height=360]
+ * @param {number} [options.left=12]
+ * @param {number} [options.right=850]
+ * @param {number} [options.top=18]
+ * @param {number} [options.bottom=320]
+ * @param {number} [options.candleWidth=15]
+ * @param {number} [options.paddingRatio=0.08]
+ * @returns {ReadonlyArray<Readonly<CandleGeometry>>}
+ */
+export function buildCandleGeometry(options) {
+  if (options === null || typeof options !== "object" || Array.isArray(options)) {
+    throw new TypeError("Candle geometry options must be an object")
+  }
+
+  const {
+    candles,
+    startIndex = 0,
+    width = 920,
+    height = 360,
+    left = 12,
+    right = 850,
+    top = 18,
+    bottom = 320,
+    candleWidth = 15,
+    paddingRatio = 0.08,
+  } = options
+  const data = normalizeCandles(candles)
+
+  if (data.length === 0) {
+    return Object.freeze([])
+  }
+  if (!Number.isInteger(startIndex) || startIndex < 0) {
+    throw new RangeError("Candle geometry startIndex must be a non-negative integer")
+  }
+  if (![width, height, left, right, top, bottom, candleWidth, paddingRatio].every(Number.isFinite)
+    || width <= 0 || height <= 0 || left < 0 || right > width || right <= left
+    || top < 0 || bottom > height || bottom <= top || candleWidth <= 0 || paddingRatio < 0) {
+    throw new RangeError("Candle geometry bounds, dimensions and padding must be finite and valid")
+  }
+
+  const minimum = Math.min(...data.map((candle) => candle.low))
+  const maximum = Math.max(...data.map((candle) => candle.high))
+  const padding = (maximum - minimum) * paddingRatio || 1
+  const domainMinimum = minimum - padding
+  const domainMaximum = maximum + padding
+  const yFor = (value) => bottom
+    - ((value - domainMinimum) / (domainMaximum - domainMinimum)) * (bottom - top)
+  const slotWidth = (right - left) / data.length
+
+  return Object.freeze(data.map((candle, index) => {
+    const openY = yFor(candle.open)
+    const closeY = yFor(candle.close)
+    return Object.freeze({
+      ...candle,
+      index: startIndex + index,
+      x: left + slotWidth * (index + 0.5),
+      bodyY: Math.min(openY, closeY),
+      bodyHeight: Math.max(Math.abs(closeY - openY), 1.5),
+      wickTop: yFor(candle.high),
+      wickBottom: yFor(candle.low),
+      rising: candle.close >= candle.open,
+    })
+  }))
 }
 
-export function getPriceTicks() {
-  return null
+/**
+ * Create descending price ticks and their vertical coordinates.
+ *
+ * @param {object} options
+ * @param {number} options.minimum
+ * @param {number} options.maximum
+ * @param {number} [options.count=6]
+ * @param {number} [options.top=18]
+ * @param {number} [options.bottom=320]
+ * @param {number} [options.precision=2]
+ * @returns {ReadonlyArray<Readonly<{ value: number, y: number, label: string }>>}
+ */
+export function getPriceTicks(options) {
+  if (options === null || typeof options !== "object" || Array.isArray(options)) {
+    throw new TypeError("Price tick options must be an object")
+  }
+
+  const {
+    minimum,
+    maximum,
+    count = 6,
+    top = 18,
+    bottom = 320,
+    precision = 2,
+  } = options
+
+  if (!Number.isFinite(minimum) || !Number.isFinite(maximum) || maximum <= minimum
+    || !Number.isInteger(count) || count < 2
+    || !Number.isFinite(top) || !Number.isFinite(bottom) || bottom <= top
+    || !Number.isInteger(precision) || precision < 0 || precision > 100) {
+    throw new RangeError("Price tick domain, count, coordinates and precision must be valid")
+  }
+
+  const step = (maximum - minimum) / (count - 1)
+  return Object.freeze(Array.from({ length: count }, (_, index) => {
+    const value = maximum - step * index
+    const y = top + (index / (count - 1)) * (bottom - top)
+    return Object.freeze({ value, y, label: value.toFixed(precision) })
+  }))
 }
