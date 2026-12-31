@@ -1,6 +1,6 @@
 # Conservative Accounting — Verification Matrix
 
-**Non-authoritative reference only.** All Conservative accounting, SELL economics, commission valuation, fee reserve, retained quantity, lifecycle, dust, and completion rules are defined exclusively in [../strategies/conservative/conservative-domain-specification.md](./CONSERVATIVE_DOMAIN_SPECIFICATION.md). This file must not define or amend those rules.
+**Non-authoritative reference only.** All Conservative accounting, SELL economics, commission valuation, fee reserve, retained quantity, lifecycle, dust, and completion rules are defined exclusively in [../strategies/conservative/conservative-domain-specification.md](../strategies/conservative/conservative-domain-specification.md). This file must not define or amend those rules.
 
 The matrix below records implementation/test evidence and gaps only. A test name or status is not a strategy rule. Update the matrix when tests change; update the canonical specification only after an explicit owner decision.
 
