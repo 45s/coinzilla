@@ -9,10 +9,12 @@ import type {
 } from "./application/trading-console-controller"
 import { TradingConsoleFacade } from "./infrastructure/trading-console-facade"
 import { TradingMarketFavoritesStorage } from "./infrastructure/trading-market-favorites-storage"
+import { DemoCandlestickChartComponent } from "./candlestick-chart"
 
 @Component({
   selector: "app-trading",
   standalone: true,
+  imports: [DemoCandlestickChartComponent],
   templateUrl: "./page.html",
   styleUrl: "./page.css",
   changeDetection: ChangeDetectionStrategy.OnPush,
