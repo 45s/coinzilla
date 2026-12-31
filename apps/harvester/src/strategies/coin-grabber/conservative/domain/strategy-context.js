@@ -5,6 +5,7 @@ import {
   maxDecimal,
   subtractDecimal,
 } from "@coinzilla/utils"
+import { normalizeFinancialConfiguration } from "../../../../shared/domain/financial-configuration.js"
 import { Portfolio } from "../../../../domain/portfolio/portfolio.js"
 import { StrategyId } from "../../../../shared/domain/strategy-ids.js"
 import { hasActiveOrder, hasActivePosition } from "./state-predicates.js"
@@ -49,6 +50,7 @@ function validatePairConfigInput(pairConfig) {
   if (!pairConfig || typeof pairConfig !== "object" || Array.isArray(pairConfig)) {
     throw new TypeError("Conservative strategy requires pairConfig")
   }
+  normalizeFinancialConfiguration(pairConfig)
 }
 
 function validateSettingsInput(settings) {

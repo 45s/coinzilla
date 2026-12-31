@@ -126,8 +126,8 @@ When R = 0, the recovery profit target is already secured. Continue selling ever
 
 Preserve the existing order-type selection policy:
 
-- makerPercent = 0 selects LIMIT_MAKER (POST-ONLY). Its planning reserve is the configured maker fee.
-- Non-zero makerPercent selects regular LIMIT. Because it may execute as maker or taker, its planning reserve is the higher applicable configured maker/taker rate.
+- `fees.makerRate === "0"` selects LIMIT_MAKER (POST-ONLY). Its planning reserve is the configured `fees.makerRate`.
+- A non-zero `fees.makerRate` selects regular LIMIT. Because it may execute as maker or taker, its planning reserve is `max(fees.makerRate, fees.takerRate)`.
 - The applicable reserve is a planning estimate only. It is not an actual commission and must never be booked as one.
 - The actual commission amount and asset reported on every confirmed fill determine accounting and final realized profit.
 
@@ -323,7 +323,7 @@ A Conservative strategy-originated pause is distinct from the operator market Pa
 - Legacy Position Reducer evaluation continues while Conservative is safety-paused. Only a submission whose side is SELL and purpose is exactly `RECOVERY_SELL` may pass this strategy-safety gate; every BUY and every other SELL purpose remains blocked. All other independent readiness, order-ownership, volatility, and shutdown gates still apply.
 - This pause is process-local and is not restored or cleared by restart. A restart is not evidence that the original cause or any UNKNOWN order has been reconciled.
 
-The full trigger, ordering, fail-closed behavior, and evidence contract are recorded in [ADR-0008](../../architecture/decisions/0008-strategy-safety-pause-cancels-owned-buys.md).
+The full trigger, ordering, fail-closed behavior, and evidence contract are recorded in [ADR-0008](../architecture/decisions/0008-strategy-safety-pause-cancels-owned-buys.md).
 
 ## 9. Derived algorithm schema
 
@@ -398,7 +398,7 @@ When recovery pricing is unavailable or stale, the participant may wait for an a
 Each serialized Recovery SELL coverage audit captures the accepted market-price event identity used for its proof. The final safety-marker transition compares that identity with the currently accepted event identity; if a newer price arrived between coverage and marker publication, it rejects the stale proof as `LATE_MARKET_PRICE_INVALIDATED_RECOVERY_COVERAGE`. A later safety pass always performs a new authoritative coverage audit; process-local coverage results are never reused after late evidence.
 The participant's safety-marker loop is bounded to two complete passes: the initial proof and one re-audit for retryable recovery-price failures or late accepted evidence. If the proof remains invalid after those passes, shutdown fails closed with `SHUTDOWN_SAFETY_REEVALUATION_LIMIT_EXCEEDED:2` or the exact market blocker. The outer shutdown handler then owns callback fencing, queue draining and the final shared safety re-proof; elapsed quiet time is never treated as proof.
 
-The SAFE_TO_SHUTDOWN marker is a process-local projection, not a durable fact across restarts. On restart, rebuild safety from Journal evidence and authoritative exchange state; never trust a previous process's marker. The Journal must durably flush its published lifecycle/audit evidence before cleanup. Applied fills and order facts remain governed by [ADR-0001](../../architecture/decisions/0001-application-owned-recovery-facts.md) and must be persisted before in-memory Portfolio/RecoveryLedger projections change.
+The SAFE_TO_SHUTDOWN marker is a process-local projection, not a durable fact across restarts. On restart, rebuild safety from Journal evidence and authoritative exchange state; never trust a previous process's marker. The Journal must durably flush its published lifecycle/audit evidence before cleanup. Applied fills and order facts remain governed by [ADR-0001](../architecture/decisions/0001-application-owned-recovery-facts.md) and must be persisted before in-memory Portfolio/RecoveryLedger projections change.
 
 The implementation and deterministic regression tests are tracked by [issue #1186](https://github.com/45s/coinzilla/issues/1186).
 

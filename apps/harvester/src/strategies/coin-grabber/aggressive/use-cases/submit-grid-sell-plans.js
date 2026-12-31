@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto"
 import { compareDecimal, toResult } from "@coinzilla/utils"
 import { StrategyId } from "../../../../shared/domain/strategy-ids.js"
+import { AGGRESSIVE_ORDER_TYPES } from "../domain/fee-rate.js"
 
 import { createAggressiveStrategyError, AGGRESSIVE_STRATEGY_ERROR_CODES } from "../domain/strategy-error.js"
 function createAggressiveGridSellIntents({ sellPlans, marketId } = {}) {
@@ -24,7 +25,7 @@ message: "REASON: Aggressive grid SELL plan requires a positive price, quantity 
       action: {
         clientOrderId,
         side: "SELL",
-        type: "LIMIT",
+        type: AGGRESSIVE_ORDER_TYPES.LIMIT,
         price: plan.price,
         quantity: plan.quantity,
         strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE,

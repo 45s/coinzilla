@@ -4,9 +4,9 @@
 
 This document contains Conservative-specific scenario examples and the conceptual lifecycle model used by the Conservative scenario initiative.
 
-The strategy-neutral test design, fixture, state-transition proof, accounting-oracle, adversarial coverage, and evidence methodology are defined in the shared [Domain Scenario Testing Methodology](../../../../../docs/testing/DOMAIN_SCENARIO_TESTING.md). Do not duplicate or redefine that method here.
+The strategy-neutral test design, fixture, state-transition proof, accounting-oracle, adversarial coverage, and evidence methodology are defined in the shared [Domain Scenario Testing Methodology](../../../../docs/testing/DOMAIN_SCENARIO_TESTING.md). Do not duplicate or redefine that method here.
 
-The canonical trading contract remains the [Conservative Domain Specification](conservative-domain-specification.md). This document does not introduce or redefine strategy rules. Coverage tracking and implementation work are owned by [issue #1763](https://github.com/45s/coinzilla/issues/1763).
+The canonical trading contract remains the [Conservative Domain Specification](./conservative-domain-specification.md). This document does not introduce or redefine strategy rules. Coverage tracking and implementation work are owned by [issue #1763](https://github.com/45s/coinzilla/issues/1763).
 
 ## Conservative scenario examples
 
@@ -68,7 +68,7 @@ The Node scenario tests and the Dashboard worker call the same application scena
 
 ## Conservative state model
 
-Follow the shared methodology's [state-machine and lifecycle proof](../../../../../docs/testing/DOMAIN_SCENARIO_TESTING.md#state-machine-and-lifecycle-proof) requirements. The following conceptual model is Conservative-specific and does not add states or redefine transitions in the canonical specification.
+Follow the shared methodology's [state-machine and lifecycle proof](../../../../docs/testing/DOMAIN_SCENARIO_TESTING.md#state-machine-and-lifecycle-proof) requirements. The following conceptual model is Conservative-specific and does not add states or redefine transitions in the canonical specification.
 
 ### State model
 
@@ -135,7 +135,7 @@ Required adversarial variants include:
 
 ## Executable Conservative scenario inventory
 
-The executable definitions live under `test/scenarios/conservative/` and use stable `CON-*` IDs. Shared tooling lives under `test/scenarios/shared/`; it resolves scenario evidence against the existing `docs/testing/critical-behaviors.json` contract and supplemental named test mappings. That critical-behavior file remains authoritative for ownership and named evidence; this suite does not create a parallel registry.
+The executable definitions live under `test/scenarios/conservative/` and use stable `CON-*` IDs. Shared tooling lives under `test/scenarios/shared/`; it resolves scenario evidence against the existing `docs/critical-behaviors.json` contract and supplemental named test mappings. Each supplemental mapping in `additional-test-mappings.js` must use the exact current Node test title; renamed tests must update their mappings in the same change. That critical-behavior file remains authoritative for ownership and named evidence; this suite does not create a parallel registry.
 
 Run the mapped offline suite and generate its three JSON reports:
 

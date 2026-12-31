@@ -6,7 +6,7 @@ export const ADDITIONAL_TEST_MAPPINGS = Object.freeze({
     },
     {
       path: "src/strategies/coin-grabber/conservative/domain/strategy.test.js",
-      name: "reserves the higher takerPercent for recovery SELL planning when taker is more expensive",
+      name: "reserves the higher takerRate for recovery SELL planning when taker is more expensive",
     },
     {
       path: "src/strategies/coin-grabber/conservative/domain/strategy.test.js",
@@ -68,7 +68,7 @@ export const ADDITIONAL_TEST_MAPPINGS = Object.freeze({
     },
     {
       path: "src/strategies/coin-grabber/conservative/domain/strategy.test.js",
-      name: "reserves the higher takerPercent for recovery SELL planning when taker is more expensive",
+      name: "reserves the higher takerRate for recovery SELL planning when taker is more expensive",
     },
   ],
   "CON-FILTER-001": [

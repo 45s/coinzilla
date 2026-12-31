@@ -1,3 +1,5 @@
+import { assertDecimalString,
+ compareDecimal } from "@coinzilla/utils"
 import { StrategyId } from "../../../shared/domain/strategy-ids.js"
 import { resolveGridOrderLevel } from "../domain/calculations.js"
 import {
@@ -9,11 +11,44 @@ function getOrderIdentity(order) {
   return order?.brokerOrderId ?? order?.orderId ?? order?.id
 }
 
-function validateOrderRequest({ context,
-side,
-price,
-level }) {
-  if (context.stopped || context.stopping || context.submissionUnresolved || price === -1 || !Number.isFinite(price) || price <= 0) {
+function validateOrderFinancialValues({ context, price, quantity }) {
+  try {
+    assertDecimalString({
+      value: price,
+      field: "price",
+    })
+    assertDecimalString({
+      value: quantity,
+      field: "quantity",
+    })
+  } catch {
+    throw createGridCalculationError({
+      code: GRID_CALCULATION_ERROR_CODES.INVALID_ORDER_PRICE,
+      message: "Grid order price and quantity must be exact decimal strings",
+      context: {
+        field: "price",
+        symbol: context.settings.symbol,
+      },
+    })
+  }
+  return compareDecimal({
+    left: price,
+    right: "0",
+  }) > 0 && compareDecimal({
+    left: quantity,
+    right: "0",
+  }) > 0
+}
+
+function validateOrderRequest({ context, side, price, quantity, level }) {
+  if (context.stopped || context.stopping || context.submissionUnresolved || price === "-1") {
+    return false
+  }
+  if (!validateOrderFinancialValues({
+    context,
+    price,
+    quantity,
+  })) {
     return false
   }
   if (side !== "BUY" && side !== "SELL") {
@@ -67,6 +102,11 @@ price,
 quantity,
 submitted }) {
   const orderId = getOrderIdentity(submitted)
+  const submittedQuantity = submitted.quantity?.amount ?? submitted.quantity ?? quantity
+  const submittedPrice = submitted.price?.amount ?? submitted.price ?? price
+  if (typeof submittedQuantity !== "string" || typeof submittedPrice !== "string") {
+    throw new TypeError("Grid submission port must return exact decimal-string price and quantity values")
+  }
   if (orderId === undefined || orderId === null) {
     const error = new TypeError("Submission port must return a broker order identity")
     error.outcomeUnknown = true
@@ -78,8 +118,8 @@ submitted }) {
     type: submitted.type ?? "LIMIT",
     side,
     symbol: context.settings.symbol,
-    quantity: Number(submitted.quantity?.amount ?? submitted.quantity ?? quantity),
-    price: Number(submitted.price?.amount ?? submitted.price ?? price),
+    quantity: submittedQuantity,
+    price: submittedPrice,
     id: orderId,
     clientOrderId: submitted.clientOrderId,
   })
@@ -93,13 +133,21 @@ submitted }) {
   return submitted
 }
 
-function isExistingOrderFillPending({ context, order }) {
+function isExistingOrderFillPending({
+  context,
+  order,
+}) {
   const orderKey = String(order.id)
   return context.pendingFilledOrders.has(orderKey) ||
     context.pendingFillReconciliation.has(orderKey)
 }
 
-function resolveDuplicateOrder({ context, key, level, side }) {
+function resolveDuplicateOrder({
+  context,
+  key,
+  level,
+  side,
+}) {
   const hasPendingSubmission = context.processing.has(key)
   if (hasPendingSubmission && (side === "BUY" || context.restoring)) {
     return {
@@ -126,7 +174,11 @@ function resolveDuplicateOrder({ context, key, level, side }) {
   return undefined
 }
 
-function createUnresolvedSubmissionOrder({ error, side, price }) {
+function createUnresolvedSubmissionOrder({
+  error,
+  side,
+  price,
+}) {
   const clientOrderId = error.clientOrderId ?? error.order?.clientOrderId
   const brokerOrderId = error.brokerOrderId ?? error.order?.brokerOrderId
   return {
@@ -137,7 +189,12 @@ function createUnresolvedSubmissionOrder({ error, side, price }) {
   }
 }
 
-function handleGridOrderSubmissionFailure({ context, error, side, price }) {
+function handleGridOrderSubmissionFailure({
+  context,
+  error,
+  side,
+  price,
+}) {
   if (error?.outcomeUnknown === true || /UNKNOWN|UNCONFIRMED/.test(error?.code ?? "")) {
     context.submissionUnresolved = true
     context.unresolvedSubmissionOrder = createUnresolvedSubmissionOrder({
@@ -155,7 +212,13 @@ function handleGridOrderSubmissionFailure({ context, error, side, price }) {
   })
 }
 
-async function submitAndRecordGridOrder({ context, level, side, price, quantity }) {
+async function submitAndRecordGridOrder({
+  context,
+  level,
+  side,
+  price,
+  quantity,
+}) {
   try {
     const submitted = await submitOrder({
       context,
@@ -189,7 +252,12 @@ async function submitAndRecordGridOrder({ context, level, side, price, quantity 
   }
 }
 
-async function placeGridOrder({ context, side, price, quantity }) {
+async function placeGridOrder({
+  context,
+  side,
+  price,
+  quantity,
+}) {
   const level = resolveGridOrderLevel({
     levelsInfo: context.levelsInfo,
     side,
@@ -199,6 +267,7 @@ async function placeGridOrder({ context, side, price, quantity }) {
     context,
     side,
     price,
+    quantity,
     level,
   })) {
     return undefined
@@ -228,7 +297,11 @@ async function placeGridOrder({ context, side, price, quantity }) {
 }
 
 export function createGridOrderManager({ context } = {}) {
-  async function placeOrder({ side, price, quantity = context.settings.positionSize } = {}) {
+  async function placeOrder({
+    side,
+    price,
+    quantity = context.settings.positionSize,
+  } = {}) {
     return placeGridOrder({
       context,
       side,

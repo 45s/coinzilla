@@ -20,8 +20,8 @@ const STRATEGY_DECIMAL_INPUT_FIELDS = Object.freeze([
   "orderQuantity",
   "keepQuantity",
   "priceStepPercent",
-  "makerPercent",
-  "takerPercent",
+  "makerRate",
+  "takerRate",
   "minProfit",
 ])
 

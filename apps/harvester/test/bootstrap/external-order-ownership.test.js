@@ -111,8 +111,10 @@ function createRegularLimitBuyConfig() {
           },
           BTCUSDT: {
             ...appConfig.strategies.CG_coinGrabber.pairs.BTCUSDT,
-            makerPercent: 0.1,
-            takerPercent: 0.1,
+            fees: {
+              makerRate: "0.001",
+              takerRate: "0.001",
+            },
           },
         },
       },

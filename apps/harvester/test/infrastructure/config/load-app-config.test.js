@@ -46,13 +46,15 @@ function createValidConfig() {
             enabled: true,
             tradingEnvironment: "both",
             enableVolatilityProtection: true,
-            investment: 200,
-            orderQuantity: 2,
+            investmentLimit: "200",
+            orderQuantity: "2",
             keepQuantity: 0.01,
             minProfit: 0.01,
             priceStepPercent: 0.3,
-            makerPercent: 0,
-            takerPercent: 0.075,
+            fees: {
+            makerRate: "0",
+            takerRate: "0.075",
+            },
           },
         },
       },
@@ -96,17 +98,18 @@ function assertAppConfigStructure(config) {
     assert.equal(typeof pair.enabled, "boolean", "Each pair must expose its enabled state.")
     assert.ok(["testnet", "live", "both"].includes(pair.tradingEnvironment), "Each pair must declare its explicit trading environment.")
     for (const key of [
-      "investment",
+      "investmentLimit",
       "orderQuantity",
       "keepQuantity",
       "priceStepPercent",
       "pricePrecision",
       "quantityPrecision",
-      "makerPercent",
-      "takerPercent",
     ]) {
       assert.ok(Object.hasOwn(pair, key), `The effective runtime pair must contain ${key}.`)
     }
+    assert.ok(pair.fees && typeof pair.fees === "object", "Each pair must expose shared fee rates.")
+    assert.equal(typeof pair.fees.makerRate, "string", "Maker fee must be an exact decimal rate.")
+    assert.equal(typeof pair.fees.takerRate, "string", "Taker fee must be an exact decimal rate.")
   }
 }
 
@@ -350,13 +353,15 @@ test("resolves Legacy Position Reducer pair precision from the same token regist
         enabled: true,
         tradingEnvironment: "testnet",
         enableVolatilityProtection: true,
-        investment: 100,
-        orderQuantity: 5,
+        investmentLimit: "100",
+        orderQuantity: "5",
         sellQuantity: 0.01,
         minProfit: 0.01,
         priceStepPercent: 0.05,
-        makerPercent: 0,
-        takerPercent: 0.1,
+        fees: {
+        makerRate: "0",
+        takerRate: "0.001",
+        },
         legacyPosition: {
           invested: 100,
           quantity: 50,

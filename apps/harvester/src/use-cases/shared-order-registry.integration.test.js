@@ -52,13 +52,15 @@ const appConfig = {
       pairs: {
         DOGEUSDT: {
           enabled: true,
-          investment: 1000,
-          orderQuantity: 1,
+          investmentLimit: "1000",
+          orderQuantity: "1",
           keepQuantity: 0.1,
           minProfit: 0.01,
           priceStepPercent: 0.05,
-          makerPercent: 0,
-          takerPercent: 0.075,
+          fees: {
+          makerRate: "0",
+          takerRate: "0.075",
+          },
           pricePrecision: 2,
           quantityPrecision: 1,
         },

@@ -14,8 +14,10 @@ const sellDecisionInput = Object.freeze({
       ...BASE_SELL_DECISION_INPUT,
       pairConfig: Object.freeze({
         ...BASE_SELL_DECISION_INPUT.pairConfig,
-        makerPercent: 0,
-        takerPercent: 0.2,
+        fees: Object.freeze({
+          makerRate: "0",
+          takerRate: "0.002",
+        }),
         sellFeeAsset: "QUOTE",
       }),
     }),
@@ -23,8 +25,10 @@ const sellDecisionInput = Object.freeze({
       ...BASE_SELL_DECISION_INPUT,
       pairConfig: Object.freeze({
         ...BASE_SELL_DECISION_INPUT.pairConfig,
-        makerPercent: 0.1,
-        takerPercent: 0.2,
+        fees: Object.freeze({
+          makerRate: "0.001",
+          takerRate: "0.002",
+        }),
         sellFeeAsset: "QUOTE",
       }),
     }),
@@ -32,8 +36,10 @@ const sellDecisionInput = Object.freeze({
       ...BASE_SELL_DECISION_INPUT,
       pairConfig: Object.freeze({
         ...BASE_SELL_DECISION_INPUT.pairConfig,
-        makerPercent: 0.2,
-        takerPercent: 0.1,
+        fees: Object.freeze({
+          makerRate: "0.002",
+          takerRate: "0.001",
+        }),
         sellFeeAsset: "QUOTE",
       }),
     }),
@@ -51,7 +57,7 @@ export const scenario = defineScenario({
   executionStatus: "EXECUTABLE",
   readinessReasons: Object.freeze([]),
   family: "RS-004",
-  name: "zero versus nonzero makerPercent selects LIMIT_MAKER versus LIMIT independently of fee role",
+  name: "zero versus nonzero makerRate selects LIMIT_MAKER versus LIMIT independently of fee role",
   priority: "P0",
   authority: [
     "apps/harvester/docs/domain/legacy-position-reducer-domain-specification.md",
@@ -60,8 +66,8 @@ export const scenario = defineScenario({
   layer: "DOMAIN",
   configFields: [
     "RS_PAIR.minProfit",
-    "RS_PAIR.makerPercent",
-    "RS_PAIR.takerPercent",
+    "RS_PAIR.fees.makerRate",
+    "RS_PAIR.fees.takerRate",
   ],
   covers: {
     rules: [
@@ -116,31 +122,31 @@ export const scenario = defineScenario({
   subcases: [
     {
       id: "RS-004-016-A",
-      description: "zero versus nonzero makerPercent selects LIMIT_MAKER versus LIMIT independently of fee role",
+      description: "zero versus nonzero makerRate selects LIMIT_MAKER versus LIMIT independently of fee role",
       status: "TEST-MAPPED",
       test: {
         file: "apps/harvester/test/scenarios/legacy-position-reducer/profitability/maker-percent-order-type/execution.test.js",
-        title: "RS-004-016: zero versus nonzero makerPercent selects LIMIT_MAKER versus LIMIT independently of fee role",
+        title: "RS-004-016: zero versus nonzero makerRate selects LIMIT_MAKER versus LIMIT independently of fee role",
       },
       evidence: null,
     },
     {
       id: "RS-004-016-B",
-      description: "zero versus nonzero makerPercent selects LIMIT_MAKER versus LIMIT independently of fee role",
+      description: "zero versus nonzero makerRate selects LIMIT_MAKER versus LIMIT independently of fee role",
       status: "TEST-MAPPED",
       test: {
         file: "apps/harvester/test/scenarios/legacy-position-reducer/profitability/maker-percent-order-type/execution.test.js",
-        title: "RS-004-016: zero versus nonzero makerPercent selects LIMIT_MAKER versus LIMIT independently of fee role",
+        title: "RS-004-016: zero versus nonzero makerRate selects LIMIT_MAKER versus LIMIT independently of fee role",
       },
       evidence: null,
     },
     {
       id: "RS-004-016-C",
-      description: "zero versus nonzero makerPercent selects LIMIT_MAKER versus LIMIT independently of fee role",
+      description: "zero versus nonzero makerRate selects LIMIT_MAKER versus LIMIT independently of fee role",
       status: "TEST-MAPPED",
       test: {
         file: "apps/harvester/test/scenarios/legacy-position-reducer/profitability/maker-percent-order-type/execution.test.js",
-        title: "RS-004-016: zero versus nonzero makerPercent selects LIMIT_MAKER versus LIMIT independently of fee role",
+        title: "RS-004-016: zero versus nonzero makerRate selects LIMIT_MAKER versus LIMIT independently of fee role",
       },
       evidence: null,
     }
@@ -151,7 +157,7 @@ export const scenario = defineScenario({
   ],
   test: {
     file: "apps/harvester/test/scenarios/legacy-position-reducer/profitability/maker-percent-order-type/execution.test.js",
-    title: "RS-004-016: zero versus nonzero makerPercent selects LIMIT_MAKER versus LIMIT independently of fee role",
+    title: "RS-004-016: zero versus nonzero makerRate selects LIMIT_MAKER versus LIMIT independently of fee role",
   },
   status: "TEST-MAPPED",
   evidence: null,

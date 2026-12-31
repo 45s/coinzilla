@@ -5,14 +5,12 @@ import { createGridRuntimeState } from "./runtime-state.js"
 
 function createContext(overrides = {}) {
   const settings = createGridSettings({
-    minRangePrice: 10,
-    maxRangePrice: 14,
+    minRangePrice: "10",
+    maxRangePrice: "14",
     levels: 4,
-    amount: 80,
+    gridQuoteSizingAmount: "80",
     symbol: "TESTUSDT",
-    makerFee: 0,
-    takerFee: 0.001,
-    pricePrecision: 4,
+            pricePrecision: 4,
     quantityPrecision: 2,
     settingsId: "grid-manager-test",
   })
@@ -50,7 +48,7 @@ test("clears owned orders and pending reconciliation only after authoritative sh
       }
     },
   })
-  context.levelsInfo.get(11).orders.push({
+  context.levelsInfo.get("11").orders.push({
     id: "buy-11",
     side: "BUY",
     price: 11,
@@ -67,5 +65,5 @@ test("clears owned orders and pending reconciliation only after authoritative sh
   assert.deepEqual(cancellationInput.fillReconciliationPending, ["buy-11"])
   assert.equal(context.submissionUnresolved, false)
   assert.equal(context.pendingFillReconciliation.size, 0)
-  assert.deepEqual(context.levelsInfo.get(11).orders, [])
+  assert.deepEqual(context.levelsInfo.get("11").orders, [])
 })

@@ -20,7 +20,11 @@ const marketPrice = {
 const pairConfig = {
   orderQuantity: "5",
   priceStepPercent: "0.05",
-  investment: "100",
+  investmentLimit: "100",
+  fees: {
+    makerRate: "0",
+    takerRate: "0.001",
+  },
 }
 const marketMetadata = {
   market: {
@@ -104,7 +108,7 @@ function evaluateBuy({
   recoveryPosition,
   activeOrders = [],
   lastBuyPrice,
-  investment = "100",
+  investmentLimit = "100",
 }) {
   return evaluateLegacyPositionReducerBuyDecision({
     stopState,
@@ -112,7 +116,7 @@ function evaluateBuy({
     marketPrice,
     pairConfig: {
       ...pairConfig,
-      investment,
+      investmentLimit,
     },
     marketMetadata,
     recoveryPosition,
@@ -190,7 +194,7 @@ function assertNextBuyAndInvestmentLimit({ stopState, cycleState }) {
     cycleState,
     recoveryPosition,
     lastBuyPrice: "2",
-    investment: "15",
+    investmentLimit: "15",
   })
   assert.equal(atLimit.decision.outcome, "BLOCK",
     "The LPR per-pair investment limit blocks a new BUY without changing the existing cycle.")

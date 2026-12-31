@@ -18,7 +18,7 @@ created: 2026-11-24
 
 ## Scenario ownership and runner boundary
 
-Follow the repository-wide [scenario ownership and scenario-runner contract](../../../../../docs/testing/DOMAIN_SCENARIO_TESTING.md#harvester-canonical-scenario-source-and-dsr-contract) and the [canonical Harvester scenario source contract](../../../test/scenarios/README.md). LPR definitions are plain immutable objects created only with the shared `defineScenario({...})` factory; never add a `Scenario` class, `defineLegacyPositionReducerScenario`, a second factory, or a second LPR catalogue. The canonical LPR registry includes the runtime definitions, and the DSR catalogue is only a projection of that registry. The LPR executor registry binds executor IDs and invokes the shared execution contract; it does not own scenario metadata.
+Follow the repository-wide [scenario ownership and scenario-runner contract](../../../../docs/testing/DOMAIN_SCENARIO_TESTING.md#harvester-canonical-scenario-source-and-dsr-contract) and the [canonical Harvester scenario source contract](../../test/scenarios/README.md). LPR definitions are plain immutable objects created only with the shared `defineScenario({...})` factory; never add a `Scenario` class, `defineLegacyPositionReducerScenario`, a second factory, or a second LPR catalogue. The canonical LPR registry includes the runtime definitions, and the DSR catalogue is only a projection of that registry. The LPR executor registry binds executor IDs and invokes the shared execution contract; it does not own scenario metadata.
 
 ## HSR versus DSR execution eligibility
 
@@ -50,7 +50,7 @@ The existing `DEBUG_LPR_SELL_ORDER` environment setting controls terminal visibi
 
 Production HSR scenarios should assert the underlying result independently of diagnostic output. When testing trace visibility, assert the exact stage/reason and safe fields, and also assert that the same scenario outcome is preserved when the flag is disabled.
 
-**This document does not change LPR trading behavior.** The draft [Legacy Position Reducer Domain Specification](legacy-position-reducer-domain-specification.md), its accepted decisions, and the owning issue remain the authority for business behavior. This playbook explains how to prove that behavior. It must never invent retry, replacement, automatic STOP clearing, liquidation, dust, restart, or recovery policy.
+**This document does not change LPR trading behavior.** The draft [Legacy Position Reducer Domain Specification](./legacy-position-reducer-domain-specification.md), its accepted decisions, and the owning issue remain the authority for business behavior. This playbook explains how to prove that behavior. It must never invent retry, replacement, automatic STOP clearing, liquidation, dust, restart, or recovery policy.
 
 ## 1. Read this first: authority and ownership
 
@@ -58,15 +58,15 @@ An AI agent must read these sources before designing or editing an LPR scenario.
 
 | Order | Source | What it controls | What it does not control |
 | --- | --- | --- | --- |
-| 1 | Root [AGENTS.md](../../../../../AGENTS.md) and [Harvester AGENTS.md](../../../AGENTS.md) | Mandatory agent, branch, safety, docs and delivery rules | LPR business rules |
-| 2 | [ENGINEERING_STANDARDS.md](../../../../../ENGINEERING_STANDARDS.md), [AI_AGENT_WORKFLOW.md](../../../../../AI_AGENT_WORKFLOW.md), [Task Workflows](../../../../../docs/engineering/TASK_WORKFLOWS.md) | Repository engineering, TDD, branch freshness, issue/PR and documentation workflow | LPR business rules |
+| 1 | Root [AGENTS.md](../../../../AGENTS.md) and [Harvester AGENTS.md](../../AGENTS.md) | Mandatory agent, branch, safety, docs and delivery rules | LPR business rules |
+| 2 | [ENGINEERING_STANDARDS.md](../../../../ENGINEERING_STANDARDS.md), [AI_AGENT_WORKFLOW.md](../../../../AI_AGENT_WORKFLOW.md), [Task Workflows](../../../../docs/engineering/TASK_WORKFLOWS.md) | Repository engineering, TDD, branch freshness, issue/PR and documentation workflow | LPR business rules |
 | 3 | [TRADING_FIRST.md](../../operations/trading-first.md) | Harvester trading safety and product priority | Detailed LPR accounting formulas |
-| 4 | [Legacy Position Reducer Domain Specification](legacy-position-reducer-domain-specification.md) | LPR behavior contract, accounting, lifecycle and safety invariants | Scenario coverage status |
+| 4 | [Legacy Position Reducer Domain Specification](./legacy-position-reducer-domain-specification.md) | LPR behavior contract, accounting, lifecycle and safety invariants | Scenario coverage status |
 | 5 | [Legacy Position Reducer Implementation Roadmap](../../archive/plans/legacy-position-reducer-implementation-roadmap.md) | LPR implementation phases and dependencies | Scenario coverage status |
 | 6 | **This playbook** | Exact LPR scenario-authoring and implementation method | New trading policy |
 | 7 | [Issue #1780](https://github.com/45s/coinzilla/issues/1780) | Live LPR scenario matrix, priority, blockers, current evidence and next action | Generic scenario methodology |
-| 8 | [Domain Scenario Testing Methodology](../../../../../docs/testing/DOMAIN_SCENARIO_TESTING.md) | Shared strategy-neutral test-design method | LPR-specific rules or matrices |
-| 9 | [Repository Scenario Catalog](../../../../../docs/testing/SCENARIO_CATALOG.md) | Repository-wide behavior navigation and concise evidence mapping | Detailed LPR matrix or behavior authority |
+| 8 | [Domain Scenario Testing Methodology](../../../../docs/testing/DOMAIN_SCENARIO_TESTING.md) | Shared strategy-neutral test-design method | LPR-specific rules or matrices |
+| 9 | [Repository Scenario Catalog](../../../../docs/testing/SCENARIO_CATALOG.md) | Repository-wide behavior navigation and concise evidence mapping | Detailed LPR matrix or behavior authority |
 | 10 | [Domain Test Inventory](../../testing/domain-test-inventory.md) and [critical behavior contract](../../testing/critical-behaviors.json) | Supplemental source/test inventory and critical-module ownership | New LPR scenario coverage credit |
 
 ### 1.1 Single ownership rules
@@ -342,9 +342,9 @@ apps/harvester/
     └── domain/
         ├── README.md                       # Domain docs index
         ├── legacy-position-reducer-domain-specification.md
-        ├── ../../archive/plans/legacy-position-reducer-implementation-roadmap.md
+        ├── legacy-position-reducer-implementation-roadmap.md
         ├── legacy-position-reducer-scenario-testing.md  # This playbook
-        └── ../../testing/domain-test-inventory.md        # Supplemental existing-test inventory
+        └── DOMAIN_TEST_INVENTORY.md        # Supplemental existing-test inventory
 
 docs/testing/
 ├── DOMAIN_SCENARIO_TESTING.md              # Shared strategy-neutral method
@@ -479,7 +479,7 @@ An order intent, broker acknowledgement, requested quantity, price quote, cancel
 
 ### 4.7 Global safety and reconciliation
 
-**Account-scoped admission precedence:** an active `scope: ACCOUNT` safety blocker is a stronger shared-engine gate than market-level strategy-pause or volatility exceptions. It blocks every BUY/SELL submission across strategies, markets, sides and purposes, including the Legacy Position Reducer recovery-SELL exception. Existing-order reconciliation and confirmed-fill accounting remain non-trading work and continue under their own safety contracts. See [TRADING_FIRST.md](../../operations/trading-first.md) and [ADR-0008](../../architecture/decisions/0008-strategy-safety-pause-cancels-owned-buys.md).
+**Account-scoped admission precedence:** an active `scope: ACCOUNT` safety blocker is a stronger shared-engine gate than market-level strategy-pause or volatility exceptions. It blocks every BUY/SELL submission across strategies, markets, sides and purposes, including the Legacy Position Reducer recovery-SELL exception. Existing-order reconciliation and confirmed-fill accounting remain non-trading work and continue under their own safety contracts. See [TRADING_FIRST.md](../../operations/trading-first.md) and [ADR-0008](../architecture/decisions/0008-strategy-safety-pause-cancels-owned-buys.md).
 
 The LPR contract requires unexpected, missing, contradictory or unsupported conditions to fail closed. Already-submitted orders and confirmed fills still require reconciliation/accounting; STOP is not permission to abandon them.
 
@@ -504,8 +504,8 @@ The audited strategy-level configuration is:
 | Pair | `legacyPosition.quantity` | Operator-declared original base quantity |
 | Pair | `minProfit` | Minimum required recovery/combined profit |
 | Pair | `priceStepPercent` | Price planning input |
-| Pair | `makerPercent` | Maker fee reserve |
-| Pair | `takerPercent` | Taker fee reserve |
+| Pair | `fees.makerRate` | Maker fee reserve |
+| Pair | `fees.takerRate` | Taker fee reserve |
 | Resolved runtime market metadata (not operator-authored pair fields) | `pricePrecision` | Exchange-derived price precision from token/market metadata |
 | Resolved runtime market metadata (not operator-authored pair fields) | `quantityPrecision` | Exchange-derived quantity precision from token/market metadata |
 
@@ -819,14 +819,14 @@ Use namespaced IDs such as:
 - `RS_PAIR.enableVolatilityProtection`
 - `RS_PAIR.externalOrdersPolicy`
 - `RS_PAIR.orderQuantity`
-- `RS_PAIR.investment`
+- `RS_PAIR.investmentLimit`
 - `RS_PAIR.sellQuantity`
 - `RS_PAIR.legacyPosition.invested`
 - `RS_PAIR.legacyPosition.quantity`
 - `RS_PAIR.minProfit`
 - `RS_PAIR.priceStepPercent`
-- `RS_PAIR.makerPercent`
-- `RS_PAIR.takerPercent`
+- `RS_PAIR.fees.makerRate`
+- `RS_PAIR.fees.takerRate`
 - `RS_MARKET.pricePrecision` (resolved runtime metadata, not an operator pair field)
 - `RS_MARKET.quantityPrecision` (resolved runtime metadata, not an operator pair field)
 
@@ -909,7 +909,7 @@ An invariant ID is not covered by one happy-path test. It needs adversarial case
 
 ## 8. Test-layer selection and production composition
 
-Follow the shared [Domain Scenario Testing Methodology](../../../../../docs/testing/DOMAIN_SCENARIO_TESTING.md). LPR-specific layer choices are:
+Follow the shared [Domain Scenario Testing Methodology](../../../../docs/testing/DOMAIN_SCENARIO_TESTING.md). LPR-specific layer choices are:
 
 ### 8.1 DOMAIN scenarios
 
@@ -1723,7 +1723,7 @@ Required cases:
 13. All gates use actual net proceeds and actual fee assets, not gross order value.
 14. Mixed SELL target uses the maximum of recovery and combined-cycle net-proceeds requirements with exact fee gross-up; legacy break-even is diagnostic only.
 15. LIMIT_MAKER uses the configured maker fee reserve; ordinary LIMIT uses the approved higher maker/taker reserve.
-16. makerPercent zero/non-zero selects the owner-approved order type exactly.
+16. fees.makerRate zero/non-zero selects the owner-approved order type exactly.
 17. SELL price/quantity rounding at tick/step boundaries preserves required net proceeds.
 18. Missing/invalid fee configuration or filter metadata fails closed.
 19. No SELL intent is emitted if any required profitability or exchange-readiness gate fails.
@@ -1963,7 +1963,7 @@ Every family below explicitly answers the 22 contract questions required by the 
 | --- | --- |
 | 1. Purpose | Prove that SELL quantity is actual net recovery inventory plus only the currently eligible legacy slice, with no over-allocation. |
 | 2. Preconditions | Canonical recovery inventory exists; legacy basis and current Spot availability are verified; cycle is accumulating; no active/unknown SELL; account commitments and TradingRules are authoritative. |
-| 3. Configuration inputs | sellQuantity; minProfit; makerPercent; maker/taker fee assumptions; pair enabled/environment; market precision/filter metadata. |
+| 3. Configuration inputs | sellQuantity; minProfit; fees.makerRate; fees.makerRate / fees.takerRate fractional estimates; pair enabled/environment; market precision/filter metadata. |
 | 4. Runtime-derived inputs | Net recovery quantity; remaining authorized legacy quantity; verified unreserved Spot; shared base commitments; current fee reserves; tick/step/min/max price/quantity/notional. |
 | 5. Domain rules | SELL target is additive. A smaller authorized legacy remainder may be used within the current cycle. Recovery-only operation is allowed after legacy exhaustion. Candidate filter violations latch STOP; only post-completion constrained dust may be classified as dust. |
 | 6. Decision inputs | Recovery/legacy quantities, custody, account reservations, cycle state, fee assumptions, price target, TradingRules and market readiness. |
@@ -1990,7 +1990,7 @@ Every family below explicitly answers the 22 contract questions required by the 
 | --- | --- |
 | 1. Purpose | Prove that recovery, legacy and combined-cycle profitability each pass independently and cannot subsidize one another. |
 | 2. Preconditions | Canonical cost bases, allocated SELL quantities, actual or explicitly reserved fee assumptions and quote-currency proceeds are valid. |
-| 3. Configuration inputs | Pair minProfit; makerPercent; maker/taker fee assumptions; order type; market tick/step/quote precision. |
+| 3. Configuration inputs | Pair minProfit; fees.makerRate; fees.makerRate / fees.takerRate fractional estimates; order type; market tick/step/quote precision. |
 | 4. Runtime-derived inputs | Recovery cost basis; legacy cost consumed; recovery/legacy SELL quantities; gross proceeds; actual commissions; fee asset identity; market filters. |
 | 5. Domain rules | Recovery and combined profit must meet minProfit; legacy must meet its approved non-loss/break-even gate. Combined success cannot repair either allocation failure. |
 | 6. Decision inputs | Exact cost bases, net proceeds after fees, allocated quantities, fee reserve/actual fee facts and threshold precision. |
@@ -2590,7 +2590,7 @@ This is the approved test-only implementation sequence. Deliver one focused PR p
 
 ### 15.1 Use the shared status vocabulary
 
-Use the exact vocabulary in [Domain Scenario Testing Methodology](../../../../../docs/testing/DOMAIN_SCENARIO_TESTING.md):
+Use the exact vocabulary in [Domain Scenario Testing Methodology](../../../../docs/testing/DOMAIN_SCENARIO_TESTING.md):
 
 | Status | Meaning | Promotion rule |
 | --- | --- | --- |
@@ -2652,7 +2652,7 @@ These documents/issues have different roles. Keep them synchronized without dupl
 | #1783 | Repository catalog status and cross-domain navigation work | Detailed LPR case-by-case matrix |
 | #1809 | Production workflow-to-evaluator defect and its production fix evidence | General LPR scenario framework |
 | SCENARIO_CATALOG.md | Concise LPR family descriptions/status and links to playbook/#1780 | Full implementation playbook |
-| ../../testing/domain-test-inventory.md | Supplemental source/existing-test inventory and explicit no-credit rule | New scenario registry or duplicated matrix |
+| DOMAIN_TEST_INVENTORY.md | Supplemental source/existing-test inventory and explicit no-credit rule | New scenario registry or duplicated matrix |
 | critical-behaviors.json | Existing critical module/test contract when its ownership genuinely changes | LPR scenario registry |
 
 ### 16.1 Update triggers

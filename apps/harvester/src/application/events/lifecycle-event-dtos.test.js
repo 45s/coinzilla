@@ -191,7 +191,7 @@ test("maps validated configuration without copying full configuration or credent
     configurationFingerprint: "a".repeat(64),
     tradingEnabled: true,
     config: { apiKey: "private",
-      pairs: { ZROUSDT: { investment: 100 } } },
+      pairs: { ZROUSDT: { investmentLimit: "100" } } },
   })
 
   assert.deepEqual(result, {
@@ -1573,8 +1573,8 @@ test("strategy decision event retains reason and exact decision inputs", () => {
       orderQuantity: "1",
       keepQuantity: "0.1",
       priceStepPercent: "0.05",
-      makerPercent: "0",
-      takerPercent: "0.075",
+      makerRate: "0",
+      takerRate: "0.075",
       minProfit: "0.01",
     },
     actions: [{ side: "BUY",

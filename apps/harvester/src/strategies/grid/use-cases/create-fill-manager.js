@@ -1,3 +1,6 @@
+import { addDecimal,
+ assertDecimalString,
+ compareDecimal } from "@coinzilla/utils"
 import { calculateGridReplacementOrder } from "../domain/calculations.js"
 import {
   createGridCalculationError,
@@ -31,24 +34,69 @@ fillId }) {
 function sumBaseCommission(fill) {
   const baseAssetId = fill.market?.baseAsset?.id
   if (!baseAssetId) {
-    return 0
+    return "0"
   }
-  let total = 0
+  let total = "0"
   for (const commission of fill.commissions ?? []) {
     if (commission?.amount?.asset?.id !== baseAssetId) {
       continue
     }
-    const amount = Number(commission.amount.amount)
-    if (!Number.isFinite(amount) || amount < 0) {
+    const { amount } = commission.amount
+    try {
+      assertDecimalString({
+        value: amount,
+        field: "commission",
+      })
+    } catch {
+      throw createGridCalculationError({
+        code: GRID_CALCULATION_ERROR_CODES.INVALID_ORDER_COMMISSION,
+        message: "Grid requires valid exact base-asset commission amounts",
+        context: { field: "commission" },
+      })
+    }
+    if (compareDecimal({
+      left: amount,
+      right: "0",
+    }) < 0) {
       throw createGridCalculationError({
         code: GRID_CALCULATION_ERROR_CODES.INVALID_ORDER_COMMISSION,
         message: "Grid requires valid base-asset commission amounts",
         context: { field: "commission" },
       })
     }
-    total += amount
+    total = addDecimal({
+      left: total,
+      right: amount,
+    })
   }
   return total
+}
+
+function resolveCanonicalFillQuantity(fill) {
+  const quantity = fill.quantity?.amount ?? fill.quantity ?? "0"
+  try {
+    assertDecimalString({
+      value: quantity,
+      field: "quantity",
+    })
+  } catch {
+    throw createGridCalculationError({
+      code: GRID_CALCULATION_ERROR_CODES.INVALID_ORDER_QUANTITY,
+      message: "Grid requires positive canonical fill quantity",
+      context: { field: "quantity" },
+    })
+  }
+  if (compareDecimal({
+    left: quantity,
+    right: "0",
+  }) <= 0) {
+    throw createGridCalculationError({
+      code: GRID_CALCULATION_ERROR_CODES.INVALID_ORDER_QUANTITY,
+      message: "Grid requires positive canonical fill quantity",
+      context: { field: "quantity" },
+    })
+  }
+  return quantity
 }
 
 function accumulateFill({ context,
@@ -71,20 +119,19 @@ fill }) {
   if (seenFillIds.has(fill.id)) {
     return
   }
-  const quantity = Number(fill.quantity?.amount ?? fill.quantity ?? 0)
-  if (!Number.isFinite(quantity) || quantity <= 0) {
-    throw createGridCalculationError({
-      code: GRID_CALCULATION_ERROR_CODES.INVALID_ORDER_QUANTITY,
-      message: "Grid requires positive canonical fill quantity",
-      context: { field: "quantity" },
-    })
-  }
+  const quantity = resolveCanonicalFillQuantity(fill)
   const accumulated = context.accumulatedFills.get(orderKey) ?? {
-    quantity: 0,
-    commission: 0,
+    quantity: "0",
+    commission: "0",
   }
-  accumulated.quantity += quantity
-  accumulated.commission += sumBaseCommission(fill)
+  accumulated.quantity = addDecimal({
+    left: accumulated.quantity,
+    right: quantity,
+  })
+  accumulated.commission = addDecimal({
+    left: accumulated.commission,
+    right: sumBaseCommission(fill),
+  })
   seenFillIds.add(fill.id)
   context.seenFillIds.set(orderKey,
   seenFillIds)
@@ -141,14 +188,21 @@ function calculateFilledOrderReplacement({ context,
 ownedOrder,
 executedOrder,
 accumulated }) {
-  const quantity = Number(executedOrder.executedQuantity?.amount ??
+  const quantity = executedOrder.executedQuantity?.amount ??
     executedOrder.executedQuantity ?? accumulated?.quantity ??
-    executedOrder.quantity?.amount ?? executedOrder.quantity)
-  const commission = Number(accumulated?.commission ?? executedOrder.commission ?? 0)
+    executedOrder.quantity?.amount ?? executedOrder.quantity
+  const commission = accumulated?.commission ?? executedOrder.commission ?? "0"
+  if (typeof quantity !== "string" || typeof commission !== "string") {
+    throw createGridCalculationError({
+      code: GRID_CALCULATION_ERROR_CODES.INVALID_ORDER_QUANTITY,
+      message: "Grid fill quantity and commission must be exact decimal strings",
+      context: { field: "quantity" },
+    })
+  }
   const replacement = calculateGridReplacementOrder({
     executedOrder: {
       side: executedOrder.side,
-      price: Number(ownedOrder.price),
+      price: ownedOrder.price,
       quantity,
       commission,
       orderId: executedOrder.orderId ?? executedOrder.id,
@@ -178,13 +232,17 @@ function finalizeFilledOrder({
   })
   context.stats.update({
     side: executedOrder.side,
-    price: Number(ownedOrder.price),
+    price: ownedOrder.price,
     quantity,
     interval: context.settings.interval,
   })
 }
 
-function resolveOwnedFilledOrder({ context, orderKey, clientOrderId }) {
+function resolveOwnedFilledOrder({
+  context,
+  orderKey,
+  clientOrderId,
+}) {
   const ownedLevel = findOwnedLevel({
     context,
     orderKey,
@@ -201,7 +259,16 @@ function resolveOwnedFilledOrder({ context, orderKey, clientOrderId }) {
   }
 }
 
-function finalizeBoundaryFilledOrder({ context, ownedLevel, ownedOrder, orderKey, clientOrderId, executedOrder, quantity, replacement }) {
+function finalizeBoundaryFilledOrder({
+  context,
+  ownedLevel,
+  ownedOrder,
+  orderKey,
+  clientOrderId,
+  executedOrder,
+  quantity,
+  replacement,
+}) {
   finalizeFilledOrder({
     context,
     ownedLevel,
@@ -236,7 +303,16 @@ async function submitFilledOrderReplacement({
   }
 }
 
-function finalizeSubmittedFilledOrder({ context, ownedLevel, ownedOrder, orderKey, clientOrderId, executedOrder, quantity, result }) {
+function finalizeSubmittedFilledOrder({
+  context,
+  ownedLevel,
+  ownedOrder,
+  orderKey,
+  clientOrderId,
+  executedOrder,
+  quantity,
+  result,
+}) {
   finalizeFilledOrder({
     context,
     ownedLevel,
@@ -249,7 +325,11 @@ function finalizeSubmittedFilledOrder({ context, ownedLevel, ownedOrder, orderKe
   return result
 }
 
-function findOwnedFilledOrderOrClearState({ context, orderKey, clientOrderId }) {
+function findOwnedFilledOrderOrClearState({
+  context,
+  orderKey,
+  clientOrderId,
+}) {
   const ownedOrderState = resolveOwnedFilledOrder({
     context,
     orderKey,
@@ -265,28 +345,14 @@ function findOwnedFilledOrderOrClearState({ context, orderKey, clientOrderId }) 
   return undefined
 }
 
-async function processFilledOrder({
+async function processResolvedFilledOrder({
   context,
   orderKey,
   executedOrder,
   clientOrderId,
   placeOrder,
+  ownedOrderState,
 }) {
-  const deferred = deferFilledOrder({
-    context,
-    orderKey,
-  })
-  if (deferred) {
-    return deferred
-  }
-  const ownedOrderState = findOwnedFilledOrderOrClearState({
-    context,
-    orderKey,
-    clientOrderId,
-  })
-  if (!ownedOrderState) {
-    return undefined
-  }
   const { ownedLevel, ownedOrder } = ownedOrderState
   const { quantity, replacement } = calculateFilledOrderReplacement({
     context,
@@ -294,7 +360,7 @@ async function processFilledOrder({
     executedOrder,
     accumulated: context.accumulatedFills.get(orderKey),
   })
-  if (replacement.price === -1) {
+  if (replacement.price === "-1") {
     return finalizeBoundaryFilledOrder({
       context,
       ownedLevel,
@@ -325,6 +391,38 @@ async function processFilledOrder({
   })
 }
 
+async function processFilledOrder({
+  context,
+  orderKey,
+  executedOrder,
+  clientOrderId,
+  placeOrder,
+}) {
+  const deferred = deferFilledOrder({
+    context,
+    orderKey,
+  })
+  if (deferred) {
+    return deferred
+  }
+  const ownedOrderState = findOwnedFilledOrderOrClearState({
+    context,
+    orderKey,
+    clientOrderId,
+  })
+  if (!ownedOrderState) {
+    return undefined
+  }
+  return processResolvedFilledOrder({
+    context,
+    orderKey,
+    executedOrder,
+    clientOrderId,
+    placeOrder,
+    ownedOrderState,
+  })
+}
+
 async function processPendingFilledOrders({ context,
 placeOrder,
 processFilledOrderOnce }) {
@@ -350,16 +448,26 @@ function markFillReconciliationState({ context,
 orderKey,
 executedOrder }) {
   const accumulated = context.accumulatedFills.get(orderKey)
-  const reportedQuantity = Number(executedOrder.executedQuantity?.amount ?? executedOrder.executedQuantity)
-  const observedQuantity = accumulated?.quantity ?? 0
-  const hasReportedQuantity = Number.isFinite(reportedQuantity) && reportedQuantity > 0
-  const hasObservedQuantity = observedQuantity > 0
+  const reportedQuantity = executedOrder.executedQuantity?.amount ?? executedOrder.executedQuantity
+  const observedQuantity = accumulated?.quantity ?? "0"
+  const hasReportedQuantity = typeof reportedQuantity === "string" &&
+    compareDecimal({
+      left: reportedQuantity,
+      right: "0",
+    }) > 0
+  const hasObservedQuantity = compareDecimal({
+    left: observedQuantity,
+    right: "0",
+  }) > 0
   const missingQuantity = hasReportedQuantity &&
-    observedQuantity + 1e-12 < reportedQuantity
+    compareDecimal({
+      left: observedQuantity,
+      right: reportedQuantity,
+    }) < 0
   const missingQuantityEvidence = !hasReportedQuantity && !hasObservedQuantity
   if (context.pendingFillIdsByOrder.has(orderKey) || missingQuantity || missingQuantityEvidence) {
     context.pendingFillReconciliation.add(orderKey)
-  } else if (accumulated !== undefined || Number.isFinite(reportedQuantity)) {
+  } else if (accumulated !== undefined || typeof reportedQuantity === "string") {
     context.pendingFillReconciliation.delete(orderKey)
   }
 }

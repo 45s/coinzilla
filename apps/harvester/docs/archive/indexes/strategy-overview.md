@@ -6,23 +6,23 @@ type: strategy-overview
 owner: harvester
 ---
 
-> **Authority and status:** Conservative behavior is defined only by the [Conservative Domain Specification](conservative/conservative-domain-specification.md). The Aggressive material in this document is exploratory product/design discussion, not an accepted executable contract; Aggressive remains deferred and disabled. Do not implement its proposed rules until the product decisions are explicitly finalized and a dedicated specification is accepted.
+> **Authority and status:** Conservative behavior is defined only by the [Conservative Domain Specification](./domain/CONSERVATIVE_DOMAIN_SPECIFICATION.md). The Aggressive material in this document is exploratory product/design discussion, not an accepted executable contract; Aggressive remains deferred and disabled. Do not implement its proposed rules until the product decisions are explicitly finalized and a dedicated specification is accepted.
 
 Harvester is one independent trading process with a shared Trading Engine and strategy policies selected through the `strategies` section of `config/index.js`. **Conservative and Legacy Position Reducer are enabled strategies.** Aggressive remains disabled. Legacy Position Reducer runtime composition and scoped LPR-5 offline acceptance are complete. LPR markets are independently gated by their `enabled` and `tradingEnvironment` settings; LINEAUSDT is TESTNET-only. The controlled TESTNET runbook remains a separate operational gate. Strategy availability belongs in `config/index.js` under `strategies`; Telegram notification profiles live under the sibling `notifications.telegram` section and do not select a trading strategy or exchange environment; environment variables remain for deployment-specific settings and the separate TESTNET execution safety gate.
 
 ## Implementation priority
 
-Conservative is not merely the first policy to document: it is the first strategy that must actually produce and submit orders. The immediate deliverable is the complete market-price → Conservative decision → broker order → execution/fill → Portfolio update → next decision/order loop on TESTNET. See [Trading First](../operations/trading-first.md). Journal, durable recovery, comprehensive reconciliation, and Aggressive are deferred until this loop works; only minimum immediate execution safety may be added ahead of it.
+Conservative is not merely the first policy to document: it is the first strategy that must actually produce and submit orders. The immediate deliverable is the complete market-price → Conservative decision → broker order → execution/fill → Portfolio update → next decision/order loop on TESTNET. See [Trading First](./TRADING_FIRST.md). Journal, durable recovery, comprehensive reconciliation, and Aggressive are deferred until this loop works; only minimum immediate execution safety may be added ahead of it.
 
 ## Strategy modes
 
 ### Conservative
 
-The Conservative strategy's complete and exclusive rule definition is [Conservative Domain Specification](conservative/conservative-domain-specification.md).
+The Conservative strategy's complete and exclusive rule definition is [Conservative Domain Specification](./domain/CONSERVATIVE_DOMAIN_SPECIFICATION.md).
 
 This page intentionally does not restate Conservative BUY/SELL rules, accounting formulas, fee reserves, retained inventory, partial-fill behavior, cancellation/replacement behavior, or completion criteria. Older Conservative-specific text in this file is superseded by the canonical specification.
 
-Implementation code is under src/strategies/coin-grabber/conservative/domain/ and src/strategies/coin-grabber/conservative/use-cases/trading-engine.js. Its behavior is implementation evidence, not an alternate rule source. Current blockers and verification status are tracked in [ROADMAP](../../ROADMAP.md).
+Implementation code is under src/strategies/coin-grabber/conservative/domain/ and src/strategies/coin-grabber/conservative/use-cases/trading-engine.js. Its behavior is implementation evidence, not an alternate rule source. Current blockers and verification status are tracked in [ROADMAP](../ROADMAP.md).
 
 ### Legacy Position Reducer (LPR)
 
@@ -30,7 +30,7 @@ Implementation code is under src/strategies/coin-grabber/conservative/domain/ an
 
 **LPR and CG must be able to run concurrently**, including on the same market when both are enabled. They retain independent policies, cycle attribution and order ownership inside one shared Portfolio that supports multiple independent strategy-owned Positions per market. The shared Trading Engine coordinates serialized submissions and fill accounting, and centrally reserves quote/base commitments across both strategies. Originating strategy/Position ownership is retained in Harvester application metadata, not added to the exchange-neutral canonical Fill. A mixed LPR SELL uses one canonical Fill plus a separately validated allocation referencing its Fill ID; shared Spot custody is debited once and the recovery/legacy projections receive only their allocated shares. Simultaneous intents must never double-spend quote, reserve/sell the same base quantity, or attribute one fill twice. Any future strategy-specific lifecycle controls must preserve strategy isolation; advanced pause/disable/abandon/resume/restart functionality is deferred under FITDIB.
 
-LPR/CG concurrency is implemented through the shared account Trading Engine, shared Portfolio and account-wide commitment allocator, and the runtime acceptance gate is open; LPR is enabled by default; each market remains restricted by its own `tradingEnvironment`. LPR-3 pure policy is complete, including the pre-submission SELL evaluator, order-type/fee-role selection, supported filter validation and fail-closed STOP. Scoped LPR-5 offline lifecycle verification is complete. Process restart/replay and third-asset fee valuation are deferred; STOP cannot be cleared or resumed through CC-operator. See the [Legacy Position Reducer Implementation Roadmap](../archive/plans/legacy-position-reducer-implementation-roadmap.md) and [CG-to-LPR policy blocker audit](../archive/audits/legacy-position-reducer-policy-blockers.md) for current gaps. The [Legacy Position Reducer Domain Specification](lpr/legacy-position-reducer-domain-specification.md) remains the contract.
+LPR/CG concurrency is implemented through the shared account Trading Engine, shared Portfolio and account-wide commitment allocator, and the runtime acceptance gate is open; LPR is enabled by default; each market remains restricted by its own `tradingEnvironment`. LPR-3 pure policy is complete, including the pre-submission SELL evaluator, order-type/fee-role selection, supported filter validation and fail-closed STOP. Scoped LPR-5 offline lifecycle verification is complete. Process restart/replay and third-asset fee valuation are deferred; STOP cannot be cleared or resumed through CC-operator. See the [Legacy Position Reducer Implementation Roadmap](./domain/legacy-position-reducer-implementation-roadmap.md) and [CG-to-LPR policy blocker audit](./domain/LEGACY_POSITION_REDUCER_POLICY_BLOCKERS.md) for current gaps. The [Legacy Position Reducer Domain Specification](./domain/legacy-position-reducer-domain-specification.md) remains the contract.
 
 ### Shared commission and order-type policy — Conservative and Aggressive
 
@@ -38,7 +38,7 @@ For Conservative, the canonical specification is authoritative. This section doe
 
 ### Shared BUY repricing safety — Conservative and Aggressive
 
-Conservative repricing eligibility is defined only in [the canonical specification](conservative/conservative-domain-specification.md). The engine's current implementation is evidence to be tested against that contract, not a second rule definition. Any future Aggressive repricing policy must be specified separately before it becomes executable.
+Conservative repricing eligibility is defined only in [the canonical specification](./domain/CONSERVATIVE_DOMAIN_SPECIFICATION.md). The engine's current implementation is evidence to be tested against that contract, not a second rule definition. Any future Aggressive repricing policy must be specified separately before it becomes executable.
 
 ### Aggressive — grid-style trading
 
@@ -50,15 +50,15 @@ The rules below record decisions agreed during product discussion. Items explici
 
 When the market has no position to manage and a current market price is received:
 
-- If `makerPercent = 0`, immediately request a post-only BUY at the current market price.
-- If `makerPercent != 0`, place the BUY below the current market price using the configured `priceStep`.
+- If `fees.makerRate === "0"`, immediately request a post-only BUY at the current market price.
+- If `fees.makerRate !== "0"`, place the BUY below the current market price using the configured `priceStep`.
 
 The exchange's post-only and price/quantity constraints still apply. The Trading Engine is responsible for validating and executing the strategy's order intent through the broker boundary.
 
 #### 2. BUY grid placement and repricing
 
 - When the first BUY of a new Aggressive cycle is triggered, place the **entire configured BUY grid immediately**; do not wait for one BUY to fill before placing the remaining grid orders.
-- The first BUY level follows the cycle-start rule above: with `makerPercent = 0`, request a post-only BUY at the current market price; with nonzero `makerPercent`, place the first BUY below market using `priceStep`.
+- The first BUY level follows the cycle-start rule above: with `fees.makerRate === "0"`, request a post-only BUY at the current market price; with nonzero `fees.makerRate`, place the first BUY below market using `priceStep`.
 - Further BUY levels are calculated as a fixed grid from the first level. For example, with a 1% step and a first level at 100, the grid levels are 100, 99, 98, 97, and so on.
 - While the market moves down or remains within the current grid's upward-repricing threshold, existing BUY orders remain at their original prices. The grid does not trail the market downward.
 - If the market rises by at least one `priceStep` from the grid's current reference price, rebuild the grid by shifting its reference upward by the full number of crossed compounded `priceStep` levels. Each upward level is calculated from the previous level. For example, with a 1% step and a reference of 100, the upward levels are 101, 102.01, and 103.0301. At a market price of 103, two complete steps have been crossed, so the new reference advances to 102.01; the third step has not been reached.
@@ -116,7 +116,7 @@ If either boundary is reached:
 5. Transfer pair control to Conservative and reconcile any outstanding Aggressive orders/fills.
 6. Let Conservative plan recovery SELL intents under its canonical specification; exchange filters, partial fills, and constrained residuals may require more than one SELL.
 
-After the fallback, control remains with Conservative until recovery completion under [the canonical specification](conservative/conservative-domain-specification.md). The configured `keepQuantity` is retained **per successfully completed recovery cycle**; it is not a cap on accumulated free inventory. For example, `keepQuantity = 0.01 LINK` contributes 0.01 LINK after each completed cycle, so four completed cycles contribute 0.04 LINK (before any validated exchange-constrained dust bonus). The Trading Engine then returns control to Aggressive. A reduction in position size, including a reduction below the 20% takeover threshold, does not release control. If the position is losing money, stop creating new BUY orders but keep existing SELL orders active. Do not force a sale at a loss merely to close the position or switch strategies. Existing SELL orders may execute; the strategy must wait for a recovery rather than realize a loss.
+After the fallback, control remains with Conservative until recovery completion under [the canonical specification](./domain/CONSERVATIVE_DOMAIN_SPECIFICATION.md). The configured `keepQuantity` is retained **per successfully completed recovery cycle**; it is not a cap on accumulated free inventory. For example, `keepQuantity = 0.01 LINK` contributes 0.01 LINK after each completed cycle, so four completed cycles contribute 0.04 LINK (before any validated exchange-constrained dust bonus). The Trading Engine then returns control to Aggressive. A reduction in position size, including a reduction below the 20% takeover threshold, does not release control. If the position is losing money, stop creating new BUY orders but keep existing SELL orders active. Do not force a sale at a loss merely to close the position or switch strategies. Existing SELL orders may execute; the strategy must wait for a recovery rather than realize a loss.
 
 This is a strategy-mode transition, not a restart of the Harvester process. Shared execution safety, fill accounting, and broker constraints continue to apply during the transition.
 
@@ -167,11 +167,11 @@ The following are candidates for shared engine capabilities, subject to contract
 - Order/fill journal and operational logging.
 - Trading readiness, pause, and unsafe-state handling.
 
-The Portfolio changes only when an actual execution is applied. Price updates and order lifecycle events without executions do not change holdings. The pair-level Position is shared by Conservative and Aggressive and is the authoritative source for complete accounting and inventory availability, but only one strategy controls it at a time. The Trading Engine hands control to Conservative when actual executed BUY investment exceeds the configured `conservativeTakeoverPercent` of the pair's planned total quote budget (default 20%); open/unfilled BUY orders are excluded. Conservative retains control until the entire position is sold and the invested quote capital is recovered. If the position is losing money, new BUY orders stop while existing SELL orders remain active; a loss-making sale must never be forced just to switch strategies. See [Portfolio Domain](../portfolio/portfolio-contract.md) for confirmed decisions and remaining open questions.
+The Portfolio changes only when an actual execution is applied. Price updates and order lifecycle events without executions do not change holdings. The pair-level Position is shared by Conservative and Aggressive and is the authoritative source for complete accounting and inventory availability, but only one strategy controls it at a time. The Trading Engine hands control to Conservative when actual executed BUY investment exceeds the configured `conservativeTakeoverPercent` of the pair's planned total quote budget (default 20%); open/unfilled BUY orders are excluded. Conservative retains control until the entire position is sold and the invested quote capital is recovered. If the position is losing money, new BUY orders stop while existing SELL orders remain active; a loss-making sale must never be forced just to switch strategies. See [Portfolio Domain](./domain/portfolio.md) for confirmed decisions and remaining open questions.
 
 The engine owns reliable execution mechanics and coordinates application workflows. A strategy policy owns decisions such as when, where, and how much to buy or sell. Avoid duplicating broker/order lifecycle code in each strategy.
 
-See [Architecture](../architecture/overview.md) for the full responsibility split and interaction flow.
+See [Architecture](./architecture.md) for the full responsibility split and interaction flow.
 
 ## Boundaries
 
@@ -204,7 +204,7 @@ first-cycle workflow:
 7. **Performance attribution:** strategy-specific attribution is optional and
    must not split the actual shared Position.
 
-Conservative third-asset commissions require reliable quote valuation; otherwise the canonical specification requires fail-closed handling. See the [Conservative Domain Specification](conservative/conservative-domain-specification.md).
+Conservative third-asset commissions require reliable quote valuation; otherwise the canonical specification requires fail-closed handling. See the [Conservative Domain Specification](./domain/CONSERVATIVE_DOMAIN_SPECIFICATION.md).
 
 ## Guidance for continuing the strategy discussion
 
@@ -230,6 +230,6 @@ A fake-broker integration scenario covers the complete first recovery cycle,
 including a second BUY arriving before the recovery SELL completes. This is
 offline evidence only. Binance Spot TESTNET acceptance remains **PAUSED /
 UNVERIFIED** under the regional eligibility restriction; see the
-[controlled TESTNET runbook](../operations/testnet-validation-runbook.md) and current
-[Harvester roadmap](../../ROADMAP.md). Aggressive remains disabled and exploratory.
+[controlled TESTNET runbook](./TESTNET_VALIDATION_RUNBOOK.md) and current
+[Harvester roadmap](../ROADMAP.md). Aggressive remains disabled and exploratory.
 Process-restart reconciliation remains separately tracked by [#654](https://github.com/45s/coinzilla/issues/654); broader multi-pair exchange acceptance is also unverified.

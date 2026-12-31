@@ -119,7 +119,7 @@ Focused CG evidence files include `state-predicates.test.js`, `initial-buy-price
 The strategy owner explicitly resolved three pre-submission SELL policy questions. These are implementation requirements, not remaining blockers:
 
 1. **Profit target:** use only the existing per-pair `minProfit`. Do not add a global setting, percentage, extra threshold or other configuration. Keep the independent recovery, legacy non-loss and combined-cycle gates from PR #1379. Enforce the existing Conservative minimum of `0.01` quote-asset units.
-2. **Order type and fee reserve:** `makerPercent === 0` selects `LIMIT_MAKER` and maker fee reserve. A non-zero `makerPercent` selects ordinary `LIMIT` and reserves the higher configured maker/taker percentage. Actual fill commissions remain authoritative.
+2. **Order type and fee reserve:** `fees.makerRate === "0"` selects `LIMIT_MAKER` and maker fee reserve. A non-zero `fees.makerRate` selects ordinary `LIMIT` and reserves `max(fees.makerRate, fees.takerRate)` using fractional decimal rates. Actual fill commissions remain authoritative.
 3. **Exchange filters:** any price/quantity increment, minimum/maximum price, minimum/maximum quantity or minimum/maximum notional violation latches global STOP. Do not adjust, split, increase authorized legacy quantity, retry or classify it as dust.
 
 These rules do not change CG behavior. The LPR evaluator is pure and offline; it does not submit orders or enable LPR.

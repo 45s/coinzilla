@@ -1,16 +1,10 @@
 import {
-  DECIMAL_ROUNDING_MODES,
-  DEFAULT_DECIMAL_DIVISION_SCALE,
-  addDecimal,
   compareDecimal,
-  divideDecimal,
   maxDecimal,
   multiplyDecimal,
-  percentageToRate,
-  roundDecimalToIncrement,
-  subtractDecimal,
 } from "@coinzilla/utils"
 import tokenSpecifications from "../../../../token-specification.json" with { type: "json" }
+export { createRuntimeFixtureExpectations } from "./runtime-financial-oracle-factory.js"
 
 export const RUNTIME_FIXTURE = Object.freeze({
   name: "Validated LPR runtime scenario fixture",
@@ -19,8 +13,8 @@ export const RUNTIME_FIXTURE = Object.freeze({
     required: [
       "marketPrice", "symbol", "baseAssetCode", "quoteAssetCode", "venue",
       "initialBuyPrice", "quoteBalanceFree", "baseBalanceFree", "priceIncrement", "quantityIncrement",
-      "minQuantity", "minNotional", "investment", "orderQuantity", "sellQuantity",
-      "keepQuantity", "minProfit", "priceStepPercent", "makerPercent", "takerPercent", "buyCommissionAsset",
+      "minQuantity", "minNotional", "investmentLimit", "orderQuantity", "sellQuantity",
+      "keepQuantity", "minProfit", "priceStepPercent", "makerRate", "takerRate", "buyCommissionRate", "buyCommissionPercent", "buyCommissionAsset",
       "pricePrecision", "quantityPrecision",
       "legacyInvested", "legacyQuantity", "enableVolatilityProtection", "externalOrdersPolicy",
       "conservativeBuyEnabled", "conservativeInvestment", "conservativeOrderQuantity",
@@ -84,11 +78,15 @@ properties: Object.freeze({
         pattern: "^(?:0|[1-9][0-9]*)(?:[.][0-9]+)?$",
         exclusiveMinimum: "0",
       }),
-      investment: Object.freeze({
-        type: "number",
+      investmentLimit: Object.freeze({
+        type: "string",
+        pattern: "^(?:0|[1-9][0-9]*)(?:[.][0-9]+)?$",
+        exclusiveMinimum: "0",
       }),
       orderQuantity: Object.freeze({
-        type: "number",
+        type: "string",
+        pattern: "^(?:0|[1-9][0-9]*)(?:[.][0-9]+)?$",
+        exclusiveMinimum: "0",
       }),
       sellQuantity: Object.freeze({
         type: "number",
@@ -102,16 +100,21 @@ properties: Object.freeze({
       priceStepPercent: Object.freeze({
         type: "number",
       }),
-      makerPercent: Object.freeze({
-        type: "number",
+      makerRate: Object.freeze({
+        type: "string",
+        pattern: "^(?:0|[1-9][0-9]*)(?:[.][0-9]+)?$",
       }),
-      takerPercent: Object.freeze({
-        type: "number",
+      takerRate: Object.freeze({
+        type: "string",
+        pattern: "^(?:0|[1-9][0-9]*)(?:[.][0-9]+)?$",
+      }),
+      buyCommissionRate: Object.freeze({
+        type: "string",
+        pattern: "^(?:0|[1-9][0-9]*)(?:[.][0-9]+)?$",
       }),
       buyCommissionPercent: Object.freeze({
-        type: "number",
-        minimum: 0,
-        exclusiveMaximum: 100,
+        type: "string",
+        pattern: "^(?:0|[1-9][0-9]*)(?:[.][0-9]+)?$",
       }),
       buyCommissionAsset: Object.freeze({
         type: "string",
@@ -188,15 +191,16 @@ properties: Object.freeze({
     quantityIncrement: "0.01",
     minQuantity: "0.01",
     minNotional: "5",
-    investment: 100,
-    orderQuantity: 5,
+    investmentLimit: "100",
+    orderQuantity: "5",
     sellQuantity: 50,
     keepQuantity: 1,
     minProfit: 0.2,
     priceStepPercent: 0.05,
-    makerPercent: 0,
-    takerPercent: 0,
-    buyCommissionPercent: 0,
+    makerRate: "0",
+    takerRate: "0",
+    buyCommissionRate: "0",
+    buyCommissionPercent: "0",
     buyCommissionAsset: "BASE",
     pricePrecision: 3,
     quantityPrecision: 2,
@@ -220,7 +224,7 @@ properties: Object.freeze({
 // The successful production-flow case permits exactly one 5-unit BUY at about 2 USDT.
 export const RUNTIME_SELL_SUBMISSION_INPUT = Object.freeze({
   ...RUNTIME_FIXTURE.input,
-  investment: 10,
+  investmentLimit: "10",
   baseBalanceFree: "50",
   dynamicPriceBoundsEnabled: true,
   dynamicPriceMin: "2.041",
@@ -232,8 +236,8 @@ export const RUNTIME_CUSTOM_CONFIG_INPUT = Object.freeze({
   symbol: "ADAUSDT",
   baseAssetCode: "ADA",
   quoteAssetCode: "USDT",
-  investment: 80,
-  orderQuantity: 6,
+  investmentLimit: "80",
+  orderQuantity: "6",
   sellQuantity: 40,
   legacyInvested: 80,
   legacyQuantity: 40,
@@ -259,13 +263,15 @@ export const RUNTIME_SCENARIO_READINESS_REASONS = Object.freeze([
 // require changing a behavioral scenario or its financial oracle.
 const RUNTIME_MARKET_STRATEGY_FIXTURES = Object.freeze({
   ARBUSDT: Object.freeze({
-    investment: 12,
-    orderQuantity: 100,
+    investmentLimit: "12",
+    orderQuantity: "100",
     sellQuantity: 2,
     minProfit: 0.01,
     priceStepPercent: 0.3,
-    makerPercent: 0.1,
-    takerPercent: 0.1,
+    fees: Object.freeze({
+      makerRate: "0.001",
+      takerRate: "0.001",
+    }),
     legacyPosition: Object.freeze({
       invested: 6,
       quantity: 10,
@@ -273,13 +279,15 @@ const RUNTIME_MARKET_STRATEGY_FIXTURES = Object.freeze({
     enableVolatilityProtection: false,
   }),
   ADAUSDT: Object.freeze({
-    investment: 12,
-    orderQuantity: 80,
+    investmentLimit: "12",
+    orderQuantity: "80",
     sellQuantity: 1.5,
     minProfit: 0.01,
     priceStepPercent: 0.3,
-    makerPercent: 0.1,
-    takerPercent: 0.1,
+    fees: Object.freeze({
+      makerRate: "0.001",
+      takerRate: "0.001",
+    }),
     legacyPosition: Object.freeze({
       invested: 3,
       quantity: 5,
@@ -287,13 +295,15 @@ const RUNTIME_MARKET_STRATEGY_FIXTURES = Object.freeze({
     enableVolatilityProtection: false,
   }),
   LINEAUSDT: Object.freeze({
-    investment: 12,
-    orderQuantity: 7000,
+    investmentLimit: "12",
+    orderQuantity: "7000",
     sellQuantity: 100,
     minProfit: 0.01,
     priceStepPercent: 0.5,
-    makerPercent: 0.1,
-    takerPercent: 0.1,
+    fees: Object.freeze({
+      makerRate: "0.001",
+      takerRate: "0.001",
+    }),
     legacyPosition: Object.freeze({
       invested: 20,
       quantity: 10000,
@@ -313,6 +323,15 @@ function createRuntimeFixtureInput({ symbol, baseAssetCode, priceIncrement, quan
   if (!marketSpecification || marketSpecification.quoteAsset !== "USDT") {
     throw new Error(`Missing authoritative token precision specification for ${symbol}`)
   }
+  const buyCommissionRate = compareDecimal({
+    left: pair.fees.makerRate,
+    right: "0",
+  }) === 0
+    ? pair.fees.makerRate
+    : maxDecimal({
+      left: pair.fees.makerRate,
+      right: pair.fees.takerRate,
+    })
   return Object.freeze({
     ...RUNTIME_FIXTURE.input,
     marketPrice,
@@ -322,7 +341,7 @@ function createRuntimeFixtureInput({ symbol, baseAssetCode, priceIncrement, quan
     venue: "binance",
     initialBuyPrice: marketPrice,
     quoteBalanceFree: multiplyDecimal({
-      left: String(pair.investment),
+      left: pair.investmentLimit,
       right: "2",
     }),
     baseBalanceFree: String(pair.legacyPosition.quantity),
@@ -330,268 +349,25 @@ function createRuntimeFixtureInput({ symbol, baseAssetCode, priceIncrement, quan
     quantityIncrement,
     minQuantity,
     minNotional: "5",
-    investment: pair.investment,
+    investmentLimit: pair.investmentLimit,
     orderQuantity: pair.orderQuantity,
     sellQuantity: pair.sellQuantity,
     keepQuantity: RUNTIME_FIXTURE.input.keepQuantity,
     minProfit: pair.minProfit,
     priceStepPercent: pair.priceStepPercent,
-    makerPercent: pair.makerPercent,
-    takerPercent: pair.takerPercent,
-    buyCommissionPercent: pair.makerPercent === 0
-      ? pair.makerPercent
-      : Math.max(pair.makerPercent, pair.takerPercent),
+    makerRate: pair.fees.makerRate,
+    takerRate: pair.fees.takerRate,
+    buyCommissionRate,
+    buyCommissionPercent: multiplyDecimal({
+      left: buyCommissionRate,
+      right: "100",
+    }),
     buyCommissionAsset,
     pricePrecision: marketSpecification.pricePrecision,
     quantityPrecision: marketSpecification.quantityPrecision,
     legacyInvested: pair.legacyPosition.invested,
     legacyQuantity: pair.legacyPosition.quantity,
     enableVolatilityProtection: pair.enableVolatilityProtection,
-  })
-}
-
-/**
- * Derive runtime scenario expectations from the test-owned fixture input.
- * No operator market selection, quantity, fee or basis enters this oracle.
- */
-function calculateExpectedBuyPrice({ input }) {
-  const buyPriceFactor = subtractDecimal({
-    left: "1",
-    right: percentageToRate({
-      percent: String(input.priceStepPercent),
-    }),
-  })
-  return roundDecimalToIncrement({
-    value: multiplyDecimal({
-      left: String(input.initialBuyPrice),
-      right: buyPriceFactor,
-    }),
-    increment: String(input.priceIncrement),
-    direction: "down",
-  })
-}
-
-function resolveExpectedCommissionAsset({ input, hasCommission }) {
-  if (!hasCommission) {
-    return null
-  }
-  if (input.buyCommissionAsset === "QUOTE") {
-    return input.quoteAssetCode
-  }
-  return input.baseAssetCode
-}
-
-function calculateExpectedBuyCommission({ input, grossQuantity }) {
-  const expectedBuyPrice = calculateExpectedBuyPrice({ input })
-  const quoteQuantity = multiplyDecimal({
-    left: grossQuantity,
-    right: expectedBuyPrice,
-  })
-  const commissionRate = percentageToRate({
-    percent: String(input.buyCommissionPercent),
-  })
-  const commissionBasis = input.buyCommissionAsset === "QUOTE"
-    ? quoteQuantity
-    : grossQuantity
-  const commissionAmount = multiplyDecimal({
-    left: commissionBasis,
-    right: commissionRate,
-  })
-  const hasCommission = compareDecimal({
-    left: commissionAmount,
-    right: "0",
-  }) > 0
-  return Object.freeze({
-    amount: commissionAmount,
-    asset: resolveExpectedCommissionAsset({
-      input,
-      hasCommission,
-    }),
-  })
-}
-
-function calculateLegacyCostBasis({ input, legacyQuantity }) {
-  const legacyAverageCost = divideDecimal({
-    left: String(input.legacyInvested),
-    right: String(input.legacyQuantity),
-    scale: DEFAULT_DECIMAL_DIVISION_SCALE,
-    rounding: DECIMAL_ROUNDING_MODES.AWAY_FROM_ZERO,
-  })
-  return multiplyDecimal({
-    left: legacyAverageCost,
-    right: legacyQuantity,
-  })
-}
-
-function calculateRequiredQuoteProceeds({
-  input,
-  recoveryQuantity,
-  sellQuantity,
-  recoveryCostBasis,
-  legacyCostBasis,
-}) {
-  const minProfit = String(input.minProfit)
-  const recoveryRequiredProceeds = divideDecimal({
-    left: multiplyDecimal({
-      left: addDecimal({
-        left: recoveryCostBasis,
-        right: minProfit,
-      }),
-      right: sellQuantity,
-    }),
-    right: recoveryQuantity,
-    scale: DEFAULT_DECIMAL_DIVISION_SCALE,
-    rounding: DECIMAL_ROUNDING_MODES.AWAY_FROM_ZERO,
-  })
-  const combinedRequiredProceeds = addDecimal({
-    left: addDecimal({
-      left: recoveryCostBasis,
-      right: legacyCostBasis,
-    }),
-    right: minProfit,
-  })
-  return maxDecimal({
-    left: recoveryRequiredProceeds,
-    right: combinedRequiredProceeds,
-  })
-}
-
-function calculateExpectedSellFeeRate({ input }) {
-  const makerPercent = String(input.makerPercent)
-  const takerPercent = String(input.takerPercent)
-  let reservedPercent = makerPercent
-  if (compareDecimal({
-    left: makerPercent,
-    right: "0",
-  }) !== 0) {
-    reservedPercent = maxDecimal({
-      left: makerPercent,
-      right: takerPercent,
-    })
-  }
-  return percentageToRate({
-    percent: reservedPercent,
-  })
-}
-
-function calculateExpectedSellPrice({
-  input,
-  recoveryQuantity,
-  sellQuantity,
-  recoveryCostBasis,
-  legacyQuantity,
-}) {
-  const legacyCostBasis = calculateLegacyCostBasis({
-    input,
-    legacyQuantity,
-  })
-  const requiredQuoteProceeds = calculateRequiredQuoteProceeds({
-    input,
-    recoveryQuantity,
-    sellQuantity,
-    recoveryCostBasis,
-    legacyCostBasis,
-  })
-  const quoteFeeRate = calculateExpectedSellFeeRate({ input })
-  const grossQuoteProceeds = divideDecimal({
-    left: requiredQuoteProceeds,
-    right: subtractDecimal({
-      left: "1",
-      right: quoteFeeRate,
-    }),
-    scale: DEFAULT_DECIMAL_DIVISION_SCALE,
-    rounding: DECIMAL_ROUNDING_MODES.AWAY_FROM_ZERO,
-  })
-  return roundDecimalToIncrement({
-    value: divideDecimal({
-      left: grossQuoteProceeds,
-      right: sellQuantity,
-      scale: DEFAULT_DECIMAL_DIVISION_SCALE,
-      rounding: DECIMAL_ROUNDING_MODES.AWAY_FROM_ZERO,
-    }),
-    increment: String(input.priceIncrement),
-    direction: "up",
-  })
-}
-
-function calculateExpectedSellQuantity({ input, grossQuantity, commissionAmount }) {
-  const recoveryQuantity = input.buyCommissionAsset === "BASE"
-    ? subtractDecimal({
-        left: grossQuantity,
-        right: commissionAmount,
-      })
-    : grossQuantity
-  const legacyQuantity = compareDecimal({
-    left: String(input.legacyQuantity),
-    right: String(input.sellQuantity),
-  }) < 0
-    ? String(input.legacyQuantity)
-    : String(input.sellQuantity)
-  return roundDecimalToIncrement({
-    value: addDecimal({
-      left: recoveryQuantity,
-      right: legacyQuantity,
-    }),
-    increment: String(input.quantityIncrement),
-    direction: "up",
-  })
-}
-
-/**
- * Derive runtime scenario expectations from test-owned fixture input.
- * No operator market selection, quantity, fee or basis enters this oracle.
- */
-export function createRuntimeFixtureExpectations({ input }) {
-  const grossQuantity = roundDecimalToIncrement({
-    value: String(input.orderQuantity),
-    increment: String(input.quantityIncrement),
-    direction: "down",
-  })
-  const expectedBuyPrice = calculateExpectedBuyPrice({ input })
-  const commission = calculateExpectedBuyCommission({
-    input,
-    grossQuantity,
-  })
-  const recoveryQuantity = input.buyCommissionAsset === "BASE"
-    ? subtractDecimal({
-        left: grossQuantity,
-        right: commission.amount,
-      })
-    : grossQuantity
-  const legacyQuantity = compareDecimal({
-    left: String(input.legacyQuantity),
-    right: String(input.sellQuantity),
-  }) < 0
-    ? String(input.legacyQuantity)
-    : String(input.sellQuantity)
-  const sellQuantity = calculateExpectedSellQuantity({
-    input,
-    grossQuantity,
-    commissionAmount: commission.amount,
-  })
-  const recoveryCostBasis = addDecimal({
-    left: multiplyDecimal({
-      left: grossQuantity,
-      right: expectedBuyPrice,
-    }),
-    right: input.buyCommissionAsset === "QUOTE" ? commission.amount : "0",
-  })
-  const minimumSellPrice = calculateExpectedSellPrice({
-    input,
-    recoveryQuantity,
-    sellQuantity,
-    recoveryCostBasis,
-    legacyQuantity,
-  })
-  return Object.freeze({
-    buyPrice: expectedBuyPrice,
-    buyFill: Object.freeze({
-      grossQuantity,
-      commissionAmount: commission.amount,
-      commissionAsset: commission.asset,
-    }),
-    sellQuantity,
-    minimumSellPrice,
   })
 }
 

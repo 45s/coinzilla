@@ -185,8 +185,8 @@ function createLegacyPositionReducerStartupConfig({
   enableVolatilityProtection = false,
   processRecoveryEnabled = true,
   sellQuantity = 10,
-  makerPercent = 0.1,
-  takerPercent = 0.1,
+  makerRate = "0.001",
+  takerRate = "0.001",
 } = {}) {
   const legacyPositionReducerPair = {
     enabled: true,
@@ -197,13 +197,15 @@ function createLegacyPositionReducerStartupConfig({
       quantity: 25000,
     },
     sellQuantity,
-    investment: 100,
-    orderQuantity: 7000,
+    investmentLimit: "100",
+    orderQuantity: "7000",
     orderType: "LIMIT_MAKER",
     minProfit: 0.01,
     priceStepPercent: 0.5,
-    makerPercent,
-    takerPercent,
+    fees: {
+      makerRate,
+      takerRate,
+    },
   }
   return {
     ...appConfig,
@@ -1527,15 +1529,17 @@ class TestnetTradingRecoveryScenario {
           enabled: true,
             tradingEnvironment: "both",
             enableVolatilityProtection: true,
-          investment: 2000,
-          orderQuantity: 0.01,
+          investmentLimit: "2000",
+          orderQuantity: "0.01",
           keepQuantity: 0.001,
           minProfit: 0.01,
           priceStepPercent: 0.05,
           pricePrecision: 2,
           quantityPrecision: 3,
-          makerPercent: 0,
-          takerPercent: 0,
+          fees: {
+            makerRate: "0",
+            takerRate: "0",
+          },
           },
         },
       },
@@ -3658,8 +3662,10 @@ test("production LPR runtime dispatch submits and durably acknowledges a profita
       store,
       configOverrides: {
         sellQuantity: 1,
-        makerPercent: 0,
-        takerPercent: 0,
+        fees: {
+          makerRate: "0",
+          takerRate: "0",
+        },
       },
     })
     const evaluated = await prepareProductionLineaRsEvaluation({

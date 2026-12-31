@@ -39,67 +39,106 @@ right: accountCommittedBase }) > 0) {
   }
 }
 
-function createAllocationContext({
-  actions,
-  quoteFreeBalance,
-  baseFreeBalance,
+function assertAllocationContextBalances({
+  values,
   quoteCashFlow,
   activeBaseQuantity,
   portfolioBaseBalance,
-  portfolioBaseBalanceBaseline = "0",
-  additionalTrackedBaseBalance = "0",
-  additionalTrackedBaseBalanceBaseline = "0",
-  outstandingRecoveryAmount,
-  committedQuote,
-  committedQuoteBalance,
-  committedQuoteBalanceBaseline = "0",
+  additionalTrackedBaseBalance,
+  accountCommittedBase,
   committedBase,
-  committedBaseBalance,
-  committedBaseBalanceBaseline = "0",
-  investmentLimit,
-} = {}) {
-  if (!Array.isArray(actions)) {
-    throw new TypeError("actions must be an array")
-  }
-  const accountCommittedQuote = committedQuoteBalance ?? committedQuote
-  const accountCommittedBase = committedBaseBalance ?? committedBase
-  const values = {
-    quoteFreeBalance,
-    baseFreeBalance,
-    activeBaseQuantity,
-    portfolioBaseBalance,
-    portfolioBaseBalanceBaseline,
-    additionalTrackedBaseBalance,
-    additionalTrackedBaseBalanceBaseline,
-    outstandingRecoveryAmount,
-    committedQuote,
-    committedQuoteBalance: accountCommittedQuote,
-    committedQuoteBalanceBaseline,
-    committedBase,
-    committedBaseBalance: accountCommittedBase,
-    committedBaseBalanceBaseline,
-    investmentLimit,
-  }
+  committedQuote,
+  accountCommittedQuote,
+}) {
   for (const [field, value] of Object.entries(values)) {
-    assertNonNegativeDecimal({ value,
-field })
+    assertNonNegativeDecimal({
+      value,
+      field,
+    })
   }
-  assertDecimalString({ value: quoteCashFlow,
-field: "quoteCashFlow" })
-
-  const accountTrackedBaseBalance = addDecimal({
-    left: portfolioBaseBalance,
-    right: additionalTrackedBaseBalance,
+  assertDecimalString({
+    value: quoteCashFlow,
+    field: "quoteCashFlow",
   })
   assertAllocationInventoryConsistency({
     activeBaseQuantity,
-    accountTrackedBaseBalance,
+    accountTrackedBaseBalance: addDecimal({
+      left: portfolioBaseBalance,
+      right: additionalTrackedBaseBalance,
+    }),
     accountCommittedBase,
     committedBase,
     committedQuote,
     accountCommittedQuote,
   })
+}
 
+function createAllocationContextValues(options) {
+  const accountCommittedQuote = options.committedQuoteBalance ?? options.committedQuote
+  const accountCommittedBase = options.committedBaseBalance ?? options.committedBase
+  return {
+    accountCommittedQuote,
+    accountCommittedBase,
+    values: {
+      quoteFreeBalance: options.quoteFreeBalance,
+      baseFreeBalance: options.baseFreeBalance,
+      activeBaseQuantity: options.activeBaseQuantity,
+      portfolioBaseBalance: options.portfolioBaseBalance,
+      portfolioBaseBalanceBaseline: options.portfolioBaseBalanceBaseline,
+      additionalTrackedBaseBalance: options.additionalTrackedBaseBalance,
+      additionalTrackedBaseBalanceBaseline: options.additionalTrackedBaseBalanceBaseline,
+      outstandingRecoveryAmount: options.outstandingRecoveryAmount,
+      committedQuote: options.committedQuote,
+      committedQuoteBalance: accountCommittedQuote,
+      committedQuoteBalanceBaseline: options.committedQuoteBalanceBaseline,
+      committedBase: options.committedBase,
+      committedBaseBalance: accountCommittedBase,
+      committedBaseBalanceBaseline: options.committedBaseBalanceBaseline,
+      investmentLimit: options.investmentLimit,
+    },
+  }
+}
+
+function createAllocationContext(options = {}) {
+  const {
+    actions,
+    quoteFreeBalance,
+    baseFreeBalance,
+    quoteCashFlow,
+    activeBaseQuantity,
+    portfolioBaseBalance,
+    portfolioBaseBalanceBaseline = "0",
+    additionalTrackedBaseBalance = "0",
+    additionalTrackedBaseBalanceBaseline = "0",
+    outstandingRecoveryAmount,
+    committedQuote,
+    committedQuoteBalanceBaseline = "0",
+    committedBase,
+    committedBaseBalanceBaseline = "0",
+    investmentLimit,
+  } = options
+  if (!Array.isArray(actions)) {
+    throw new TypeError("actions must be an array")
+  }
+  const { accountCommittedQuote, accountCommittedBase, values } = createAllocationContextValues({
+    ...options,
+    portfolioBaseBalanceBaseline,
+    additionalTrackedBaseBalance,
+    additionalTrackedBaseBalanceBaseline,
+    committedQuoteBalanceBaseline,
+    committedBaseBalanceBaseline,
+  })
+  assertAllocationContextBalances({
+    values,
+    quoteCashFlow,
+    activeBaseQuantity,
+    portfolioBaseBalance,
+    additionalTrackedBaseBalance,
+    accountCommittedBase,
+    committedBase,
+    committedQuote,
+    accountCommittedQuote,
+  })
   return {
     actions,
     quoteFreeBalance,
@@ -166,6 +205,34 @@ function createInitialAllocationState(context) {
   }
 }
 
+function calculateBuyQuoteCommitment({ action }) {
+  const notional = multiplyDecimal({
+    left: action.price,
+    right: action.quantity,
+  })
+  const quoteFeeRate = action.quoteFeeRate ?? "0"
+  assertDecimalString({
+    value: quoteFeeRate,
+    field: "action.quoteFeeRate",
+  })
+  if (compareDecimal({
+    left: quoteFeeRate,
+    right: "0",
+  }) < 0 || compareDecimal({
+    left: quoteFeeRate,
+    right: "1",
+  }) >= 0) {
+    throw new RangeError("Strategy BUY quoteFeeRate must be in the range [0, 1)")
+  }
+  return addDecimal({
+    left: notional,
+    right: multiplyDecimal({
+      left: notional,
+      right: quoteFeeRate,
+    }),
+  })
+}
+
 function applyAllocationAction({ action, state } = {}) {
   if (!action || typeof action !== "object" || Array.isArray(action)) {
     throw new TypeError("Each strategy action must be an object")
@@ -184,9 +251,8 @@ field: "action.price" })
 right: "0" }) <= 0) {
       throw new RangeError("Strategy BUY price must be positive")
     }
-    const requiredQuote = multiplyDecimal({
-      left: action.price,
-      right: action.quantity,
+    const requiredQuote = calculateBuyQuoteCommitment({
+      action,
     })
     if (compareDecimal({ left: requiredQuote,
 right: state.remainingQuoteBalance }) > 0) {
