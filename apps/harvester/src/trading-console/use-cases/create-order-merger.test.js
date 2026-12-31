@@ -44,6 +44,7 @@ function fixture({ cancel, submit } = {}) {
   ]
   const calls = []
   const port = {
+    isMutationReady: true,
     async readOrders({ sourceOrderIds }) {
       calls.push(["read", sourceOrderIds])
       return {
@@ -252,4 +253,13 @@ test("stops when original source quantity changes in cancellation readback", asy
 
   assert.equal(result.error.code, "TRADING_CONSOLE_MERGE_SOURCE_FILLED_DURING_CANCEL")
   assert.equal(state.calls.some(call => call[0] === "submit"), false)
+})
+
+test("requires private-session reconciliation and mutation authorization before broker access", async () => {
+  const state = fixture()
+  state.port.isMutationReady = false
+  const result = await merge({ state })
+
+  assert.equal(result.error.code, "TRADING_CONSOLE_MERGE_MUTATION_NOT_READY")
+  assert.deepEqual(state.calls, [])
 })
