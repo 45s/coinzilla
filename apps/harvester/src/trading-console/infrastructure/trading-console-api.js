@@ -109,6 +109,47 @@ function requestedSymbol(request) {
   return new URL(request.url, "http://127.0.0.1").searchParams.get("symbol") ?? undefined
 }
 
+function resolveMergeStatus(result) {
+  if (result?.ok === true) {
+    return 200
+  }
+  if (result?.mutationOutcome === "NOT_SENT") {
+    return 409
+  }
+  return 502
+}
+
+async function dispatchMerge({ response, input, tradingConsole }) {
+  if (input?.confirmation !== "MERGE SELECTED ORDERS") {
+    sendError({
+      response,
+      status: 400,
+      code: "TRADING_CONSOLE_MERGE_CONFIRMATION_REQUIRED",
+      message: "Explicitly confirm the order merge before cancellation begins.",
+    })
+    return
+  }
+  if (typeof tradingConsole.mergeOrders !== "function") {
+    sendError({
+      response,
+      status: 501,
+      code: "TRADING_CONSOLE_MERGE_UNSUPPORTED",
+      message: "This broker and market adapter does not expose the required verified merge capability.",
+    })
+    return
+  }
+  try {
+    const result = await tradingConsole.mergeOrders(removeConfirmation(input))
+    send({
+      response,
+      status: resolveMergeStatus(result),
+      body: result,
+    })
+  } catch (error) {
+    sendUnknownOrderOutcome({ response, error })
+  }
+}
+
 async function dispatchOperation({ request, response, operation, input, tradingConsole }) {
   if (operation === "workspace" && request.method === "GET") {
     const result = await tradingConsole.getWorkspace({ symbol: requestedSymbol(request) })
@@ -129,34 +170,7 @@ async function dispatchOperation({ request, response, operation, input, tradingC
     return
   }
   if (operation === "merge" && request.method === "POST") {
-    if (input?.confirmation !== "MERGE SELECTED ORDERS") {
-      sendError({
-        response,
-        status: 400,
-        code: "TRADING_CONSOLE_MERGE_CONFIRMATION_REQUIRED",
-        message: "Explicitly confirm the order merge before cancellation begins.",
-      })
-      return
-    }
-    if (typeof tradingConsole.mergeOrders !== "function") {
-      sendError({
-        response,
-        status: 501,
-        code: "TRADING_CONSOLE_MERGE_UNSUPPORTED",
-        message: "This broker and market adapter does not expose the required verified merge capability.",
-      })
-      return
-    }
-    try {
-      const result = await tradingConsole.mergeOrders(removeConfirmation(input))
-      send({
-        response,
-        status: result?.ok === true ? 200 : result?.mutationOutcome === "NOT_SENT" ? 409 : 502,
-        body: result,
-      })
-    } catch (error) {
-      sendUnknownOrderOutcome({ response, error })
-    }
+    await dispatchMerge({ response, input, tradingConsole })
     return
   }
   if (operation === "orders" && request.method === "POST") {
