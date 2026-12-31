@@ -128,3 +128,19 @@ test("rejects a combined order below the exchange minimum notional", () => {
   }), { code: "TRADING_CONSOLE_MERGE_MIN_NOTIONAL_INVALID" },
   "The replacement must satisfy the exchange minimum notional.")
 })
+
+
+test("rejects source orders with different time-in-force or immutable execution policy", () => {
+  assert.throws(() => calculateMergedLimitOrder({
+    orders: [order({ brokerOrderId: "1001" }), order({ brokerOrderId: "1002", timeInForce: "IOC" })],
+    marketRules,
+  }), { code: "TRADING_CONSOLE_MERGE_SELECTION_INVALID" })
+
+  assert.throws(() => calculateMergedLimitOrder({
+    orders: [
+      order({ brokerOrderId: "1001", executionPolicy: { postOnly: true } }),
+      order({ brokerOrderId: "1002", executionPolicy: { postOnly: false } }),
+    ],
+    marketRules,
+  }), { code: "TRADING_CONSOLE_MERGE_SELECTION_INVALID" })
+})
