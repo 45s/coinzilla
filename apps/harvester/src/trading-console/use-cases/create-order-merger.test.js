@@ -172,6 +172,7 @@ test("stops before replacement when a cancellation outcome is unknown", async ()
   const result = await merge(state)
 
   assert.equal(result.error.code, "TRADING_CONSOLE_MERGE_CANCELLATION_OUTCOME_UNKNOWN")
+  assert.equal(result.mutationOutcome, "UNKNOWN")
   assert.equal(state.calls.some(call => call[0] === "submit"), false)
 })
 
