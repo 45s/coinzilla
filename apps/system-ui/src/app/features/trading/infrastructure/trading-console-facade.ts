@@ -10,6 +10,7 @@ import {
   type TradingOrderSide,
   type TradingOrderType,
 } from "../application/trading-console-controller"
+import { createOrderMergeController, type MergeableOrder, type OrderMergeState } from "../application/order-merge-controller"
 import { BitunixFuturesTradingCapability } from "./bitunix-futures-trading-capability"
 import { TradingConsoleHttpApi } from "./trading-console-http-api"
 import { TradingConsoleRuntimeAdapter } from "./trading-console-runtime"
@@ -27,6 +28,29 @@ export class TradingConsoleFacade {
     capabilities: this.capabilities,
     runtime: this.runtime,
     onStateChange: (state) => this.state.set(state),
+  })
+
+  readonly mergeState = signal<OrderMergeState>({
+    selectedOrderIds: [],
+    preview: null,
+    confirmation: "",
+    busy: false,
+    result: null,
+    error: null,
+  })
+  private readonly orderMergeController = createOrderMergeController({
+    api: this.api,
+    getSelection: () => ({
+      broker: this.state().broker,
+      marketType: this.state().marketType,
+    }),
+    getWorkspace: () => this.state().workspace,
+    refresh: () => this.controller.refresh(),
+    onStateChange: state => this.mergeState.set(state),
+  })
+  readonly mergeableOrders = computed<readonly MergeableOrder[]>(() => {
+    this.state()
+    return this.orderMergeController.availableOrders()
   })
 
   readonly broker = computed(() => this.state().broker)
@@ -131,5 +155,25 @@ export class TradingConsoleFacade {
 
   copy(entry: string): Promise<void> {
     return this.controller.copy(entry)
+  }
+
+  selectMergeOrder(orderId: string, selected: boolean): void {
+    this.orderMergeController.selectOrder(orderId, selected)
+  }
+
+  setMergeConfirmation(value: string): void {
+    this.orderMergeController.setConfirmation(value)
+  }
+
+  previewMerge(): Promise<void> {
+    return this.orderMergeController.preview()
+  }
+
+  mergeSelectedOrders(): Promise<void> {
+    return this.orderMergeController.merge()
+  }
+
+  clearMergeSelection(): void {
+    this.orderMergeController.clear()
   }
 }
