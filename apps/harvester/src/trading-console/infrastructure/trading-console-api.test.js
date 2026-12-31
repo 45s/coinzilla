@@ -293,7 +293,10 @@ test("merge endpoint requires explicit confirmation before invoking the broker-n
   let invoked = false
   const response = createResponse()
   await handleTradingConsoleRequest({
-    request: createRequest({ method: "POST", body: { confirmation: "no" } }),
+    request: createRequest({
+      method: "POST",
+      body: { confirmation: "no" },
+    }),
     response,
     pathname: `${route}/merge`,
     tradingConsoles: createConsoleRegistry({
@@ -307,13 +310,25 @@ test("merge endpoint requires explicit confirmation before invoking the broker-n
 test("merge endpoint delegates to the generic merger only after explicit confirmation", async () => {
   let received
   const response = createResponse()
-  const command = { orders: [{ brokerOrderId: "1" }], marketRules: { tickSize: "0.01" } }
+  const command = {
+    orders: [{ brokerOrderId: "1" }],
+    marketRules: { tickSize: "0.01" },
+  }
   await handleTradingConsoleRequest({
-    request: createRequest({ method: "POST", body: { ...command, confirmation: "MERGE SELECTED ORDERS" } }),
+    request: createRequest({
+      method: "POST",
+      body: { ...command, confirmation: "MERGE SELECTED ORDERS" },
+    }),
     response,
     pathname: `${route}/merge`,
     tradingConsoles: createConsoleRegistry({
-      mergeOrders: async input => { received = input; return { ok: true, data: { merged: true } } },
+      mergeOrders: async input => {
+        received = input
+        return {
+          ok: true,
+          data: { merged: true },
+        }
+      },
     }),
   })
   assert.equal(response.status, 200)
@@ -324,7 +339,10 @@ test("merge endpoint delegates to the generic merger only after explicit confirm
 test("merge endpoint fails closed when a provider adapter has no verified merge capability", async () => {
   const response = createResponse()
   await handleTradingConsoleRequest({
-    request: createRequest({ method: "POST", body: { confirmation: "MERGE SELECTED ORDERS" } }),
+    request: createRequest({
+      method: "POST",
+      body: { confirmation: "MERGE SELECTED ORDERS" },
+    }),
     response,
     pathname: `${route}/merge`,
     tradingConsoles: createConsoleRegistry(),
