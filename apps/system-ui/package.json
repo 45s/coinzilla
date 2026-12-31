@@ -13,7 +13,8 @@
     "@angular/platform-browser": "22.3.4",
     "@angular/router": "22.3.4",
     "rxjs": "^7.8.2",
-    "tslib": "^2.8.1"
+    "tslib": "^2.8.1",
+    "@coinzilla/charting": "workspace:*"
   },
   "devDependencies": {
     "@angular/build": "22.3.2",
