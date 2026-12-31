@@ -39,7 +39,7 @@ describe("Trading Demo chart integration", () => {
     expect(event.preventDefault).toHaveBeenCalledOnce()
     expect(component.visibleCount).toBeLessThan(component.activeCandles.length)
     expect(component.startIndex).toBeGreaterThanOrEqual(0)
-    expect(component.startIndex + component.visibleCount).toBeLessThanOrEqual(DEMO_CANDLES.length)
+    expect(component.startIndex + component.visibleCount).toBeLessThanOrEqual(component.activeCandles.length)
   })
 
   it("maps pointer movement to the active candle and price crosshair", () => {
@@ -69,7 +69,7 @@ describe("Trading Demo chart integration", () => {
 
     expect(component.visibleCount).toBe(component.activeCandles.length)
     expect(component.startIndex).toBe(0)
-    expect(component.activeCandleIndex).toBe(DEMO_CANDLES.length - 1)
+    expect(component.activeCandleIndex).toBe(component.activeCandles.length - 1)
     expect(component.crosshairVisible).toBe(false)
   })
 
