@@ -10,7 +10,7 @@ This directory mirrors the ownership boundaries in `src/`. It is a task-routing 
 4. Load cross-context documents only when the task crosses the documented public boundary.
 5. Treat source, tests and configuration as executable truth.
 
-Do not recursively read this directory. Historical material under `archive/` is excluded from normal task discovery and is consulted only for investigations that need specific evidence.
+Do not recursively read this directory. For cross-context work, read each owning context's entrypoint and only the shared contracts crossed by the change. Historical material under `archive/` is excluded from normal task discovery and is consulted only for investigations that need specific evidence.
 
 ## Source-aligned map
 
