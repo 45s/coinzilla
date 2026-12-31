@@ -6,6 +6,7 @@ Coinzilla is a monorepo with independently maintained application and package do
 | --- | --- | --- |
 | Harvester | `apps/harvester/` | Portfolio/position workflows, strategies, use cases and application composition |
 | System UI | `apps/system-ui/` | Angular web client, presentation state, typed API clients and system UI documentation; no trading or persistence authority |
+| Charting | `packages/charting/` | Framework- and renderer-neutral OHLC validation, viewport, geometry, price-scale and interaction calculations; no DOM, browser, framework or chart-vendor dependency |
 | Google Services | `packages/google-services/` | Reusable Google OAuth 2.0 transport and Google Sheets API adapters; no application identity, account ownership or credential persistence |
 | Entities | `packages/entities/` | Exchange-neutral domain entities, identity, exact value contracts, lifecycle/value semantics |
 | Brokers | `packages/brokers/` | Broker contracts/adapters, exchange API integration, normalization, market/account/order I/O |
@@ -28,6 +29,7 @@ This map records the actual top-level source layout at the S-1 audit baseline. I
 | --- | --- | --- |
 | Harvester | `apps/harvester/src` | `src/use-cases/execute-strategy-decision.js`; `src/strategies/legacy-position-reducer/domain/evaluate-buy-decision.js` |
 | System UI | `apps/system-ui/src` | `src/app/app.ts`; `src/app/features/overview/overview.ts` |
+| Charting | Pure JavaScript ESM model/viewport/geometry/interaction primitives | `src/chart-model.js`; `src/index.js` |
 | Google Services | `packages/google-services/src` | `src/index.js`; `src/oauth/create-google-oauth-provider.js`; `src/sheets/create-google-sheets-client.js` |
 | Brokers | `packages/brokers/src` plus public facade | `src/application/user-data-session.js`; `src/infrastructure/binance/spot/user-data-client-adapter.js`; `src/index.js` |
 | DB | `packages/db/src` plus provider entrypoints | `src/application/ports/database-provider.js`; `src/infrastructure/` adapters |
