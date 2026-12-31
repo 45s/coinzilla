@@ -36,6 +36,13 @@ function fixture({ cancel, submit, onRead } = {}) {
   const calls = []
   const port = {
     isMutationReady: () => true,
+    async listMergeableOrders({ symbol }) {
+      calls.push(["listMergeable", symbol])
+      return {
+        ok: true,
+        data: orders.filter(order => order.symbol === symbol && order.status === "OPEN"),
+      }
+    },
     async readOrders({ sourceOrderIds }) {
       calls.push(["read", [...sourceOrderIds]])
       onRead?.({ orders, calls })
