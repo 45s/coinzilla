@@ -25,7 +25,10 @@ test("returns only a validated provider-authoritative mergeable snapshot", async
   const expected = [order()]
   const reader = createMergeableOrdersReader({
     port: {
-      listMergeableOrders: async () => ({ ok: true, data: expected }),
+      listMergeableOrders: async () => ({
+        ok: true,
+        data: expected,
+      }),
     },
   })
 
@@ -44,7 +47,10 @@ test("rejects incomplete order identity and duplicate broker order IDs", async (
   for (const data of cases) {
     const reader = createMergeableOrdersReader({
       port: {
-        listMergeableOrders: async () => ({ ok: true, data }),
+        listMergeableOrders: async () => ({
+          ok: true,
+          data,
+        }),
       },
     })
     const result = await reader({ symbol: "ADAUSDT" })
@@ -80,7 +86,10 @@ test("rejects a missing market before calling the broker", async () => {
     port: {
       listMergeableOrders: async () => {
         called = true
-        return { ok: true, data: [] }
+        return {
+          ok: true,
+          data: [],
+        }
       },
     },
   })
