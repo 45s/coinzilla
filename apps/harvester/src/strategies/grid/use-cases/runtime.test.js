@@ -768,7 +768,7 @@ test("tracks the upper-boundary paired SELL and returns to the preceding BUY lev
   assert.equal(buyResult.matched, true,
     "The top-level BUY fill must be matched to its Grid-owned level.")
   const topSell = submitted.at(-1)
-  assert.deepEqual([topSell.side, topSell.price], ["SELL", 14],
+  assert.deepEqual([topSell.side, topSell.price], ["SELL", "14"],
     "The top BUY level must place its paired SELL at maxRangePrice.")
   assert.equal(runtime.getSnapshot().levels.get("13").orders.length, 1,
     "The upper-boundary SELL must remain tracked on its owning top level.")
