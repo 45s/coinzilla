@@ -589,3 +589,55 @@ test("accepts Dashboard WebSocket upgrades from a dynamically selected localhost
     "A local Dashboard on a dynamically selected port must complete the Harvester WebSocket handshake.",
   )
 })
+
+test("broadcasts fresh open-order snapshots immediately for submitted, updated and filled order events", async (t) => {
+  const eventBus = new EventBus();
+  let currentOrder = {
+    symbol: "BTCUSDT",
+    side: "BUY",
+    type: "LIMIT",
+    price: "65000.00000000",
+    originalQuantity: "0.01",
+    executedQuantity: "0",
+    remainingQuantity: "0.01",
+    status: "NEW",
+  };
+  const account = createExchangeAccount();
+  account.readOpenOrders = async () => ({ ok: true, data: [{ value: currentOrder }] });
+  const api = await startApi({ t, eventBus, exchangeAccounts: [account] });
+  const socket = new WebSocket(`ws://127.0.0.1:${api.address.port}/api/v1/trading/events`);
+  t.after(() => socket.close());
+
+  await waitForSocketOpen(socket);
+  const initial = await waitForMessage(socket);
+  assert.equal(initial.accounts[0].openOrders[0].status, "NEW");
+
+  const transitions = [
+    {
+      event: "order.submitted",
+      order: { ...currentOrder, status: "NEW", exchangeOrderId: "order-1" },
+    },
+    {
+      event: "order.updated",
+      order: { ...currentOrder, exchangeOrderId: "order-1", price: "64000.00000000", status: "PARTIALLY_FILLED", executedQuantity: "0.004", remainingQuantity: "0.006" },
+    },
+    {
+      event: "execution.fill_applied",
+      order: { ...currentOrder, exchangeOrderId: "order-1", status: "FILLED", executedQuantity: "0.01", remainingQuantity: "0" },
+    },
+  ];
+
+  for (const transition of transitions) {
+    currentOrder = transition.order;
+    const publication = eventBus.publish({
+      name: transition.event,
+      source: "test.order-lifecycle",
+      data: { symbol: "BTCUSDT" },
+    });
+    assert.equal(publication.ok, true, `${transition.event} must be accepted by EventBus.`);
+    const message = await waitForMessage(socket);
+    assert.equal(message.type, "exchange-accounts.updated");
+    assert.deepEqual(message.accounts[0].openOrders[0], currentOrder,
+      `${transition.event} must publish the latest authoritative open-order snapshot.`);
+  }
+});
