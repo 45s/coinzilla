@@ -108,10 +108,6 @@ function resolveAvailableSymbol({ symbol, state }) {
   return normalizedSymbol
 }
 
-function defaultMarketSymbol({ symbols }) {
-  return symbols[0]
-}
-
 function createPrivateSession({
     port,
     state,
@@ -541,9 +537,7 @@ function createLifecycle({ port, state, ensurePrivateSession, reconcile }) {
             message: "No Futures markets are currently OPEN and API-tradable.",
           })
         }
-        state.selectedSymbol = defaultMarketSymbol({
-          symbols: state.availableSymbols,
-        })
+        state.selectedSymbol = state.availableSymbols[0]
         await ensurePrivateSession()
         await reconcile({ symbol: state.selectedSymbol })
         return true
