@@ -8,6 +8,7 @@ export type SystemUiPage =
   | 'bots'
   | 'markets'
   | 'trading'
+  | 'trading-demo'
   | 'exchanges'
   | 'open-orders'
   | 'github-prs'
@@ -79,6 +80,9 @@ export function getSystemUiSecondaryNavigationItems(input: {
   readonly section: SystemUiSection; readonly page: SystemUiPage; readonly harvesterAvailable?: boolean;
 }): readonly SystemUiSecondaryNavigationItem[] {
   if (input.harvesterAvailable === false && isHarvesterDependentPage(input.page)) return [];
+  if (input.section === 'trading' && (input.page === 'trading' || input.page === 'trading-demo')) {
+    return [{ label: 'Live Trading', page: 'trading' }, { label: 'Demo', page: 'trading-demo' }];
+  }
   if (input.section === 'trading' && (input.page === 'bots' || input.page === 'operator')) {
     return [{ label: 'Bots', page: 'bots' }, { label: 'Operators', page: 'operator' }];
   }
@@ -122,7 +126,7 @@ export function getSystemUiHistoryResource(page: SystemUiPage): TradingHistoryRe
   if (page === 'youtube-manager') return null;
   return page === 'overview' || page === 'operator' || page === 'bots' || page === 'markets'
     || page === 'exchanges' || page === 'open-orders' || page === 'github-prs'
-    || page === 'scenario-runner' || page === 'ledger' || page === 'trading' ? 'orders' : page;
+    || page === 'scenario-runner' || page === 'ledger' || page === 'trading' || page === 'trading-demo' ? 'orders' : page;
 }
 
 export function selectSystemUiSection(section: SystemUiSection): { readonly section: SystemUiSection; readonly page: SystemUiPage } {
@@ -158,7 +162,7 @@ export function getSystemUiPageUrl(section: SystemUiSection, page: SystemUiPage)
   if (section === 'trading') {
     const urls: Partial<Record<SystemUiPage, string>> = {
       overview: '/trading', bots: '/trading/bots', operator: '/trading/bots/operators', markets: '/trading/markets',
-      trading: '/trading/console', orders: '/trading/orders', 'open-orders': '/trading/orders/open',
+      trading: '/trading/console', 'trading-demo': '/trading/demo', orders: '/trading/orders', 'open-orders': '/trading/orders/open',
       exchanges: '/trading/orders/exchanges', ledger: '/trading/ledger',
       fills: '/trading/ledger/history/fills', commissions: '/trading/ledger/history/commissions',
     };
