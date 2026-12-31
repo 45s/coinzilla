@@ -3,7 +3,7 @@ import { ChangeDetectionStrategy, Component } from "@angular/core"
 import {
   buildCandleGeometry,
   createChartInteractionModel,
-  getPriceTicks,
+  getPriceTicksForViewport,
   normalizeCandles,
   type Candle,
   type CandleGeometry,
@@ -177,8 +177,7 @@ export class DemoCandlestickChartComponent {
   }
 
   get visibleCandles(): readonly DemoCandle[] {
-    const { startIndex, visibleCount } = this.chartModel.getSnapshot().viewport
-    return DEMO_CANDLES.slice(startIndex, startIndex + visibleCount)
+    return this.chartModel.getSnapshot().visibleCandles
   }
 
   get geometry(): readonly CandleGeometry[] {
@@ -203,13 +202,9 @@ export class DemoCandlestickChartComponent {
   }
 
   get ticks(): readonly PriceTick[] {
-    const candles = this.visibleCandles
-    const minimum = Math.min(...candles.map((candle) => candle.low))
-    const maximum = Math.max(...candles.map((candle) => candle.high))
-    const padding = (maximum - minimum) * 0.08 || 1
-    return getPriceTicks({
-      minimum: minimum - padding,
-      maximum: maximum + padding,
+    return getPriceTicksForViewport({
+      candles: DEMO_CANDLES,
+      viewport: this.chartModel.getSnapshot().viewport,
       top: CHART.top,
       bottom: CHART.bottom,
     })
@@ -224,7 +219,7 @@ export class DemoCandlestickChartComponent {
     const anchorRatio = (pointerX - CHART.left) / (CHART.right - CHART.left)
     this.chartModel.zoom({
       delta: event.deltaY,
-      anchorRatio: Math.max(0, Math.min(1, anchorRatio)),
+      anchorRatio,
     })
   }
 
