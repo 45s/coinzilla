@@ -122,7 +122,7 @@ test("submits initial BUY orders sequentially and waits before order 100", async
 
 test("does not mark Grid startup running when an initial BUY submission is unacknowledged", async () => {
   const context = createContext()
-  context.currentPrice = 12
+  context.currentPrice = "12"
   const attempts = []
   const acceptedOrders = []
   let rejectFirst = true
