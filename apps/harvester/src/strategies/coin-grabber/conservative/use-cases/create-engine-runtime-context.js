@@ -156,7 +156,8 @@ function createConservativeEngineBaseContext({ dependencies } = {}) {
     initialState,
     sharedAccountState,
   } = dependencies
-  const { settings, pairs } = appConfig.strategies[StrategyId.COIN_GRABBER]
+  const { settings, pairs: configuredPairs } = appConfig.strategies[StrategyId.COIN_GRABBER]
+  const pairs = configuredPairs
   const gridPairs = dependencies.gridPairs ?? appConfig.strategies[StrategyId.GRID]?.pairs ?? {}
   const volatilityRuntime = createMarketVolatilityRuntime({
     dependencies,

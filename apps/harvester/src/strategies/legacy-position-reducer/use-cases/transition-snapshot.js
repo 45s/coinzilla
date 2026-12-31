@@ -100,11 +100,12 @@ function createSellAdmissionSnapshotFlag({ sellAdmissionBlocked } = {}) {
   return { sellAdmissionBlocked }
 }
 
-function createTransitionSnapshotAccounting({ state, activeOrders, cycleState } = {}) {
+function createTransitionSnapshotAccounting({ state, activeOrders, cycleState, pairConfig } = {}) {
   return {
     pendingBuyCommitment: calculateLegacyPositionReducerPendingBuyCommitment({
       activeOrders,
       cycleId: cycleState.cycleId,
+      pairConfig,
     }),
     lastBuyPrice: calculateLegacyPositionReducerBuyExecutionVwap({
       execution: state.legacyPositionReducerBuyExecutionByCycle.get(cycleState.cycleId),
@@ -207,6 +208,7 @@ export function createLegacyPositionReducerTransitionSnapshot(input = {}) {
       state,
       activeOrders,
       cycleState,
+      pairConfig,
     }),
     activeOrders: Object.freeze(activeOrders),
     ...createTransitionSnapshotReadiness(input),

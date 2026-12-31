@@ -52,12 +52,12 @@ previous Grid before changing its range or sizing.
 Grid is disabled by default. The operator config includes two disabled TESTNET
 presets in `apps/harvester/grid.js`:
 
-| Market | Initial price range | Levels | Farmzilla amount input |
+| Market | Initial price range | Levels | Farmzilla quote-sizing input |
 | --- | ---: | ---: | ---: |
 | BTCUSDT | 70,000–130,000 | 20 | 500 USDT |
 | ETHUSDT | 1,500–5,000 | 20 | 700 USDT |
 
-The amounts are Farmzilla's grid-sizing input, not a guaranteed quote-spend cap; review them
+The quote-sizing amounts are Farmzilla's sizing input, not a guaranteed quote-spend cap; review them
 against the current market and intended risk before enabling either pair. Each
 `enabled` flag and the strategy-level `enabled` flag are deliberately false.
 To run Grid, explicitly enable the strategy and the selected pair(s), keep the
@@ -67,8 +67,7 @@ routing assigns each enabled pair to a configured Binance TESTNET account. Each 
 - `broker`: `BROKER_IDS.BINANCE` (the only admitted production adapter today);
 - `tradingEnvironment`: `testnet`, `live`, or `both`;
 - `minRangePrice` and `maxRangePrice`;
-- `levels` and quote `amount`;
-- `makerFee` and `takerFee`;
+- `levels` and `gridQuoteSizingAmount` (quote-asset sizing input; not a hard investment cap);
 - exchange `pricePrecision` and `quantityPrecision` are resolved automatically from `token-specification.json` by exact market symbol. Do not add precision fields to this config.
 
 Optional market policy fields are `externalOrdersPolicy` (defaults to

@@ -7,20 +7,20 @@ import { TRADING_ENVIRONMENTS } from "./src/domain/trading-environment.js"
 
 const livePairFeeRates = {
   ADAFDUSD: {
-    makerPercent: 0,
-    takerPercent: 0.075,
+    makerRate: "0",
+    takerRate: "0.00075",
   },
   LINKFDUSD: {
-    makerPercent: 0,
-    takerPercent: 0.075,
+    makerRate: "0",
+    takerRate: "0.00075",
   },
   WLDFDUSD: {
-    makerPercent: 0,
-    takerPercent: 0.075,
+    makerRate: "0",
+    takerRate: "0.00075",
   },
   ZROFDUSD: {
-    makerPercent: 0,
-    takerPercent: 0.1,
+    makerRate: "0",
+    takerRate: "0.001",
   },
 }
 
@@ -57,8 +57,8 @@ test("every configured TESTNET pair uses 0.1% maker and taker commission", () =>
 
   assert.ok(testnetPairs.length > 0, "The configuration must contain TESTNET pairs.")
   for (const [symbol, pair] of testnetPairs) {
-    assert.equal(pair.makerPercent, 0.1, `${symbol} TESTNET maker commission must be 0.1%.`)
-    assert.equal(pair.takerPercent, 0.1, `${symbol} TESTNET taker commission must be 0.1%.`)
+    assert.equal(pair.fees.makerRate, "0.001", `${symbol} TESTNET maker commission must be 0.1%.`)
+    assert.equal(pair.fees.takerRate, "0.001", `${symbol} TESTNET taker commission must be 0.1%.`)
   }
 })
 
@@ -67,8 +67,8 @@ test("TESTNET fee alignment does not change configured LIVE pair rates", () => {
     Object.entries(tradingPairs)
       .filter(([, pair]) => pair.tradingEnvironment === TRADING_ENVIRONMENTS.LIVE)
       .map(([symbol, pair]) => [symbol, {
-        makerPercent: pair.makerPercent,
-        takerPercent: pair.takerPercent,
+        makerRate: pair.fees.makerRate,
+        takerRate: pair.fees.takerRate,
       }]),
   )
 

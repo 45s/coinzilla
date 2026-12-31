@@ -5,10 +5,6 @@ import tokenSpecifications from "../../token-specification.json" with { type: "j
 
 const numericFields = [
   "minProfit",
-  "makerPercent",
-  "takerPercent",
-  "investment",
-  "orderQuantity",
   "sellQuantity",
   "priceStepPercent",
 ]
@@ -26,11 +22,16 @@ test("every configured LPR market satisfies the generic configuration contract",
       assert.ok(Number.isFinite(pair[field]), `${symbol}.${field} must be finite`)
     }
 
-    for (const field of ["investment", "orderQuantity"]) {
-      assert.ok(pair[field] > 0, `${symbol}.${field} must be positive`)
+    for (const field of ["investmentLimit", "orderQuantity"]) {
+      assert.equal(typeof pair[field], "string", `${symbol}.${field} must be an exact decimal string`)
+      assert.ok(Number(pair[field]) > 0, `${symbol}.${field} must be positive`)
+    }
+    for (const field of ["makerRate", "takerRate"]) {
+      assert.equal(typeof pair.fees[field], "string", `${symbol}.fees.${field} must be an exact fractional-rate string`)
+      assert.ok(Number(pair.fees[field]) >= 0 && Number(pair.fees[field]) < 1, `${symbol}.fees.${field} must be a fractional rate`)
     }
 
-    for (const field of ["sellQuantity", "priceStepPercent", "minProfit", "makerPercent", "takerPercent"]) {
+    for (const field of ["sellQuantity", "priceStepPercent", "minProfit"]) {
       assert.ok(pair[field] >= 0, `${symbol}.${field} must not be negative`)
     }
 

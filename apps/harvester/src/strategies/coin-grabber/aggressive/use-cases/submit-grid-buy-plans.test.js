@@ -66,6 +66,7 @@ function createDecision({ blockers = [] } = {}) {
       level: 1,
       price: "99",
       quantity: "1",
+      quoteFeeRate: "0.001",
       quoteCommitment: "99.099",
     }],
   }
@@ -108,6 +109,7 @@ test("submits a reserved GC grid BUY and records the canonical broker order ID",
   const [action] = fixture.submittedDecisions[0].actions
   assert.equal(action.side, "BUY")
   assert.equal(action.type, "LIMIT")
+  assert.equal(action.quoteFeeRate, "0.001")
   assert.equal(action.strategyId, StrategyId.COIN_GRABBER_AGGRESSIVE)
   assert.equal(action.positionId, `${StrategyId.COIN_GRABBER_AGGRESSIVE}:binance:DOGEUSDT`)
   assert.equal(action.purpose, "GRID_BUY")

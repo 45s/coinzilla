@@ -50,15 +50,15 @@ The rules below record decisions agreed during product discussion. Items explici
 
 When the market has no position to manage and a current market price is received:
 
-- If `makerPercent = 0`, immediately request a post-only BUY at the current market price.
-- If `makerPercent != 0`, place the BUY below the current market price using the configured `priceStep`.
+- If `fees.makerRate === "0"`, immediately request a post-only BUY at the current market price.
+- If `fees.makerRate !== "0"`, place the BUY below the current market price using the configured `priceStep`.
 
 The exchange's post-only and price/quantity constraints still apply. The Trading Engine is responsible for validating and executing the strategy's order intent through the broker boundary.
 
 #### 2. BUY grid placement and repricing
 
 - When the first BUY of a new Aggressive cycle is triggered, place the **entire configured BUY grid immediately**; do not wait for one BUY to fill before placing the remaining grid orders.
-- The first BUY level follows the cycle-start rule above: with `makerPercent = 0`, request a post-only BUY at the current market price; with nonzero `makerPercent`, place the first BUY below market using `priceStep`.
+- The first BUY level follows the cycle-start rule above: with `fees.makerRate === "0"`, request a post-only BUY at the current market price; with nonzero `fees.makerRate`, place the first BUY below market using `priceStep`.
 - Further BUY levels are calculated as a fixed grid from the first level. For example, with a 1% step and a first level at 100, the grid levels are 100, 99, 98, 97, and so on.
 - While the market moves down or remains within the current grid's upward-repricing threshold, existing BUY orders remain at their original prices. The grid does not trail the market downward.
 - If the market rises by at least one `priceStep` from the grid's current reference price, rebuild the grid by shifting its reference upward by the full number of crossed compounded `priceStep` levels. Each upward level is calculated from the previous level. For example, with a 1% step and a reference of 100, the upward levels are 101, 102.01, and 103.0301. At a market price of 103, two complete steps have been crossed, so the new reference advances to 102.01; the third step has not been reached.

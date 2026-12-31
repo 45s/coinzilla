@@ -177,7 +177,7 @@ async function evaluateBuyBranch({ outcome, reasonCode, failure } = {}) {
       minProfit: "0",
       orderQuantity: "5",
       priceStepPercent: "0.05",
-      investment: "100",
+      investmentLimit: "100",
     },
   })
 
@@ -1008,7 +1008,7 @@ test("logs the complete safe BUY policy input and the selected no-action branch"
       minProfit: "0",
       orderQuantity: "5",
       priceStepPercent: "0.05",
-      investment: "100",
+      investmentLimit: "100",
     },
   })
 
@@ -1023,7 +1023,7 @@ test("logs the complete safe BUY policy input and the selected no-action branch"
     "The configured BUY tranche size must be logged.")
   assert.equal(input.pairConfig.priceStepPercent, "0.05",
     "The configured BUY price step must be logged.")
-  assert.equal(input.pairConfig.investment, "100",
+  assert.equal(input.pairConfig.investmentLimit, "100",
     "The pair investment cap must be logged.")
   assert.equal(input.marketMetadata.marketId, "binance:ZROUSDT",
     "The canonical market identity must be logged.")
@@ -1121,7 +1121,7 @@ test("emits the original LPR BUY policy cause and exact failure branch", async (
       minProfit: "0",
       orderQuantity: "5",
       priceStepPercent: "0.05",
-      investment: "100",
+      investmentLimit: "100",
     },
   })
 
@@ -1284,7 +1284,7 @@ test("logs the raw LPR snapshot before rejecting malformed active-order input", 
       minProfit: "0",
       orderQuantity: "5",
       priceStepPercent: "0.05",
-      investment: "100",
+      investmentLimit: "100",
     },
   })
 
@@ -1335,7 +1335,7 @@ test("logs malformed recovery Position accounting before failing closed", async 
       minProfit: "0",
       orderQuantity: "5",
       priceStepPercent: "0.05",
-      investment: "100",
+      investmentLimit: "100",
     },
   })
 

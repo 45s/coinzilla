@@ -264,10 +264,22 @@ async function evaluateCrossMarketCommitment({ input }) {
       timestamp: 2,
     },
   })
+  if (!result.ok) {
+    throw new Error(
+      result.errors?.map((error) => error.message).join("; ") ??
+      "Conservative market evaluation failed without a diagnostic",
+    )
+  }
+  const deferredAction = result.data?.deferredActions?.[0]
+  if (!deferredAction) {
+    throw new Error(
+      `Conservative market evaluation did not return a deferred BUY action: ${JSON.stringify(result.data)}`,
+    )
+  }
   return {
     waitingForAvailableQuoteBalance:
-      result.ok && result.data.waitingForAvailableQuoteBalance,
-    deferredReason: result.data.deferredActions[0].reason,
+      result.data.waitingForAvailableQuoteBalance,
+    deferredReason: deferredAction.reason,
     submittedCgBuyOrders: harness.orders.length,
   }
 }

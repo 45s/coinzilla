@@ -1,3 +1,5 @@
+import { assertDecimalString,
+ compareDecimal } from "@coinzilla/utils"
 import { GridStats } from "../domain/stats.js"
 import { resolveGridOrderLevel } from "../domain/calculations.js"
 import {
@@ -49,7 +51,7 @@ export function createGridRuntimeState(options = {}) {
     pendingFillReconciliation: new Set(),
     pendingFillIdsByOrder: new Map(),
     stats: new GridStats({ now }),
-    currentPrice: 0,
+    currentPrice: undefined,
     running: false,
     stopped: false,
     stopping: false,
@@ -59,17 +61,40 @@ export function createGridRuntimeState(options = {}) {
   }
 }
 
-function createRestoredGridOrder({ context, order }) {
-  const price = Number(order.price?.amount ?? order.price)
-  const quantity = Number(order.quantity?.amount ?? order.quantity)
+function createRestoredGridOrder({
+  context,
+  order,
+}) {
+  const price = order.price?.amount ?? order.price
+  const quantity = order.quantity?.amount ?? order.quantity
   const id = order.brokerOrderId ?? order.id ?? order.clientOrderId
   const level = resolveGridOrderLevel({
     levelsInfo: context.levelsInfo,
     side: order.side,
     price,
   })
-  if (!level || !id || !["BUY", "SELL"].includes(order.side) ||
-      !Number.isFinite(quantity) || quantity <= 0) {
+  let validFinancialValues
+  try {
+    assertDecimalString({
+      value: price,
+      field: "price",
+    })
+    assertDecimalString({
+      value: quantity,
+      field: "quantity",
+    })
+    validFinancialValues = compareDecimal({
+      left: price,
+      right: "0",
+    }) > 0 &&
+      compareDecimal({
+        left: quantity,
+        right: "0",
+      }) > 0
+  } catch {
+    validFinancialValues = false
+  }
+  if (!level || !id || !["BUY", "SELL"].includes(order.side) || !validFinancialValues) {
     throw createGridRuntimeError({
       code: GRID_RUNTIME_ERROR_CODES.RESTORED_ORDER_MISMATCH,
       message: "A restored Grid order does not match the configured grid levels or identity",
@@ -105,7 +130,10 @@ function isDuplicateRestoredOrder({
     (order.clientOrderId && item.clientOrderId === order.clientOrderId))
 }
 
-export function restoreGridRuntimeOrders({ context, orders } = {}) {
+export function restoreGridRuntimeOrders({
+  context,
+  orders,
+} = {}) {
   if (!Array.isArray(orders)) {
     throw new TypeError("Restored Grid orders must be an array")
   }

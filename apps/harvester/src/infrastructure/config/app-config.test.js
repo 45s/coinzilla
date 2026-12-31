@@ -2,6 +2,10 @@ import test from "node:test"
 import assert from "node:assert/strict"
 import { SystemCustomError } from "@coinzilla/utils"
 import {
+  HarvesterFinancialConfigurationError,
+  FINANCIAL_CONFIGURATION_ERROR_CODES,
+} from "../../shared/domain/financial-configuration-error.js"
+import {
   ConfigValidationError,
   resolveRuntimeConfig,
   validateAppConfig,
@@ -38,15 +42,17 @@ const createAppConfig = () => ({
           enabled: true,
           tradingEnvironment: TRADING_ENVIRONMENTS.BOTH,
           enableVolatilityProtection: true,
-          investment: 100,
-          orderQuantity: 5,
+          investmentLimit: "100",
+          orderQuantity: "5",
           keepQuantity: 0.01,
           minProfit: 0.01,
           priceStepPercent: 0.05,
           pricePrecision: 3,
           quantityPrecision: 1,
-          makerPercent: 0,
-          takerPercent: 0.1,
+          fees: {
+            makerRate: "0",
+            takerRate: "0.001"
+          },
         },
       },
     },
@@ -103,8 +109,8 @@ test("validates strategy-owned pairs without requiring exchange-mode configurati
   "runtime"),
   false,
   "Exchange selection must not be stored in config/index.js.")
-  assert.equal(config.strategies.CG_coinGrabber.pairs.ZROFDUSD.investment,
-  100,
+  assert.equal(config.strategies.CG_coinGrabber.pairs.ZROFDUSD.investmentLimit,
+  "100",
   "The pair investment setting must remain part of strategy configuration.")
 })
 
@@ -261,8 +267,8 @@ test("accepts independent minimum-profit thresholds for each market", () => {
   strategyConfig.pairs.ZROFDUSD.minProfit = 0.01
   strategyConfig.pairs.LINKUSDT = {
     ...strategyConfig.pairs.ZROFDUSD,
-    investment: 200,
-    orderQuantity: 2,
+    investmentLimit: "200",
+    orderQuantity: "2",
     keepQuantity: 0,
     minProfit: 0.1,
   }
@@ -354,6 +360,21 @@ test("exposes structured Harvester app configuration validation diagnostics", ()
       error.context.configPath === "appConfig" &&
       error.message.startsWith("Invalid app config"),
     "Invalid application configuration must expose a Harvester-owned error name, stable code, safe path context, and must not masquerade as a generic TypeError.",
+  )
+})
+
+
+test("preserves the typed financial configuration cause when adding the strategy pair path", () => {
+  const config = createAppConfig()
+  config.strategies.CG_coinGrabber.pairs.ZROFDUSD.fees.makerRate = "not-a-decimal"
+  assert.throws(
+    () => validateConfig(config),
+    (error) => error instanceof ConfigValidationError &&
+      error.path === "strategies.CG_coinGrabber.pairs.ZROFDUSD" &&
+      error.cause instanceof HarvesterFinancialConfigurationError &&
+      error.cause.code === FINANCIAL_CONFIGURATION_ERROR_CODES.INVALID_FEE_RATE &&
+      error.cause.context.field === "fees.makerRate",
+    "The application-config boundary must retain the typed financial validation cause and its exact field context.",
   )
 })
 
@@ -728,12 +749,10 @@ test("registers Grid disabled by default and validates complete market settings"
         enabled: true,
         broker: BROKER_IDS.BINANCE,
         tradingEnvironment: TRADING_ENVIRONMENTS.TESTNET,
-        minRangePrice: 0.05,
-        maxRangePrice: 0.1,
+        minRangePrice: "0.05",
+        maxRangePrice: "0.1",
         levels: 10,
-        amount: 100,
-        makerFee: 0.001,
-        takerFee: 0.001,
+        gridQuoteSizingAmount: "100",
         pricePrecision: 2,
         quantityPrecision: 5,
       },

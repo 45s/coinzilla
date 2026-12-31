@@ -1,5 +1,7 @@
 import { randomUUID } from "node:crypto"
-import { ensure } from "@coinzilla/utils"
+import { assertDecimalString,
+ compareDecimal,
+ ensure } from "@coinzilla/utils"
 import {
   createGridSettingsError,
   GRID_SETTINGS_ERROR_CODES,
@@ -17,10 +19,7 @@ import {
  */
 function validateNumericSettings(settings) {
   const numericFields = {
-    minRangePrice: settings.minRangePrice,
-    maxRangePrice: settings.maxRangePrice,
     levels: settings.levels,
-    amount: settings.amount,
     pricePrecision: settings.pricePrecision,
     quantityPrecision: settings.quantityPrecision,
   }
@@ -36,36 +35,110 @@ function validateNumericSettings(settings) {
   }
 }
 
-function validateGridRange({ minRangePrice,
-maxRangePrice,
-levels,
-amount }) {
-  if (minRangePrice <= 0 || maxRangePrice <= 0) {
+function validateGridRangePrices({ minRangePrice, maxRangePrice }) {
+  if (typeof minRangePrice !== "string" || typeof maxRangePrice !== "string") {
+    throw createGridSettingsError({
+      code: GRID_SETTINGS_ERROR_CODES.INVALID_NUMBER,
+      message: "minRangePrice and maxRangePrice must be exact decimal strings",
+      context: {
+        field: "minRangePrice,maxRangePrice",
+      },
+    })
+  }
+  for (const [field, value] of [["minRangePrice", minRangePrice], ["maxRangePrice", maxRangePrice]]) {
+    try {
+      assertDecimalString({
+        value,
+        field,
+      })
+    } catch {
+      throw createGridSettingsError({
+        code: GRID_SETTINGS_ERROR_CODES.INVALID_NUMBER,
+        message: `${field} must be a valid exact decimal string`,
+        context: {
+          field,
+        },
+      })
+    }
+  }
+  if (compareDecimal({
+    left: minRangePrice,
+    right: "0",
+  }) <= 0 || compareDecimal({
+    left: maxRangePrice,
+    right: "0",
+  }) <= 0) {
     throw createGridSettingsError({
       code: GRID_SETTINGS_ERROR_CODES.INVALID_RANGE,
       message: "grid range prices must be greater than zero",
     })
   }
-  if (minRangePrice >= maxRangePrice) {
+  if (compareDecimal({
+    left: minRangePrice,
+    right: maxRangePrice,
+  }) >= 0) {
     throw createGridSettingsError({
       code: GRID_SETTINGS_ERROR_CODES.INVALID_RANGE,
       message: "minRangePrice must be below maxRangePrice",
     })
   }
+}
+
+function validateGridSizingAmount({ gridQuoteSizingAmount }) {
+  if (typeof gridQuoteSizingAmount !== "string") {
+    throw createGridSettingsError({
+      code: GRID_SETTINGS_ERROR_CODES.INVALID_NUMBER,
+      message: "gridQuoteSizingAmount must be an exact decimal string",
+      context: {
+        field: "gridQuoteSizingAmount",
+      },
+    })
+  }
+  try {
+    assertDecimalString({
+      value: gridQuoteSizingAmount,
+      field: "gridQuoteSizingAmount",
+    })
+  } catch {
+    throw createGridSettingsError({
+      code: GRID_SETTINGS_ERROR_CODES.INVALID_AMOUNT,
+      message: "gridQuoteSizingAmount must be a valid decimal string",
+      context: {
+        field: "gridQuoteSizingAmount",
+      },
+    })
+  }
+  if (compareDecimal({
+    left: gridQuoteSizingAmount,
+    right: "0",
+  }) <= 0) {
+    throw createGridSettingsError({
+      code: GRID_SETTINGS_ERROR_CODES.INVALID_AMOUNT,
+      message: "gridQuoteSizingAmount must be greater than zero",
+      context: {
+        field: "gridQuoteSizingAmount",
+      },
+    })
+  }
+}
+
+function validateGridRange({ minRangePrice, maxRangePrice, levels, gridQuoteSizingAmount }) {
+  validateGridRangePrices({
+    minRangePrice,
+    maxRangePrice,
+  })
   if (!Number.isInteger(levels) || levels < 1) {
     throw createGridSettingsError({
       code: GRID_SETTINGS_ERROR_CODES.INVALID_LEVEL_COUNT,
       message: "levels must be a positive integer",
-      context: { field: "levels" },
+      context: {
+        field: "levels",
+      },
     })
   }
-  if (amount <= 0) {
-    throw createGridSettingsError({
-      code: GRID_SETTINGS_ERROR_CODES.INVALID_AMOUNT,
-      message: "amount must be greater than zero",
-      context: { field: "amount" },
-    })
-  }
+  validateGridSizingAmount({
+    gridQuoteSizingAmount,
+  })
 }
 
 function validatePrecision({ pricePrecision,
@@ -86,21 +159,12 @@ quantityPrecision }) {
   }
 }
 
-function validateMarketSettings({ symbol,
-makerFee,
-takerFee }) {
+function validateMarketSettings({ symbol }) {
   if (typeof symbol !== "string" || !symbol.trim()) {
     throw createGridSettingsError({
       code: GRID_SETTINGS_ERROR_CODES.INVALID_SYMBOL,
       message: "symbol must be a non-empty string",
       context: { field: "symbol" },
-    })
-  }
-  if (!Number.isFinite(makerFee) || !Number.isFinite(takerFee)) {
-    throw createGridSettingsError({
-      code: GRID_SETTINGS_ERROR_CODES.INVALID_FEES,
-      message: "makerFee and takerFee must be finite numbers",
-      context: { field: "makerFee,takerFee" },
     })
   }
 }
@@ -120,13 +184,13 @@ function resolveSettingsId(settingsId) {
 function calculateGridDimensions({ minRangePrice,
 maxRangePrice,
 levels,
-amount,
+gridQuoteSizingAmount,
 pricePrecision,
 quantityPrecision }) {
   const interval = subtractDivideToMarketPrecision({
     minuend: maxRangePrice,
     subtrahend: minRangePrice,
-    divisor: levels,
+    divisor: String(levels),
     precision: pricePrecision,
   })
   const lastBuyPrice = subtractToMarketPrecision({
@@ -135,18 +199,24 @@ quantityPrecision }) {
     precision: pricePrecision,
   })
   const positionSize = divideByProductToMarketPrecision({
-    dividend: amount,
-    firstDivisor: levels,
+    dividend: gridQuoteSizingAmount,
+    firstDivisor: String(levels),
     secondDivisor: lastBuyPrice,
     precision: quantityPrecision,
   })
-  if (!Number.isFinite(interval) || interval <= 0) {
+  if (compareDecimal({
+    left: interval,
+    right: "0",
+  }) <= 0) {
     throw createGridSettingsError({
       code: GRID_SETTINGS_ERROR_CODES.INVALID_INTERVAL,
       message: "grid interval must be greater than zero at configured precision",
     })
   }
-  if (!Number.isFinite(positionSize) || positionSize <= 0) {
+  if (compareDecimal({
+    left: positionSize,
+    right: "0",
+  }) <= 0) {
     throw createGridSettingsError({
       code: GRID_SETTINGS_ERROR_CODES.INVALID_POSITION_SIZE,
       message: "grid position size must be greater than zero",
@@ -164,7 +234,7 @@ pricePrecision }) {
   const getPrice = (index) => addMultiplyToMarketPrecision({
     base: minRangePrice,
     increment: interval,
-    multiplier: index,
+    multiplier: String(index),
     precision: pricePrecision,
   })
   for (let index = 0; index < levels; index += 1) {
@@ -172,7 +242,7 @@ pricePrecision }) {
     levelsInfo.set(price,
     {
       orders: [],
-      buyPrice: index === 0 ? -1 : getPrice(index - 1),
+      buyPrice: index === 0 ? "-1" : getPrice(index - 1),
       sellPrice: getPrice(index + 1),
     })
   }
@@ -206,10 +276,8 @@ export function createGridSettings(settings = {}) {
     minRangePrice: settings.minRangePrice,
     maxRangePrice: settings.maxRangePrice,
     levels: settings.levels,
-    amount: settings.amount,
+    gridQuoteSizingAmount: settings.gridQuoteSizingAmount,
     symbol: settings.symbol.trim(),
-    makerFee: settings.makerFee,
-    takerFee: settings.takerFee,
     pricePrecision: settings.pricePrecision,
     quantityPrecision: settings.quantityPrecision,
     settingsId,

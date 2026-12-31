@@ -1,7 +1,13 @@
 import { SystemCustomError } from "@coinzilla/utils"
 import test from "node:test"
 import assert from "node:assert/strict"
-import { Asset, Market, Money, Quantity, TradingRules } from "@coinzilla/entities"
+import {
+  Asset,
+  Market,
+  Money,
+  Quantity,
+  TradingRules
+} from "@coinzilla/entities"
 import { validateMarketTradingReadiness } from "./validate-market-trading-readiness.js"
 import { UnvalidatedMarketExchangeConstraintsError } from "./errors/unvalidated-market-exchange-constraints-error.js"
 
@@ -54,10 +60,14 @@ asset: baseAsset }) },
   unvalidatedConstraints: [],
 })
 
-const pairConfig = { makerPercent: 0,
-takerPercent: 0.1,
-investment: 100,
-orderQuantity: 100 }
+const pairConfig = {
+  fees: {
+    makerRate: "0",
+    takerRate: "0.001",
+  },
+  investmentLimit: "100",
+  orderQuantity: "100",
+}
 
 test("accepts a market with required increments, quantity/notional minimums and LIMIT_MAKER support", () => {
   const result = validateMarketTradingReadiness({
@@ -76,8 +86,10 @@ test("selects regular LIMIT when configured maker commission is non-zero", () =>
   const result = validateMarketTradingReadiness({
     symbol: "DOGEUSDT",
     pairConfig: { ...pairConfig,
-makerPercent: 0.075,
-takerPercent: 0.2 },
+fees: {
+  makerRate: "0.00075",
+  takerRate: "0.002"
+} },
     marketMetadata: makeMetadata({ supportedOrderTypes: ["LIMIT"] }),
   })
   assert.equal(result.orderType, "LIMIT")
@@ -125,22 +137,37 @@ code: "ETH" }),
   )
   assert.throws(() => validateMarketTradingReadiness({
     symbol: "DOGEUSDT",
-    pairConfig: { ...pairConfig,
-makerPercent: -1 },
+    pairConfig: {
+      ...pairConfig,
+      fees: {
+        makerRate: "-0.01",
+        takerRate: "0.001",
+      },
+    },
     marketMetadata: makeMetadata(),
-  }), /makerPercent/)
+  }), /makerRate/)
   assert.throws(() => validateMarketTradingReadiness({
     symbol: "DOGEUSDT",
-    pairConfig: { ...pairConfig,
-makerPercent: 100 },
+    pairConfig: {
+      ...pairConfig,
+      fees: {
+        makerRate: "1",
+        takerRate: "0.001",
+      },
+    },
     marketMetadata: makeMetadata(),
-  }), /makerPercent/)
+  }), /makerRate/)
   assert.throws(() => validateMarketTradingReadiness({
     symbol: "DOGEUSDT",
-    pairConfig: { ...pairConfig,
-takerPercent: 100 },
+    pairConfig: {
+      ...pairConfig,
+      fees: {
+        makerRate: "0",
+        takerRate: "1",
+      },
+    },
     marketMetadata: makeMetadata(),
-  }), /takerPercent/)
+  }), /takerRate/)
   assert.throws(() => validateMarketTradingReadiness({
     symbol: "DOGEUSDT",
     pairConfig,
@@ -152,20 +179,20 @@ test("enforces exchange quantity limits at exact boundaries and immediately outs
   const scenarios = [
     {
       name: "one increment below MIN_QUANTITY",
-      orderQuantity: 0.99,
+      orderQuantity: "0.99",
       expectedRule: "MIN_QUANTITY",
     },
     {
       name: "exact MIN_QUANTITY",
-      orderQuantity: 1,
+      orderQuantity: "1",
     },
     {
       name: "exact MAX_QUANTITY",
-      orderQuantity: 1000,
+      orderQuantity: "1000",
     },
     {
       name: "one increment above MAX_QUANTITY",
-      orderQuantity: 1001,
+      orderQuantity: "1001",
       expectedRule: "MAX_QUANTITY",
     },
   ]
@@ -198,8 +225,8 @@ test("accepts exact MIN_NOTIONAL equality and a configured quantity that rounds 
   const result = validateMarketTradingReadiness({
     symbol: "DOGEUSDT",
     pairConfig: { ...pairConfig,
-orderQuantity: 1000.9,
-investment: 5 },
+orderQuantity: "1000.9",
+investmentLimit: "5" },
     marketMetadata: metadata,
   })
 
@@ -235,7 +262,7 @@ test("enforces MIN_NOTIONAL at exact equality and immediately below the configur
     () => validateMarketTradingReadiness({
       symbol: "DOGEUSDT",
       pairConfig: { ...pairConfig,
-investment: 5 },
+investmentLimit: "5" },
       marketMetadata: makeMetadata(),
     }),
     "An investment exactly equal to the exchange MIN_NOTIONAL is admissible.",
@@ -244,7 +271,7 @@ investment: 5 },
     () => validateMarketTradingReadiness({
       symbol: "DOGEUSDT",
       pairConfig: { ...pairConfig,
-investment: 4.999 },
+investmentLimit: "4.999" },
       marketMetadata: makeMetadata(),
     }),
     /investment.*MIN_NOTIONAL/,

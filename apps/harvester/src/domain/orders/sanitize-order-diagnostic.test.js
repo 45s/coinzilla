@@ -417,3 +417,43 @@ test("retains human-readable reasons for both BUY and SELL decisions without exp
   assert.deepEqual(sanitized.failedGates, ["RECONCILIATION_COMPLETE", "SELL_ADMISSION_OPEN"])
   assert.equal(JSON.stringify(sanitized).includes("must-not-appear"), false)
 })
+
+
+test("preserves fee-inclusive BUY commitment facts in allowlisted diagnostics", () => {
+  const sanitized = sanitizeOrderDiagnosticRecord({
+    message: "LPR_ORDER_TRACE buy_decision.result",
+    buyDisposition: {
+      status: "BLOCKED",
+      reason: "REASON: fee-inclusive BUY commitment exceeds the remaining investment budget",
+      quoteFeeRate: "0.002",
+      buyQuoteCommitment: "10.01499",
+      investmentLimit: "10.01",
+      privateSetting: "must-not-appear",
+    },
+    action: {
+      side: "BUY",
+      price: "1.999",
+      quantity: "5",
+      notional: "9.995",
+      quoteFeeRate: "0.002",
+      quoteCommitment: "10.01499",
+      apiKey: "must-not-appear",
+    },
+  })
+
+  assert.deepEqual(sanitized.buyDisposition, {
+    status: "BLOCKED",
+    reason: "REASON: fee-inclusive BUY commitment exceeds the remaining investment budget",
+    quoteFeeRate: "0.002",
+    buyQuoteCommitment: "10.01499",
+    investmentLimit: "10.01",
+  }, "The decision diagnostic must retain the exact fee-inclusive budget facts and reject private fields.")
+  assert.deepEqual(sanitized.action, {
+    side: "BUY",
+    price: "1.999",
+    quantity: "5",
+    notional: "9.995",
+    quoteFeeRate: "0.002",
+    quoteCommitment: "10.01499",
+  }, "The order diagnostic must retain the exact quote fee reserve used for authorization.")
+})

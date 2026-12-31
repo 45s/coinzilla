@@ -38,12 +38,14 @@ function createRsOnlyStartupConfig() {
       quantity: 25000,
     },
     sellQuantity: 10,
-    investment: 100,
+    investmentLimit: "100",
     orderQuantity: 7000,
     minProfit: 0.01,
     priceStepPercent: 0.5,
-    makerPercent: 0.1,
-    takerPercent: 0.1,
+    fees: Object.freeze({
+      makerRate: "0.001",
+      takerRate: "0.001",
+    }),
   }
   return {
     ...appConfig,

@@ -11,14 +11,16 @@ export const simpleCyclePairConfig = Object.freeze({
   enableVolatilityProtection: false,
   externalOrdersPolicy: EXTERNAL_ORDERS_POLICIES.IGNORE,
   minProfit: 0.01,
-  makerPercent: 0,
-  takerPercent: 0,
+  fees: Object.freeze({
+    makerRate: "0",
+    takerRate: "0",
+  }),
   legacyPosition: Object.freeze({
     invested: 12,
     quantity: 20,
   }),
   sellQuantity: 2.5,
-  investment: 8,
+  investmentLimit: "8",
   orderQuantity: 12,
   priceStepPercent: 0.3,
 })
