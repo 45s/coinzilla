@@ -224,7 +224,7 @@ export class DemoCandlestickChartComponent {
     return this.selectedCandles
   }
 
-  get visibleCandles(): readonly DemoCandle[] {
+  get visibleCandles(): readonly Candle[] {
     return this.chartModel.getSnapshot().visibleCandles
   }
 
