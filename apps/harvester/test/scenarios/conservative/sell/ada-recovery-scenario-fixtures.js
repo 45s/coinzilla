@@ -188,7 +188,7 @@ export function createBuyFills() {
   ]
 }
 
-async function applyFill({ workflow, fill, signal }) {
+export async function applyFill({ workflow, fill, signal }) {
   if (signal?.aborted) {
     throw new Error("Scenario worker was cancelled")
   }
@@ -201,7 +201,7 @@ async function applyFill({ workflow, fill, signal }) {
   }
 }
 
-async function applyFills({ workflow, fills, signal }) {
+export async function applyFills({ workflow, fills, signal }) {
   for (const fill of fills) {
     await applyFill({
       workflow,
