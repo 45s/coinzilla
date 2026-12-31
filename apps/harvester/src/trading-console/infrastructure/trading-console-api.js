@@ -124,7 +124,7 @@ async function dispatchMergePreview({ response, input, tradingConsole }) {
     sendError({
       response,
       status: 501,
-      code: "TRADING_CONSOLE_MERGE_UNSUPPORTED",
+      code: "NOT_IMPLEMENTED",
       message: "This broker and market adapter does not expose authoritative manual-order merge reads.",
     })
     return
@@ -166,7 +166,7 @@ async function dispatchMerge({
     sendError({
       response,
       status: 501,
-      code: "TRADING_CONSOLE_MERGE_UNSUPPORTED",
+      code: "NOT_IMPLEMENTED",
       message: "This broker and market adapter does not expose the required verified merge capability.",
     })
     return
