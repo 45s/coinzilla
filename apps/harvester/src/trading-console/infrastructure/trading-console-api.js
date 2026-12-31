@@ -90,7 +90,7 @@ function handleOptions({ response }) {
 
 function resolveRoute(pathname) {
   const match = pathname.match(
-    /^\/api\/v1\/trading\/console\/([a-z0-9-]+)\/([a-z0-9-]+)\/(workspace|orders|reconcile|merge)$/,
+    /^\/api\/v1\/trading\/console\/([a-z0-9-]+)\/([a-z0-9-]+)\/(workspace|orders|reconcile|merge-preview|merge)$/,
   )
   if (!match) {
     return null
@@ -119,6 +119,30 @@ function resolveMergeStatus(result) {
   return 502
 }
 
+async function dispatchMergePreview({ response, input, tradingConsole }) {
+  if (typeof tradingConsole.previewMergeOrders !== "function") {
+    sendError({
+      response,
+      status: 501,
+      code: "TRADING_CONSOLE_MERGE_UNSUPPORTED",
+      message: "This broker and market adapter does not expose authoritative manual-order merge reads.",
+    })
+    return
+  }
+  try {
+    const result = await tradingConsole.previewMergeOrders({
+      sourceOrderIds: input?.sourceOrderIds,
+    })
+    send({
+      response,
+      status: result?.ok === true ? 200 : 409,
+      body: result,
+    })
+  } catch (error) {
+    sendUnknownOrderOutcome({ response, error })
+  }
+}
+
 async function dispatchMerge({
       response,
       input,
@@ -143,7 +167,9 @@ async function dispatchMerge({
     return
   }
   try {
-    const result = await tradingConsole.mergeOrders(removeConfirmation(input))
+    const result = await tradingConsole.mergeOrders({
+      sourceOrderIds: input?.sourceOrderIds,
+    })
     send({
       response,
       status: resolveMergeStatus(result),
@@ -174,6 +200,10 @@ async function dispatchOperation({ request, response, operation, input, tradingC
       status: result?.ok === true ? 200 : 409,
       body: result,
     })
+    return
+  }
+  if (operation === "merge-preview" && request.method === "POST") {
+    await dispatchMergePreview({ response, input, tradingConsole })
     return
   }
   if (operation === "merge" && request.method === "POST") {
