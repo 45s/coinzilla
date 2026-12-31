@@ -125,10 +125,18 @@ export function buildCandleGeometry(candles: readonly DemoCandle[]): readonly Ca
         </div>
         <span class="demo-label">SYNTHETIC DEMO DATA</span>
       </header>
-      <p class="chart-note">Illustrative OHLC values only. No market or timeframe is represented.</p>
+      <div class="ohlc-strip" aria-live="polite">
+        <span class="ohlc-index">BAR {{ activeCandleIndex + 1 }} / {{ DEMO_CANDLES.length }}</span>
+        <span>O <b>{{ activeCandle.open.toFixed(2) }}</b></span>
+        <span>H <b class="up">{{ activeCandle.high.toFixed(2) }}</b></span>
+        <span>L <b class="down">{{ activeCandle.low.toFixed(2) }}</b></span>
+        <span>C <b [class.up]="activeCandle.close >= activeCandle.open" [class.down]="activeCandle.close < activeCandle.open">{{ activeCandle.close.toFixed(2) }}</b></span>
+      </div>
+      <p class="chart-note">Scroll over the chart to zoom. Move the pointer to inspect each candle. Values are synthetic.</p>
       <div class="chart-frame">
         <svg class="candlestick-svg" viewBox="0 0 920 360" role="img"
-          aria-label="Static candlestick chart with synthetic OHLC values and a vertical price scale">
+          aria-label="Interactive synthetic candlestick chart. Mouse wheel zooms and pointer crosshair shows candle OHLC values."
+          (wheel)="onWheel($event)" (mousemove)="onPointerMove($event)" (mouseleave)="onPointerLeave()">
           @for (tick of ticks; track tick.label) {
             <line x1="12" x2="850" [attr.y1]="tick.y" [attr.y2]="tick.y" class="grid-line" />
             <text x="862" [attr.y]="tick.y + 4" class="price-label">{{ tick.label }}</text>
@@ -136,13 +144,25 @@ export function buildCandleGeometry(candles: readonly DemoCandle[]): readonly Ca
           @for (candle of geometry; track candle.index) {
             <line [attr.x1]="candle.x" [attr.x2]="candle.x" [attr.y1]="candle.wickTop"
               [attr.y2]="candle.wickBottom" [attr.class]="candle.rising ? 'wick rising' : 'wick falling'" />
-            <rect [attr.x]="candle.x - 7.5" [attr.y]="candle.bodyY" width="15"
-              [attr.height]="candle.bodyHeight" [attr.class]="candle.rising ? 'body rising' : 'body falling'" />
+            <rect [attr.x]="candle.x - candleWidth / 2" [attr.y]="candle.bodyY" [attr.width]="candleWidth"
+              [attr.height]="candle.bodyHeight" [attr.class]="candle.rising ? 'body rising' : 'body falling'"
+              [class.selected]="candle.index === activeVisibleIndex" />
+          }
+          @if (crosshairVisible) {
+            <line [attr.x1]="crosshairX" [attr.x2]="crosshairX" y1="18" y2="320" class="crosshair" />
+            <line x1="12" x2="850" [attr.y1]="crosshairY" [attr.y2]="crosshairY" class="crosshair" />
+            <circle [attr.cx]="crosshairX" [attr.cy]="crosshairY" r="3" class="crosshair-dot" />
+            <rect x="850" [attr.y]="crosshairY - 10" width="68" height="20" rx="3" class="crosshair-tag" />
+            <text x="884" [attr.y]="crosshairY + 4" text-anchor="middle" class="crosshair-tag-text">{{ crosshairPrice.toFixed(2) }}</text>
           }
           <line x1="850" x2="850" y1="18" y2="320" class="axis-line" />
           <line x1="12" x2="850" y1="320" y2="320" class="axis-line" />
         </svg>
       </div>
+      <footer class="chart-footer">
+        <span>{{ visibleCount }} visible bars</span>
+        <button type="button" class="zoom-button" (click)="resetZoom()">Reset zoom</button>
+      </footer>
     </section>
   `,
   styles: [`
@@ -152,24 +172,114 @@ export function buildCandleGeometry(candles: readonly DemoCandle[]): readonly Ca
     .chart-eyebrow { color: var(--muted); font-size: 9px; font-weight: 800; letter-spacing: 1px; }
     h2 { margin: 5px 0 0; font-size: 16px; }
     .demo-label { padding: 5px 8px; border: 1px solid var(--border); border-radius: 5px; color: var(--muted); font-size: 9px; font-weight: 700; letter-spacing: .5px; white-space: nowrap; }
+    .ohlc-strip { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-top: 14px; color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+    .ohlc-strip b { color: var(--text); font-weight: 700; }
+    .ohlc-strip b.up { color: #159b75; } .ohlc-strip b.down { color: #d65a62; }
+    .ohlc-index { color: var(--muted); font-size: 9px; font-weight: 700; letter-spacing: .5px; }
     .chart-note { margin: 8px 0 12px; color: var(--muted); font-size: 10px; }
     .chart-frame { width: 100%; min-width: 0; overflow: hidden; }
-    .candlestick-svg { display: block; width: 100%; height: auto; min-height: 220px; overflow: visible; }
+    .candlestick-svg { display: block; width: 100%; height: auto; min-height: 220px; overflow: visible; cursor: crosshair; touch-action: pan-y; }
     .grid-line { stroke: var(--border); stroke-width: 1; stroke-dasharray: 3 5; }
     .axis-line { stroke: var(--muted); stroke-width: 1; opacity: .55; }
     .price-label { fill: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
-    .wick { stroke-width: 1.5; }
-    .body { stroke-width: 1; }
+    .wick { stroke-width: 1.5; pointer-events: none; }
+    .body { stroke-width: 1; pointer-events: none; }
+    .body.selected { stroke: var(--text); stroke-width: 2; }
     .rising { stroke: #159b75; fill: #159b75; }
     .falling { stroke: #d65a62; fill: #d65a62; }
-    @media (max-width: 640px) { .chart-panel { padding: 12px; } .candlestick-svg { min-height: 180px; } .price-label { font-size: 14px; } }
+    .crosshair { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 4 4; opacity: .85; pointer-events: none; }
+    .crosshair-dot { fill: var(--text); stroke: var(--panel); stroke-width: 1.5; pointer-events: none; }
+    .crosshair-tag { fill: var(--text); pointer-events: none; }
+    .crosshair-tag-text { fill: var(--panel); font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums; pointer-events: none; }
+    .chart-footer { display: flex; justify-content: space-between; align-items: center; margin-top: 4px; color: var(--muted); font-size: 10px; }
+    .zoom-button { border: 1px solid var(--border); border-radius: 5px; padding: 5px 8px; color: var(--text); background: transparent; font: inherit; cursor: pointer; }
+    .zoom-button:hover { background: var(--surface-hover, var(--border)); }
+    @media (max-width: 640px) { .chart-panel { padding: 12px; } .candlestick-svg { min-height: 180px; } .price-label { font-size: 14px; } .ohlc-strip { gap: 8px; } }
   `],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DemoCandlestickChartComponent {
-  readonly geometry = buildCandleGeometry(DEMO_CANDLES)
-  readonly minimum = Math.min(...DEMO_CANDLES.map((candle) => candle.low))
-  readonly maximum = Math.max(...DEMO_CANDLES.map((candle) => candle.high))
-  readonly padding = (this.maximum - this.minimum) * 0.08 || 1
-  readonly ticks = getPriceTicks(this.minimum - this.padding, this.maximum + this.padding)
+  readonly DEMO_CANDLES = DEMO_CANDLES
+  readonly candleWidth = CHART.candleWidth
+  visibleCount = DEMO_CANDLES.length
+  startIndex = 0
+  activeVisibleIndex = DEMO_CANDLES.length - 1
+  crosshairVisible = false
+  crosshairX = 0
+  crosshairY = 0
+  crosshairPrice = 0
+
+  get visibleCandles(): readonly DemoCandle[] {
+    return DEMO_CANDLES.slice(this.startIndex, this.startIndex + this.visibleCount)
+  }
+
+  get geometry(): readonly CandleGeometry[] {
+    return buildCandleGeometry(this.visibleCandles)
+  }
+
+  get activeCandleIndex(): number {
+    return Math.min(this.startIndex + this.activeVisibleIndex, DEMO_CANDLES.length - 1)
+  }
+
+  get activeCandle(): DemoCandle {
+    return DEMO_CANDLES[this.activeCandleIndex]
+  }
+
+  get ticks(): readonly PriceTick[] {
+    const candles = this.visibleCandles
+    const minimum = Math.min(...candles.map((candle) => candle.low))
+    const maximum = Math.max(...candles.map((candle) => candle.high))
+    const padding = (maximum - minimum) * 0.08 || 1
+    return getPriceTicks(minimum - padding, maximum + padding)
+  }
+
+  onWheel(event: WheelEvent): void {
+    event.preventDefault()
+    const rect = (event.currentTarget as SVGSVGElement).getBoundingClientRect()
+    const pointerX = ((event.clientX - rect.left) / rect.width) * CHART.width
+    const anchor = Math.max(0, Math.min(1, (pointerX - CHART.left) / (CHART.right - CHART.left)))
+    const nextCount = Math.max(6, Math.min(DEMO_CANDLES.length,
+      this.visibleCount + (event.deltaY < 0 ? -Math.max(2, Math.round(this.visibleCount * 0.18)) : Math.max(2, Math.round(this.visibleCount * 0.18)))))
+    if (nextCount === this.visibleCount) return
+    const anchorIndex = this.startIndex + anchor * this.visibleCount
+    this.visibleCount = nextCount
+    this.startIndex = Math.max(0, Math.min(DEMO_CANDLES.length - nextCount,
+      Math.round(anchorIndex - anchor * nextCount)))
+    this.activeVisibleIndex = Math.max(0, Math.min(nextCount - 1, Math.floor(anchor * nextCount)))
+    this.crosshairVisible = false
+  }
+
+  onPointerMove(event: MouseEvent): void {
+    const rect = (event.currentTarget as SVGSVGElement).getBoundingClientRect()
+    const x = ((event.clientX - rect.left) / rect.width) * CHART.width
+    const y = ((event.clientY - rect.top) / rect.height) * CHART.height
+    if (x < CHART.left || x > CHART.right || y < CHART.top || y > CHART.bottom) {
+      this.crosshairVisible = false
+      return
+    }
+    const slotWidth = (CHART.right - CHART.left) / this.visibleCount
+    this.activeVisibleIndex = Math.max(0, Math.min(this.visibleCount - 1,
+      Math.floor((x - CHART.left) / slotWidth)))
+    const candles = this.visibleCandles
+    const minimum = Math.min(...candles.map((candle) => candle.low))
+    const maximum = Math.max(...candles.map((candle) => candle.high))
+    const padding = (maximum - minimum) * 0.08 || 1
+    const domainMinimum = minimum - padding
+    const domainMaximum = maximum + padding
+    this.crosshairX = CHART.left + slotWidth * (this.activeVisibleIndex + 0.5)
+    this.crosshairY = y
+    this.crosshairPrice = domainMaximum - ((y - CHART.top) / (CHART.bottom - CHART.top)) * (domainMaximum - domainMinimum)
+    this.crosshairVisible = true
+  }
+
+  onPointerLeave(): void {
+    this.crosshairVisible = false
+  }
+
+  resetZoom(): void {
+    this.visibleCount = DEMO_CANDLES.length
+    this.startIndex = 0
+    this.activeVisibleIndex = DEMO_CANDLES.length - 1
+    this.crosshairVisible = false
+  }
 }
