@@ -30,6 +30,7 @@
  */
 
 import { createOrderSubmitter } from "./create-futures-order-submitter.js"
+import { createOrderMerger } from "./create-order-merger.js"
 import { resultError, safeMessage, sanitizeResult, TradingConsoleMarketError } from "./trading-console-result-boundary.js"
 
 const SYMBOL_PATTERN = /^[A-Z0-9]{2,30}$/
@@ -597,6 +598,26 @@ export function createFuturesTradingConsole({
     ensurePrivateSession,
     reconcile: reconciliation.reconcile,
   })
+  const mergeCapabilityAvailable = [
+    "readOrders",
+    "readMarketRules",
+    "cancelOrder",
+    "submitOrder",
+  ].every(method => typeof port[method] === "function")
+  const merger = mergeCapabilityAvailable
+    ? createOrderMerger({
+      port: {
+        readOrders: input => port.readOrders(input),
+        readMarketRules: input => port.readMarketRules(input),
+        cancelOrder: input => port.cancelOrder(input),
+        submitOrder: input => port.submitOrder(input),
+        isMutationReady: () => allowLiveOrderMutations
+          && state.connected
+          && state.orderMutationState === "READY"
+          && port.isPrivateSessionReady === true,
+      },
+    })
+    : null
   return Object.freeze({
     available: true,
     start: lifecycle.start,
@@ -604,6 +625,10 @@ export function createFuturesTradingConsole({
     getWorkspace,
     reconcile: reconciliation.reconcilePrivateSession,
     placeOrder,
+    ...(merger === null ? {} : {
+      previewMergeOrders: merger.previewOrders,
+      mergeOrders: merger.mergeOrders,
+    }),
     close: lifecycle.close,
   })
 }
