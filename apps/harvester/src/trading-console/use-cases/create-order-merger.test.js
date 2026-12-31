@@ -221,7 +221,10 @@ test("stops before cancellation when a source changes after the authoritative se
 
 test("stops before replacement when a cancellation outcome is unknown", async () => {
   const state = fixture({
-    cancel: async () => ({ ok: false, mutationOutcome: "OUTCOME_UNKNOWN" }),
+    cancel: async () => ({
+      ok: false,
+      mutationOutcome: "OUTCOME_UNKNOWN",
+    }),
   })
   const result = await merge({ state })
 
@@ -234,7 +237,10 @@ test("stops before replacement when an order remains open after cancellation", a
   const state = fixture()
   state.port.cancelOrder = async input => {
     state.calls.push(["cancel", input.brokerOrderId])
-    return { ok: true, mutationOutcome: "CONFIRMED" }
+    return {
+        ok: true,
+        mutationOutcome: "CONFIRMED",
+      }
   }
   const result = await merge({ state })
 
@@ -248,7 +254,10 @@ test("stops when a source partially fills during cancellation", async () => {
       const order = orders.find(item => item.brokerOrderId === input.brokerOrderId)
       order.executedQuantity = "1"
       order.remainingQuantity = "9"
-      return { ok: true, mutationOutcome: "CONFIRMED" }
+      return {
+        ok: true,
+        mutationOutcome: "CONFIRMED",
+      }
     },
   })
   const result = await merge({ state })
@@ -260,7 +269,10 @@ test("stops when a source partially fills during cancellation", async () => {
 
 test("stops immediately on a definite cancellation rejection", async () => {
   const state = fixture({
-    cancel: async () => ({ ok: false, mutationOutcome: "NOT_SENT" }),
+    cancel: async () => ({
+      ok: false,
+      mutationOutcome: "NOT_SENT",
+    }),
   })
   const result = await merge({ state })
 
@@ -273,7 +285,10 @@ test("stops when immutable order type changes in cancellation readback", async (
   const state = fixture({
     cancel: async ({ input, orders }) => {
       orders.find(item => item.brokerOrderId === input.brokerOrderId).type = "MARKET"
-      return { ok: true, mutationOutcome: "CONFIRMED" }
+      return {
+        ok: true,
+        mutationOutcome: "CONFIRMED",
+      }
     },
   })
   const result = await merge({ state })
@@ -299,7 +314,10 @@ test("rejects a second merge while the first merge is in flight", async () => {
   const state = fixture({
     cancel: async () => {
       await cancelGate
-      return { ok: true, mutationOutcome: "CONFIRMED" }
+      return {
+        ok: true,
+        mutationOutcome: "CONFIRMED",
+      }
     },
   })
   const merger = createMerger(state)
