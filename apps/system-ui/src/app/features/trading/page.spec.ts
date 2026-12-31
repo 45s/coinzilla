@@ -559,8 +559,9 @@ describe('TradingComponent', () => {
       confirmation: 'MERGE SELECTED ORDERS',
     });
     mergeRequest.flush({ ok: true, data: { replacementOrder: { brokerOrderId: 'replacement-1' } } });
-    http.expectOne(BASE + '/workspace').flush({ ok: true, data: {
+    http.expectOne(BASE + '/workspace?symbol=XAGUSDT').flush({ ok: true, data: {
       ...workspace,
+      mergeAvailable: true,
       data: { ...workspace.data, mergeableOrders: { ok: true, data: [] } },
     } });
     await flushApplicationWorkflows();
