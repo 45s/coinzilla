@@ -1,5 +1,6 @@
 export {
   buildCandleGeometry,
+  createChartInteractionModel,
   createViewport,
   getPriceAtPointer,
   getPriceTicks,
