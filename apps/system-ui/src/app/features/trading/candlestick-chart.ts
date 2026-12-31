@@ -161,8 +161,7 @@ export class DemoCandlestickChartComponent implements AfterViewInit, OnDestroy {
     this.resizeObserver = new ResizeObserver(([entry]) => {
       const nextWidth = Math.max(280, Math.floor(entry.contentRect.width))
       if (nextWidth === this.chartWidth) return
-      this.chartWidth = nextWidth
-      this.fitViewportToWidth()
+      this.resizeChart(nextWidth)
       this.changeDetector?.markForCheck()
     })
     this.resizeObserver.observe(this.chartFrame.nativeElement)
@@ -214,6 +213,11 @@ export class DemoCandlestickChartComponent implements AfterViewInit, OnDestroy {
       bottom: this.plotBottom,
       count: Math.max(3, Math.min(7, Math.floor(this.plotHeight / 48))),
     })
+  }
+
+  resizeChart(width: number): void {
+    this.chartWidth = Math.max(280, Math.floor(width))
+    this.fitViewportToWidth()
   }
 
   private fitViewportToWidth(): void {
