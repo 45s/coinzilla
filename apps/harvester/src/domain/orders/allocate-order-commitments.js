@@ -51,7 +51,10 @@ function assertAllocationContextBalances({
   accountCommittedQuote,
 }) {
   for (const [field, value] of Object.entries(values)) {
-    assertNonNegativeDecimal({ value, field })
+    assertNonNegativeDecimal({
+      value,
+      field,
+    })
   }
   assertDecimalString({ value: quoteCashFlow, field: "quoteCashFlow" })
   assertAllocationInventoryConsistency({
