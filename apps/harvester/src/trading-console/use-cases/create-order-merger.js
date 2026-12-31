@@ -267,6 +267,23 @@ async function cancelAndVerify({ port, orders } = {}) {
   return { ok: true, data: cancelled }
 }
 
+function isVerifiedReplacement({ order, replacement, source } = {}) {
+  return typeof order?.brokerOrderId === "string"
+    && order.brokerOrderId.trim() !== ""
+    && order.symbol === replacement.symbol
+    && order.side === replacement.side
+    && order.type === "LIMIT"
+    && order.originalQuantity === replacement.quantity
+    && order.limitPrice === replacement.price
+    && order.timeInForce === replacement.timeInForce
+    && order.expiryTime === replacement.expiryTime
+    && JSON.stringify(order.executionPolicy ?? null)
+      === JSON.stringify(replacement.executionPolicy ?? null)
+    && order.providerInstanceId === source.providerInstanceId
+    && order.accountId === source.accountId
+    && order.environment === source.environment
+}
+
 async function submitReplacement({ port, replacement, cancelled } = {}) {
   let submission
   try {
@@ -284,14 +301,22 @@ async function submitReplacement({ port, replacement, cancelled } = {}) {
   } catch {
     submission = null
   }
-  if (submission?.ok !== true) {
+  const verified = submission?.ok === true
+    && submission.mutationOutcome === "CONFIRMED"
+    && submission.orderOutcome === "CONFIRMED"
+    && isVerifiedReplacement({
+      order: submission.data,
+      replacement,
+      source: cancelled[0],
+    })
+  if (!verified) {
     return {
       ok: false,
       mutationOutcome: submission?.mutationOutcome ?? "UNKNOWN",
       orderOutcome: submission?.orderOutcome ?? "UNKNOWN",
       error: submission?.error ?? {
         code: "TRADING_CONSOLE_MERGE_REPLACEMENT_OUTCOME_UNKNOWN",
-        message: "Source orders were canceled but the replacement outcome is unknown. Reconcile broker orders before retrying.",
+        message: "Source orders were canceled but the exact replacement order was not authoritatively confirmed. Reconcile broker orders before retrying.",
       },
       data: {
         replacement,
@@ -302,11 +327,11 @@ async function submitReplacement({ port, replacement, cancelled } = {}) {
   return {
     ok: true,
     mutationOutcome: "CONFIRMED",
-    orderOutcome: "ACCEPTED",
+    orderOutcome: "CONFIRMED",
     data: {
       replacement,
       cancelledOrderIds: cancelled.map(order => order.brokerOrderId),
-      replacementOrder: submission.data ?? null,
+      replacementOrder: submission.data,
     },
   }
 }
