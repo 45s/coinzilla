@@ -8,8 +8,8 @@ import {
   Money,
   Quantity,
 } from "@coinzilla/entities"
-import { evaluateConservativeStrategy, recordRecoveryCycleCompleted } from "../../../../src/strategies/coin-grabber/conservative/index.js"
-import { createConservativePortfolioWorkflow } from "../../../../test-support/conservative-portfolio-workflow.js"
+import { evaluateConservativeStrategy, recordRecoveryCycleCompleted } from "../../src/strategies/coin-grabber/conservative/index.js"
+import { createConservativePortfolioWorkflow } from "../../test-support/conservative-portfolio-workflow.js"
 
 export const BASE_ASSET = new Asset({
   id: "scenario:ADA",
