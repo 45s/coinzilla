@@ -187,3 +187,17 @@ test("stops when a source order partially fills during cancellation", async () =
   assert.equal(result.error.code, "TRADING_CONSOLE_MERGE_SOURCE_FILLED_DURING_CANCEL")
   assert.equal(state.calls.some(call => call[0] === "submit"), false)
 })
+
+test("stops immediately on a definite cancellation rejection", async () => {
+  const state = fixture({
+    cancel: async () => ({
+      ok: false,
+      mutationOutcome: "NOT_SENT",
+    }),
+  })
+  const result = await merge({ state })
+
+  assert.equal(result.error.code, "TRADING_CONSOLE_MERGE_CANCELLATION_REJECTED")
+  assert.equal(state.calls.filter(call => call[0] === "read").length, 1)
+  assert.equal(state.calls.some(call => call[0] === "submit"), false)
+})
