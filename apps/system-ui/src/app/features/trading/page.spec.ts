@@ -511,6 +511,7 @@ describe('TradingComponent', () => {
     ];
     const fixture = await createFixture({
       ...workspace,
+      mergeAvailable: true,
       data: { ...workspace.data, mergeableOrders: { ok: true, data: mergeableOrders } },
     });
     const root = fixture.nativeElement as HTMLElement;
