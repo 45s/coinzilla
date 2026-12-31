@@ -30,7 +30,13 @@ function sameAccountScope({ left, right } = {}) {
 }
 
 function sameOrderIdentity({ left, right } = {}) {
-  return sameOrderKey({ left, right }) && sameAccountScope({ left, right })
+  return sameOrderKey({
+    left,
+    right,
+  }) && sameAccountScope({
+    left,
+    right,
+  })
 }
 
 function sameQuantities({ left, right } = {}) {
@@ -39,7 +45,13 @@ function sameQuantities({ left, right } = {}) {
 }
 
 function sameExecutionDetails({ left, right } = {}) {
-  return sameQuantities({ left, right }) && sameReplacementPolicy({ left, right })
+  return sameQuantities({
+    left,
+    right,
+  }) && sameReplacementPolicy({
+    left,
+    right,
+  })
 }
 
 function sameReplacementPolicy({ left, right } = {}) {
@@ -347,6 +359,50 @@ async function submitReplacement({ port, replacement, cancelled } = {}) {
   }
 }
 
+async function executeMerge({ port, calculate, orders, marketRules, preview } = {}) {
+  const preflight = await preflightOrders({
+    port,
+    orders,
+    sourceOrderIds: preview.sourceOrderIds,
+  })
+  if (preflight?.ok !== true) {
+    return preflight
+  }
+  const cancellation = await cancelAndVerifyOrders({
+    port,
+    orders,
+  })
+  if (cancellation?.ok !== true) {
+    return cancellation
+  }
+  const replacement = calculate({
+    orders: cancellation.data,
+    marketRules,
+  })
+  return submitReplacement({
+    port,
+    replacement,
+    cancelled: cancellation.data,
+  })
+}
+
+function createPreview({ calculate, orders, marketRules } = {}) {
+  try {
+    return {
+      ok: true,
+      data: calculate({
+        orders,
+        marketRules,
+      }),
+    }
+  } catch (error) {
+    return failure({
+      code: error?.code ?? "TRADING_CONSOLE_MERGE_SELECTION_INVALID",
+      message: error?.message ?? "The selected orders cannot be merged.",
+    })
+  }
+}
+
 /**
  * Exchange-neutral cancel-and-replace orchestration.
  *
@@ -375,44 +431,23 @@ export function createOrderMerger({ port, calculate = calculateMergedLimitOrder 
         message: "Explicitly confirm the order merge.",
       })
     }
-    let preview
-    try {
-      preview = calculate({
-        orders,
-        marketRules,
-      })
-    } catch (error) {
-      return failure({
-        code: error?.code ?? "TRADING_CONSOLE_MERGE_SELECTION_INVALID",
-        message: error?.message ?? "The selected orders cannot be merged.",
-      })
+    const preview = createPreview({
+      calculate,
+      orders,
+      marketRules,
+    })
+    if (preview?.ok !== true) {
+      return preview
     }
 
     running = true
     try {
-      const preflight = await preflightOrders({
+      return await executeMerge({
         port,
+        calculate,
         orders,
-        sourceOrderIds: preview.sourceOrderIds,
-      })
-      if (preflight?.ok !== true) {
-        return preflight
-      }
-      const cancellation = await cancelAndVerifyOrders({
-        port,
-        orders,
-      })
-      if (cancellation?.ok !== true) {
-        return cancellation
-      }
-      const replacement = calculate({
-        orders: cancellation.data,
         marketRules,
-      })
-      return submitReplacement({
-        port,
-        replacement,
-        cancelled: cancellation.data,
+        preview: preview.data,
       })
     } finally {
       running = false
