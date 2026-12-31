@@ -317,3 +317,36 @@ test("does not report success when canonical replacement readback differs from t
   assert.equal(result.error.code, "TRADING_CONSOLE_MERGE_REPLACEMENT_OUTCOME_UNKNOWN")
   assert.equal(result.mutationOutcome, "UNKNOWN")
 })
+
+test("preserves NOT_IMPLEMENTED when the provider cannot read selected orders", async () => {
+  const state = fixture()
+  state.port.readOrders = async () => ({
+    ok: false,
+    errors: [{
+      code: "NOT_IMPLEMENTED",
+      message: "Authoritative order readback is not implemented.",
+    }],
+  })
+  const result = await preview(state)
+
+  assert.equal(result.ok, false)
+  assert.equal(result.error.code, "NOT_IMPLEMENTED")
+  assert.match(result.error.message, /not implemented/)
+  assert.deepEqual(state.calls, [["read", ["1", "2", "3"]]])
+})
+
+test("preserves NOT_IMPLEMENTED when the provider cannot list mergeable orders", async () => {
+  const state = fixture()
+  state.port.listMergeableOrders = async () => ({
+    ok: false,
+    errors: [{
+      code: "NOT_IMPLEMENTED",
+      message: "Mergeable-order listing is not implemented.",
+    }],
+  })
+  const result = await createMerger(state).listMergeableOrders({ symbol: "ADAUSDT" })
+
+  assert.equal(result.ok, false)
+  assert.equal(result.error.code, "NOT_IMPLEMENTED")
+  assert.match(result.error.message, /not implemented/)
+})
