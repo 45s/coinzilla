@@ -268,8 +268,14 @@ test("rejects JavaScript numbers so decimal precision cannot be lost before calc
 test("accepts only GTC source orders and always emits a GTC replacement", () => {
   assert.throws(() => calculateMergedLimitOrder({
     orders: [
-      order({ brokerOrderId: "1001", timeInForce: "IOC" }),
-      order({ brokerOrderId: "1002", timeInForce: "IOC" }),
+      order({
+        brokerOrderId: "1001",
+        timeInForce: "IOC",
+      }),
+      order({
+        brokerOrderId: "1002",
+        timeInForce: "IOC",
+      }),
     ],
     marketRules,
   }), {
