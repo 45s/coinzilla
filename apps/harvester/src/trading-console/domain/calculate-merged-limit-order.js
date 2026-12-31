@@ -149,14 +149,25 @@ function hasSameAccountScope({ order, first } = {}) {
 }
 
 function validateOrderShape({ order, first, seenIds, executionPolicy } = {}) {
-  if (!hasValidOrderIdentity({ order, first, seenIds })
-    || !hasCompatibleOrderPolicy({ order, first, executionPolicy })) {
+  if (!hasValidOrderIdentity({
+    order,
+    first,
+    seenIds,
+  })
+    || !hasCompatibleOrderPolicy({
+    order,
+    first,
+    executionPolicy,
+  })) {
     fail({
       code: "TRADING_CONSOLE_MERGE_SELECTION_INVALID",
       message: "Orders must be distinct, open LIMIT orders from the same market and side.",
     })
   }
-  if (!hasSameAccountScope({ order, first })) {
+  if (!hasSameAccountScope({
+    order,
+    first,
+  })) {
     fail({
       code: "TRADING_CONSOLE_MERGE_SELECTION_INVALID",
       message: "Orders from different provider accounts or environments cannot be merged.",
@@ -254,13 +265,19 @@ function calculateTotals(orders) {
   }
   const sourceOrderIds = []
   for (const order of orders) {
-    const original = resolveQuantity({ order, field: "originalQuantity" })
+    const original = resolveQuantity({
+      order,
+      field: "originalQuantity",
+    })
     const executed = parseDecimal({
       value: order.executedQuantity?.amount ?? order.executedQuantity,
       field: "Source order executedQuantity",
       allowZero: true,
     })
-    const remaining = resolveQuantity({ order, field: "remainingQuantity" })
+    const remaining = resolveQuantity({
+      order,
+      field: "remainingQuantity",
+    })
     if (compareDecimals({
       left: addDecimals({
         left: executed,
@@ -294,13 +311,19 @@ function calculateTotals(orders) {
 }
 
 function validateRange({ value, minimum, maximum, minimumCode, maximumCode, label } = {}) {
-  if (minimum && compareDecimals({ left: value, right: minimum }) < 0) {
+  if (minimum && compareDecimals({
+      left: value,
+      right: minimum,
+    }) < 0) {
     fail({
       code: minimumCode,
       message: `The combined remaining ${label} is below the exchange minimum.`,
     })
   }
-  if (maximum && compareDecimals({ left: value, right: maximum }) > 0) {
+  if (maximum && compareDecimals({
+      left: value,
+      right: maximum,
+    }) > 0) {
     fail({
       code: maximumCode,
       message: `The combined remaining ${label} exceeds the exchange maximum.`,
@@ -309,7 +332,10 @@ function validateRange({ value, minimum, maximum, minimumCode, maximumCode, labe
 }
 
 function validateMarketLimits({ quantity, quoteNotional, marketRules } = {}) {
-  if (!isExactMultiple({ value: quantity, increment: marketRules.stepSize })) {
+  if (!isExactMultiple({
+    value: quantity,
+    increment: marketRules.stepSize,
+  })) {
     fail({
       code: "TRADING_CONSOLE_MERGE_QUANTITY_INCREMENT_INVALID",
       message: "The combined remaining quantity does not satisfy the exchange quantity increment.",
