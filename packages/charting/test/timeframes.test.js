@@ -111,6 +111,9 @@ describe("aggregateCandles", () => {
     assert.equal(Object.isFrozen(result), true)
   })
 
+})
+
+describe("aggregateCandles validation", () => {
   it("rejects invalid interval options", () => {
     assert.throws(aggregateCandles.bind(null, {
       candles,
