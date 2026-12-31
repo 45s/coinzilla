@@ -52,12 +52,21 @@ function sameExecutionPolicy({ left, right } = {}) {
 }
 
 function sameReplacementPolicy({ left, right } = {}) {
-  return sameOrderTerms({ left, right }) && sameExecutionPolicy({ left, right })
+  return sameOrderTerms({
+    left,
+    right,
+  }) && sameExecutionPolicy({ left, right })
 }
 
 function sameExecutionDetails({ left, right } = {}) {
-  return sameQuantities({ left, right })
-    && sameReplacementPolicy({ left, right })
+  return sameQuantities({
+      left,
+      right,
+    })
+    && sameReplacementPolicy({
+      left,
+      right,
+    })
 }
 
 function normalizeSourceOrderIds(sourceOrderIds) {
@@ -161,7 +170,10 @@ async function prepareMerge({ port, calculate, sourceOrderIds } = {}) {
       message: "Select at least two distinct broker order IDs.",
     })
   }
-  const selected = await readSelectedOrders({ port, sourceOrderIds: ids })
+  const selected = await readSelectedOrders({
+    port,
+    sourceOrderIds: ids,
+  })
   if (!selected.ok) {
     return selected
   }
@@ -310,8 +322,14 @@ async function cancelAndVerify({ port, orders } = {}) {
         field: "rejectedOrderId",
       })
     }
-    const verified = await verifyCancellation({ port, source, cancelled })
-    if (!verified.ok) return verified
+    const verified = await verifyCancellation({
+      port,
+      source,
+      cancelled,
+    })
+    if (!verified.ok) {
+      return verified
+    }
     cancelled.push(verified.data)
   }
   return { ok: true, data: cancelled }
@@ -325,7 +343,10 @@ function matchesReplacementTerms({ order, replacement } = {}) {
     && order.limitPrice === replacement.price
     && order.timeInForce === replacement.timeInForce
     && order.expiryTime === replacement.expiryTime
-    && sameExecutionPolicy({ left: order, right: replacement })
+    && sameExecutionPolicy({
+      left: order,
+      right: replacement,
+    })
 }
 
 function isVerifiedReplacement({ order, replacement, source } = {}) {
@@ -333,7 +354,10 @@ function isVerifiedReplacement({ order, replacement, source } = {}) {
     && order.brokerOrderId.trim() !== ""
   return hasIdentity
     && matchesReplacementTerms({ order, replacement })
-    && sameAccountScope({ left: order, right: source })
+    && sameAccountScope({
+      left: order,
+      right: source,
+    })
 }
 
 function replacementSubmissionConfirmed({ submission, replacement, source }) {
@@ -415,22 +439,34 @@ async function submitReplacement({ port, replacement, cancelled } = {}) {
   }
 }
 
-function isValidMergeableOrder({ order, symbol, identities }) {
-  const valid = typeof order?.brokerOrderId === "string"
+function hasMergeOrderIdentity({ order, symbol, identities }) {
+  return typeof order?.brokerOrderId === "string"
     && order.brokerOrderId.trim() !== ""
     && !identities.has(order.brokerOrderId)
     && order.symbol === symbol
-    && order.type === "LIMIT"
+}
+
+function hasMergeOrderDetails(order) {
+  return order.type === "LIMIT"
     && isOpen(order)
     && typeof order.providerInstanceId === "string"
     && typeof order.accountId === "string"
     && typeof order.environment === "string"
-    && typeof order.originalQuantity === "string"
+}
+
+function hasMergeOrderAmounts(order) {
+  return typeof order.originalQuantity === "string"
     && typeof order.executedQuantity === "string"
     && typeof order.remainingQuantity === "string"
     && typeof order.limitPrice === "string"
     && typeof order.timeInForce === "string"
     && order.timeInForce.trim() !== ""
+}
+
+function isValidMergeableOrder({ order, symbol, identities }) {
+  const valid = hasMergeOrderIdentity({ order, symbol, identities })
+    && hasMergeOrderDetails(order)
+    && hasMergeOrderAmounts(order)
   if (valid) {
     identities.add(order.brokerOrderId)
   }
@@ -482,7 +518,11 @@ function createMergePreview({ port, calculate, state }) {
         message: "Another merge operation is already running.",
       })
     }
-    const prepared = await prepareMerge({ port, calculate, sourceOrderIds })
+    const prepared = await prepareMerge({
+      port,
+      calculate,
+      sourceOrderIds,
+    })
     if (!prepared.ok) {
       return prepared
     }
@@ -538,16 +578,26 @@ function createMergeExecutor({ port, calculate, state }) {
     }
     state.running = true
     try {
-      const prepared = await prepareMerge({ port, calculate, sourceOrderIds })
+      const prepared = await prepareMerge({
+      port,
+      calculate,
+      sourceOrderIds,
+    })
       if (!prepared.ok) {
         return prepared
       }
       const { sourceOrders, calculation } = prepared.data
-      const preflight = await verifyPreflight({ port, orders: sourceOrders })
+      const preflight = await verifyPreflight({
+        port,
+        orders: sourceOrders,
+      })
       if (!preflight.ok) {
         return preflight
       }
-      const cancellation = await cancelAndVerify({ port, orders: preflight.data })
+      const cancellation = await cancelAndVerify({
+        port,
+        orders: preflight.data,
+      })
       if (!cancellation.ok) {
         return cancellation
       }
