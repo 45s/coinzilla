@@ -263,3 +263,22 @@ test("rejects JavaScript numbers so decimal precision cannot be lost before calc
     code: "TRADING_CONSOLE_MERGE_SELECTION_INVALID",
   })
 })
+
+
+test("accepts only GTC source orders and always emits a GTC replacement", () => {
+  assert.throws(() => calculateMergedLimitOrder({
+    orders: [
+      order({ brokerOrderId: "1001", timeInForce: "IOC" }),
+      order({ brokerOrderId: "1002", timeInForce: "IOC" }),
+    ],
+    marketRules,
+  }), {
+    code: "TRADING_CONSOLE_MERGE_SELECTION_INVALID",
+  }, "Manual merge is limited to GTC orders; other time-in-force policies are not supported.");
+
+  const result = calculateMergedLimitOrder({
+    orders: [order({ brokerOrderId: "1001" }), order({ brokerOrderId: "1002" })],
+    marketRules,
+  });
+  assert.equal(result.timeInForce, "GTC");
+});
