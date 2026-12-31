@@ -67,7 +67,7 @@ test("rejects a weighted average that cannot be represented on the exchange tick
       order({ brokerOrderId: "1001", originalQuantity: "1", remainingQuantity: "1", limitPrice: "1" }),
       order({ brokerOrderId: "1002", originalQuantity: "1", remainingQuantity: "1", limitPrice: "1.005" }),
     ],
-    marketRules,
+    marketRules: { ...marketRules, minNotional: "1" },
   }), { code: "TRADING_CONSOLE_MERGE_PRICE_INCREMENT_INVALID" },
   "The use case must not silently round a price and change aggregate notional.")
 })
