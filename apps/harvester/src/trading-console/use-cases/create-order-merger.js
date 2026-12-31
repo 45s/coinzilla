@@ -312,8 +312,12 @@ async function submitReplacement({ port, replacement, cancelled } = {}) {
   if (!verified) {
     return {
       ok: false,
-      mutationOutcome: submission?.mutationOutcome ?? "UNKNOWN",
-      orderOutcome: submission?.orderOutcome ?? "UNKNOWN",
+      mutationOutcome: ["NOT_SENT", "REJECTED"].includes(submission?.mutationOutcome)
+        ? submission.mutationOutcome
+        : "UNKNOWN",
+      orderOutcome: ["NOT_SENT", "REJECTED"].includes(submission?.orderOutcome)
+        ? submission.orderOutcome
+        : "UNKNOWN",
       error: submission?.error ?? {
         code: "TRADING_CONSOLE_MERGE_REPLACEMENT_OUTCOME_UNKNOWN",
         message: "Source orders were canceled but the exact replacement order was not authoritatively confirmed. Reconcile broker orders before retrying.",
