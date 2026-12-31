@@ -60,7 +60,7 @@ export const scenario = defineScenario({
   name: "zero versus nonzero makerRate selects LIMIT_MAKER versus LIMIT independently of fee role",
   priority: "P0",
   authority: [
-    "apps/harvester/docs/domain/legacy-position-reducer-domain-specification.md",
+    "apps/harvester/docs/strategies/lpr/legacy-position-reducer-domain-specification.md",
     "issue-1780: D.17",
   ],
   layer: "DOMAIN",

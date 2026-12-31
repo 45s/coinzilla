@@ -4,13 +4,13 @@
 
 Harvester's startup-only component settings and the audited safety/dependency matrix are documented in the [pre-launch component configuration matrix](./docs/architecture/COMPONENT_CONFIGURATION_MATRIX.md). Configure components in the named `appConfig` in `config/index.js`; changes apply on the next launch. `components.recoveryOperationStore.enabled: false` keeps the ADR-0001 store out of CG process-restart recovery; enabled LPR markets still require the store for durable STOP/process-boundary facts. CG process-restart behavior is separately controlled by `strategies.CG_coinGrabber.settings.processRecovery.enabled`. Startup exchange-history synchronization is driven by local trading-history persistence availability, not either recovery switch. Telegram Command Center startup is controlled independently by `operatorControl.telegram.enabled`. `components.localTradingHistory.enabled: false` pauses the optional SQLite history projection. It does not disable LPR: `strategies.legacy-position-reducer.enabled` and its per-market settings own LPR execution. An enabled LPR market still requires the Operational State Store for durable STOP and process-boundary facts, without enabling previous-session state restoration. Current-session Conservative accounting, initial account/open-order PREFLIGHT, Journal durability, process locks, and required order/fill barriers remain active. After a user-data disconnect, readiness stays blocked until a new process performs a fresh PREFLIGHT. Existing recovery-facts files are left untouched and ignored. This is not a runtime feature-toggle or kill-switch API.
 
-> **Documentation:** Start with the [Harvester documentation index](./docs/README.md). Repository-wide documentation lifecycle and AI-agent maintenance requirements are defined in [Documentation Governance](../../docs/DOCUMENTATION_GOVERNANCE.md). The [documentation migration plan](./docs/plans/DOCUMENTATION_MIGRATION.md) tracks the staged reorganization; historical evidence must be preserved.
+> **Documentation:** Start with the [Harvester documentation index](./docs/README.md). Repository-wide documentation lifecycle and AI-agent maintenance requirements are defined in [Documentation Governance](../../docs/DOCUMENTATION_GOVERNANCE.md). The [documentation migration plan](./docs/archive/plans/DOCUMENTATION_MIGRATION.md) tracks the staged reorganization; historical evidence must be preserved.
 
-> **Current status — 2026-11-16:** ADR-0001 Steps 1–7 are merged: one-market orchestration/READY-gated coverage confirmation in [PR #1047](https://github.com/45s/coinzilla/pull/1047), plus the offline JSON context adapter, audit-only/explicit-confirmation CLI and production-audit end-to-end matrix in [PR #1053](https://github.com/45s/coinzilla/pull/1053). [PR #1055](https://github.com/45s/coinzilla/pull/1055) is merged: Step 8 Operational State Store record producers/barriers, offline candidate Portfolio/RecoveryLedger/OrderRegistry projection, one-market read-only reconciliation and an observation-only trading gate after a prior process session. Process-restart restoration remains disabled by `strategies.CG_coinGrabber.settings.processRecovery.enabled: false`. Startup verifies the already-initialized Operational State Store but does not project or restore prior Portfolio/RecoveryLedger/OrderRegistry state. If any prior `PROCESS_STARTED` fact exists, Harvester keeps trading disabled while read-only runtime services remain available. The Telegram Command Center is documented separately as an inbound application interface. The strategy-level process-recovery setting remains separate from the Operational State Store component; Telegram operator control has its own independent enablement. Conservative in-process cycle accounting remains active. Startup never creates or repairs the ledger. Conservative same-process BUY/SELL recovery-cycle accounting remains enabled and unchanged. ADR-0001 runtime restoration and Step 9 crash/restart proof require separate future acceptance; no TESTNET acceptance is claimed. The Telegram Command Center is complete: commands and read-only queries (PRs #1079, #1081, #1086), inline navigation/confirmation (PR #1088), persistent keyboard (PR #1194), emergency BUY commands (PR #1267), and correlated interaction diagnostics (PR #1215). It starts when `operatorControl.telegram.enabled` is true and its environment credentials/allowlist are valid. The Operational State Store component does not disable Telegram operator control. Operator pauses are process-lifetime only. Outbound proactive notifications are separate from the Command Center. Separately, [PR #906](https://github.com/45s/coinzilla/pull/906) adds same-process Journal flush-failure classification and retains the process-ownership lock when runtime shutdown or Journal close is not confirmed. That hardening does not resolve #654. See the [Step 7 recovery operator guide](./docs/recovery/README.md), [Harvester Roadmap](./ROADMAP.md), [Journal Operations](./docs/JOURNAL_OPERATIONS.md), and [Conservative Strategy audit](./docs/audits/reports/AUDIT.md).
+> **Current status — 2026-11-16:** ADR-0001 Steps 1–7 are merged: one-market orchestration/READY-gated coverage confirmation in [PR #1047](https://github.com/45s/coinzilla/pull/1047), plus the offline JSON context adapter, audit-only/explicit-confirmation CLI and production-audit end-to-end matrix in [PR #1053](https://github.com/45s/coinzilla/pull/1053). [PR #1055](https://github.com/45s/coinzilla/pull/1055) is merged: Step 8 Operational State Store record producers/barriers, offline candidate Portfolio/RecoveryLedger/OrderRegistry projection, one-market read-only reconciliation and an observation-only trading gate after a prior process session. Process-restart restoration remains disabled by `strategies.CG_coinGrabber.settings.processRecovery.enabled: false`. Startup verifies the already-initialized Operational State Store but does not project or restore prior Portfolio/RecoveryLedger/OrderRegistry state. If any prior `PROCESS_STARTED` fact exists, Harvester keeps trading disabled while read-only runtime services remain available. The Telegram Command Center is documented separately as an inbound application interface. The strategy-level process-recovery setting remains separate from the Operational State Store component; Telegram operator control has its own independent enablement. Conservative in-process cycle accounting remains active. Startup never creates or repairs the ledger. Conservative same-process BUY/SELL recovery-cycle accounting remains enabled and unchanged. ADR-0001 runtime restoration and Step 9 crash/restart proof require separate future acceptance; no TESTNET acceptance is claimed. The Telegram Command Center is complete: commands and read-only queries (PRs #1079, #1081, #1086), inline navigation/confirmation (PR #1088), persistent keyboard (PR #1194), emergency BUY commands (PR #1267), and correlated interaction diagnostics (PR #1215). It starts when `operatorControl.telegram.enabled` is true and its environment credentials/allowlist are valid. The Operational State Store component does not disable Telegram operator control. Operator pauses are process-lifetime only. Outbound proactive notifications are separate from the Command Center. Separately, [PR #906](https://github.com/45s/coinzilla/pull/906) adds same-process Journal flush-failure classification and retains the process-ownership lock when runtime shutdown or Journal close is not confirmed. That hardening does not resolve #654. See the [Step 7 recovery operator guide](./docs/operational-state/recovery/README.md), [Harvester Roadmap](./ROADMAP.md), [Journal Operations](./docs/journal/journal-operations.md), and [Conservative Strategy audit](./docs/archive/audits/reports/AUDIT.md).
 
-> **Latest TESTNET session audit — 2026-11-08:** Source review traced the DOGE follow-up gap to an unowned ZRO execution closing global accounting readiness while an already-resting Harvester BUY remained live. The BUY-cancellation safety fix is in [PR #669](https://github.com/45s/coinzilla/pull/669). The configured-asset snapshot allowlist correction is implemented in [PR #670](https://github.com/45s/coinzilla/pull/670) and tracked in [#667](https://github.com/45s/coinzilla/issues/667). The audit readiness label BLOCKED describes unowned-order reconciliation, not startup readiness. See the [session audit in AUDIT.md](./docs/audits/reports/AUDIT.md#2026-11-0708-binance-spot-testnet-session-audit--issue-667). This is retrospective evidence, not TESTNET acceptance or authorization to trade.
+> **Latest TESTNET session audit — 2026-11-08:** Source review traced the DOGE follow-up gap to an unowned ZRO execution closing global accounting readiness while an already-resting Harvester BUY remained live. The BUY-cancellation safety fix is in [PR #669](https://github.com/45s/coinzilla/pull/669). The configured-asset snapshot allowlist correction is implemented in [PR #670](https://github.com/45s/coinzilla/pull/670) and tracked in [#667](https://github.com/45s/coinzilla/issues/667). The audit readiness label BLOCKED describes unowned-order reconciliation, not startup readiness. See the [session audit in AUDIT.md](./docs/archive/audits/reports/AUDIT.md#2026-11-0708-binance-spot-testnet-session-audit--issue-667). This is retrospective evidence, not TESTNET acceptance or authorization to trade.
 
-> **AI WORK PRIORITY — HARD RULE:** The Conservative trading workflow and its safety gates remain the product priority; secondary work must not delay or change them. Explicitly selected, narrowly scoped engineering and evidence tasks may proceed independently when they remain non-blocking. This process-provenance work is explicitly selected and must not add a trading-readiness or Journal durability gate. Read [TRADING_FIRST.md](./docs/TRADING_FIRST.md) before doing any work.
+> **AI WORK PRIORITY — HARD RULE:** The Conservative trading workflow and its safety gates remain the product priority; secondary work must not delay or change them. Explicitly selected, narrowly scoped engineering and evidence tasks may proceed independently when they remain non-blocking. This process-provenance work is explicitly selected and must not add a trading-readiness or Journal durability gate. Read [TRADING_FIRST.md](./docs/operations/trading-first.md) before doing any work.
 
 Harvester is an independent Node.js process for cryptocurrency trading, built inside the Coinzilla pnpm monorepo.
 
@@ -57,11 +57,11 @@ pnpm --filter @coinzilla/harvester test:targeted
 The full `test` and `test:coverage` commands discover both package integration tests under `test/` and source-level unit tests under `src/`. `test:targeted` runs the curated critical regression manifest one file at a time with an individual timeout.
 The offline DOGE/ZRO Conservative runtime replay and its simulated Binance harness live in [`test/replays/`](./test/replays/). They exercise the real Harvester composition without connecting to Binance or placing exchange orders.
 
-The ADR-0001 Step 7 offline market audit is available through `pnpm --filter @coinzilla/harvester recovery:market -- --context ./recovery-evidence/linkusdt.json`. Audit-only is the default; `--confirm` explicitly appends an operational record to the Operational State Store and requires an already initialized store. The command does not connect to Binance, place/cancel orders, or enable startup restoration. See the [recovery operator guide](./docs/recovery/README.md) for the evidence schema and safety contract.
+The ADR-0001 Step 7 offline market audit is available through `pnpm --filter @coinzilla/harvester recovery:market -- --context ./recovery-evidence/linkusdt.json`. Audit-only is the default; `--confirm` explicitly appends an operational record to the Operational State Store and requires an already initialized store. The command does not connect to Binance, place/cancel orders, or enable startup restoration. See the [recovery operator guide](./docs/operational-state/recovery/README.md) for the evidence schema and safety contract.
 
 ## Trading-history API v1 (#1635)
 
-The [Trading-history API v1](./docs/api/trading-history-api.md) serves persisted orders, individual fills, and commission facts to independent clients from the existing Harvester process. It uses a transport-independent application query facade and Harvester's already-open relational database connection. It does not add tables, change trading behavior, or connect to a broker/exchange.
+The [Trading-history API v1](./docs/trading-console/api/trading-history.md) serves persisted orders, individual fills, and commission facts to independent clients from the existing Harvester process. It uses a transport-independent application query facade and Harvester's already-open relational database connection. It does not add tables, change trading behavior, or connect to a broker/exchange.
 
 The API is an optional process component, enabled by default to preserve existing behavior. Set `components.tradingHistoryApi.enabled: false` in the named `appConfig` in `config/index.js` to omit its HTTP/WebSocket listener at the next launch. This does not disable SQLite persistence; SQLite has its own independent `components.localTradingHistory.enabled` switch and is disabled by default. Order/fill accounting and trading safety remain active regardless. When enabled, it binds to IPv4 loopback `127.0.0.1:4201` and a matching IPv6 loopback alias `[::1]:4201`; no token or extra environment configuration is required. Start Harvester normally with the intended `TRADING_MODE`:
 
@@ -119,7 +119,7 @@ SQLite is the supported relational trading-history provider, but runtime persist
 
 The database is an ordinary lifecycle-event projection, not the Operational State Store. With the default configuration, SQLite history remains unopened. The normal `main()` path constructs the Operational State Store for enabled LPR durable facts, but the strategy-level `CG_coinGrabber.settings.processRecovery.enabled: false` prevents previous-session state restoration/replay. The `recoveryOperationStore` component switch controls only whether the store is available to that capability. Restart restoration remains disabled. When SQLite history is explicitly enabled, its session observer does not change Journal ordering, acknowledgement, flush, durability, or failure behavior. Database/history failures are logged and isolated; they do not add a trading-readiness gate or fallback to another persistence system.
 
-See the [SQLite integration blueprint](./docs/persistence/sqlite-integration-blueprint.md) for the source-verified inventory, target architecture, repository contracts, TESTNET/LIVE isolation, operational constraints, migration phases, and unresolved decisions; see the [trading-session repository contract](./docs/persistence/README.md) for the existing implementation.
+See the [SQLite integration blueprint](./docs/archive/plans/sqlite-integration-blueprint.md) for the source-verified inventory, target architecture, repository contracts, TESTNET/LIVE isolation, operational constraints, migration phases, and unresolved decisions; see the [trading-session repository contract](./docs/persistence/README.md) for the existing implementation.
 
 ## Configuration
 
@@ -227,7 +227,7 @@ Synchronization is read-only: it never places, cancels or modifies orders. Befor
 
 `investmentLimit` is the maximum quote-currency capital allocated to that pair. It is denominated in the quote asset named by the symbol: `ZROUSDT` uses USDT, while `ZROFDUSD` uses FDUSD. It is a per-pair allocation limit, not an order size. `orderQuantity` is the base-asset size of each individual order; multiple orders can be placed over time while staying within the pair's total investment allocation. `keepQuantity` remains the retained base-asset quantity; `minProfit` is the minimum net profit in that pair's quote asset.
 
-**Important — `keepQuantity` is retained per completed recovery cycle, not a total-balance cap.** Harvester sells all legally sellable strategy inventory above this amount, then retains the configured quantity when that recovery cycle completes. Each later completed cycle retains another `keepQuantity`, so the free/retained balance accumulates. Example: with `keepQuantity = 0.01 LINK`, four completed cycles retain 0.04 LINK in total; 100 cycles retain 1.00 LINK, assuming no dust bonus. Validated exchange-constrained dust is retained in addition to that cycle's `keepQuantity`. See the [canonical Conservative specification](./docs/domain/CONSERVATIVE_DOMAIN_SPECIFICATION.md) for the full rule and completion conditions. On startup, enabled pairs are checked against exchange metadata and actual tick/step/notional filters. `pricePrecision` and `quantityPrecision` are derived precision counts only; actual exchange increments and notional limits remain authoritative. All enabled markets are subscribed before startup requests any missing initial ticker snapshot through Binance WebSocket API `ticker.price` or waits for an initial strategy evaluation; a slow first market must not delay market-data intake for later enabled pairs. The bootstrap verifies that every enabled pair has a successful market-price subscription before startup proceeds.
+**Important — `keepQuantity` is retained per completed recovery cycle, not a total-balance cap.** Harvester sells all legally sellable strategy inventory above this amount, then retains the configured quantity when that recovery cycle completes. Each later completed cycle retains another `keepQuantity`, so the free/retained balance accumulates. Example: with `keepQuantity = 0.01 LINK`, four completed cycles retain 0.04 LINK in total; 100 cycles retain 1.00 LINK, assuming no dust bonus. Validated exchange-constrained dust is retained in addition to that cycle's `keepQuantity`. See the [canonical Conservative specification](./docs/strategies/conservative/conservative-domain-specification.md) for the full rule and completion conditions. On startup, enabled pairs are checked against exchange metadata and actual tick/step/notional filters. `pricePrecision` and `quantityPrecision` are derived precision counts only; actual exchange increments and notional limits remain authoritative. All enabled markets are subscribed before startup requests any missing initial ticker snapshot through Binance WebSocket API `ticker.price` or waits for an initial strategy evaluation; a slow first market must not delay market-data intake for later enabled pairs. The bootstrap verifies that every enabled pair has a successful market-price subscription before startup proceeds.
 
 Example (illustrative only; it does not identify the currently enabled default pair):
 
@@ -274,35 +274,35 @@ The named `appConfig` export in `config/index.js` contains strategy configuratio
 
 ## Volatility protection
 
-Harvester's high-volatility protection is implemented and wired into the runtime in merged [PR #1041](https://github.com/45s/coinzilla/pull/1041), building on the Brokers candle API ([PR #1017](https://github.com/45s/coinzilla/pull/1017)), Harvester BrokerPort/adapter ([PR #1019](https://github.com/45s/coinzilla/pull/1019)) and candle-history service ([PR #1037](https://github.com/45s/coinzilla/pull/1037)). By default each enabled market starts protected until its candle history is ready. Every configured market pair must explicitly set `enableVolatilityProtection` to a boolean in its strategy pair config. The effective market map is strategy-neutral: an LPR-only market receives protection when enabled, and CG/LPR configs for the same market must agree. `true` enables protection and `false` opts that market out of the volatility state machine, Kline monitoring/warm-up, volatility submission gate and volatility-triggered BUY cancellation. Missing or non-boolean values fail config validation with a path-specific `ConfigValidationError`. Independent price/book freshness, account-integrity, ownership, Journal, exchange-filter and shutdown protections remain active. See [Volatility Protection](docs/volatility-protection.md#per-pair-configuration) for the complete contract. The initial thresholds remain provisional pending offline historical calibration; this does not authorize unattended production trading, TESTNET/LIVE operations or process-restart recovery.
+Harvester's high-volatility protection is implemented and wired into the runtime in merged [PR #1041](https://github.com/45s/coinzilla/pull/1041), building on the Brokers candle API ([PR #1017](https://github.com/45s/coinzilla/pull/1017)), Harvester BrokerPort/adapter ([PR #1019](https://github.com/45s/coinzilla/pull/1019)) and candle-history service ([PR #1037](https://github.com/45s/coinzilla/pull/1037)). By default each enabled market starts protected until its candle history is ready. Every configured market pair must explicitly set `enableVolatilityProtection` to a boolean in its strategy pair config. The effective market map is strategy-neutral: an LPR-only market receives protection when enabled, and CG/LPR configs for the same market must agree. `true` enables protection and `false` opts that market out of the volatility state machine, Kline monitoring/warm-up, volatility submission gate and volatility-triggered BUY cancellation. Missing or non-boolean values fail config validation with a path-specific `ConfigValidationError`. Independent price/book freshness, account-integrity, ownership, Journal, exchange-filter and shutdown protections remain active. See [Volatility Protection](./docs/strategies/conservative/volatility-protection.md#per-pair-configuration) for the complete contract. The initial thresholds remain provisional pending offline historical calibration; this does not authorize unattended production trading, TESTNET/LIVE operations or process-restart recovery.
 
 ## Runtime and safety
 
-- Journal is enabled by default and writes its JSONL session into the process-specific `logs/sessions/<timestamp>-<runtime-session-id>/` directory. Cumulative diagnostics live under `logs/cumulative/`. The process entrypoint requires a ready Journal and a `flush()` capability before invoking the runtime. Broker-connected startup must durably complete the PREFLIGHT account audit before market subscriptions; Journal order/cancel/account audit barriers remain independent of ordinary SQLite history. See [Journal Operations](./docs/JOURNAL_OPERATIONS.md).
+- Journal is enabled by default and writes its JSONL session into the process-specific `logs/sessions/<timestamp>-<runtime-session-id>/` directory. Cumulative diagnostics live under `logs/cumulative/`. The process entrypoint requires a ready Journal and a `flush()` capability before invoking the runtime. Broker-connected startup must durably complete the PREFLIGHT account audit before market subscriptions; Journal order/cancel/account audit barriers remain independent of ordinary SQLite history. See [Journal Operations](./docs/journal/journal-operations.md).
 - The ADR-0001 Operational State Store is required when CG process-restart recovery is enabled or any LPR market is enabled. The shipped `components.recoveryOperationStore.enabled: false` keeps the store unavailable to CG process-restart recovery but does not remove the store required by enabled LPR durable STOP facts. Telegram Command Center is controlled independently by `operatorControl.telegram.enabled`. See [Harvester ADR-0001](./docs/architecture/decisions/0001-application-owned-recovery-facts.md).
 - Pre-existing external/unowned orders are reported but are not adopted or canceled automatically.
 - `TRADING_MODE=testnet` executes on Binance Spot TESTNET; `TRADING_MODE=live` executes on Binance Spot LIVE and can submit real orders. Selecting `live` is the explicit environment choice; no separate trading-enable flag is used. The shipped recovery-off mode skips startup exchange-history backfill and user-data reconnect REST reconciliation; a disconnect closes readiness until a new process completes a fresh PREFLIGHT. Operational State Store candidate projection and one-market reconciliation remain offline-only; startup never restores previous Portfolio, RecoveryLedger, or OrderRegistry state. Do not assume restart-safe unattended operation until Step 9 is accepted.
-- The process-ownership locks are described in [Journal Operations](./docs/JOURNAL_OPERATIONS.md#trading-process-ownership-locks).
+- The process-ownership locks are described in [Journal Operations](./docs/journal/journal-operations.md#trading-process-ownership-locks).
 
 ## Documentation
 
 - [Harvester documentation index](./docs/README.md) — all architecture, domain, operations, testing, audits and plans.
-- [SQLite integration blueprint](./docs/persistence/sqlite-integration-blueprint.md) — source-verified persistence architecture and migration plan.
+- [SQLite integration blueprint](./docs/archive/plans/sqlite-integration-blueprint.md) — source-verified persistence architecture and migration plan.
 - [Operations index](./docs/operations/README.md) — Journal, logging, TESTNET runbooks and safety.
-- [Architecture](./docs/architecture.md) and [architecture diagrams](./docs/architecture/README.md).
-- [Volatility Protection](./docs/volatility-protection.md) — implemented runtime protection; provisional thresholds still require offline historical calibration.
+- [Architecture](./docs/architecture/overview.md) and [architecture diagrams](./docs/architecture/README.md).
+- [Volatility Protection](./docs/strategies/conservative/volatility-protection.md) — implemented runtime protection; provisional thresholds still require offline historical calibration.
 - [Domain documentation](./docs/domain/README.md) — Conservative specification, accounting invariants, glossary and Portfolio.
 - [Infrastructure](./docs/infrastructure/README.md) — broker port and adapter.
-- [Audits and historical evidence](./docs/audits/README.md).
+- [Audits and historical evidence](./docs/archive/audits/README.md).
 - [Harvester roadmap](./ROADMAP.md) — current priorities only; historical details are in the roadmap archive.
 
 ## Architecture direction
 
-[Architecture](./docs/architecture.md) defines the current ports-and-adapters boundaries and implementation pattern.
+[Architecture](./docs/architecture/overview.md) defines the current ports-and-adapters boundaries and implementation pattern.
 
 ### One-shot TESTNET account audit
 
-See [Journal Operations](./docs/JOURNAL_OPERATIONS.md) for the required PREFLIGHT/RECOVERY/CLOSING audits and targeted COMMISSION_BASELINE and the [TESTNET runbook](./docs/TESTNET_VALIDATION_RUNBOOK.md) for controlled operator procedures.
+See [Journal Operations](./docs/journal/journal-operations.md) for the required PREFLIGHT/RECOVERY/CLOSING audits and targeted COMMISSION_BASELINE and the [TESTNET runbook](./docs/operations/testnet-validation-runbook.md) for controlled operator procedures.
 
 ### Trading process ownership
 
@@ -318,9 +318,9 @@ Remove only confirmed stale same-host locks after PID-reuse checks:
 pnpm --filter @coinzilla/harvester process-locks:clean
 ```
 
-The cleanup command never terminates a process or deletes Journal/trading data. Ambiguous and active owners remain protected; see [the detailed lock cleanup safety contract](./docs/JOURNAL_OPERATIONS.md#trading-process-lock-inspection-and-cleanup).
+The cleanup command never terminates a process or deletes Journal/trading data. Ambiguous and active owners remain protected; see [the detailed lock cleanup safety contract](./docs/journal/journal-operations.md#trading-process-lock-inspection-and-cleanup).
 
-The broker-wide and Harvester process locks live under `~/.coinzilla/harvester/process-locks/`; Journal's own hidden writer lock stays with its active session directory. Acquisition/release order and stale-owner rules are defined in [Journal Operations](./docs/JOURNAL_OPERATIONS.md#trading-process-ownership-locks).
+The broker-wide and Harvester process locks live under `~/.coinzilla/harvester/process-locks/`; Journal's own hidden writer lock stays with its active session directory. Acquisition/release order and stale-owner rules are defined in [Journal Operations](./docs/journal/journal-operations.md#trading-process-ownership-locks).
 
 ### Optional Telegram notifications
 
@@ -332,26 +332,26 @@ Telegram policy lives in `config/index.js` under `notifications.telegram`; bot c
 - `events`: optional boolean overrides keyed by `orderSubmitted`, `orderCancelled`, `orderFailed`, `fillReceived`, `pairPaused`, `recoveryCompleted`, `recoveryFailed`, `botStarted`, `botStopped`, `startupFailed`, `brokerConnected`, `brokerDisconnected`, and `accountSafetyAlert`. Overrides merge with the selected profile; with `custom`, unspecified ordinary events remain off.
 - Critical startup, broker-disconnect, order-failure, pair-pause, recovery-failure, account-safety, blocked user-data readiness, and confirmed user-data readiness-restoration alerts cannot be disabled and bypass market filters. A recovered WebSocket transport is explicitly reported as still awaiting authoritative application reconciliation; it is never described as READY.
 - A blocked `RECOVERY_CYCLE_NOT_COMPLETED` outcome is a safety alert; expected `CONTINUE_SELL_THROUGH` is intentionally suppressed to avoid false alarms.
-- The exact user-selected icons apply only to notifications with an active producer in the Harvester Telegram notification pipeline. The canonical [architecture icon table](./docs/architecture.md#operational-notifications) records the delivered icons, category-specific safety alerts, the five undecided icons that retain their current values, and formatter-only events that are not sent.
+- The exact user-selected icons apply only to notifications with an active producer in the Harvester Telegram notification pipeline. The canonical [architecture icon table](./docs/architecture/overview.md#operational-notifications) records the delivered icons, category-specific safety alerts, the five undecided icons that retain their current values, and formatter-only events that are not sent.
 - Telegram delivery failures and queue overflow include the affected notification event name, a safe failure category, and immutable accepted/delivered/failed/overflow/pending counters in structured error logs. At shutdown, Harvester logs a final delivery summary after accepted sends drain and the subscriber closes. These records are operational log evidence; delivery counters remain process-local, and there is no durable notification outbox or Telegram self-alert. Automatic retries remain intentionally unsupported.
 
-See [architecture — operational notifications](./docs/architecture.md#operational-notifications) and the [Notifiers package README](../../packages/notifiers/README.md) for the event vocabulary and delivery contract.
+See [architecture — operational notifications](./docs/architecture/overview.md#operational-notifications) and the [Notifiers package README](../../packages/notifiers/README.md) for the event vocabulary and delivery contract.
 
 ### Operational event journal
 
-See [Journal Operations](./docs/JOURNAL_OPERATIONS.md) and the [Journal evidence contract](./docs/JOURNAL_EVIDENCE_CONTRACT.md).
+See [Journal Operations](./docs/journal/journal-operations.md) and the [Journal evidence contract](./docs/journal/journal-evidence-contract.md).
 
 ### Process-restart recovery — deferred secondary workstream (#654)
 
-Process-restart restoration is not implemented. Follow [#654](https://github.com/45s/coinzilla/issues/654), the [current Harvester roadmap](./ROADMAP.md) and [audit evidence](./docs/audits/README.md).
+Process-restart restoration is not implemented. Follow [#654](https://github.com/45s/coinzilla/issues/654), the [current Harvester roadmap](./ROADMAP.md) and [audit evidence](./docs/archive/audits/README.md).
 
 ### Portfolio domain
 
-See the [Portfolio domain reference](./docs/domain/portfolio.md).
+See the [Portfolio domain reference](./docs/portfolio/portfolio-contract.md).
 
 ## Strategy documentation
 
-See [Trading strategies](./docs/trading-strategies.md) for an overview; the [Conservative Domain Specification](./docs/domain/CONSERVATIVE_DOMAIN_SPECIFICATION.md) is the sole current behavior authority.
+See [Trading strategies](./docs/strategies/README.md) for an overview; the [Conservative Domain Specification](./docs/strategies/conservative/conservative-domain-specification.md) is the sole current behavior authority.
 
 ## Logging
 
@@ -360,7 +360,7 @@ The development runner writes raw stdout/stderr to
 the current `logs/sessions/<timestamp>-<session-id>/` directory. Structured
 DEBUG/TRACE logs and the Journal JSONL file live in that same session directory.
 Standalone `start` creates structured session files but does not create
-terminal-capture files. See [Logging](./docs/LOGGING.md) for destinations, lifecycle and retention.
+terminal-capture files. See [Logging](./docs/observability/logging.md) for destinations, lifecycle and retention.
 
 ## Debug evidence archive
 
@@ -368,7 +368,7 @@ For a lightweight TESTNET debug archive, stop Harvester and run `pnpm --filter @
 
 ## Implementation style
 
-See [Architecture](./docs/architecture.md) and [Harvester agent instructions](./AGENTS.md).
+See [Architecture](./docs/architecture/overview.md) and [Harvester agent instructions](./AGENTS.md).
 
 ## Engineering rules
 
@@ -376,83 +376,83 @@ Follow [Harvester AGENTS.md](./AGENTS.md), root [AGENTS.md](../../AGENTS.md) and
 
 ## Startup and broker connection
 
-See [Architecture](./docs/architecture.md), [Broker Port and Adapter](./docs/infrastructure/broker-port-and-adapter.md) and [Journal Operations](./docs/JOURNAL_OPERATIONS.md) for startup composition, broker lifecycle and safety gates.
+See [Architecture](./docs/architecture/overview.md), [Broker Port and Adapter](./docs/infrastructure/broker-port-and-adapter.md) and [Journal Operations](./docs/journal/journal-operations.md) for startup composition, broker lifecycle and safety gates.
 
 ### Trading-first implementation direction
 
-See [Trading First](./docs/TRADING_FIRST.md) and the [Conservative Domain Specification](./docs/domain/CONSERVATIVE_DOMAIN_SPECIFICATION.md).
+See [Trading First](./docs/operations/trading-first.md) and the [Conservative Domain Specification](./docs/strategies/conservative/conservative-domain-specification.md).
 
 ## Controlled TESTNET runbook
 
-Use the [controlled TESTNET validation runbook](./docs/TESTNET_VALIDATION_RUNBOOK.md); it is a procedure, not standing authorization.
+Use the [controlled TESTNET validation runbook](./docs/operations/testnet-validation-runbook.md); it is a procedure, not standing authorization.
 
 ## Binance client order identifiers
 
-See [Architecture — Client order identity](./docs/architecture.md#client-order-identity).
+See [Architecture — Client order identity](./docs/architecture/overview.md#client-order-identity).
 
 ## Runtime boundary and startup reporting
 
-See [Architecture — Runtime API and process boundary](./docs/architecture.md#runtime-api-and-process-boundary).
+See [Architecture — Runtime API and process boundary](./docs/architecture/overview.md#runtime-api-and-process-boundary).
 
 ## Current status
 
-Current priorities and blockers live in [ROADMAP.md](./ROADMAP.md). Historical audit evidence is indexed in [docs/audits/](./docs/audits/README.md); do not treat a historical snapshot as current runtime acceptance.
+Current priorities and blockers live in [ROADMAP.md](./ROADMAP.md). Historical audit evidence is indexed in [docs/audits/](./docs/archive/audits/README.md); do not treat a historical snapshot as current runtime acceptance.
 
 ## Standalone Binance TESTNET order tools
 
-Standalone TESTNET order, balance, and history commands are documented in [TESTNET order tools](./docs/testnet-order-tools.md). The interactive `pnpm --filter @coinzilla/harvester testnet` menu also exposes the exchange-read-only account audit and local Journal balance audit, documented in the [TESTNET runbook](./docs/TESTNET_VALIDATION_RUNBOOK.md) and [Journal Operations](./docs/JOURNAL_OPERATIONS.md). The menu includes destructive actions and adds no confirmation layer; the account-wide cancel proceeds after a warning without an interactive prompt.
+Standalone TESTNET order, balance, and history commands are documented in [TESTNET order tools](./docs/operations/testnet-order-tools.md). The interactive `pnpm --filter @coinzilla/harvester testnet` menu also exposes the exchange-read-only account audit and local Journal balance audit, documented in the [TESTNET runbook](./docs/operations/testnet-validation-runbook.md) and [Journal Operations](./docs/journal/journal-operations.md). The menu includes destructive actions and adds no confirmation layer; the account-wide cancel proceeds after a warning without an interactive prompt.
 
 ## Standalone Binance TESTNET balance inspection
 
-See [TESTNET order tools — balances](./docs/testnet-order-tools.md#list-non-zero-account-balances-read-only).
+See [TESTNET order tools — balances](./docs/operations/testnet-order-tools.md#list-non-zero-account-balances-read-only).
 
 ## Standalone Binance TESTNET ZRO market sell
 
-See [TESTNET order tools — legacy ZROUSDT market sell](./docs/testnet-order-tools.md#sell-all-free-zro-at-market-destructive). This is a hardcoded ZROUSDT TESTNET MARKET SELL, not a general-purpose recovery or cleanup command; despite ZROUSDT being enabled in the committed TESTNET pair map, this command is outside the paused validation runbook and requires separate explicit authorization.
+See [TESTNET order tools — legacy ZROUSDT market sell](./docs/operations/testnet-order-tools.md#sell-all-free-zro-at-market-destructive). This is a hardcoded ZROUSDT TESTNET MARKET SELL, not a general-purpose recovery or cleanup command; despite ZROUSDT being enabled in the committed TESTNET pair map, this command is outside the paused validation runbook and requires separate explicit authorization.
 
 ## Standalone Binance TESTNET order history
 
-See [TESTNET order tools — order history](./docs/testnet-order-tools.md#list-recent-order-history-read-only).
+See [TESTNET order tools — order history](./docs/operations/testnet-order-tools.md#list-recent-order-history-read-only).
 
 ### 2026-11-04 TESTNET incident remediation
 
-Historical README notes are preserved in [README_HISTORY.md](./docs/audits/README_HISTORY.md); current incident evidence is indexed in [Harvester audits](./docs/audits/README.md).
+Historical README notes are preserved in [README_HISTORY.md](./docs/archive/audits/README_HISTORY.md); current incident evidence is indexed in [Harvester audits](./docs/archive/audits/README.md).
 
 ## Standalone Binance TESTNET trade history (read-only)
 
-See [TESTNET order tools — trade history](./docs/testnet-order-tools.md#list-actual-trade-history-read-only).
+See [TESTNET order tools — trade history](./docs/operations/testnet-order-tools.md#list-actual-trade-history-read-only).
 
 ### Follow-up execution-history validation
 
-See the preserved [README historical material](./docs/audits/README_HISTORY.md).
+See the preserved [README historical material](./docs/archive/audits/README_HISTORY.md).
 
 ### TESTNET commission configuration note — 2026-11-04
 
-See the preserved [README historical material](./docs/audits/README_HISTORY.md).
+See the preserved [README historical material](./docs/archive/audits/README_HISTORY.md).
 
 ### Incident review status — 2026-11-04 (follow-up PR #515)
 
-See the preserved [README historical material](./docs/audits/README_HISTORY.md).
+See the preserved [README historical material](./docs/archive/audits/README_HISTORY.md).
 
 ### Incident audit logging requirement — 2026-11-04
 
-See the preserved [README historical material](./docs/audits/README_HISTORY.md).
+See the preserved [README historical material](./docs/archive/audits/README_HISTORY.md).
 
 ### Account-level balance audit
 
-See [Journal Operations](./docs/JOURNAL_OPERATIONS.md) for PREFLIGHT/RECOVERY/CLOSING account snapshots, targeted commission baselines and balance evidence.
+See [Journal Operations](./docs/journal/journal-operations.md) for PREFLIGHT/RECOVERY/CLOSING account snapshots, targeted commission baselines and balance evidence.
 
 ### Compare persisted PREFLIGHT and CLOSING balances
 
-See [Journal Operations](./docs/JOURNAL_OPERATIONS.md) for account snapshot comparison and durability rules.
+See [Journal Operations](./docs/journal/journal-operations.md) for account snapshot comparison and durability rules.
 
 ## Startup account preflight audit
 
-See [Journal Operations](./docs/JOURNAL_OPERATIONS.md) for the broker-connected startup audit and fail-closed conditions.
+See [Journal Operations](./docs/journal/journal-operations.md) for the broker-connected startup audit and fail-closed conditions.
 
 ## Development logging
 
-See [Logging](./docs/LOGGING.md) for development commands and structured output.
+See [Logging](./docs/observability/logging.md) for development commands and structured output.
 
 ## Local DEV reset and evidence archive
 
@@ -468,11 +468,11 @@ The store directory must be on a local filesystem; network shares and cloud-sync
 
 ## Process identity and build provenance
 
-See [Journal Operations](./docs/JOURNAL_OPERATIONS.md) for process identity, Journal session metadata and provenance.
+See [Journal Operations](./docs/journal/journal-operations.md) for process identity, Journal session metadata and provenance.
 
 ## Conservative Strategy authority
 
-The [Conservative Domain Specification](./docs/domain/CONSERVATIVE_DOMAIN_SPECIFICATION.md) is the sole authority for Conservative behavior. Aggressive remains deferred; see [Trading strategies](./docs/trading-strategies.md) for non-authoritative proposal context.
+The [Conservative Domain Specification](./docs/strategies/conservative/conservative-domain-specification.md) is the sole authority for Conservative behavior. Aggressive remains deferred; see [Trading strategies](./docs/strategies/README.md) for non-authoritative proposal context.
 
 ## Operator control
 
@@ -486,7 +486,7 @@ The optional inbound operator interface, its inline navigation and control-confi
 
 The optional **Ledger** workspace reads Harvester's compact broker-authoritative market positions, pending/unresolved orders, coverage and durable synchronization status. It does not create permanent per-fill Ledger records; legacy execution records remain read-only compatibility data. The **Sync history** action performs a read-only broker-history reconciliation and never submits, modifies or cancels orders.
 
-MongoDB Ledger is independently controlled by `components.ledger.enabled` (enabled by default) and uses `HARVESTER_LEDGER_MONGODB_URI` plus optional `HARVESTER_LEDGER_MONGODB_DATABASE`. Local SQLite Trading History is independently enabled through `components.localTradingHistory.enabled` and uses the existing `TRADING_MODE`-isolated `harvester.db`. Both stores are optional to trading startup and are not fallbacks for each other. If one required store is unavailable, the healthy peer continues and sync status is `partially_completed`; when the missing store returns, broker history is replayed to converge the projections. If no enabled store is available, Ledger data routes return HTTP 503 rather than an empty successful response. See the [Ledger persistence contract](./docs/persistence/ledger.md) and [Ledger API routes](./docs/api/trading-history-api.md#ledger-execution-history).
+MongoDB Ledger is independently controlled by `components.ledger.enabled` (enabled by default) and uses `HARVESTER_LEDGER_MONGODB_URI` plus optional `HARVESTER_LEDGER_MONGODB_DATABASE`. Local SQLite Trading History is independently enabled through `components.localTradingHistory.enabled` and uses the existing `TRADING_MODE`-isolated `harvester.db`. Both stores are optional to trading startup and are not fallbacks for each other. If one required store is unavailable, the healthy peer continues and sync status is `partially_completed`; when the missing store returns, broker history is replayed to converge the projections. If no enabled store is available, Ledger data routes return HTTP 503 rather than an empty successful response. See the [Ledger persistence contract](./docs/ledger/persistence.md) and [Ledger API routes](./docs/trading-console/api/trading-history.md#ledger-execution-history).
 
 ## Dashboard operator controls
 
@@ -494,7 +494,7 @@ The local Dashboard Operator workspace reads status, markets, portfolio position
 
 ### YouTube Manager integration
 
-The canonical feature contract is in the [Harvester-hosted YouTube Manager integration specification](./docs/youtube-manager-integration.md).
+The canonical feature contract is in the [Harvester-hosted YouTube Manager integration specification](./docs/integrations/youtube-manager.md).
 
 The optional YouTube Manager is mounted on the existing Harvester loopback API listener at `/api/v1/youtube-manager`, default port `4201`. It owns an independent SQLite database and its own migration history, completely separate from trading-history SQLite and MongoDB Ledger. If its database or configuration fails, YouTube endpoints return HTTP 503 while Harvester trading and the existing API continue. The first request from an exact configured loopback Dashboard origin automatically provisions that browser's local session; no pairing secret or enrollment step is required. For a custom fixed port, set `HARVESTER_API_PORT` and update the Dashboard `harvester-api-port` meta value to the same port; OAuth callbacks must remain exact loopback URLs.
 

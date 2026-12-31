@@ -10,7 +10,7 @@ export const scenario = defineScenario({
   family: "LPR-RUNTIME",
   name: "ARBUSDT test-owned runtime fixture submits a profitable resting SELL after a confirmed BUY fill",
   priority: "P0",
-  authority: ["apps/harvester/docs/domain/legacy-position-reducer-domain-specification.md"],
+  authority: ["apps/harvester/docs/strategies/lpr/legacy-position-reducer-domain-specification.md"],
   layer: "APPLICATION",
   configFields: [
     "LPR_PAIR.enabled",

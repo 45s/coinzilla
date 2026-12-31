@@ -12,7 +12,7 @@ created: 2026-11-15
 
 **Accepted and implemented** in [PR #1166](https://github.com/45s/coinzilla/pull/1166) for [#1157](https://github.com/45s/coinzilla/issues/1157). This decision defines the ownership boundary for orders observed in the account-wide startup snapshot. The implementation and regression coverage are merged into `develop`.
 
-**Related:** [ADR-0001](0001-application-owned-recovery-facts.md), [Journal Operations](../../JOURNAL_OPERATIONS.md), [#654](https://github.com/45s/coinzilla/issues/654), [#1157](https://github.com/45s/coinzilla/issues/1157).
+**Related:** [ADR-0001](0001-application-owned-recovery-facts.md), [Journal Operations](../../journal/journal-operations.md), [#654](https://github.com/45s/coinzilla/issues/654), [#1157](https://github.com/45s/coinzilla/issues/1157).
 
 ## Context
 

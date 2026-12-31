@@ -94,7 +94,7 @@ export const scenario = defineScenario({
       "src/use-cases/create-market-metadata-cache.js",
       "src/strategies/coin-grabber/conservative/use-cases/create-engine-public-api.js",
       "src/bootstrap/create-latest-transition-evaluator.js",
-      "docs/exchange-trading-constraints.md",
+      "docs/operations/exchange-trading-constraints.md",
     ],
     relatedExistingTests: [
       {

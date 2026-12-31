@@ -81,7 +81,7 @@ test("changed-file discovery propagates Git failures instead of treating them as
 })
 
 test("every release-critical production module has a behavior owner and coverage policy", () => {
-  const contract = JSON.parse(readFileSync(new URL("../docs/critical-behaviors.json", import.meta.url), "utf8"))
+  const contract = JSON.parse(readFileSync(new URL("../docs/testing/critical-behaviors.json", import.meta.url), "utf8"))
   const requiredModules = [
     "src/bootstrap/user-data/create-exchange-account-monitor-observer.js",
     "src/bootstrap/user-data/create-user-data-observation-handler.js",

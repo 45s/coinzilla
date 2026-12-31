@@ -74,8 +74,8 @@ export const scenario = defineScenario({
   name: "Conservative BUY and Legacy Position Reducer SELL execute concurrently through both fill orderings and lifecycle paths",
   priority: "P0",
   authority: [
-    "apps/harvester/docs/domain/CONSERVATIVE_DOMAIN_SPECIFICATION.md",
-    "apps/harvester/docs/domain/legacy-position-reducer-domain-specification.md",
+    "apps/harvester/docs/strategies/conservative/conservative-domain-specification.md",
+    "apps/harvester/docs/strategies/lpr/legacy-position-reducer-domain-specification.md",
   ],
   layer: "APPLICATION",
   configFields: [],

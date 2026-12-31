@@ -33,7 +33,7 @@ export const legacyPositionReducerSimpleCycleScenario = defineScenario({
   name: "the production Legacy Position Reducer runtime completes one test-fixture BUY-to-SELL-to-next-BUY cycle",
   priority: "P0",
   authority: [
-    "apps/harvester/docs/domain/legacy-position-reducer-scenario-testing.md#rs-005--one-sell-lifecycle-per-recovery-cycle-p0",
+    "apps/harvester/docs/strategies/lpr/legacy-position-reducer-scenario-testing.md#rs-005--one-sell-lifecycle-per-recovery-cycle-p0",
     "issue-1780: owner-required full simple-cycle application proof",
   ],
   layer: "APPLICATION",

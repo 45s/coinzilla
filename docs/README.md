@@ -68,7 +68,7 @@ Each active application/package owns its local README, agent instructions, roadm
 - [Harvester](../apps/harvester/README.md) — trading application guide, including the optional Harvester-hosted YouTube integration
 - [System UI](../apps/system-ui/README.md) — Angular operational system UI foundation
 - [Harvester documentation index](../apps/harvester/docs/README.md)
-- [Harvester Volatility Protection](../apps/harvester/docs/volatility-protection.md) — runtime protection implemented; historical threshold calibration remains open
+- [Harvester Volatility Protection](../apps/harvester/docs/strategies/conservative/volatility-protection.md) — runtime protection implemented; historical threshold calibration remains open
 - [Harvester roadmap](../apps/harvester/ROADMAP.md)
 - [Workspace ownership map](engineering/DOMAIN_OWNERSHIP.md)
 

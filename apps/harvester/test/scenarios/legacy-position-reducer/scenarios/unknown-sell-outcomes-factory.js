@@ -41,7 +41,7 @@ function createUnknownSellOutcomeImplementation() {
 
 function createUnknownSellOutcomeAuthority() {
   return [
-    "apps/harvester/docs/domain/legacy-position-reducer-domain-specification.md",
+    "apps/harvester/docs/strategies/lpr/legacy-position-reducer-domain-specification.md",
     "issue-1780: RS-007 unknown outcomes and no blind retry",
   ]
 }

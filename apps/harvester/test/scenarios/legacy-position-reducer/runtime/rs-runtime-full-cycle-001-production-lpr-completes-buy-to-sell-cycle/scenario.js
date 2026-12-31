@@ -95,7 +95,7 @@ export const scenario = defineScenario({
   family: "LPR-RUNTIME",
   name: "Production LPR completes a BUY-fill to recovery SELL-fill cycle through Harvester accounting and durable reconciliation",
   priority: "P0",
-  authority: ["apps/harvester/docs/domain/legacy-position-reducer-domain-specification.md"],
+  authority: ["apps/harvester/docs/strategies/lpr/legacy-position-reducer-domain-specification.md"],
   layer: "APPLICATION",
   configFields: [],
   covers: {

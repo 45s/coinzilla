@@ -47,7 +47,7 @@ export const scenario = defineScenario({
   name: "recovery profitability fails just below minProfit equality",
   priority: "P0",
   authority: [
-    "apps/harvester/docs/domain/legacy-position-reducer-domain-specification.md",
+    "apps/harvester/docs/strategies/lpr/legacy-position-reducer-domain-specification.md",
     "issue-1780: scenario matrix D",
   ],
   layer: "DOMAIN",

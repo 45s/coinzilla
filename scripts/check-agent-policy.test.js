@@ -82,6 +82,10 @@ test('checks inline and reference-style local links while ignoring external link
         path: 'docs/audits/old.md',
         content: '[historical reference]: missing-historical.md',
       },
+      {
+        path: 'docs/archive/old.md',
+        content: '[preserved historical path]: missing-original-source.md',
+      },
     ]);
 
     assert.deepEqual(gaps, [
@@ -89,7 +93,7 @@ test('checks inline and reference-style local links while ignoring external link
       'docs/policy.md links to missing path missing path.md',
       'docs/policy.md links to missing path missing-reference.md',
       'docs/policy.md links to missing path missing.md',
-    ], 'reference definitions and historical documents remain covered; code/comments do not');
+    ], 'active reference definitions and historical audit paths remain covered; archived snapshots retain their original references; code/comments do not');
   } finally {
     rmSync(root, { recursive: true,
 force: true });

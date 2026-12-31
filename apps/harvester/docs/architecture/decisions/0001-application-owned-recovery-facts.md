@@ -23,7 +23,7 @@ created: 2026-11-11
 **Owner:** Harvester
 
 **Tracking:** [#654](https://github.com/45s/coinzilla/issues/654), umbrella [#626](https://github.com/45s/coinzilla/issues/626)
-**Evidence:** findings F-035 through F-044 in [AUDIT_FINDINGS.md](../../audits/reports/AUDIT_FINDINGS.md) and the [2026-11-10 restart-recovery audit](../../audits/reports/2026-11-10_18-44-49_restart-recovery-audit.md).
+**Evidence:** findings F-035 through F-044 in [AUDIT_FINDINGS.md](../../archive/audits/reports/AUDIT_FINDINGS.md) and the [2026-11-10 restart-recovery audit](../../archive/audits/reports/2026-11-10_18-44-49_restart-recovery-audit.md).
 
 ## Context
 
@@ -39,7 +39,7 @@ The retained helpers are useful foundations, but they are not safe to wire into 
 - F-042: valid middle records can be deleted without the current Journal reader detecting a gap.
 - F-043/F-044: the projector can ignore recorded safety-failure events and rejects valid `RECOVERY` snapshots emitted by normal reconnect handling.
 
-The current Journal is an operational evidence observer. Its existing mandatory PREFLIGHT/CLOSING and pre-side-effect order/cancel flush barriers remain in force under [Trading First](../../TRADING_FIRST.md). Those existing barriers do not make Journal a complete, crash-consistent trading-state ledger.
+The current Journal is an operational evidence observer. Its existing mandatory PREFLIGHT/CLOSING and pre-side-effect order/cancel flush barriers remain in force under [Trading First](../../operations/trading-first.md). Those existing barriers do not make Journal a complete, crash-consistent trading-state ledger.
 
 ## Decision
 
@@ -154,7 +154,7 @@ flowchart TD
     J --> K[Defer that symbol; leave external order untouched]
 ```
 
-The diagram describes the accepted target contract, not current runtime behavior. The canonical Conservative rules remain in [the Conservative Domain Specification](../../domain/CONSERVATIVE_DOMAIN_SPECIFICATION.md).
+The diagram describes the accepted target contract, not current runtime behavior. The canonical Conservative rules remain in [the Conservative Domain Specification](../../strategies/conservative/conservative-domain-specification.md).
 
 ## Alternatives considered
 
@@ -177,10 +177,10 @@ The diagram describes the accepted target contract, not current runtime behavior
 - [Harvester process-restart roadmap](../../../ROADMAP.md#current-priorities)
 - [Process-restart reconciliation issue #654](https://github.com/45s/coinzilla/issues/654)
 - [Recovery reliability issue #626](https://github.com/45s/coinzilla/issues/626)
-- [Harvester Journal Operations](../../JOURNAL_OPERATIONS.md)
-- [Harvester Journal Evidence Contract](../../JOURNAL_EVIDENCE_CONTRACT.md)
-- [Harvester Trading First](../../TRADING_FIRST.md)
-- [Findings register F-035–F-044](../../audits/reports/AUDIT_FINDINGS.md)
+- [Harvester Journal Operations](../../journal/journal-operations.md)
+- [Harvester Journal Evidence Contract](../../journal/journal-evidence-contract.md)
+- [Harvester Trading First](../../operations/trading-first.md)
+- [Findings register F-035–F-044](../../archive/audits/reports/AUDIT_FINDINGS.md)
 
 ## Filesystem durability support
 

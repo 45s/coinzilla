@@ -21,7 +21,7 @@ The Binance broker and Harvester adapter perform exchange I/O and translate exch
 
 The adapter is `src/infrastructure/brokers/binance-broker-adapter.js`; the application-owned contract is `src/application/ports/broker.port.js`. Binance-specific API operations, stream names, and payload mappings stay behind this boundary.
 
-The candle methods are part of the required Harvester port and are forwarded unchanged by the adapter ([PR #1019](https://github.com/45s/coinzilla/pull/1019)). The startup candle-history service uses them ([PR #1021](https://github.com/45s/coinzilla/pull/1021)). The service itself remains a data producer separate from strategy decisions; bootstrap forwards its snapshots to the market-owned protection state machine and shared submission gate ([PR #1041](https://github.com/45s/coinzilla/pull/1041)). See [Volatility Protection](../volatility-protection.md) for the canonical policy.
+The candle methods are part of the required Harvester port and are forwarded unchanged by the adapter ([PR #1019](https://github.com/45s/coinzilla/pull/1019)). The startup candle-history service uses them ([PR #1021](https://github.com/45s/coinzilla/pull/1021)). The service itself remains a data producer separate from strategy decisions; bootstrap forwards its snapshots to the market-owned protection state machine and shared submission gate ([PR #1041](https://github.com/45s/coinzilla/pull/1041)). See [Volatility Protection](../strategies/conservative/volatility-protection.md) for the canonical policy.
 
 **Naming clarification:** `createCanonicalOrder()` and `createOrder()` are methods on the shared Binance broker client, not Harvester's application port. Harvester submits through `broker.placeOrder({ order })`. Likewise, `subscribeForBookTicker()` is an available broker-port capability; it supplies order-book safety data and is not the Conservative price-decision input.
 
@@ -65,7 +65,7 @@ flowchart TD
     T --> F
 ```
 
-A market is not data-ready until it has at least 74 contiguous completed candles (61 NATR observations), a successful live subscription, and a fresh valid Kline update. A detected gap immediately removes readiness while its exact historical backfill is pending; readiness returns only after continuity is restored. Delayed events outside the retained window do not refresh freshness. The current five-second stream freshness rule is reused. A zero reference NATR, invalid candle, unresolved gap, failed subscription or stale stream remains explicitly unavailable. Shutdown drains accepted candle/backfill callbacks before broker disconnect, even when the unsubscribe operation itself fails. The candle service itself reports data readiness only; bootstrap forwards its snapshots to the engine's per-market protection state machine. The shared CG/RS submission gate blocks ordinary submissions while data is unavailable, protection is `PROTECTED`/`RECOVERING`, or the latest ratio is at or above the protection threshold; only explicitly marked recovery SELLs may pass the volatility gate. It cancels only acknowledged, Harvester-owned active BUYs; existing recovery SELLs and external orders remain untouched. See [Volatility Protection](../volatility-protection.md) for exact thresholds, three-candle recovery and cancellation/fill-reconciliation requirements.
+A market is not data-ready until it has at least 74 contiguous completed candles (61 NATR observations), a successful live subscription, and a fresh valid Kline update. A detected gap immediately removes readiness while its exact historical backfill is pending; readiness returns only after continuity is restored. Delayed events outside the retained window do not refresh freshness. The current five-second stream freshness rule is reused. A zero reference NATR, invalid candle, unresolved gap, failed subscription or stale stream remains explicitly unavailable. Shutdown drains accepted candle/backfill callbacks before broker disconnect, even when the unsubscribe operation itself fails. The candle service itself reports data readiness only; bootstrap forwards its snapshots to the engine's per-market protection state machine. The shared CG/RS submission gate blocks ordinary submissions while data is unavailable, protection is `PROTECTED`/`RECOVERING`, or the latest ratio is at or above the protection threshold; only explicitly marked recovery SELLs may pass the volatility gate. It cancels only acknowledged, Harvester-owned active BUYs; existing recovery SELLs and external orders remain untouched. See [Volatility Protection](../strategies/conservative/volatility-protection.md) for exact thresholds, three-candle recovery and cancellation/fill-reconciliation requirements.
 
 ## Interaction diagram
 
@@ -206,7 +206,7 @@ end
 - [Volatility protection state machine](../../src/domain/market/volatility-protection-state.js)
 - [Volatility protection state-machine tests](../../src/domain/market/volatility-protection-state.test.js)
 - [Harvester Broker Port and Adapter](../infrastructure/broker-port-and-adapter.md)
-- [Harvester Architecture](../architecture.md)
+- [Harvester Architecture](overview.md)
 
 ## Native events versus polling observations
 

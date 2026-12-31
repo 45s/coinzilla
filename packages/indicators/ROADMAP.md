@@ -3,7 +3,7 @@
 - Status: Active — initial capability and Harvester protection are complete; adaptive price-step and additional indicators remain deferred until a concrete consumer contract is approved.
 - Owner: Indicators domain
 - Package: `@coinzilla/indicators`
-- First consumer: [Harvester volatility protection #1016](../../apps/harvester/docs/volatility-protection.md)
+- First consumer: [Harvester volatility protection #1016](../../apps/harvester/docs/strategies/conservative/volatility-protection.md)
 - Later consumer: [Harvester adaptive price step #1013](../../apps/harvester/ROADMAP.md)
 
 ## Current delivery
