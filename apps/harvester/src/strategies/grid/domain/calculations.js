@@ -6,7 +6,6 @@ import {
   divideDecimal,
   maxDecimal,
   multiplyDecimal,
-  rescaleDecimal,
   subtractDecimal,
 } from "@coinzilla/utils"
 import {
