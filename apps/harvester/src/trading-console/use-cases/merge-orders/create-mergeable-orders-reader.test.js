@@ -38,6 +38,7 @@ test("returns only a validated provider-authoritative mergeable snapshot", async
 test("rejects incomplete order identity and duplicate broker order IDs", async () => {
   const cases = [
     [order({ accountId: "" })],
+    [order({ side: "" })],
     [order(), order()],
   ]
   for (const data of cases) {
