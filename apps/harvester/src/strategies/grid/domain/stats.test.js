@@ -28,10 +28,10 @@ test("classic grid stats track filled volume, inventory, profit and order counts
       buy: "20.00",
       sell: "22.00",
     },
-    assetAmount: "0.0000",
-    averagePrice: "0.0000",
-    averageLevelProfit: "2.0000",
-    gridProfit: "2.0000",
+    assetAmount: "0",
+    averagePrice: "0",
+    averageLevelProfit: "2",
+    gridProfit: "2",
     profit: "2.00",
   })
 })
@@ -42,17 +42,17 @@ test("classic grid stats expose valid zero-valued snapshots before the first fil
     runningTime: "0 secs",
     totalSpend: "0.00",
     executedOrders: {
-      buy: "0.00",
-      sell: "0.00",
-    },
-    volume: {
       buy: 0,
       sell: 0,
     },
-    assetAmount: "0.0000",
-    averagePrice: "0.0000",
-    averageLevelProfit: "0.0000",
-    gridProfit: "0.0000",
+    volume: {
+      buy: "0.00",
+      sell: "0.00",
+    },
+    assetAmount: "0",
+    averagePrice: "0",
+    averageLevelProfit: "0",
+    gridProfit: "0",
     profit: "0.00",
   })
 })
