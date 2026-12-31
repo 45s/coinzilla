@@ -93,11 +93,22 @@ fill }) {
     return
   }
   const quantity = fill.quantity?.amount ?? fill.quantity ?? "0"
-  if (typeof quantity !== "string" ||
-      compareDecimal({
-        left: quantity,
-        right: "0",
-      }) <= 0) {
+  try {
+    assertDecimalString({
+      value: quantity,
+      field: "quantity",
+    })
+  } catch {
+    throw createGridCalculationError({
+      code: GRID_CALCULATION_ERROR_CODES.INVALID_ORDER_QUANTITY,
+      message: "Grid requires positive canonical fill quantity",
+      context: { field: "quantity" },
+    })
+  }
+  if (compareDecimal({
+    left: quantity,
+    right: "0",
+  }) <= 0) {
     throw createGridCalculationError({
       code: GRID_CALCULATION_ERROR_CODES.INVALID_ORDER_QUANTITY,
       message: "Grid requires positive canonical fill quantity",
