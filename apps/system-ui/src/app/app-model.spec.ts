@@ -18,6 +18,10 @@ describe('SystemUi navigation policies', () => {
     expect(getSystemUiSectionNavigationItems('bots').map((item) => item.label))
       .toEqual(['Operators', 'Orders', 'Positions', 'Portfolio']);
     expect(getSystemUiSectionNavigationItems('markets')).toEqual([]);
+    expect(getSystemUiSecondaryNavigationItems({ section: 'trading', page: 'trading' }).map((item) => item.page))
+      .toEqual(['trading', 'trading-demo']);
+    expect(getSystemUiSecondaryNavigationItems({ section: 'trading', page: 'trading-demo' }).map((item) => item.label))
+      .toEqual(['Live Trading', 'Demo']);
     expect(getSystemUiSecondaryNavigationItems({ section: 'trading', page: 'bots' }).map((item) => item.page))
       .toEqual(['bots', 'operator']);
     expect(getSystemUiSecondaryNavigationItems({ section: 'trading', page: 'orders' }).map((item) => item.page))
@@ -36,9 +40,11 @@ describe('SystemUi navigation policies', () => {
     expect(getSystemUiActiveLabel({ section: 'trading', page: 'commissions' })).toBe('History');
     expect(getSystemUiActiveLabel({ section: 'bots', page: 'operator' })).toBe('Operators');
     expect(getSystemUiActiveLabel({ section: 'trading', page: 'overview' })).toBe('Overview');
+    expect(getSystemUiActiveLabel({ section: 'trading', page: 'trading-demo' })).toBe('Demo');
     expect(getSystemUiActiveLabel({ section: 'trading', page: 'ledger' })).toBe('Ledger');
     expect(getSystemUiHistoryResource('scenario-runner')).toBe('orders');
     expect(getSystemUiHistoryResource('trading')).toBe('orders');
+    expect(getSystemUiHistoryResource('trading-demo')).toBe('orders');
     expect(getSystemUiHistoryResource('youtube-manager')).toBeNull();
     expect(getSystemUiHistoryResource('ledger')).toBe('orders');
     expect(getSystemUiHistoryResource('fills')).toBe('fills');
@@ -61,6 +67,7 @@ describe('SystemUi navigation policies', () => {
     expect(getSystemUiPageUrl('orders', 'open-orders')).toBe('/trading/orders/open');
     expect(getSystemUiPageUrl('orders', 'exchanges')).toBe('/trading/orders/exchanges');
     expect(getSystemUiPageUrl('trading', 'operator')).toBe('/trading/bots/operators');
+    expect(getSystemUiPageUrl('trading', 'trading-demo')).toBe('/trading/demo');
     expect(getSystemUiPageUrl('trading', 'ledger')).toBe('/trading/ledger');
     expect(getSystemUiPageUrl('trading', 'fills')).toBe('/trading/ledger/history/fills');
     expect(getSystemUiPageUrl('trading', 'commissions')).toBe('/trading/ledger/history/commissions');
