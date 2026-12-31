@@ -59,19 +59,23 @@ const DEMO_SEED_CANDLES = normalizeCandles([
 
 const DEMO_START_TIME = 1_735_689_600
 
-export const DEMO_CANDLES: readonly DemoCandle[] = Object.freeze(
-  Array.from({ length: 1440 }, (_, index) => {
+function createSyntheticCandles(): readonly DemoCandle[] {
+  const candles: DemoCandle[] = []
+  for (let index = 0; index < 1440; index += 1) {
     const seed = DEMO_SEED_CANDLES[index % DEMO_SEED_CANDLES.length]
     const drift = Math.floor(index / DEMO_SEED_CANDLES.length) * 0.035
-    return Object.freeze({
+    candles.push(Object.freeze({
       time: DEMO_START_TIME + index * 60,
       open: seed.open + drift,
       high: seed.high + drift,
       low: seed.low + drift,
       close: seed.close + drift,
-    })
-  }),
-)
+    }))
+  }
+  return Object.freeze(candles)
+}
+
+export const DEMO_CANDLES = createSyntheticCandles()
 
 @Component({
   selector: "app-demo-candlestick-chart",
