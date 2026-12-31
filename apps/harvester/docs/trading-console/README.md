@@ -2,7 +2,6 @@
 
 **Owner:** `src/trading-console/`. Read the [Trading History API contract](api/trading-history.md) only for API/history-consumer changes. Keep application/business logic independent of Angular/React/Vue presentation frameworks. Do not load strategy internals unless consuming a strategy-owned public contract.
 
-
 ## Merge open orders
 
 The Harvester-owned merge use case lives in `src/trading-console/use-cases/merge-orders/` and accepts only broker order IDs from the client. Exact weighted-price calculation and exchange-filter validation remain in the Trading Console domain. The broker port supplies the normalized open-order snapshot, current market rules, exact individual cancellation, authoritative cancellation readback, and canonical replacement submission. Browser-provided order objects or market filters are never accepted as execution inputs.
