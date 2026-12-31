@@ -1,4 +1,4 @@
-import { testFile } from "./mixed-sell-planning-core-factory.js"
+import { testFile } from "../support/mixed-sell-planning-core-factory.js"
 export { testFile }
 export {
   createMixedSellFillAllocationScenario,
