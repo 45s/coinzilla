@@ -19,6 +19,10 @@ describe('Dashboard navigation policies', () => {
       .toEqual(['orders', 'open-orders', 'exchanges']);
     expect(getDashboardSecondaryNavigationItems({ section: 'history', page: 'fills' }).map((item) => item.page))
       .toEqual(['fills', 'commissions']);
+    expect(getDashboardSecondaryNavigationItems({ section: 'trading', page: 'trading' }).map((item) => item.page))
+      .toEqual(['trading', 'trading-demo']);
+    expect(getDashboardSecondaryNavigationItems({ section: 'trading', page: 'trading-demo' }).map((item) => item.label))
+      .toEqual(['Live Trading', 'Demo']);
     expect(getDashboardSecondaryNavigationItems({ section: 'bots', page: 'bots' })).toEqual([]);
     expect(getDashboardSecondaryNavigationItems({
       section: 'orders', page: 'orders', harvesterAvailable: false,
@@ -29,9 +33,11 @@ describe('Dashboard navigation policies', () => {
     expect(getDashboardActiveLabel({ section: 'history', page: 'commissions' })).toBe('Commissions');
     expect(getDashboardActiveLabel({ section: 'bots', page: 'operator' })).toBe('Operators');
     expect(getDashboardActiveLabel({ section: 'overview', page: 'overview' })).toBe('Overview');
+    expect(getDashboardActiveLabel({ section: 'trading', page: 'trading-demo' })).toBe('Demo');
     expect(getDashboardActiveLabel({ section: 'ledger', page: 'ledger' })).toBe('Ledger');
     expect(getDashboardHistoryResource('scenario-runner')).toBe('orders');
     expect(getDashboardHistoryResource('trading')).toBe('orders');
+    expect(getDashboardHistoryResource('trading-demo')).toBe('orders');
     expect(getDashboardHistoryResource('youtube-manager')).toBeNull();
     expect(getDashboardHistoryResource('ledger')).toBe('orders');
     expect(getDashboardHistoryResource('fills')).toBe('fills');

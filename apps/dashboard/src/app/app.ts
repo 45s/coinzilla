@@ -20,6 +20,7 @@ import { TradingHistoryComponent } from './features/trading-history/page';
 import { OperatorComponent } from './features/operator/page';
 import { MarketScreenerComponent } from './features/market-screener/page';
 import { TradingComponent } from './features/trading/page';
+import { DemoCandlestickChartComponent } from './features/trading/candlestick-chart';
 import { ExchangesComponent } from './features/exchanges/page';
 import { OpenOrdersComponent } from './features/open-orders/page';
 import { BotsComponent } from './features/bots/page';
@@ -41,6 +42,7 @@ import { isHarvesterDependentPage, shouldShowHarvesterNavigation } from './harve
     BotsComponent,
     MarketScreenerComponent,
     TradingComponent,
+    DemoCandlestickChartComponent,
     ExchangesComponent,
     OpenOrdersComponent,
     GitHubPullRequestsComponent,

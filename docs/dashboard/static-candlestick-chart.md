@@ -2,7 +2,7 @@
 
 ## Purpose
 
-The trading page includes a small static chart to validate basic chart layout and OHLC rendering in the existing Angular dashboard. This is a UI proof of concept, not a market-data feature.
+The Trading section exposes a dedicated **Demo** subpage beside **Live Trading**. The demo subpage includes a small static chart to validate basic chart layout and OHLC rendering in the existing Angular dashboard. This is a UI proof of concept, not a market-data feature.
 
 ## Data contract
 
@@ -12,7 +12,7 @@ The chart validates that each candle has finite OHLC values and that its high/lo
 
 ## Rendering
 
-`DemoCandlestickChartComponent` is a standalone Angular component with an SVG viewBox. Each record becomes a wick line and a candle-body rectangle. The visible high/low range determines the vertical mapping; small vertical padding prevents extreme candles from touching the chart edges. Price ticks and horizontal grid lines share the same chart coordinates. The SVG scales with the available width and preserves the same internal chart proportions.
+`DemoCandlestickChartComponent` is rendered by the dashboard shell only on the `trading-demo` page, keeping it separate from live order controls. It is a standalone Angular component with an SVG viewBox. Each record becomes a wick line and a candle-body rectangle. The visible high/low range determines the vertical mapping; small vertical padding prevents extreme candles from touching the chart edges. Price ticks and horizontal grid lines share the same chart coordinates. The SVG scales with the available width and preserves the same internal chart proportions.
 
 ## Deliberate limitations
 
