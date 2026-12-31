@@ -36,7 +36,8 @@ const MARKET_PRICE = Object.freeze({
 })
 export const PAIR_CONFIG = Object.freeze({
   priceStepPercent: 0.05,
-  orderQuantity: 100,
+  investmentLimit: "1000",
+  orderQuantity: "100",
   keepQuantity: 1,
   minProfit: 0.01,
   fees: Object.freeze({
