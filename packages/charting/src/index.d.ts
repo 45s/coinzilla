@@ -85,6 +85,7 @@ export interface ChartCrosshair {
 
 export interface ChartInteractionSnapshot {
   readonly viewport: ChartViewport
+  readonly visibleCandles: ReadonlyArray<Readonly<Candle>>
   readonly selectedIndex: number
   readonly crosshair: ChartCrosshair | null
 }
@@ -107,3 +108,13 @@ export function createChartInteractionModel(options: {
   candles: readonly Candle[]
   minVisibleCount?: number
 }): ChartInteractionModel
+
+export function getPriceTicksForViewport(options: {
+  candles: readonly Candle[]
+  viewport: ChartViewport
+  count?: number
+  top?: number
+  bottom?: number
+  precision?: number
+  paddingRatio?: number
+}): ReadonlyArray<Readonly<PriceTick>>
