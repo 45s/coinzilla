@@ -69,33 +69,24 @@ function normalizeSourceOrderIds(sourceOrderIds) {
   return new Set(ids).size === ids.length ? ids : null
 }
 
-async function readSelectedOrders({ port, sourceOrderIds } = {}) {
-  let result
-  try {
-    result = await port.readOrders({ sourceOrderIds })
-  } catch {
-    return failure({
-      code: "TRADING_CONSOLE_MERGE_PREFLIGHT_FAILED",
-      message: "The broker could not verify the selected orders.",
-    })
-  }
-  if (result?.ok !== true || !Array.isArray(result.data)) {
-    return failure({
-      code: result?.errors?.[0]?.code ?? "TRADING_CONSOLE_MERGE_PREFLIGHT_FAILED",
-      message: result?.errors?.[0]?.message ?? "The broker could not verify the selected orders.",
-    })
-  }
+function indexSelectedOrders(orders) {
   const byId = new Map()
-  for (const order of result.data) {
-    if (typeof order?.brokerOrderId !== "string" || byId.has(order.brokerOrderId)) {
+  for (const order of orders) {
+    const id = order?.brokerOrderId
+    if (typeof id !== "string" || byId.has(id)) {
       return failure({
         code: "TRADING_CONSOLE_MERGE_PREFLIGHT_INVALID",
         message: "The broker returned missing or duplicate order identities.",
       })
     }
-    byId.set(order.brokerOrderId, order)
+    byId.set(id, order)
   }
-  if (byId.size !== sourceOrderIds.length || sourceOrderIds.some(id => !byId.has(id))) {
+  return { ok: true, data: byId }
+}
+
+function resolveSelectedOrders({ sourceOrderIds, byId }) {
+  const missing = sourceOrderIds.some(id => !byId.has(id))
+  if (byId.size !== sourceOrderIds.length || missing) {
     return failure({
       code: "TRADING_CONSOLE_MERGE_SOURCE_ORDERS_CHANGED",
       message: "At least one selected order is no longer available. Refresh and select again.",
@@ -109,6 +100,37 @@ async function readSelectedOrders({ port, sourceOrderIds } = {}) {
     })
   }
   return { ok: true, data: orders }
+}
+
+function readSelectedOrdersFailure(result) {
+  return failure({
+    code: result?.errors?.[0]?.code ?? "TRADING_CONSOLE_MERGE_PREFLIGHT_FAILED",
+    message: result?.errors?.[0]?.message
+      ?? "The broker could not verify the selected orders.",
+  })
+}
+
+async function readSelectedOrders({ port, sourceOrderIds } = {}) {
+  let result
+  try {
+    result = await port.readOrders({ sourceOrderIds })
+  } catch {
+    return failure({
+      code: "TRADING_CONSOLE_MERGE_PREFLIGHT_FAILED",
+      message: "The broker could not verify the selected orders.",
+    })
+  }
+  if (result?.ok !== true || !Array.isArray(result.data)) {
+    return readSelectedOrdersFailure(result)
+  }
+  const indexed = indexSelectedOrders(result.data)
+  if (!indexed.ok) {
+    return indexed
+  }
+  return resolveSelectedOrders({
+    sourceOrderIds,
+    byId: indexed.data,
+  })
 }
 
 async function readMarketRules({ port, symbol } = {}) {
