@@ -317,7 +317,10 @@ test("merge endpoint delegates to the generic merger only after explicit confirm
   await handleTradingConsoleRequest({
     request: createRequest({
       method: "POST",
-      body: { ...command, confirmation: "MERGE SELECTED ORDERS" },
+      body: {
+        ...command,
+        confirmation: "MERGE SELECTED ORDERS",
+      },
     }),
     response,
     pathname: `${route}/merge`,
