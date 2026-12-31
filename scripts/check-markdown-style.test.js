@@ -444,6 +444,10 @@ test("classifies every historical path family without excluding adjacent living 
     "apps/harvester/docs/tasks/AI_TASK_JOURNAL_INTEGRATION.md",
     "apps/harvester/docs/DDD_CLEAN_ARCHITECTURE_AUDIT.md",
     "apps/harvester/docs/DOMAIN_FIRST_DELIVERY_PLAN.md",
+    "apps/harvester/docs/archive/audits/sessions/AUDIT_SESSION_2026-11-19_02-16-31Z.md",
+    "apps/harvester/docs/archive/plans/domain-first-delivery-plan.md",
+    "apps/harvester/docs/archive/task-records/AI_TASK_JOURNAL_INTEGRATION.md",
+    "apps/harvester/docs/archive/task-records/AI_TASK_USER_DATA_STREAM_RECOVERY.md",
     "docs/audits/repository-engineering-audit.md",
     "docs/ai-agent/repository-engineering-audit.md",
   ]
