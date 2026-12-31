@@ -21,7 +21,7 @@ describe("Trading Demo chart integration", () => {
   it("renders geometry and price ticks from the neutral chart package", () => {
     const component = new DemoCandlestickChartComponent()
 
-    expect(component.geometry).toHaveLength(DEMO_CANDLES.length)
+    expect(component.geometry).toHaveLength(component.activeCandles.length)
     expect(component.ticks).toHaveLength(6)
     expect(component.activeCandle).toEqual(DEMO_CANDLES.at(-1))
   })
@@ -45,7 +45,7 @@ describe("Trading Demo chart integration", () => {
   it("maps pointer movement to the active candle and price crosshair", () => {
     const component = new DemoCandlestickChartComponent()
 
-    component.onPointerMove(createPointerEvent(460, 180))
+    component.onPointerMove(createPointerEvent(460, 180) as PointerEvent)
 
     expect(component.crosshairVisible).toBe(true)
     expect(component.activeCandleIndex).toBeGreaterThanOrEqual(0)
