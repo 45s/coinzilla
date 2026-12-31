@@ -3,7 +3,6 @@ import { createHsrBrokerBoundary } from "../../../../src/infrastructure/scenario
 import { CanonicalOrder, Money, Quantity, createBrokerTestState, createOpenOrderSnapshot } from "../../../bootstrap/broker-test-support.js"
 import {
   createScenarioBrokerPorts,
-  createScenarioAccountSnapshot,
   createScenarioPlaceOrder,
   createScenarioBrokerLifecycle,
   createScenarioBrokerReadMethods,
