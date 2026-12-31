@@ -1,44 +1,75 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, vi } from "vitest"
 
-import { buildCandleGeometry, getPriceTicks } from "./candlestick-chart"
+import { DEMO_CANDLES, DemoCandlestickChartComponent } from "./candlestick-chart"
 
-describe("interactive candlestick chart geometry", () => {
-  it("maps each OHLC candle to a wick and a direction-aware body", () => {
-    const geometry = buildCandleGeometry([
-      { open: 10, high: 13, low: 9, close: 12 },
-      { open: 12, high: 14, low: 8, close: 10 },
-    ])
+function createPointerEvent(clientX: number, clientY: number): MouseEvent {
+  return {
+    currentTarget: {
+      getBoundingClientRect: () => ({
+        left: 0,
+        top: 0,
+        width: 920,
+        height: 360,
+      }),
+    },
+    clientX,
+    clientY,
+  } as unknown as MouseEvent
+}
 
-    expect(geometry).toHaveLength(2)
-    expect(geometry[0].rising).toBe(true)
-    expect(geometry[1].rising).toBe(false)
-    expect(geometry[0].wickTop).toBeLessThan(geometry[0].bodyY)
-    expect(geometry[0].wickBottom).toBeGreaterThan(geometry[0].bodyY + geometry[0].bodyHeight)
-    expect(geometry.every((candle) => candle.bodyHeight > 0)).toBe(true)
+describe("Trading Demo chart integration", () => {
+  it("renders geometry and price ticks from the neutral chart package", () => {
+    const component = new DemoCandlestickChartComponent()
+
+    expect(component.geometry).toHaveLength(DEMO_CANDLES.length)
+    expect(component.ticks).toHaveLength(6)
+    expect(component.activeCandle).toEqual(DEMO_CANDLES.at(-1))
   })
 
-  it("returns an empty immutable geometry list for an empty dataset", () => {
-    const geometry = buildCandleGeometry([])
-    expect(geometry).toEqual([])
-    expect(Object.isFrozen(geometry)).toBe(true)
+  it("zooms around the wheel pointer and clamps to the demo dataset", () => {
+    const component = new DemoCandlestickChartComponent()
+    const event = {
+      ...createPointerEvent(460, 180),
+      deltaY: -1,
+      preventDefault: vi.fn(),
+    } as unknown as WheelEvent
+
+    component.onWheel(event)
+
+    expect(event.preventDefault).toHaveBeenCalledOnce()
+    expect(component.visibleCount).toBeLessThan(DEMO_CANDLES.length)
+    expect(component.startIndex).toBeGreaterThanOrEqual(0)
+    expect(component.startIndex + component.visibleCount).toBeLessThanOrEqual(DEMO_CANDLES.length)
   })
 
-  it("rejects malformed OHLC records", () => {
-    expect(() => buildCandleGeometry([
-      { open: 10, high: 9, low: 8, close: 9 },
-    ])).toThrow(RangeError)
+  it("maps pointer movement to the active candle and price crosshair", () => {
+    const component = new DemoCandlestickChartComponent()
+
+    component.onPointerMove(createPointerEvent(460, 180))
+
+    expect(component.crosshairVisible).toBe(true)
+    expect(component.activeCandleIndex).toBeGreaterThanOrEqual(0)
+    expect(component.activeCandleIndex).toBeLessThan(DEMO_CANDLES.length)
+    expect(Number.isFinite(component.crosshairPrice)).toBe(true)
+
+    component.onPointerLeave()
+    expect(component.crosshairVisible).toBe(false)
   })
 
-  it("creates descending price ticks with matching top-to-bottom positions", () => {
-    const ticks = getPriceTicks(10, 20, 3)
-    expect(ticks.map((tick) => tick.value)).toEqual([20, 15, 10])
-    expect(ticks[0].y).toBeLessThan(ticks[1].y)
-    expect(ticks[1].y).toBeLessThan(ticks[2].y)
-    expect(ticks.map((tick) => tick.label)).toEqual(["20.00", "15.00", "10.00"])
-  })
+  it("restores the complete synthetic dataset when zoom is reset", () => {
+    const component = new DemoCandlestickChartComponent()
+    const event = {
+      ...createPointerEvent(460, 180),
+      deltaY: -1,
+      preventDefault: vi.fn(),
+    } as unknown as WheelEvent
 
-  it("rejects an invalid price-scale domain", () => {
-    expect(() => getPriceTicks(10, 10)).toThrow(RangeError)
-    expect(() => getPriceTicks(20, 10)).toThrow(RangeError)
+    component.onWheel(event)
+    component.resetZoom()
+
+    expect(component.visibleCount).toBe(DEMO_CANDLES.length)
+    expect(component.startIndex).toBe(0)
+    expect(component.activeCandleIndex).toBe(DEMO_CANDLES.length - 1)
+    expect(component.crosshairVisible).toBe(false)
   })
 })
