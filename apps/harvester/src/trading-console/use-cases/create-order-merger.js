@@ -78,11 +78,23 @@ function normalizeSourceOrderIds(sourceOrderIds) {
   return new Set(ids).size === ids.length ? ids : null
 }
 
+function hasRequiredOrderIdentity(order) {
+  const requiredFields = [
+    order?.brokerOrderId,
+    order?.providerInstanceId,
+    order?.accountId,
+    order?.environment,
+    order?.symbol,
+    order?.side,
+  ]
+  return requiredFields.every(value => typeof value === "string" && value.trim() !== "")
+}
+
 function indexSelectedOrders(orders) {
   const byId = new Map()
   for (const order of orders) {
     const id = order?.brokerOrderId
-    if (typeof id !== "string" || byId.has(id)) {
+    if (!hasRequiredOrderIdentity(order) || byId.has(id)) {
       return failure({
         code: "TRADING_CONSOLE_MERGE_PREFLIGHT_INVALID",
         message: "The broker returned missing or duplicate order identities.",
@@ -450,8 +462,11 @@ function hasMergeOrderDetails(order) {
   return order.type === "LIMIT"
     && isOpen(order)
     && typeof order.providerInstanceId === "string"
+    && order.providerInstanceId.trim() !== ""
     && typeof order.accountId === "string"
+    && order.accountId.trim() !== ""
     && typeof order.environment === "string"
+    && order.environment.trim() !== ""
 }
 
 function hasMergeOrderAmounts(order) {
