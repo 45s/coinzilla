@@ -2,6 +2,7 @@ import {
   DECIMAL_ROUNDING_MODES,
   addDecimal,
   assertDecimalString,
+  compareDecimal,
   divideDecimal,
   multiplyDecimal,
   rescaleDecimal,
@@ -31,7 +32,15 @@ function fixTime({ value }) {
   }))
 }
 
-function validateGridStatsUpdate({ side, price, quantity, interval }) {
+function validateGridStatsUpdate({
+  side,
+  price,
+  quantity,
+  interval,
+  baseCommission,
+  quoteCommission,
+  quoteQuantity,
+}) {
   if (side !== "BUY" && side !== "SELL") {
     throw createGridCalculationError({
       code: GRID_CALCULATION_ERROR_CODES.INVALID_ORDER_SIDE,
@@ -54,12 +63,114 @@ function validateGridStatsUpdate({ side, price, quantity, interval }) {
       value: interval,
       field: "interval",
     })
+    assertDecimalString({
+      value: baseCommission,
+      field: "baseCommission",
+    })
+    assertDecimalString({
+      value: quoteCommission,
+      field: "quoteCommission",
+    })
+    if (quoteQuantity !== undefined) {
+      assertDecimalString({
+        value: quoteQuantity,
+        field: "quoteQuantity",
+      })
+    }
   } catch {
     throw createGridCalculationError({
       code: GRID_CALCULATION_ERROR_CODES.INVALID_ORDER_QUANTITY,
       message: "Grid stats require exact decimal-string price, quantity and interval values",
       context: { field: "quantity" },
     })
+  }
+}
+
+function calculateGridFillAccounting({
+  side,
+  price,
+  quantity,
+  quoteQuantity,
+  baseCommission,
+  quoteCommission,
+}) {
+  if (compareDecimal({
+    left: baseCommission,
+    right: "0",
+  }) < 0 ||
+      compareDecimal({
+        left: quoteCommission,
+        right: "0",
+      }) < 0 ||
+      (quoteQuantity !== undefined && compareDecimal({
+        left: quoteQuantity,
+        right: "0",
+      }) <= 0)) {
+    throw createGridCalculationError({
+      code: GRID_CALCULATION_ERROR_CODES.INVALID_ORDER_COMMISSION,
+      message: "Grid stats commissions must be non-negative exact decimals",
+      context: {
+        field: "commission",
+      },
+    })
+  }
+  if (side === "BUY" && compareDecimal({
+    left: baseCommission,
+    right: quantity,
+  }) > 0) {
+    throw createGridCalculationError({
+      code: GRID_CALCULATION_ERROR_CODES.INVALID_ORDER_COMMISSION,
+      message: "Grid BUY base commission cannot exceed executed quantity",
+      context: {
+        field: "baseCommission",
+      },
+    })
+  }
+  const grossQuote = quoteQuantity ?? multiplyDecimal({
+    left: price,
+    right: quantity,
+  })
+  const baseCommissionQuoteValue = multiplyDecimal({
+    left: price,
+    right: baseCommission,
+  })
+  const totalQuoteCommission = addDecimal({
+    left: quoteCommission,
+    right: baseCommissionQuoteValue,
+  })
+  const quoteValue = side === "BUY"
+    ? addDecimal({
+      left: grossQuote,
+      right: totalQuoteCommission,
+    })
+    : subtractDecimal({
+      left: grossQuote,
+      right: totalQuoteCommission,
+    })
+  if (compareDecimal({
+    left: quoteValue,
+    right: "0",
+  }) < 0) {
+    throw createGridCalculationError({
+      code: GRID_CALCULATION_ERROR_CODES.INVALID_ORDER_COMMISSION,
+      message: "Grid SELL commission cannot exceed its gross quote proceeds",
+      context: {
+        field: "commission",
+      },
+    })
+  }
+  const netBaseQuantity = side === "BUY"
+    ? subtractDecimal({
+      left: quantity,
+      right: baseCommission,
+    })
+    : addDecimal({
+      left: quantity,
+      right: baseCommission,
+    })
+  return {
+    quoteValue,
+    netBaseQuantity,
   }
 }
 
@@ -143,29 +254,40 @@ export class GridStats {
     price,
     quantity,
     interval,
+    baseCommission = "0",
+    quoteCommission = "0",
+    quoteQuantity,
   } = {}) {
     validateGridStatsUpdate({
       side,
       price,
       quantity,
       interval,
+      baseCommission,
+      quoteCommission,
+      quoteQuantity,
+    })
+    const accounting = calculateGridFillAccounting({
+      side,
+      price,
+      quantity,
+      quoteQuantity,
+      baseCommission,
+      quoteCommission,
     })
     const key = side.toLowerCase()
     this.volume[key] = addDecimal({
       left: this.volume[key],
-      right: multiplyDecimal({
-        left: price,
-        right: quantity,
-      }),
+      right: accounting.quoteValue,
     })
     this.assetAmount = side === "BUY"
       ? addDecimal({
         left: this.assetAmount,
-        right: quantity,
+        right: accounting.netBaseQuantity,
       })
       : subtractDecimal({
         left: this.assetAmount,
-        right: quantity,
+        right: accounting.netBaseQuantity,
       })
     this.executedOrders[key] += 1
     if (side === "SELL") {

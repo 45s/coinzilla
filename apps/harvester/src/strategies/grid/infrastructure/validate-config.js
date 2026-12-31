@@ -3,6 +3,7 @@ import {
   compareDecimal,
 } from "@coinzilla/utils"
 import { StrategyId } from "../../../shared/domain/strategy-ids.js"
+import { normalizeFeeConfiguration } from "../../../shared/domain/financial-configuration.js"
 import { BROKER_IDS } from "../../../shared/domain/broker-identifiers.js"
 import { TRADING_ENVIRONMENTS } from "../../../domain/trading-environment.js"
 import { EXTERNAL_ORDERS_POLICIES } from "../../../domain/external-orders-policy.js"
@@ -20,6 +21,7 @@ const GRID_PAIR_FIELDS = new Set([
   "maxRangePrice",
   "levels",
   "gridQuoteSizingAmount",
+  "fees",
   "pricePrecision",
   "quantityPrecision",
   "enableVolatilityProtection",
@@ -189,6 +191,20 @@ function validateGridQuoteSizingAmount({
   }
 }
 
+function validateGridFees({
+  pair,
+  path,
+}) {
+  try {
+    normalizeFeeConfiguration(pair.fees)
+  } catch (cause) {
+    fail({
+      path: `${path}.fees`,
+      expectation: cause.message,
+      cause,
+    })
+  }
+}
 function validateGridPairNumbers({
   pair,
   path,
@@ -249,6 +265,10 @@ function validateGridPair({
   if (pair.enabled !== true) {
     return
   }
+  validateGridFees({
+    pair,
+    path,
+  })
   validateGridPairNumbers({
     pair,
     path,

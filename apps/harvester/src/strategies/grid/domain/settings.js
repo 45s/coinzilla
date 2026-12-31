@@ -1,18 +1,48 @@
 import { randomUUID } from "node:crypto"
-import { assertDecimalString,
- compareDecimal,
- ensure } from "@coinzilla/utils"
+import {
+  addDecimal,
+  assertDecimalString,
+  compareDecimal,
+  DECIMAL_ROUNDING_MODES,
+  divideDecimal,
+  ensure,
+  maxDecimal,
+  multiplyDecimal,
+} from "@coinzilla/utils"
 import {
   createGridSettingsError,
   GRID_SETTINGS_ERROR_CODES,
 } from "./settings-error.js"
 import {
   addMultiplyToMarketPrecision,
-  divideByProductToMarketPrecision,
   subtractDivideToMarketPrecision,
   subtractToMarketPrecision,
 } from "./market-precision.js"
 
+function validateGridFees(fees = {
+  makerRate: "0",
+  takerRate: "0",
+}) {
+  try {
+    const normalized = normalizeFeeConfiguration(fees)
+    return Object.freeze({
+      ...normalized,
+      reservedRate: maxDecimal({
+        left: normalized.makerRate,
+        right: normalized.takerRate,
+      }),
+    })
+  } catch (cause) {
+    throw createGridSettingsError({
+      code: GRID_SETTINGS_ERROR_CODES.INVALID_FEES,
+      message: cause.message,
+      context: {
+        field: "fees",
+      },
+      cause,
+    })
+  }
+}
 /**
  * Farmzilla-compatible Grid settings and level construction.
  * This module contains no broker, persistence, environment, or exchange access.
@@ -186,7 +216,8 @@ maxRangePrice,
 levels,
 gridQuoteSizingAmount,
 pricePrecision,
-quantityPrecision }) {
+quantityPrecision,
+fees }) {
   const interval = subtractDivideToMarketPrecision({
     minuend: maxRangePrice,
     subtrahend: minRangePrice,
@@ -198,11 +229,22 @@ quantityPrecision }) {
     subtrahend: interval,
     precision: pricePrecision,
   })
-  const positionSize = divideByProductToMarketPrecision({
-    dividend: gridQuoteSizingAmount,
-    firstDivisor: String(levels),
-    secondDivisor: lastBuyPrice,
-    precision: quantityPrecision,
+  const feeAdjustedLastBuyPrice = multiplyDecimal({
+    left: lastBuyPrice,
+    right: addDecimal({
+      left: "1",
+      right: fees.reservedRate,
+    }),
+  })
+  const totalQuoteCommitmentPerBase = multiplyDecimal({
+    left: String(levels),
+    right: feeAdjustedLastBuyPrice,
+  })
+  const positionSize = divideDecimal({
+    left: gridQuoteSizingAmount,
+    right: totalQuoteCommitmentPerBase,
+    scale: quantityPrecision,
+    rounding: DECIMAL_ROUNDING_MODES.TOWARD_ZERO,
   })
   if (compareDecimal({
     left: interval,
@@ -264,8 +306,12 @@ export function createGridSettings(settings = {}) {
   validateGridRange(settings)
   validatePrecision(settings)
   validateMarketSettings(settings)
+  const fees = validateGridFees(settings.fees)
   const settingsId = resolveSettingsId(settings.settingsId)
-  const dimensions = calculateGridDimensions(settings)
+  const dimensions = calculateGridDimensions({
+    ...settings,
+    fees,
+  })
   const levelsInfo = createLevelsInfo({
     minRangePrice: settings.minRangePrice,
     interval: dimensions.interval,
@@ -280,6 +326,7 @@ export function createGridSettings(settings = {}) {
     symbol: settings.symbol.trim(),
     pricePrecision: settings.pricePrecision,
     quantityPrecision: settings.quantityPrecision,
+    fees,
     settingsId,
     interval: dimensions.interval,
     positionSize: dimensions.positionSize,

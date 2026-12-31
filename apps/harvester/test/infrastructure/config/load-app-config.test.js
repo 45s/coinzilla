@@ -171,21 +171,69 @@ tokenSpecificationsPath }),
 
 
 
-test("resolves Grid quantity precision from token specifications, not operator pair config", async () => {
+test("preserves disabled Grid presets without requiring market metadata", async () => {
   const config = await loadConfig()
-  const gridPairs = config.strategies.grid.pairs
+  const grid = config.strategies.grid
 
-  assert.equal(gridPairs.BTCUSDT.pricePrecision, 2)
-  assert.equal(gridPairs.BTCUSDT.quantityPrecision, 5)
-  assert.equal(gridPairs.ETHUSDT.pricePrecision, 2)
-  assert.equal(gridPairs.ETHUSDT.quantityPrecision, 3)
-  for (const [symbol, pair] of Object.entries(gridPairs)) {
-    assert.equal(
-      Object.hasOwn(pair, "sizePrecision"),
-      false,
-      `${symbol} must not carry operator-owned sizePrecision.`,
-    )
+  assert.equal(grid.enabled, false)
+  assert.equal(grid.pairs.HYPEUSDT.enabled, false)
+  assert.equal(Object.hasOwn(grid.pairs.HYPEUSDT, "pricePrecision"), false)
+  assert.equal(Object.hasOwn(grid.pairs.HYPEUSDT, "quantityPrecision"), false)
+  assert.equal(grid.pairs.HYPEUSDT.fees.makerRate, "0.001")
+  assert.equal(grid.pairs.HYPEUSDT.fees.takerRate, "0.001")
+})
+
+test("resolves enabled Grid market precision from the shared token registry", async (t) => {
+  const directory = await mkdtemp(join(tmpdir(), "app-config-grid-"))
+  t.after(() => rm(directory, {
+    recursive: true,
+    force: true,
+  }))
+  const configPath = join(directory, "config.mjs")
+  const config = createValidConfig()
+  config.strategies.grid = {
+    enabled: true,
+    pairs: {
+      HYPEUSDT: {
+        enabled: true,
+        broker: "binance",
+        tradingEnvironment: "testnet",
+        minRangePrice: "63",
+        maxRangePrice: "73",
+        levels: 20,
+        gridQuoteSizingAmount: "500",
+        fees: {
+          makerRate: "0.001",
+          takerRate: "0.001",
+        },
+      },
+    },
   }
+  await writeFile(configPath, createConfigModule(config), "utf8")
+  const tokenSpecificationsPath = await writeTokenSpecifications({
+    directory,
+    specifications: {
+      HYPE: {
+        baseAsset: "HYPE",
+        markets: {
+          HYPEUSDT: {
+            quoteAsset: "USDT",
+            pricePrecision: 2,
+            quantityPrecision: 3,
+          },
+        },
+      },
+    },
+  })
+
+  const loaded = await loadConfig({
+    source: configPath,
+    tokenSpecificationsPath,
+  })
+  const pair = loaded.strategies.grid.pairs.HYPEUSDT
+
+  assert.equal(pair.pricePrecision, 2)
+  assert.equal(pair.quantityPrecision, 3)
 })
 
 test("synchronizes missing configured markets before strict pair resolution", async (t) => {

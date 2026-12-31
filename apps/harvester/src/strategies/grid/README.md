@@ -49,32 +49,59 @@ previous Grid before changing its range or sizing.
 
 ## Configuration
 
-Grid is disabled by default. The operator config includes two disabled TESTNET
-presets in `apps/harvester/grid.js`:
+The operator configuration lives in `apps/harvester/grid.js`. It uses the same
+`fees: { makerRate, takerRate }` shape and decimal-fraction units as CG-C and
+LPR. Both rates are required for every configured Grid pair. Grid reserves the
+larger rate because a GTC LIMIT order can execute as maker or taker.
 
-| Market | Initial price range | Levels | Farmzilla quote-sizing input |
-| --- | ---: | ---: | ---: |
-| BTCUSDT | 70,000–130,000 | 20 | 500 USDT |
-| ETHUSDT | 1,500–5,000 | 20 | 700 USDT |
+| Market | Initial price range | Levels | Quote-sizing input | Enabled |
+| --- | ---: | ---: | ---: | --- |
+| BTCUSDT | 70,000–130,000 | 20 | 500 USDT | No |
+| ETHUSDT | 1,500–5,000 | 20 | 500 USDT | No |
+| HYPEUSDT | 63–73 | 20 | 500 USDT | No |
 
-The quote-sizing amounts are Farmzilla's sizing input, not a guaranteed quote-spend cap; review them
-against the current market and intended risk before enabling either pair. Each
-`enabled` flag and the strategy-level `enabled` flag are deliberately false.
-To run Grid, explicitly enable the strategy and the selected pair(s), keep the
-pair environment on TESTNET for initial verification, and ensure provider
-routing assigns each enabled pair to a configured Binance TESTNET account. Each enabled pair requires:
+All three presets use Binance TESTNET and the approved 0.1% maker / 0.1% taker
+fee policy. Grid and all three pairs remain disabled in the current operator
+configuration. In particular, HYPEUSDT is not present in the current
+`token-specification.json`; enabling it before verified Binance TESTNET
+price/quantity precision is registered makes configuration loading fail closed.
+Once that metadata is added, enable the Grid strategy and HYPE pair explicitly. Enabling Grid does not bypass normal Harvester trading
+mode, account readiness, market freshness, operator gates or safety checks.
+
+Each enabled pair requires:
 
 - `broker`: `BROKER_IDS.BINANCE` (the only admitted production adapter today);
 - `tradingEnvironment`: `testnet`, `live`, or `both`;
 - `minRangePrice` and `maxRangePrice`;
-- `levels` and `gridQuoteSizingAmount` (quote-asset sizing input; not a hard investment cap);
-- exchange `pricePrecision` and `quantityPrecision` are resolved automatically from `token-specification.json` by exact market symbol. Do not add precision fields to this config.
+- `levels` and `gridQuoteSizingAmount` (quote-asset sizing input; not a hard
+  investment cap);
+- `fees.makerRate` and `fees.takerRate`, as exact decimal fractions
+  (`"0.001"` means 0.1%).
 
-Optional market policy fields are `externalOrdersPolicy` (defaults to
-`ignore`) and `enableVolatilityProtection` (defaults to `false`). Enabling
-Grid does not enable trading by itself; the normal Harvester trading mode,
-account readiness, market freshness, operator gate, and safety checks still
-apply.
+Exchange `pricePrecision` and `quantityPrecision` are resolved automatically
+from `token-specification.json` by exact market symbol. Do not add precision
+fields to this config. Optional market policy fields are `externalOrdersPolicy`
+(default `ignore`) and `enableVolatilityProtection` (default `false`).
+
+Grid divides each level's quote sizing by the BUY notional plus the worst-case
+configured BUY fee reserve. After a BUY fill, it calculates the paired SELL
+minimum from actual canonical fill quote notional (not the submitted limit
+price), actual base/quote commission evidence, and the worst-case configured
+maker/taker reserve on both sides. It also reserves base-asset commission on
+inventory: BUY fills reduce sellable base quantity and the future SELL reserve;
+SELL fills increase the base debit to replenish and the future BUY reserve.
+Quantities round conservatively to market precision. The replacement is raised
+to at least one market price tick above rounded fee-adjusted break-even; the
+configured paired level is retained when it is already more profitable. Missing/incomplete
+commission status defers replacement until authoritative reconciliation.
+Invalid fee rates fail settings validation. A commission charged in an unpriced
+third asset fails closed rather than being silently omitted from profitability.
+
+Grid's realized `profit` statistic uses canonical fill quote notionals and
+base-/quote-asset commissions converted to quote value at the actual execution
+price. The configured fee rate
+is a conservative planning reserve; actual canonical commission facts remain
+authoritative for realized accounting.
 
 ## Verification status
 

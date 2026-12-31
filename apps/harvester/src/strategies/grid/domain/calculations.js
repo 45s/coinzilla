@@ -1,16 +1,19 @@
 import {
+  addDecimal,
   assertDecimalString,
   compareDecimal,
+  DECIMAL_ROUNDING_MODES,
+  divideDecimal,
   maxDecimal,
+  multiplyDecimal,
+  rescaleDecimal,
+  subtractDecimal,
 } from "@coinzilla/utils"
 import {
   createGridCalculationError,
   GRID_CALCULATION_ERROR_CODES,
 } from "./calculation-error.js"
-import {
-  multiplyDivideToMarketPrecision,
-  subtractToMarketPrecision,
-} from "./market-precision.js"
+
 
 /**
  * Pure calculations ported from Farmzilla Grid helpers.
@@ -41,7 +44,7 @@ function validateReplacementOrderShape({
   }
 }
 
-function assertReplacementDecimalStrings({ price, quantity, commission }) {
+function assertReplacementDecimalStrings({ price, quantity, commission, quoteCommission, quoteQuantity }) {
   try {
     assertDecimalString({
       value: price,
@@ -51,11 +54,13 @@ function assertReplacementDecimalStrings({ price, quantity, commission }) {
       value: quantity,
       field: "quantity",
     })
-    if (commission !== undefined) {
-      assertDecimalString({
-        value: commission,
-        field: "commission",
+    for (const [field, value] of [["commission", commission], ["quoteCommission", quoteCommission], ["quoteQuantity", quoteQuantity]]) {
+      if (value !== undefined) {
+        assertDecimalString({
+        value,
+        field,
       })
+      }
     }
   } catch {
     throw createGridCalculationError({
@@ -68,7 +73,7 @@ function assertReplacementDecimalStrings({ price, quantity, commission }) {
   }
 }
 
-function assertPositiveReplacementValues({ price, quantity, commission }) {
+function assertPositiveReplacementValues({ price, quantity, commission, quoteCommission, quoteQuantity }) {
   if (compareDecimal({
     left: price,
     right: "0",
@@ -93,21 +98,31 @@ function assertPositiveReplacementValues({ price, quantity, commission }) {
       },
     })
   }
-  if (commission !== undefined && compareDecimal({
-    left: commission,
+  if (quoteQuantity !== undefined && compareDecimal({
+    left: quoteQuantity,
     right: "0",
-  }) < 0) {
+  }) <= 0) {
+    throw createGridCalculationError({
+      code: GRID_CALCULATION_ERROR_CODES.INVALID_ORDER_QUANTITY,
+      message: "Executed quote quantity must be greater than zero",
+      context: { field: "quoteQuantity" },
+    })
+  }
+  for (const [field, value] of [["commission", commission], ["quoteCommission", quoteCommission]]) {
+    if (value !== undefined && compareDecimal({
+      left: value,
+      right: "0",
+    }) < 0) {
     throw createGridCalculationError({
       code: GRID_CALCULATION_ERROR_CODES.INVALID_ORDER_COMMISSION,
       message: "Executed order commission must be non-negative",
-      context: {
-        field: "commission",
-      },
+      context: { field },
     })
+    }
   }
 }
 
-function validateReplacementOrderValues({ side, price, quantity, commission }) {
+function validateReplacementOrderValues({ side, price, quantity, commission, quoteCommission, quoteQuantity }) {
   if (side !== "BUY" && side !== "SELL") {
     throw createGridCalculationError({
       code: GRID_CALCULATION_ERROR_CODES.INVALID_ORDER_SIDE,
@@ -118,7 +133,9 @@ function validateReplacementOrderValues({ side, price, quantity, commission }) {
     })
   }
   if (typeof price !== "string" || typeof quantity !== "string" ||
-      (commission !== undefined && typeof commission !== "string")) {
+      (commission !== undefined && typeof commission !== "string") ||
+      (quoteCommission !== undefined && typeof quoteCommission !== "string") ||
+      (quoteQuantity !== undefined && typeof quoteQuantity !== "string")) {
     throw createGridCalculationError({
       code: GRID_CALCULATION_ERROR_CODES.INVALID_ORDER_PRICE,
       message: "Executed order price, quantity and commission must be exact decimal strings",
@@ -131,11 +148,15 @@ function validateReplacementOrderValues({ side, price, quantity, commission }) {
     price,
     quantity,
     commission,
+    quoteCommission,
+    quoteQuantity,
   })
   assertPositiveReplacementValues({
     price,
     quantity,
     commission,
+    quoteCommission,
+    quoteQuantity,
   })
 }
 
@@ -175,6 +196,8 @@ function validateReplacementInput({
   })
   const { side,
  commission,
+ quoteCommission,
+ quoteQuantity,
  price,
  quantity } = executedOrder
   validateReplacementOrderValues({
@@ -182,6 +205,8 @@ function validateReplacementInput({
     price,
     quantity,
     commission,
+    quoteCommission,
+    quoteQuantity,
   })
   const { levelInfo,
  boundaryBuyPrice } = resolveReplacementLevel({
@@ -192,6 +217,8 @@ function validateReplacementInput({
   return {
     side,
     commission: commission ?? "0",
+    quoteCommission: quoteCommission ?? "0",
+    quoteQuantity,
     price,
     quantity,
     levelInfo,
@@ -199,63 +226,142 @@ function validateReplacementInput({
   }
 }
 
-function calculateNetQuantity({ quantity,
-commission,
-quantityPrecision }) {
-  const adjustedQuantity = subtractToMarketPrecision({
-    minuend: quantity,
-    subtrahend: commission,
-    precision: quantityPrecision,
+function calculateNetQuantity({
+  side,
+  quantity,
+  commission,
+  feeRate,
+  quantityPrecision,
+}) {
+  if (side === "BUY" && compareDecimal({
+    left: commission,
+    right: quantity,
+  }) >= 0) {
+    throw createGridCalculationError({
+      code: GRID_CALCULATION_ERROR_CODES.NET_QUANTITY_NOT_POSITIVE,
+      message: "BUY commission must be smaller than acquired base quantity",
+      context: {
+        field: "quantityAfterCommission",
+      },
+    })
+  }
+  const availableBaseQuantity = side === "BUY"
+    ? subtractDecimal({
+      left: quantity,
+      right: commission,
+    })
+    : addDecimal({
+      left: quantity,
+      right: commission,
+    })
+  const feeMultiplier = side === "BUY"
+    ? addDecimal({
+      left: "1",
+      right: feeRate,
+    })
+    : subtractDecimal({
+      left: "1",
+      right: feeRate,
+    })
+  const netQuantity = divideDecimal({
+    left: availableBaseQuantity,
+    right: feeMultiplier,
+    scale: quantityPrecision,
+    rounding: side === "BUY"
+      ? DECIMAL_ROUNDING_MODES.TOWARD_ZERO
+      : DECIMAL_ROUNDING_MODES.AWAY_FROM_ZERO,
   })
   if (compareDecimal({
-    left: adjustedQuantity,
+    left: netQuantity,
     right: "0",
   }) <= 0) {
     throw createGridCalculationError({
       code: GRID_CALCULATION_ERROR_CODES.NET_QUANTITY_NOT_POSITIVE,
-      message: "Executed quantity after commission must be greater than zero",
-      context: { field: "quantityAfterCommission" },
+      message: "Fee-adjusted Grid base quantity must be greater than zero",
+      context: {
+        field: "quantityAfterCommission",
+      },
     })
   }
-  return adjustedQuantity
+  return netQuantity
+}
+function resolveMinimumPriceIncrement(pricePrecision) {
+  return pricePrecision === 0
+    ? "1"
+    : `0.${"0".repeat(pricePrecision - 1)}1`
 }
 
 function calculateReplacementPrice({
   side,
   commission,
+  quoteCommission,
+  quoteQuantity,
   price,
   quantity,
   adjustedQuantity,
   pricePrecision,
+  feeRate,
   levelInfo,
   boundaryBuyPrice,
   executedOrder,
   logger,
 }) {
-  const { buyPrice,
-  sellPrice } = levelInfo
-  if (compareDecimal({
-    left: commission,
-    right: "0",
-  }) === 0) {
-    return side === "BUY" ? sellPrice : boundaryBuyPrice ?? buyPrice
-  }
-  logger.warn({
-    why: `${executedOrder.orderId} order executed with commission: ${commission}`,
-    executedOrder,
-  })
+  const { buyPrice, sellPrice } = levelInfo
   if (side !== "BUY") {
     return boundaryBuyPrice ?? buyPrice
   }
-  const breakEvenPrice = multiplyDivideToMarketPrecision({
-    multiplicand: price,
-    multiplier: quantity,
-    divisor: adjustedQuantity,
-    precision: pricePrecision,
+  if (compareDecimal({
+    left: commission,
+    right: "0",
+  }) > 0 ||
+      compareDecimal({
+      left: quoteCommission,
+      right: "0",
+    }) > 0) {
+    logger.warn({
+      why: `${executedOrder.orderId} BUY fill includes commission; applying actual base debit and quote-cost evidence`,
+      executedOrder,
+    })
+  }
+  const grossBuyCost = quoteQuantity ?? multiplyDecimal({
+    left: price,
+    right: quantity,
+  })
+  const estimatedBuyFee = multiplyDecimal({
+    left: grossBuyCost,
+    right: feeRate,
+  })
+  const buyFee = maxDecimal({
+    left: estimatedBuyFee,
+    right: quoteCommission,
+  })
+  const totalBuyCost = addDecimal({
+    left: grossBuyCost,
+    right: buyFee,
+  })
+  const sellFeeRetention = subtractDecimal({
+    left: "1",
+    right: feeRate,
+  })
+  const netSellableQuantity = multiplyDecimal({
+    left: adjustedQuantity,
+    right: sellFeeRetention,
+  })
+  const breakEvenPrice = divideDecimal({
+    left: totalBuyCost,
+    right: netSellableQuantity,
+    scale: pricePrecision,
+    rounding: DECIMAL_ROUNDING_MODES.HALF_UP,
+  })
+  // One additional market tick ensures the planned SELL is strictly profitable,
+  // rather than merely equal to rounded break-even.
+  const minimumProfitablePrice = addDecimal({
+    left: breakEvenPrice,
+    right: resolveMinimumPriceIncrement(pricePrecision),
   })
   return maxDecimal({
     left: sellPrice,
-    right: breakEvenPrice,
+    right: minimumProfitablePrice,
   })
 }
 
@@ -268,13 +374,43 @@ export function calculateGridReplacementOrder({
   const validated = validateReplacementInput({ executedOrder,
   settings })
   const adjustedQuantity = calculateNetQuantity({
+    side: validated.side,
     quantity: validated.quantity,
     commission: validated.commission,
+    feeRate,
     quantityPrecision: settings.quantityPrecision,
   })
+  const feeRate = settings.fees?.reservedRate
+  try {
+    assertDecimalString({
+      value: feeRate,
+      field: "feeRate",
+    })
+  } catch {
+    throw createGridCalculationError({
+      code: GRID_CALCULATION_ERROR_CODES.INVALID_ORDER_COMMISSION,
+      message: "Grid requires validated makerRate and takerRate fee configuration",
+      context: { field: "fees" },
+    })
+  }
+  if (compareDecimal({
+    left: feeRate,
+    right: "0",
+  }) < 0 ||
+      compareDecimal({
+      left: feeRate,
+      right: "1",
+    }) >= 0) {
+    throw createGridCalculationError({
+      code: GRID_CALCULATION_ERROR_CODES.INVALID_ORDER_COMMISSION,
+      message: "Grid fee reserve must be in the range [0, 1)",
+      context: { field: "fees" },
+    })
+  }
   const price = calculateReplacementPrice({
     ...validated,
     adjustedQuantity,
+    feeRate,
     pricePrecision: settings.pricePrecision,
     executedOrder,
     logger,

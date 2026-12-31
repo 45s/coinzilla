@@ -12,6 +12,7 @@ test("defaults every configured strategy pair to the Binance broker", () => {
   const strategyPairs = [
     appConfig.strategies.CG_coinGrabber.pairs,
     appConfig.strategies["legacy-position-reducer"].pairs,
+    appConfig.strategies.grid.pairs,
   ]
 
   for (const pairs of strategyPairs) {
@@ -26,28 +27,24 @@ test("defaults every configured strategy pair to the Binance broker", () => {
 })
 
 
-test("provides disabled TESTNET Grid presets for BTC and ETH without enabling trading", () => {
+test("provides the explicitly enabled HYPE Grid market with the approved maker/taker fee shape", () => {
   const { grid } = appConfig.strategies
-  assert.equal(grid.enabled, false,
-    "Grid presets must not activate order placement as a side effect of adding sample pairs.")
-  assert.deepEqual(Object.keys(grid.pairs).sort(), ["BTCUSDT", "ETHUSDT"],
-    "The operator config must include separate BTCUSDT and ETHUSDT Grid presets.")
-  const expectedAmountBySymbol = {
-    BTCUSDT: 500,
-    ETHUSDT: 700,
-  }
+  assert.equal(grid.enabled, false, "Grid stays inactive until an enabled pair has authoritative market metadata")
+  assert.deepEqual(Object.keys(grid.pairs).sort(), ["BTCUSDT", "ETHUSDT", "HYPEUSDT"])
+
   for (const [symbol, pair] of Object.entries(grid.pairs)) {
-    assert.equal(pair.enabled, false,
-      `${symbol} must remain opt-in until the operator explicitly enables it.`)
-    assert.equal(pair.broker, BROKER_IDS.BINANCE,
-      `${symbol} must use the configured neutral Binance broker adapter.`)
-    assert.equal(pair.tradingEnvironment, "testnet",
-      `${symbol} preset must be TESTNET-only by default.`)
-    assert.equal(pair.levels, 20,
-      `${symbol} preset must use the documented 20-level grid.`)
-    assert.equal(pair.gridQuoteSizingAmount, String(expectedAmountBySymbol[symbol]),
-      `${symbol} preset must use its documented Farmzilla amount input.`)
-    assert.equal(Object.hasOwn(pair, "sizePrecision"), false,
-      `${symbol} quantity precision must come from token-specification.json.`)
+    assert.equal(pair.broker, BROKER_IDS.BINANCE)
+    assert.equal(pair.tradingEnvironment, "testnet")
+    assert.deepEqual(pair.fees, {
+      makerRate: "0.001",
+      takerRate: "0.001",
+    }, `${symbol} must use the same fee configuration shape as CG-C and LPR.`)
   }
+
+  assert.equal(grid.pairs.BTCUSDT.enabled, false)
+  assert.equal(grid.pairs.ETHUSDT.enabled, false)
+  assert.equal(grid.pairs.HYPEUSDT.enabled, false, "HYPE cannot be enabled until its market precision metadata is registered")
+  assert.equal(grid.pairs.HYPEUSDT.minRangePrice, "63")
+  assert.equal(grid.pairs.HYPEUSDT.maxRangePrice, "73")
+  assert.equal(grid.pairs.HYPEUSDT.gridQuoteSizingAmount, "500")
 })

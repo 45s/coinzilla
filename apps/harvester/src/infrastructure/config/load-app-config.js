@@ -88,13 +88,22 @@ function resolveConfiguredStrategies({ strategies, tokenSpecifications, tokenSpe
     if (!pairs || typeof pairs !== "object" || Array.isArray(pairs) || Object.keys(pairs).length === 0) {
       continue
     }
+    const enabledPairs = Object.fromEntries(
+      Object.entries(pairs).filter(([, pair]) => pair?.enabled === true),
+    )
+    if (Object.keys(enabledPairs).length === 0) {
+      continue
+    }
     try {
       resolvedStrategies[strategyId] = {
         ...strategy,
-        pairs: resolvePairSpecifications({
-          pairs,
-          tokenSpecifications,
-        }),
+        pairs: {
+          ...pairs,
+          ...resolvePairSpecifications({
+            pairs: enabledPairs,
+            tokenSpecifications,
+          }),
+        },
       }
     } catch (cause) {
       throw new Error(
@@ -119,7 +128,10 @@ function findMissingConfiguredMarkets({ strategies, tokenSpecifications }) {
         !strategy.pairs || typeof strategy.pairs !== "object" || Array.isArray(strategy.pairs)) {
       continue
     }
-    for (const symbol of Object.keys(strategy.pairs)) {
+    for (const [symbol, pair] of Object.entries(strategy.pairs)) {
+      if (pair?.enabled !== true) {
+        continue
+      }
       if (!knownSymbols.has(symbol)) {
         missingSymbols.add(symbol)
       }
@@ -129,11 +141,14 @@ function findMissingConfiguredMarkets({ strategies, tokenSpecifications }) {
 }
 
 /**
- * Load and validate the named appConfig export, enriching strategy pairs from the shared token registry.
+ * Load and validate the named appConfig export, enriching enabled strategy pairs
+ * from the shared token registry.
  *
  * The default app config is apps/harvester/config/index.js and the default token
  * registry is apps/harvester/token-specification.json. Precision is resolved
- * by exact market symbol; strategy-owned pair files never duplicate it.
+ * by exact market symbol for enabled pairs; disabled presets do not require
+ * market metadata until an operator enables them. Strategy-owned pair files
+ * never duplicate exchange precision.
  *
  * @param {object|string|URL} [sourceOrOptions] - ESM source or loader options.
  * @returns {Promise<object>} Validated effective application configuration.

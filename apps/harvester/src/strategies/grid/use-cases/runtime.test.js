@@ -9,6 +9,7 @@ function createCanonicalGridFill({ id, quantity = "1" }) {
     id,
     market: { baseAsset: { id: "BASE" } },
     quantity: { amount: quantity },
+    quoteQuantity: { amount: quantity },
     commissions: [],
     commissionStatus: "COMPLETE",
   }
@@ -95,6 +96,7 @@ test("matches owned fills and submits the paired opposite order", async () => {
       id: "grid-fill-1",
       market: { baseAsset: { id: "BASE" } },
       quantity: { amount: "1" },
+      quoteQuantity: { amount: "1" },
       commissions: [],
       commissionStatus: "COMPLETE",
     },
@@ -141,6 +143,7 @@ test("retains a filled Grid order and retries its paired replacement after defer
       id: "fill-1",
       market: { baseAsset: { id: "BASE" } },
       quantity: { amount: "1" },
+      quoteQuantity: { amount: "1" },
       commissions: [],
       commissionStatus: "COMPLETE",
     },
@@ -313,6 +316,7 @@ test("aggregates unique partial fills and base commissions before paired replace
     id,
     market: { baseAsset: { id: "BASE" } },
     quantity: { amount: String(quantity) },
+    quoteQuantity: { amount: String(quantity) },
     price: { amount: "11" },
     commissions: [{ amount: { asset: { id: "BASE" },
     amount: String(commission) } }],
@@ -415,6 +419,7 @@ test("incomplete base commission defers a filled order until reconciliation", as
       id: "trade-pending",
       market: { baseAsset: { id: "BASE" } },
       quantity: { amount: "1" },
+      quoteQuantity: { amount: "1" },
       commissions: [],
       commissionStatus: "PENDING",
     },
@@ -552,6 +557,7 @@ async function createPendingCommissionFixture() {
     id: "trade-partial",
     market: { baseAsset: { id: "BASE" } },
     quantity: { amount: "0.4" },
+      quoteQuantity: { amount: "0.4" },
     commissions: [],
     commissionStatus: "PENDING",
   }
@@ -559,6 +565,7 @@ async function createPendingCommissionFixture() {
     id: "trade-final",
     market: { baseAsset: { id: "BASE" } },
     quantity: { amount: "0.6" },
+      quoteQuantity: { amount: "0.6" },
     commissions: [{
       amount: {
         asset: { id: "BASE" },
@@ -630,6 +637,7 @@ test("defers a terminal Grid fill until canonical quantity evidence is available
       id: "grid-quantity-evidence",
       market: { baseAsset: { id: "BASE" } },
       quantity: { amount: "1" },
+      quoteQuantity: { amount: "1" },
       commissions: [],
       commissionStatus: "COMPLETE",
     },
@@ -677,6 +685,7 @@ test("restores broker-owned orders into their exact Grid price levels", () => {
     side: "BUY",
     price: { amount: "11" },
     quantity: { amount: "2" },
+      quoteQuantity: { amount: "2" },
   }])
   assert.equal(result.restoredOrders, 1)
   assert.equal(runtime.getSnapshot().levels.get("11").orders[0].id, "broker-order-1")
@@ -724,6 +733,7 @@ test("does not submit a new BUY below a level that already has an active SELL", 
       id: "grid-fill-2",
       market: { baseAsset: { id: "BASE" } },
       quantity: { amount: "1" },
+      quoteQuantity: { amount: "1" },
       commissions: [],
       commissionStatus: "COMPLETE",
     },

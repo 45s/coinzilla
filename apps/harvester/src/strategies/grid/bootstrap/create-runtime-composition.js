@@ -6,6 +6,10 @@ import {
   GRID_RUNTIME_ERROR_CODES,
 } from "../domain/runtime-error.js"
 import { createGridSettings } from "../domain/settings.js"
+import {
+  createGridSettingsError,
+  GRID_SETTINGS_ERROR_CODES,
+} from "../domain/settings-error.js"
 import { createGridRuntime } from "../use-cases/runtime.js"
 
 function isGridTerminalOrder(order) {
@@ -30,6 +34,8 @@ function createGridSettingsId({ symbol, pair, tradingMode }) {
     pair.gridQuoteSizingAmount,
     pair.pricePrecision,
     pair.quantityPrecision,
+    pair.fees?.makerRate,
+    pair.fees?.takerRate,
   ].join("|")
   const digest = createHash("sha256")
     .update(fingerprint)
@@ -353,6 +359,16 @@ function isGridTradingReady({ startup, resources, engine, symbol }) {
 }
 
 function createGridRuntimeForMarket({ startup, resources, engine, symbol, pair }) {
+  if (!pair.fees || typeof pair.fees !== "object" || Array.isArray(pair.fees)) {
+    throw createGridSettingsError({
+      code: GRID_SETTINGS_ERROR_CODES.INVALID_FEES,
+      message: `Grid pair ${symbol} requires explicit makerRate and takerRate fee configuration`,
+      context: {
+        symbol,
+        field: "fees",
+      },
+    })
+  }
   const settings = createGridSettings({
     ...pair,
     quantityPrecision: pair.quantityPrecision,

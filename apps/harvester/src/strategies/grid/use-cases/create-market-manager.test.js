@@ -67,7 +67,7 @@ function createSequentialStartContext({ wait }) {
     minRangePrice: "1",
     maxRangePrice: "102",
     levels: 101,
-    gridQuoteSizingAmount: "101",
+    gridQuoteSizingAmount: "202",
     symbol: "TESTUSDT",
             pricePrecision: 5,
     quantityPrecision: 2,

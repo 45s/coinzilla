@@ -36,6 +36,58 @@ test("classic grid stats track filled volume, inventory, profit and order counts
   })
 })
 
+
+test("Grid stats report net quote PNL after actual base- and quote-asset commissions", () => {
+  const stats = new GridStats({ now: () => 12_000 })
+  stats.update({
+    side: "BUY",
+    price: "10",
+    quantity: "2",
+    interval: "1",
+    baseCommission: "0.01",
+    quoteCommission: "0.02",
+  })
+  stats.update({
+    side: "SELL",
+    price: "11",
+    quantity: "1.99",
+    interval: "1",
+    quoteCommission: "0.02",
+  })
+
+  assert.equal(stats.value.volume.buy, "20.12")
+  assert.equal(stats.value.volume.sell, "21.87")
+  assert.equal(stats.value.assetAmount, "0")
+  assert.equal(stats.value.profit, "1.75",
+    "Displayed realized profit must subtract actual commissions instead of reporting gross spread.")
+})
+
+
+test("Grid stats use canonical quote notional instead of limit-price estimates", () => {
+  const stats = new GridStats({ now: () => 12_000 })
+  stats.update({
+    side: "BUY",
+    price: "11.1",
+    quantity: "2",
+    quoteQuantity: "22.2",
+    interval: "1",
+    quoteCommission: "0.02",
+  })
+  stats.update({
+    side: "SELL",
+    price: "11.2",
+    quantity: "2",
+    quoteQuantity: "22.4",
+    interval: "1",
+    quoteCommission: "0.02",
+  })
+
+  assert.equal(stats.value.volume.buy, "22.22")
+  assert.equal(stats.value.volume.sell, "22.38")
+  assert.equal(stats.value.profit, "0.16",
+    "Realized PNL must use exchange fill quote notionals, not the submitted limit prices.")
+})
+
 test("classic grid stats expose valid zero-valued snapshots before the first fill", () => {
   const stats = new GridStats({ now: () => 12_000 })
   assert.deepEqual(stats.value, {

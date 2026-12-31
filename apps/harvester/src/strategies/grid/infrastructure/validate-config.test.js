@@ -11,6 +11,10 @@ function createPair(overrides = {}) {
     maxRangePrice: "14",
     levels: 4,
     gridQuoteSizingAmount: "80",
+    fees: {
+      makerRate: "0.001",
+      takerRate: "0.001",
+    },
     pricePrecision: 2,
     quantityPrecision: 5,
     ...overrides,
@@ -145,6 +149,23 @@ test("rejects invalid exchange precision values and operator-owned legacy precis
   assert.throws(() => validateGridConfiguration(createConfig({
     pair: createPair({ precision: 5 }),
   })), /supported Grid market setting/)
+})
+
+
+test("requires exact approved maker/taker fee rates for every enabled Grid market", () => {
+  assert.equal(validateGridConfiguration(createConfig()), undefined)
+  for (const fees of [
+    undefined,
+    { makerRate: "0.001" },
+    { makerRate: "0.001", takerRate: "not-a-rate" },
+    { makerRate: "-0.001", takerRate: "0.001" },
+    { makerRate: "0.001", takerRate: "1" },
+    { makerRate: "0.001", takerRate: "0.001", thirdAssetRate: "0.0001" },
+  ]) {
+    assert.throws(() => validateGridConfiguration(createConfig({
+      pair: createPair({ fees }),
+    })), /fees/)
+  }
 })
 
 test("validates optional volatility and external-order policies", () => {
