@@ -160,7 +160,11 @@ export function createOrderMergeController(options: {
   async function merge(): Promise<void> {
     if (state.busy || !state.preview) return
     const workspace = options.getWorkspace()
-    if (!workspace?.connected || !workspace.userDataReady
+    if (workspace?.mergeAvailable !== true) {
+      update({ error: "This broker instance does not expose the complete verified order-merge capability." })
+      return
+    }
+    if (!workspace.connected || !workspace.userDataReady
       || !workspace.allowLiveOrderMutations || workspace.orderMutationState !== "READY") {
       update({ error: "A reconciled private session and authorized order mutations are required." })
       return
