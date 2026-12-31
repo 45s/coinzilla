@@ -774,3 +774,28 @@ test("does not deliver a delayed initial snapshot after a newer live order updat
   ])
   assert.equal(staleMessage, null)
 })
+
+test("removes a canceled order from the live open-order snapshot immediately", async (t) => {
+  const eventBus = new EventBus()
+  let openOrders = [createLiveOrder({ exchangeOrderId: "order-1" })]
+  const account = createExchangeAccount()
+  account.readOpenOrders = async () => ({
+    ok: true,
+    data: openOrders.map(value => ({ value })),
+  })
+  const socket = await openAccountSocket({
+    t,
+    eventBus,
+    account,
+  })
+  const initial = await waitForMessage(socket)
+  assert.equal(initial.accounts[0].openOrders.length, 1)
+
+  openOrders = []
+  publishOrderUpdate({
+    eventBus,
+    event: "order.cancelled",
+  })
+  const update = await waitForMessage(socket)
+  assert.deepEqual(update.accounts[0].openOrders, [])
+})
