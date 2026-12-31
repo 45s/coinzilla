@@ -151,6 +151,7 @@ test("composes the initial BUY, canonical fill accounting and exact recovery/sta
       type: "LIMIT_MAKER",
       price: "0.099",
       quantity: "100",
+      quoteFeeRate: "0",
       reason: "INITIAL_BUY",
     },
   ], "An empty valid Conservative position must produce exactly the configured initial BUY intent.")
