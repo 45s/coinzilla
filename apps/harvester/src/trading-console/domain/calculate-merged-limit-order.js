@@ -19,7 +19,7 @@ function fail({ code, message }) {
 }
 
 function parseDecimal({ value, field, allowZero = false } = {}) {
-  if (typeof value !== "string" && typeof value !== "number") {
+  if (typeof value !== "string") {
     fail({
       code: "TRADING_CONSOLE_MERGE_SELECTION_INVALID",
       message: `${field} must be an exact decimal value.`,
