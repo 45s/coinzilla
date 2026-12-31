@@ -8,7 +8,7 @@
 - [Scenario Runner implementation roadmap](features/scenario-runner/RUNNER_ROADMAP.md)
 - [Ledger specification](features/ledger/SPEC.md) — Harvester-owned compact dual-store positions, pending-order reconciliation, accounting, coverage and synchronization boundary.
 - [GitHub PR Dashboard specification](features/github-pr-dashboard/SPEC.md) — open PR list, latest head-commit time and local work labels; includes domain scenarios and schemas
-- [Harvester local HTTP and WebSocket API contract](../../harvester/docs/api/trading-history-api.md)
+- [Harvester local HTTP and WebSocket API contract](../../harvester/docs/trading-console/api/trading-history.md)
 - [System UI roadmap](../ROADMAP.md)
 - [System UI agent instructions](../AGENTS.md)
 - [Repository feature specification standard](../../../docs/FEATURE_SPECIFICATION_STANDARD.md)
