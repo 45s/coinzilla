@@ -111,7 +111,7 @@ describe("aggregateCandles", () => {
     assert.equal(Object.isFrozen(result), true)
   })
 
-  it("rejects invalid intervals, timestamps and OHLC records", () => {
+  it("rejects invalid interval options", () => {
     assert.throws(aggregateCandles.bind(null, {
       candles,
       intervalSeconds: 0,
@@ -120,7 +120,9 @@ describe("aggregateCandles", () => {
       candles,
       intervalSeconds: 1.5,
     }), RangeError)
+  })
 
+  it("rejects invalid timestamps and OHLC records", () => {
     const duplicateTime = [
       candles[0],
       {
