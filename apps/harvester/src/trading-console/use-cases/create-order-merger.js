@@ -104,7 +104,8 @@ async function readMarketRules({ port, symbol } = {}) {
       message: "Current exchange market rules could not be verified.",
     })
   }
-  if (result?.ok !== true || !result.data || typeof result.data !== "object") {
+  if (result?.ok !== true || !result.data || typeof result.data !== "object"
+    || result.data.symbol !== symbol) {
     return failure({
       code: "TRADING_CONSOLE_MERGE_MARKET_RULES_UNAVAILABLE",
       message: "Current exchange market rules could not be verified.",
