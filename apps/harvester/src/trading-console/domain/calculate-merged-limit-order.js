@@ -1,6 +1,6 @@
 import { SystemCustomError } from "@coinzilla/utils"
 
-const DECIMAL_PATTERN = /^\\d+(?:\\.\\d+)?$/
+const DECIMAL_PATTERN = /^\d+(?:\.\d+)?$/
 
 export class TradingConsoleMergeError extends SystemCustomError {
   constructor({ code, message, cause } = {}) {
