@@ -537,7 +537,7 @@ function createLifecycle({ port, state, ensurePrivateSession, reconcile }) {
             message: "No Futures markets are currently OPEN and API-tradable.",
           })
         }
-        state.selectedSymbol = state.availableSymbols[0]
+        [state.selectedSymbol] = state.availableSymbols
         await ensurePrivateSession()
         await reconcile({ symbol: state.selectedSymbol })
         return true
