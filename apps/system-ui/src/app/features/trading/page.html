@@ -125,7 +125,7 @@
           <div><small>ORDER GATE</small><strong>{{workspace()?.orderMutationState ?? 'UNKNOWN'}}</strong></div>
           <div><small>LAST REFRESH</small><strong>{{workspace()?.observedAt ?? '—'}}</strong></div>
         </section>
-        @if (mergeableOrders().length) {
+        @if (workspace()?.mergeAvailable === true) {
           <section class="panel merge-panel" aria-label="Merge open orders">
             <div class="panel-title">
               <div><small>ORDER MANAGEMENT</small><h2>Merge compatible open LIMIT orders</h2></div>
@@ -133,7 +133,8 @@
             </div>
             <p class="hint">Select orders from this broker account and market. The server re-reads each order and exchange filter before showing the exact replacement preview.</p>
             <div class="merge-orders">
-              @for (order of mergeableOrders(); track order.brokerOrderId) {
+              @if (mergeableOrders().length) {
+                @for (order of mergeableOrders(); track order.brokerOrderId) {
                 <label class="merge-order">
                   <input type="checkbox"
                     [checked]="mergeState().selectedOrderIds.includes(order.brokerOrderId)"
@@ -145,6 +146,9 @@
                   <span>{{order.limitPrice}}</span>
                   <span>{{order.timeInForce}}</span>
                 </label>
+                }
+              } @else {
+                <p class="hint">No compatible open LIMIT orders are currently available in this broker account and market.</p>
               }
             </div>
             <div class="merge-actions">
@@ -174,6 +178,11 @@
             }
             @if (mergeState().error) { <p class="error" role="alert">{{mergeState().error}}</p> }
             @if (mergeState().result?.ok) { <p class="merge-success" role="status">Replacement order confirmed. Refreshing broker state.</p> }
+          </section>
+        } @else if (workspace()) {
+          <section class="panel merge-panel" aria-label="Merge open orders unavailable">
+            <div class="panel-title"><div><small>ORDER MANAGEMENT</small><h2>Merge open orders</h2></div></div>
+            <p class="hint">Unavailable: this broker instance has not exposed the complete verified manual-order snapshot, market rules, cancel verification and replacement capability. No merge action is enabled.</p>
           </section>
         }
         <section class="panel data-panel">
