@@ -41,6 +41,8 @@ export class TradingComponent implements OnInit {
   readonly futuresSettings = this.console.futuresSettings
   readonly canSubmitOrder = this.console.canSubmitOrder
   readonly orderSubmissionBlockers = this.console.orderSubmissionBlockers
+  readonly mergeableOrders = this.console.mergeableOrders
+  readonly mergeState = this.console.mergeState
   readonly copyFeedback = signal<string | null>(null)
   readonly marketQuery = signal("")
   readonly favoritesOnly = signal(false)
@@ -129,6 +131,26 @@ export class TradingComponent implements OnInit {
 
   placeOrder(): Promise<void> {
     return this.console.placeOrder()
+  }
+
+  selectMergeOrder(orderId: string, selected: boolean): void {
+    this.console.selectMergeOrder(orderId, selected)
+  }
+
+  setMergeConfirmation(value: string): void {
+    this.console.setMergeConfirmation(value)
+  }
+
+  previewMerge(): Promise<void> {
+    return this.console.previewMerge()
+  }
+
+  mergeSelectedOrders(): Promise<void> {
+    return this.console.mergeSelectedOrders()
+  }
+
+  clearMergeSelection(): void {
+    this.console.clearMergeSelection()
   }
 
   json(value: unknown): string {
