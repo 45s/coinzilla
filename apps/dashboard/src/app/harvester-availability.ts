@@ -6,6 +6,7 @@ export type HarvesterDependentPage =
   | 'scenario-runner'
   | 'markets'
   | 'trading'
+  | 'trading-demo'
   | 'orders'
   | 'open-orders'
   | 'exchanges'
@@ -25,6 +26,7 @@ export function isHarvesterDependentPage(page: string): page is HarvesterDepende
     'scenario-runner',
     'markets',
     'trading',
+    'trading-demo',
     'orders',
     'open-orders',
     'exchanges',
