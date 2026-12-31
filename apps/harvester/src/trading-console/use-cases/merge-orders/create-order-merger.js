@@ -1,67 +1,6 @@
 import { createMergeableOrdersReader } from "./create-mergeable-orders-reader.js"
-import { failure, isOpen } from "./merge-order-results.js"
+import { failure, isOpen, sameAccountScope, sameExecutionDetails, sameExecutionPolicy, sameOrderIdentity, sameQuantities } from "./merge-order-results.js"
 import { calculateMergedLimitOrder } from "../../domain/calculate-merged-limit-order.js"
-
-function sameExchangeOrder({ left, right } = {}) {
-  return left?.brokerOrderId === right?.brokerOrderId
-    && left?.symbol === right?.symbol
-    && left?.side === right?.side
-}
-
-function sameAccountScope({ left, right } = {}) {
-  return left?.providerInstanceId === right?.providerInstanceId
-    && left?.accountId === right?.accountId
-    && left?.environment === right?.environment
-}
-
-function sameOrderIdentity({ left, right } = {}) {
-  return sameExchangeOrder({
-    left,
-    right,
-  }) && sameAccountScope({
-    left,
-    right,
-  })
-}
-
-function sameQuantities({ left, right } = {}) {
-  return left?.originalQuantity === right?.originalQuantity
-    && left?.remainingQuantity === right?.remainingQuantity
-    && left?.executedQuantity === right?.executedQuantity
-}
-
-function sameOrderTerms({ left, right } = {}) {
-  return left?.type === right?.type
-    && left?.limitPrice === right?.limitPrice
-    && left?.timeInForce === right?.timeInForce
-    && left?.expiryTime === right?.expiryTime
-}
-
-function sameExecutionPolicy({ left, right } = {}) {
-  return JSON.stringify(left?.executionPolicy ?? null)
-    === JSON.stringify(right?.executionPolicy ?? null)
-}
-
-function sameReplacementPolicy({ left, right } = {}) {
-  return sameOrderTerms({
-    left,
-    right,
-  }) && sameExecutionPolicy({
-    left,
-    right,
-  })
-}
-
-function sameExecutionDetails({ left, right } = {}) {
-  return sameQuantities({
-      left,
-      right,
-    })
-    && sameReplacementPolicy({
-      left,
-      right,
-    })
-}
 
 function normalizeSourceOrderIds(sourceOrderIds) {
   if (!Array.isArray(sourceOrderIds) || sourceOrderIds.length < 2
