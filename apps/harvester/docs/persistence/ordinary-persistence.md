@@ -250,7 +250,7 @@ The maintenance CLI is outside Harvester startup and trading paths. It never cre
 
 ## Historical design reference
 
-[SQLite integration blueprint](./sqlite-integration-blueprint.md) is a source-verified design/audit snapshot from before PR #1469 and the relational trading-history work. Its target-layout statements and migration recommendations are historical context, not the current implementation contract.
+[SQLite integration blueprint](../archive/plans/sqlite-integration-blueprint.md) is a source-verified design/audit snapshot from before PR #1469 and the relational trading-history work. Its target-layout statements and migration recommendations are historical context, not the current implementation contract.
 
 ## Trading-history query service
 
