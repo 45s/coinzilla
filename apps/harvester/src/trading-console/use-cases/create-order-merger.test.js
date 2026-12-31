@@ -332,7 +332,7 @@ test("preserves NOT_IMPLEMENTED when the provider cannot read selected orders", 
   assert.equal(result.ok, false)
   assert.equal(result.error.code, "NOT_IMPLEMENTED")
   assert.match(result.error.message, /not implemented/)
-  assert.deepEqual(state.calls, [["read", ["1", "2", "3"]]])
+  assert.deepEqual(state.calls, [])
 })
 
 test("preserves NOT_IMPLEMENTED when the provider cannot list mergeable orders", async () => {
