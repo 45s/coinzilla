@@ -13,7 +13,8 @@
  * @property {number} totalItems
  */
 
-function requireRecord(value, label) {
+function requireRecord(options) {
+  const { value, label } = options
   if (value === null || typeof value !== "object" || Array.isArray(value)) {
     throw new TypeError(`${label} must be an object`)
   }
@@ -65,7 +66,7 @@ export function normalizeCandles(candles) {
  * @returns {Readonly<ChartViewport>}
  */
 export function createViewport(options) {
-  requireRecord(options, "Viewport options")
+  requireRecord({ value: options, label: "Viewport options" })
 
   const {
     totalItems,
@@ -91,7 +92,7 @@ export function createViewport(options) {
 }
 
 function validateZoomOptions(options) {
-  requireRecord(options, "Zoom options")
+  requireRecord({ value: options, label: "Zoom options" })
   const {
     viewport,
     totalItems,
@@ -178,7 +179,7 @@ export function zoomViewport(options) {
  * @returns {number}
  */
 export function selectCandleIndex(options) {
-  requireRecord(options, "Candle selection options")
+  requireRecord({ value: options, label: "Candle selection options" })
   const { viewport, pointerRatio } = options
   const current = createViewport(viewport)
 
@@ -202,7 +203,7 @@ export function selectCandleIndex(options) {
  * @returns {number}
  */
 export function getPriceAtPointer(options) {
-  requireRecord(options, "Price mapping options")
+  requireRecord({ value: options, label: "Price mapping options" })
   const {
     candles,
     viewport,
@@ -245,8 +246,32 @@ export function getPriceAtPointer(options) {
  * }} CandleGeometry
  */
 
+function hasValidGeometryDimensions(options) {
+  const {
+    width,
+    height,
+    left,
+    right,
+    top,
+    bottom,
+    paddingRatio,
+  } = options
+  const dimensions = [width, height, left, right, top, bottom, paddingRatio]
+
+  return dimensions.every(Number.isFinite)
+    && width > 0
+    && height > 0
+    && left >= 0
+    && right <= width
+    && right > left
+    && top >= 0
+    && bottom <= height
+    && bottom > top
+    && paddingRatio >= 0
+}
+
 function validateGeometryOptions(options) {
-  requireRecord(options, "Candle geometry options")
+  requireRecord({ value: options, label: "Candle geometry options" })
   const {
     candles,
     startIndex = 0,
@@ -263,19 +288,15 @@ function validateGeometryOptions(options) {
     throw new RangeError("Candle geometry startIndex must be a non-negative integer")
   }
 
-  const dimensions = [width, height, left, right, top, bottom, paddingRatio]
-  const validDimensions = dimensions.every(Number.isFinite)
-    && width > 0
-    && height > 0
-    && left >= 0
-    && right <= width
-    && right > left
-    && top >= 0
-    && bottom <= height
-    && bottom > top
-    && paddingRatio >= 0
-
-  if (!validDimensions) {
+  if (!hasValidGeometryDimensions({
+    width,
+    height,
+    left,
+    right,
+    top,
+    bottom,
+    paddingRatio,
+  })) {
     throw new RangeError("Candle geometry bounds, dimensions and padding must be finite and valid")
   }
 
@@ -350,7 +371,7 @@ export function buildCandleGeometry(options) {
 }
 
 function validatePriceTickOptions(options) {
-  requireRecord(options, "Price tick options")
+  requireRecord({ value: options, label: "Price tick options" })
   const {
     minimum,
     maximum,
@@ -360,16 +381,10 @@ function validatePriceTickOptions(options) {
     precision = 2,
   } = options
 
-  const validDomain = Number.isFinite(minimum)
-    && Number.isFinite(maximum)
-    && maximum > minimum
+  const validDomain = Number.isFinite(minimum) && Number.isFinite(maximum) && maximum > minimum
   const validCount = Number.isInteger(count) && count >= 2
-  const validCoordinates = Number.isFinite(top)
-    && Number.isFinite(bottom)
-    && bottom > top
-  const validPrecision = Number.isInteger(precision)
-    && precision >= 0
-    && precision <= 100
+  const validCoordinates = Number.isFinite(top) && Number.isFinite(bottom) && bottom > top
+  const validPrecision = Number.isInteger(precision) && precision >= 0 && precision <= 100
 
   if (!validDomain || !validCount || !validCoordinates || !validPrecision) {
     throw new RangeError("Price tick domain, count, coordinates and precision must be valid")
@@ -423,6 +438,84 @@ export function getPriceTicks(options) {
   return Object.freeze(ticks)
 }
 
+function getInteractionSnapshot(state) {
+  return Object.freeze({
+    viewport: state.viewport,
+    selectedIndex: state.selectedIndex,
+    crosshair: state.crosshair,
+  })
+}
+
+function createZoomHandler({ state, totalItems, minVisibleCount }) {
+  return function zoom(options) {
+    requireRecord({ value: options, label: "Chart zoom options" })
+    const {
+      delta,
+      anchorRatio = 0.5,
+    } = options
+
+    state.viewport = zoomViewport({
+      viewport: state.viewport,
+      totalItems,
+      delta,
+      anchorRatio,
+      minVisibleCount,
+    })
+    state.selectedIndex = selectCandleIndex({
+      viewport: state.viewport,
+      pointerRatio: anchorRatio,
+    })
+    state.crosshair = null
+    return getInteractionSnapshot(state)
+  }
+}
+
+function createInspectHandler({ state, candles }) {
+  return function inspect(pointer) {
+    requireRecord({ value: pointer, label: "Chart pointer options" })
+    const {
+      horizontalRatio,
+      verticalRatio,
+    } = pointer
+
+    if (!Number.isFinite(horizontalRatio) || !Number.isFinite(verticalRatio)) {
+      throw new RangeError("Chart pointer ratios must be finite")
+    }
+
+    if (horizontalRatio < 0 || horizontalRatio > 1 || verticalRatio < 0 || verticalRatio > 1) {
+      state.crosshair = null
+      return getInteractionSnapshot(state)
+    }
+
+    state.selectedIndex = selectCandleIndex({
+      viewport: state.viewport,
+      pointerRatio: horizontalRatio,
+    })
+    const visibleIndex = state.selectedIndex - state.viewport.startIndex
+    const candleCenterRatio = (visibleIndex + 0.5) / state.viewport.visibleCount
+    state.crosshair = Object.freeze({
+      candleIndex: state.selectedIndex,
+      horizontalRatio: candleCenterRatio,
+      verticalRatio,
+      price: getPriceAtPointer({
+        candles,
+        viewport: state.viewport,
+        pointerRatio: verticalRatio,
+      }),
+    })
+    return getInteractionSnapshot(state)
+  }
+}
+
+function createResetHandler({ state, totalItems }) {
+  return function reset() {
+    state.viewport = createViewport({ totalItems })
+    state.selectedIndex = totalItems - 1
+    state.crosshair = null
+    return getInteractionSnapshot(state)
+  }
+}
+
 /**
  * Create a framework- and renderer-neutral interaction model for a candle chart.
  * DOM coordinates must be normalized by the renderer before calling this API.
@@ -430,16 +523,10 @@ export function getPriceTicks(options) {
  * @param {object} options
  * @param {readonly Candle[]} options.candles
  * @param {number} [options.minVisibleCount=6]
- * @returns {{
- *   getSnapshot: () => object,
- *   zoom: (options: { delta: number, anchorRatio?: number }) => object,
- *   inspect: (options: { horizontalRatio: number, verticalRatio: number }) => object,
- *   clearInspection: () => object,
- *   reset: () => object
- * }}
+ * @returns {ChartInteractionModel}
  */
 export function createChartInteractionModel(options) {
-  requireRecord(options, "Chart interaction model options")
+  requireRecord({ value: options, label: "Chart interaction model options" })
   const {
     candles,
     minVisibleCount = 6,
@@ -454,92 +541,30 @@ export function createChartInteractionModel(options) {
     throw new RangeError("Chart interaction minimum visible count must fit the dataset")
   }
 
-  let viewport = createViewport({ totalItems })
-  let selectedIndex = totalItems - 1
-  let crosshair = null
-
-  function getSnapshot() {
-    return Object.freeze({
-      viewport,
-      selectedIndex,
-      crosshair,
-    })
-  }
-
-  function zoom(zoomOptions) {
-    requireRecord(zoomOptions, "Chart zoom options")
-    const {
-      delta,
-      anchorRatio = 0.5,
-    } = zoomOptions
-
-    viewport = zoomViewport({
-      viewport,
-      totalItems,
-      delta,
-      anchorRatio,
-      minVisibleCount,
-    })
-    selectedIndex = selectCandleIndex({
-      viewport,
-      pointerRatio: anchorRatio,
-    })
-    crosshair = null
-    return getSnapshot()
-  }
-
-  function inspect(pointer) {
-    requireRecord(pointer, "Chart pointer options")
-    const {
-      horizontalRatio,
-      verticalRatio,
-    } = pointer
-
-    if (!Number.isFinite(horizontalRatio) || !Number.isFinite(verticalRatio)) {
-      throw new RangeError("Chart pointer ratios must be finite")
-    }
-
-    if (horizontalRatio < 0 || horizontalRatio > 1 || verticalRatio < 0 || verticalRatio > 1) {
-      crosshair = null
-      return getSnapshot()
-    }
-
-    selectedIndex = selectCandleIndex({
-      viewport,
-      pointerRatio: horizontalRatio,
-    })
-    const visibleIndex = selectedIndex - viewport.startIndex
-    const candleCenterRatio = (visibleIndex + 0.5) / viewport.visibleCount
-    crosshair = Object.freeze({
-      candleIndex: selectedIndex,
-      horizontalRatio: candleCenterRatio,
-      verticalRatio,
-      price: getPriceAtPointer({
-        candles: data,
-        viewport,
-        pointerRatio: verticalRatio,
-      }),
-    })
-    return getSnapshot()
-  }
-
-  function clearInspection() {
-    crosshair = null
-    return getSnapshot()
-  }
-
-  function reset() {
-    viewport = createViewport({ totalItems })
-    selectedIndex = totalItems - 1
-    crosshair = null
-    return getSnapshot()
+  const state = {
+    viewport: createViewport({ totalItems }),
+    selectedIndex: totalItems - 1,
+    crosshair: null,
   }
 
   return Object.freeze({
-    getSnapshot,
-    zoom,
-    inspect,
-    clearInspection,
-    reset,
+    getSnapshot: () => getInteractionSnapshot(state),
+    zoom: createZoomHandler({
+      state,
+      totalItems,
+      minVisibleCount,
+    }),
+    inspect: createInspectHandler({
+      state,
+      candles: data,
+    }),
+    clearInspection: () => {
+      state.crosshair = null
+      return getInteractionSnapshot(state)
+    },
+    reset: createResetHandler({
+      state,
+      totalItems,
+    }),
   })
 }
