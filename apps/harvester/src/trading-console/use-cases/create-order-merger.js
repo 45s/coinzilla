@@ -441,11 +441,14 @@ export function createOrderMerger({ port, calculate = calculateMergedLimitOrder 
         message: "Another merge operation is already running.",
       })
     }
-    let mutationReady = false
+    let mutationReady
     try {
       mutationReady = port.isMutationReady() === true
     } catch {
-      mutationReady = false
+      return failure({
+        code: "TRADING_CONSOLE_MERGE_MUTATION_NOT_READY",
+        message: "Verified private-session reconciliation and explicit order-mutation authorization are required before merging.",
+      })
     }
     if (!mutationReady) {
       return failure({
