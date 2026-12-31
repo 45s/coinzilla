@@ -120,4 +120,16 @@ describe("Trading Demo chart integration", () => {
     expect(target.releasePointerCapture).toHaveBeenCalledOnce()
   })
 
+  it("derives the visible candle count from the available plot width and keeps the latest candle anchored", () => {
+    const component = new DemoCandlestickChartComponent()
+
+    component.resizeChart(400)
+    expect(component.visibleCount).toBeLessThan(96)
+    expect(component.visibleCount).toBeLessThanOrEqual(Math.floor(component.plotWidth / 7))
+    expect(component.startIndex + component.visibleCount).toBe(component.activeCandles.length)
+
+    component.resizeChart(920)
+    expect(component.visibleCount).toBe(96)
+    expect(component.startIndex).toBe(0)
+  })
 })
