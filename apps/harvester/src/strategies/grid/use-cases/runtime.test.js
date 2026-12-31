@@ -105,8 +105,8 @@ test("matches owned fills and submits the paired opposite order", async () => {
   submitted.at(-1).price,
   submitted.at(-1).quantity],
   ["SELL",
-  12,
-  1])
+  "12",
+  "1"])
 })
 
 test("retains a filled Grid order and retries its paired replacement after deferred submission", async () => {
@@ -146,11 +146,11 @@ test("retains a filled Grid order and retries its paired replacement after defer
     },
   })
   assert.equal(result.deferred, true)
-  assert.equal(runtime.getSnapshot().levels.get(11).orders.length, 1,
+  assert.equal(runtime.getSnapshot().levels.get("11").orders.length, 1,
     "The filled order must remain tracked until its paired replacement is acknowledged.")
   await runtime.observePrice({ currentPrice: "13" })
   assert.deepEqual([submitted.at(-1).side, submitted.at(-1).price], ["SELL", 12])
-  assert.equal(runtime.getSnapshot().levels.get(11).orders.length, 0)
+  assert.equal(runtime.getSnapshot().levels.get("11").orders.length, 0)
 })
 
 test("ignores fills not owned by this grid or belonging to another market", async () => {
@@ -357,8 +357,8 @@ test("aggregates unique partial fills and base commissions before paired replace
   submitted.at(-1).price,
   submitted.at(-1).quantity],
   ["SELL",
-  12,
-  0.99])
+  "12",
+  "0.99"])
   assert.equal(runtime.getSnapshot().stats.executedOrders.buy,
   1)
 })
@@ -445,7 +445,7 @@ test("initial placement preserves Farmzilla's single wait before the 100th BUY",
     minRangePrice: "1",
     maxRangePrice: "103",
     levels: 102,
-    amount: 102,
+    gridQuoteSizingAmount: "102",
     symbol: "TESTUSDT",
             pricePrecision: 4,
     quantityPrecision: 2,
@@ -549,7 +549,7 @@ test("runtime fails shutdown closed when cancellation cannot prove reconciliatio
   await runtime.start()
   await assert.rejects(() => runtime.stop(),
   /terminal order state/)
-  assert.equal(runtime.getSnapshot().levels.get(11).orders.length,
+  assert.equal(runtime.getSnapshot().levels.get("11").orders.length,
   1)
 })
 
@@ -689,8 +689,8 @@ test("restores broker-owned orders into their exact Grid price levels", () => {
     quantity: { amount: "2" },
   }])
   assert.equal(result.restoredOrders, 1)
-  assert.equal(runtime.getSnapshot().levels.get(11).orders[0].id, "broker-order-1")
-  assert.equal(runtime.getSnapshot().levels.get(11).orders[0].clientOrderId, "client-order-1")
+  assert.equal(runtime.getSnapshot().levels.get("11").orders[0].id, "broker-order-1")
+  assert.equal(runtime.getSnapshot().levels.get("11").orders[0].clientOrderId, "client-order-1")
 })
 
 test("keeps Grid blocked when a restored submission has no broker identity", () => {
@@ -741,7 +741,7 @@ test("does not submit a new BUY below a level that already has an active SELL", 
   assert.equal(submitted.at(-1).side,
   "SELL")
   assert.equal(submitted.at(-1).price,
-  12)
+  "12")
   await runtime.observePrice({ currentPrice: "13" })
   assert.equal(submitted.length,
   3)
@@ -751,7 +751,7 @@ test("tracks the upper-boundary paired SELL and returns to the preceding BUY lev
   const { runtime, submitted } = fixture()
   await runtime.observePrice({ currentPrice: "14" })
   await runtime.start()
-  const topBuy = submitted.find((order) => order.side === "BUY" && order.price === 13)
+  const topBuy = submitted.find((order) => order.side === "BUY" && order.price === "13")
 
   const buyResult = await runtime.observeOrder({
     executedOrder: {
@@ -770,7 +770,7 @@ test("tracks the upper-boundary paired SELL and returns to the preceding BUY lev
   const topSell = submitted.at(-1)
   assert.deepEqual([topSell.side, topSell.price], ["SELL", 14],
     "The top BUY level must place its paired SELL at maxRangePrice.")
-  assert.equal(runtime.getSnapshot().levels.get(13).orders.length, 1,
+  assert.equal(runtime.getSnapshot().levels.get("13").orders.length, 1,
     "The upper-boundary SELL must remain tracked on its owning top level.")
 
   const sellResult = await runtime.observeOrder({
@@ -794,7 +794,7 @@ test("tracks the upper-boundary paired SELL and returns to the preceding BUY lev
     ["BUY", "13"],
     "The upper-boundary SELL must return to the highest configured BUY level.")
   assert.deepEqual(
-    runtime.getSnapshot().levels.get(13).orders.map((order) => [order.side, order.price]),
+    runtime.getSnapshot().levels.get("13").orders.map((order) => [order.side, order.price]),
     [["BUY", "13"]],
     "The new top-level BUY must remain tracked after the upper-boundary SELL fills.")
   assert.deepEqual(runtime.getSnapshot().pendingFilledOrderIds, [])
@@ -827,6 +827,6 @@ test("completes a bottom-boundary SELL without submitting a BUY below the grid",
     "The -1 Farmzilla boundary means no replacement BUY is placed.")
   assert.equal(submitted.length, 0,
     "Grid must not submit an order below minRangePrice.")
-  assert.equal(runtime.getSnapshot().levels.get(10).orders.length, 0)
+  assert.equal(runtime.getSnapshot().levels.get("10").orders.length, 0)
   assert.deepEqual(runtime.getSnapshot().pendingFilledOrderIds, [])
 })
