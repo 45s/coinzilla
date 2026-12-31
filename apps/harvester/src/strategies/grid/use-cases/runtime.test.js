@@ -149,7 +149,7 @@ test("retains a filled Grid order and retries its paired replacement after defer
   assert.equal(runtime.getSnapshot().levels.get("11").orders.length, 1,
     "The filled order must remain tracked until its paired replacement is acknowledged.")
   await runtime.observePrice({ currentPrice: "13" })
-  assert.deepEqual([submitted.at(-1).side, submitted.at(-1).price], ["SELL", 12])
+  assert.deepEqual([submitted.at(-1).side, submitted.at(-1).price], ["SELL", "12"])
   assert.equal(runtime.getSnapshot().levels.get("11").orders.length, 0)
 })
 
@@ -674,7 +674,7 @@ test("replayed canonical commission evidence completes a pending Grid replacemen
     submitted.at(-1).side,
     submitted.at(-1).price,
     submitted.at(-1).quantity,
-  ], ["SELL", 12, 0.99])
+  ], ["SELL", "12", "0.99"])
   assert.equal(runtime.getSnapshot().fillReconciliationPendingCount, 0)
 })
 
