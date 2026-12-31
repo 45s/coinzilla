@@ -10,7 +10,8 @@ Open **Trading → Demo** at `/trading/demo`. The chart is not rendered in the L
 
 ## Scope
 
-- Static OHLC candlesticks and a vertical price scale.
+- Interactive OHLC candlesticks with mouse-wheel zoom, a reset-zoom control, and a pointer crosshair.
+- Hovering a candle updates the open, high, low, and close readout; the horizontal crosshair includes the interpolated price.
 - Synthetic values only; no symbol, timeframe, or market selector.
 - No API requests, order controls, drawing tools, or live trading behavior.
-- Geometry and price-scale validation are covered by unit tests.
+- Candle geometry and price-scale validation are covered by unit tests.
