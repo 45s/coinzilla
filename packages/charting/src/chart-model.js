@@ -257,7 +257,7 @@ export function buildCandleGeometry(options) {
   }
   if (![width, height, left, right, top, bottom, paddingRatio].every(Number.isFinite)
     || width <= 0 || height <= 0 || left < 0 || right > width || right <= left
-    || top < 0 || bottom > height || bottom <= top || candleWidth <= 0 || paddingRatio < 0) {
+    || top < 0 || bottom > height || bottom <= top || paddingRatio < 0) {
     throw new RangeError("Candle geometry bounds, dimensions and padding must be finite and valid")
   }
 
