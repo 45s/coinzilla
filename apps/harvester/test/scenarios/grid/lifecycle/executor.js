@@ -43,9 +43,7 @@ function createGridScenarioSettings({ definition }) {
     minRangePrice: definition.given.minRangePrice,
     maxRangePrice: definition.given.maxRangePrice,
     levels: definition.given.levels,
-    amount: definition.given.amount,
-    makerFee: 0.001,
-    takerFee: 0.001,
+    gridQuoteSizingAmount: definition.given.amount,
     pricePrecision: 5,
     quantityPrecision: 2,
     settingsId: "grid-lifecycle-scenario",
@@ -129,7 +127,7 @@ async function startGrid({
 }
 
 async function executePairedFillCycle({ context, definition, initialBuys }) {
-  const buyOrder = initialBuys.find((order) => order.price === 14)
+  const buyOrder = initialBuys.find((order) => order.price === "14")
   await context.runtime.observeOrder({
     executedOrder: createExecutedOrder(buyOrder),
     fill: createFill({
