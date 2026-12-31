@@ -119,7 +119,11 @@ function resolveMergeStatus(result) {
   return 502
 }
 
-async function dispatchMerge({ response, input, tradingConsole }) {
+async function dispatchMerge({
+      response,
+      input,
+      tradingConsole,
+    }) {
   if (input?.confirmation !== "MERGE SELECTED ORDERS") {
     sendError({
       response,
@@ -146,7 +150,10 @@ async function dispatchMerge({ response, input, tradingConsole }) {
       body: result,
     })
   } catch (error) {
-    sendUnknownOrderOutcome({ response, error })
+    sendUnknownOrderOutcome({
+      response,
+      error,
+    })
   }
 }
 
