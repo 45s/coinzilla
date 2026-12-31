@@ -33,7 +33,7 @@
  */
 
 import { createOrderSubmitter } from "./create-futures-order-submitter.js"
-import { createOrderMerger } from "./create-order-merger.js"
+import { createOrderMerger } from "./merge-orders/create-order-merger.js"
 import { resultError, safeMessage, sanitizeResult, TradingConsoleMarketError } from "./trading-console-result-boundary.js"
 
 const SYMBOL_PATTERN = /^[A-Z0-9]{2,30}$/
