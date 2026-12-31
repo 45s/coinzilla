@@ -137,7 +137,7 @@ export interface TimedCandle extends Candle {
   readonly time: number
 }
 
-export function aggregateCandles(
-  candles: readonly TimedCandle[],
-  intervalSeconds: number,
-): ReadonlyArray<Readonly<TimedCandle>>
+export function aggregateCandles(options: {
+  candles: readonly TimedCandle[]
+  intervalSeconds: number
+}): ReadonlyArray<Readonly<TimedCandle>>
