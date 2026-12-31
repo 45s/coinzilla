@@ -150,6 +150,10 @@ export class DemoCandlestickChartComponent {
     return this.chartModel.getSnapshot().viewport.visibleCount
   }
 
+  get startIndex(): number {
+    return this.chartModel.getSnapshot().viewport.startIndex
+  }
+
   get crosshairVisible(): boolean {
     return this.chartModel.getSnapshot().crosshair !== null
   }
