@@ -72,6 +72,10 @@ function sumBaseCommission(fill) {
   return total
 }
 
+function validateFillQuantity(quantity) {
+  validateFillQuantity(quantity)
+}
+
 function accumulateFill({ context,
 orderId,
 fill }) {
