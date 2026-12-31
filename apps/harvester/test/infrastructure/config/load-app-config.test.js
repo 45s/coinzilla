@@ -98,17 +98,18 @@ function assertAppConfigStructure(config) {
     assert.equal(typeof pair.enabled, "boolean", "Each pair must expose its enabled state.")
     assert.ok(["testnet", "live", "both"].includes(pair.tradingEnvironment), "Each pair must declare its explicit trading environment.")
     for (const key of [
-      "investment",
+      "investmentLimit",
       "orderQuantity",
       "keepQuantity",
       "priceStepPercent",
       "pricePrecision",
       "quantityPrecision",
-      "makerPercent",
-      "takerPercent",
     ]) {
       assert.ok(Object.hasOwn(pair, key), `The effective runtime pair must contain ${key}.`)
     }
+    assert.ok(pair.fees && typeof pair.fees === "object", "Each pair must expose shared fee rates.")
+    assert.equal(typeof pair.fees.makerRate, "string", "Maker fee must be an exact decimal rate.")
+    assert.equal(typeof pair.fees.takerRate, "string", "Taker fee must be an exact decimal rate.")
   }
 }
 
