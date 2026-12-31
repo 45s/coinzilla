@@ -198,7 +198,7 @@ test("requires explicit confirmation and performs no broker operations", async (
 test("requires private-session reconciliation and mutation authorization before broker access", async () => {
   const state = fixture()
   state.port.isMutationReady = () => false
-  const result = await merge(state)
+  const result = await merge({ state })
 
   assert.equal(result.error.code, "TRADING_CONSOLE_MERGE_MUTATION_NOT_READY")
   assert.deepEqual(state.calls, [])
@@ -212,7 +212,7 @@ test("stops before cancellation when a source changes after the authoritative se
       if (reads === 2) orders[0].remainingQuantity = "9"
     },
   })
-  const result = await merge(state)
+  const result = await merge({ state })
 
   assert.equal(result.error.code, "TRADING_CONSOLE_MERGE_SOURCE_ORDERS_CHANGED")
   assert.equal(state.calls.some(call => call[0] === "cancel"), false)
@@ -223,7 +223,7 @@ test("stops before replacement when a cancellation outcome is unknown", async ()
   const state = fixture({
     cancel: async () => ({ ok: false, mutationOutcome: "OUTCOME_UNKNOWN" }),
   })
-  const result = await merge(state)
+  const result = await merge({ state })
 
   assert.equal(result.error.code, "TRADING_CONSOLE_MERGE_CANCELLATION_OUTCOME_UNKNOWN")
   assert.equal(result.mutationOutcome, "UNKNOWN")
@@ -236,7 +236,7 @@ test("stops before replacement when an order remains open after cancellation", a
     state.calls.push(["cancel", input.brokerOrderId])
     return { ok: true, mutationOutcome: "CONFIRMED" }
   }
-  const result = await merge(state)
+  const result = await merge({ state })
 
   assert.equal(result.error.code, "TRADING_CONSOLE_MERGE_CANCELLATION_UNVERIFIED")
   assert.equal(state.calls.some(call => call[0] === "submit"), false)
@@ -251,7 +251,7 @@ test("stops when a source partially fills during cancellation", async () => {
       return { ok: true, mutationOutcome: "CONFIRMED" }
     },
   })
-  const result = await merge(state)
+  const result = await merge({ state })
 
   assert.equal(result.error.code, "TRADING_CONSOLE_MERGE_SOURCE_FILLED_DURING_CANCEL")
   assert.equal(result.mutationOutcome, "UNKNOWN")
@@ -262,7 +262,7 @@ test("stops immediately on a definite cancellation rejection", async () => {
   const state = fixture({
     cancel: async () => ({ ok: false, mutationOutcome: "NOT_SENT" }),
   })
-  const result = await merge(state)
+  const result = await merge({ state })
 
   assert.equal(result.error.code, "TRADING_CONSOLE_MERGE_CANCELLATION_REJECTED")
   assert.equal(state.calls.filter(call => call[0] === "read").length, 2)
@@ -276,7 +276,7 @@ test("stops when immutable order type changes in cancellation readback", async (
       return { ok: true, mutationOutcome: "CONFIRMED" }
     },
   })
-  const result = await merge(state)
+  const result = await merge({ state })
 
   assert.equal(result.error.code, "TRADING_CONSOLE_MERGE_CANCELLATION_UNVERIFIED")
   assert.equal(state.calls.some(call => call[0] === "submit"), false)
@@ -286,7 +286,7 @@ test("does not retry an unknown replacement submission outcome", async () => {
   const state = fixture({
     submit: async () => { throw new Error("connection lost") },
   })
-  const result = await merge(state)
+  const result = await merge({ state })
 
   assert.equal(result.mutationOutcome, "UNKNOWN")
   assert.equal(result.error.code, "TRADING_CONSOLE_MERGE_REPLACEMENT_OUTCOME_UNKNOWN")
@@ -323,7 +323,7 @@ test("treats a thrown cancellation transport failure as an unknown outcome", asy
   const state = fixture({
     cancel: async () => { throw new Error("connection lost") },
   })
-  const result = await merge(state)
+  const result = await merge({ state })
 
   assert.equal(result.error.code, "TRADING_CONSOLE_MERGE_CANCELLATION_OUTCOME_UNKNOWN")
   assert.equal(state.calls.some(call => call[0] === "submit"), false)
@@ -349,7 +349,7 @@ test("does not report success when canonical replacement readback differs from t
       },
     }),
   })
-  const result = await merge(state)
+  const result = await merge({ state })
 
   assert.equal(result.ok, false)
   assert.equal(result.error.code, "TRADING_CONSOLE_MERGE_REPLACEMENT_OUTCOME_UNKNOWN")
@@ -365,7 +365,7 @@ test("preserves NOT_IMPLEMENTED when the provider cannot read selected orders", 
       message: "Authoritative order readback is not implemented.",
     }],
   })
-  const result = await preview(state)
+  const result = await preview({ state })
 
   assert.equal(result.ok, false)
   assert.equal(result.error.code, "NOT_IMPLEMENTED")
