@@ -318,7 +318,7 @@ Exact verification evidence for merged PR #2020: final PR head `3dfdecf307d4cbea
 
 The cgroup cleanup lifecycle defect found during acceptance is fixed in [PR #1918](https://github.com/45s/coinzilla/pull/1918), merged at `21972a253fc31c761ffcc5857161017ec0ae6d40` from final PR head `1210ff42f4deb245ea914913e2dcada6fc876e0f`. Setup failures enter cleanup, cleanup errors are surfaced, success is withheld until cleanup is confirmed, and retained child/run state can retry cleanup during cancellation.
 
-The current [Runner roadmap](../../apps/dashboard/docs/features/scenario-runner/RUNNER_ROADMAP.md) and [issue #1836](https://github.com/45s/coinzilla/issues/1836) own remaining acceptance:
+The current [issue #1836](https://github.com/45s/coinzilla/issues/1836) own remaining acceptance:
 
 - local Windows functional acceptance must work by running Dashboard + Harvester together and executing scenarios through the local API with simulation-only adapters; no Linux server or purchased infrastructure is required. The manual Linux sandbox E2E is optional OS-hardening evidence, not a prerequisite for this workflow;
 - trusted build-artifact attestation must bind source/build/runtime and replay inputs before exact replay can be accepted; missing provenance must continue to block replay;
