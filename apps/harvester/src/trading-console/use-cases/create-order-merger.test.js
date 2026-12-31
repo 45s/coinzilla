@@ -216,6 +216,7 @@ test("stops when a source partially fills during cancellation", async () => {
   const result = await merge(state)
 
   assert.equal(result.error.code, "TRADING_CONSOLE_MERGE_SOURCE_FILLED_DURING_CANCEL")
+  assert.equal(result.mutationOutcome, "UNKNOWN")
   assert.equal(state.calls.some(call => call[0] === "submit"), false)
 })
 
