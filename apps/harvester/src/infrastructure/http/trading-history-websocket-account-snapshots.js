@@ -3,10 +3,6 @@ import { HARVESTER_EVENT_NAMES } from "../../application/events/event-names.js"
 const ACCOUNT_UPDATE_EVENTS = Object.freeze([
   HARVESTER_EVENT_NAMES.ACCOUNT_SNAPSHOT_CAPTURED,
   HARVESTER_EVENT_NAMES.ACCOUNT_OPEN_ORDERS_CAPTURED,
-  HARVESTER_EVENT_NAMES.ORDER_SUBMITTED,
-  HARVESTER_EVENT_NAMES.ORDER_UPDATED,
-  HARVESTER_EVENT_NAMES.ORDER_CANCELLED,
-  HARVESTER_EVENT_NAMES.FILL_APPLIED,
 ])
 
 function serializeAccountSnapshot(snapshot) {
@@ -90,12 +86,7 @@ function createExchangeAccountsMessage({ accounts, type } = {}) {
 }
 
 export function sendInitialExchangeAccountSnapshot({ client, exchangeAccounts, sendJson, closeClient } = {}) {
-  const generation = (client.accountSnapshotGeneration ?? 0) + 1
-  client.accountSnapshotGeneration = generation
   void createExchangeAccountsSnapshot({ exchangeAccounts }).then((accounts) => {
-    if (client.accountSnapshotGeneration !== generation) {
-      return
-    }
     sendJson({
       client,
       message: createExchangeAccountsMessage({
@@ -112,25 +103,13 @@ export function sendInitialExchangeAccountSnapshot({ client, exchangeAccounts, s
   })
 }
 
-function broadcastExchangeAccountUpdate({ clients, exchangeAccounts, sendJson, isCurrent = () => true } = {}) {
-  const generations = new Map()
-  for (const client of clients) {
-    const generation = (client.accountSnapshotGeneration ?? 0) + 1
-    client.accountSnapshotGeneration = generation
-    generations.set(client, generation)
-  }
+function broadcastExchangeAccountUpdate({ clients, exchangeAccounts, sendJson } = {}) {
   void createExchangeAccountsSnapshot({ exchangeAccounts }).then((accounts) => {
-    if (!isCurrent()) {
-      return
-    }
     const message = createExchangeAccountsMessage({
       accounts,
       type: "exchange-accounts.updated",
     })
     for (const client of clients) {
-      if (client.accountSnapshotGeneration !== generations.get(client)) {
-        continue
-      }
       sendJson({
         client,
         message,
@@ -140,29 +119,27 @@ function broadcastExchangeAccountUpdate({ clients, exchangeAccounts, sendJson, i
 }
 
 export function subscribeToExchangeAccountUpdates({ eventBus, clients, exchangeAccounts, subscribeExchangeAccountUpdates, sendJson } = {}) {
-  const subscriptions = []
-  let latestSnapshotRequest = 0
-  const broadcastLatestSnapshot = () => {
-    const request = ++latestSnapshotRequest
-    broadcastExchangeAccountUpdate({
+  if (typeof subscribeExchangeAccountUpdates === "function") {
+    const unsubscribe = subscribeExchangeAccountUpdates(() => broadcastExchangeAccountUpdate({
       clients,
       exchangeAccounts,
       sendJson,
-      isCurrent: () => request === latestSnapshotRequest,
-    })
-  }
-  try {
-    if (typeof subscribeExchangeAccountUpdates === "function") {
-      const unsubscribe = subscribeExchangeAccountUpdates(broadcastLatestSnapshot)
-      if (typeof unsubscribe !== "function") {
-        throw new TypeError("Trading-history WebSocket requires an exchange-account update unsubscribe function.")
-      }
-      subscriptions.push({ unsubscribe })
+    }))
+    if (typeof unsubscribe !== "function") {
+      throw new TypeError("Trading-history WebSocket requires an exchange-account update unsubscribe function.")
     }
+    return [{ unsubscribe }]
+  }
+  const subscriptions = []
+  try {
     for (const name of ACCOUNT_UPDATE_EVENTS) {
       const result = eventBus.subscribe({
         name,
-        handler: broadcastLatestSnapshot,
+        handler: () => broadcastExchangeAccountUpdate({
+          clients,
+          exchangeAccounts,
+          sendJson,
+        }),
       })
       if (result?.ok !== true || typeof result.subscription?.unsubscribe !== "function") {
         throw new TypeError("Trading-history WebSocket could not subscribe to Harvester account updates.")
