@@ -265,7 +265,10 @@ export class DemoCandlestickChartComponent implements AfterViewInit, OnDestroy {
       const deltaItems = deltaX / this.plotWidth * this.visibleCount + this.dragRemainder
       const wholeItems = Math.round(deltaItems)
       this.dragRemainder = deltaItems - wholeItems
-      if (wholeItems) this.chartModel.pan({ deltaItems: wholeItems })
+      if (wholeItems) {
+        this.chartModel.pan({ deltaItems: wholeItems })
+        this.userHasZoomed = true
+      }
       return
     }
     const x = (event.clientX - rect.left) / rect.width * this.chartWidth
