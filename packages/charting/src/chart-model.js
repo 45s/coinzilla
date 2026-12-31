@@ -187,6 +187,37 @@ export function zoomViewport(options) {
  * @param {number} options.pointerRatio
  * @returns {number}
  */
+/**
+ * Shift a viewport horizontally. Positive deltaItems moves toward earlier candles.
+ *
+ * @param {object} options
+ * @param {ChartViewport} options.viewport
+ * @param {number} options.deltaItems
+ * @returns {Readonly<ChartViewport>}
+ */
+export function panViewport(options) {
+  requireRecord({
+    value: options,
+    label: "Pan options",
+  })
+  const { viewport, deltaItems } = options
+  const current = createViewport(viewport)
+  if (!Number.isFinite(deltaItems)) {
+    throw new RangeError("Pan deltaItems must be finite")
+  }
+  const maximumStart = current.totalItems - current.visibleCount
+  const startIndex = Math.max(0, Math.min(maximumStart,
+    current.startIndex - Math.round(deltaItems)))
+  if (startIndex === current.startIndex) {
+    return current
+  }
+  return createViewport({
+    totalItems: current.totalItems,
+    visibleCount: current.visibleCount,
+    startIndex,
+  })
+}
+
 export function selectCandleIndex(options) {
   requireRecord({
     value: options,
@@ -538,6 +569,25 @@ function createZoomHandler({ state, totalItems, minVisibleCount }) {
   }
 }
 
+function createPanHandler({ state }) {
+  return function pan(options) {
+    requireRecord({
+      value: options,
+      label: "Chart pan options",
+    })
+    state.viewport = panViewport({
+      viewport: state.viewport,
+      deltaItems: options.deltaItems,
+    })
+    state.crosshair = null
+    state.selectedIndex = Math.min(
+      state.viewport.startIndex + state.viewport.visibleCount - 1,
+      Math.max(state.viewport.startIndex, state.selectedIndex),
+    )
+    return getInteractionSnapshot(state)
+  }
+}
+
 function createInspectHandler({ state, candles }) {
   return function inspect(pointer) {
     requireRecord({
@@ -629,6 +679,7 @@ export function createChartInteractionModel(options) {
       totalItems,
       minVisibleCount,
     }),
+    pan: createPanHandler({ state }),
     inspect: createInspectHandler({
       state,
       candles: data,

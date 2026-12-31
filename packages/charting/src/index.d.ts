@@ -27,6 +27,11 @@ export function zoomViewport(options: {
   minVisibleCount?: number
 }): Readonly<ChartViewport>
 
+export function panViewport(options: {
+  viewport: ChartViewport
+  deltaItems: number
+}): Readonly<ChartViewport>
+
 export function selectCandleIndex(options: {
   viewport: ChartViewport
   pointerRatio: number
@@ -92,6 +97,7 @@ export interface ChartInteractionSnapshot {
 
 export interface ChartInteractionModel {
   getSnapshot(): Readonly<ChartInteractionSnapshot>
+  pan(options: { deltaItems: number }): Readonly<ChartInteractionSnapshot>
   zoom(options: {
     delta: number
     anchorRatio?: number
@@ -118,3 +124,20 @@ export function getPriceTicksForViewport(options: {
   precision?: number
   paddingRatio?: number
 }): ReadonlyArray<Readonly<PriceTick>>
+
+export interface ChartTimeframe {
+  readonly id: string
+  readonly label: string
+  readonly seconds: number
+}
+
+export const TIMEFRAMES: ReadonlyArray<Readonly<ChartTimeframe>>
+
+export interface TimedCandle extends Candle {
+  readonly time: number
+}
+
+export function aggregateCandles(options: {
+  candles: readonly TimedCandle[]
+  intervalSeconds: number
+}): ReadonlyArray<Readonly<TimedCandle>>
