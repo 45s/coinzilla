@@ -10,3 +10,5 @@ export {
   selectCandleIndex,
   zoomViewport,
 } from "./chart-model.js"
+
+export { aggregateCandles, TIMEFRAMES } from "./timeframes.js"
