@@ -226,4 +226,4 @@ The stream error / possible network interruption remains a hypothesis, not the d
 | `apps/harvester/src/use-cases/conservative-trading-engine.js` | Conservative callback composition; maps Operational State callbacks to the executor's durable callback contract. |
 | `apps/harvester/src/bootstrap/harvester-runtime-setup.js` | Runtime operational-state callback composition/wiring. |
 
-Related documentation: [Journal Operations](../JOURNAL_OPERATIONS.md), [Harvester operations index](README.md), and [Harvester roadmap](../../ROADMAP.md).
+Related documentation: [Journal Operations](../journal/journal-operations.md), [Harvester operations index](README.md), and [Harvester roadmap](../../ROADMAP.md).

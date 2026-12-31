@@ -345,9 +345,9 @@ This map is deliberately incomplete. It gives the reader a starting point across
 
 | Domain | Scenario families in this initial pass | Current catalog state | Authoritative starting point |
 | --- | --- | --- | --- |
-| Harvester — shared account/order/portfolio | Account-wide commitments, canonical fill identity, exchange filters | TEST-MAPPED | [Harvester domain test inventory](../../apps/harvester/docs/domain/DOMAIN_TEST_INVENTORY.md) |
-| Harvester — Conservative (CG) | Initial BUY, no-new-BUY until cycle completion, pre-existing BUY lifecycle, partial fills, residual/dust completion, ADA production BUY-to-SELL completion and simulated-fact projection | TEST-MAPPED | [Conservative Domain Specification](../../apps/harvester/docs/domain/CONSERVATIVE_DOMAIN_SPECIFICATION.md) |
-| Harvester — Legacy Position Reducer (RS) | Legacy authorization/custody, BUY accounting, mixed SELL, profitability, one-SELL lifecycle, STOP, concurrency | PARTIAL — RS-004-013…020 TEST-MAPPED by PR #2167; RS-003/004/005/006/007 remain PARTIAL; RS-001/002/008 MISSING; RS-009 BLOCKED; RS-010 UNSUPPORTED/BLOCKED | [RS scenario issue #1780](https://github.com/45s/coinzilla/issues/1780) and [RS domain specification](../../apps/harvester/docs/domain/legacy-position-reducer-domain-specification.md) |
+| Harvester — shared account/order/portfolio | Account-wide commitments, canonical fill identity, exchange filters | TEST-MAPPED | [Harvester domain test inventory](../../apps/harvester/docs/testing/domain-test-inventory.md) |
+| Harvester — Conservative (CG) | Initial BUY, no-new-BUY until cycle completion, pre-existing BUY lifecycle, partial fills, residual/dust completion, ADA production BUY-to-SELL completion and simulated-fact projection | TEST-MAPPED | [Conservative Domain Specification](../../apps/harvester/docs/strategies/conservative/conservative-domain-specification.md) |
+| Harvester — Legacy Position Reducer (RS) | Legacy authorization/custody, BUY accounting, mixed SELL, profitability, one-SELL lifecycle, STOP, concurrency | PARTIAL — RS-004-013…020 TEST-MAPPED by PR #2167; RS-003/004/005/006/007 remain PARTIAL; RS-001/002/008 MISSING; RS-009 BLOCKED; RS-010 UNSUPPORTED/BLOCKED | [RS scenario issue #1780](https://github.com/45s/coinzilla/issues/1780) and [RS domain specification](../../apps/harvester/docs/strategies/lpr/legacy-position-reducer-domain-specification.md) |
 | Brokers | Canonical request/response contracts, unknown mutation outcomes, provider capability boundaries | SPECIFIED / mapping incomplete | [Broker API contract](../../packages/brokers/BROKER_API.md) |
 | Entities | Exact financial values, canonical market/order/fill identity, immutable domain contracts | SPECIFIED / mapping incomplete | [Entities roadmap](../../packages/entities/ROADMAP.md) |
 | Database | CRUD conformance, transaction rollback, persistence across connections, locking | SPECIFIED / mapping incomplete | [Database CRUD decision](../../packages/db/docs/decisions/0001-provider-neutral-record-crud-api.md) |
@@ -538,7 +538,7 @@ The repository-wide method for designing domain scenarios is being established s
 
 ## Harvester — Conservative strategy (CG)
 
-The [Conservative Domain Specification](../../apps/harvester/docs/domain/CONSERVATIVE_DOMAIN_SPECIFICATION.md) remains the authority for Conservative business rules. The following entries are an initial readable map of important existing behaviors, not a declaration that the full Conservative scenario matrix is complete.
+The [Conservative Domain Specification](../../apps/harvester/docs/strategies/conservative/conservative-domain-specification.md) remains the authority for Conservative business rules. The following entries are an initial readable map of important existing behaviors, not a declaration that the full Conservative scenario matrix is complete.
 
 ### CG-001 — No new BUY is admitted until recovery cycle completion and basis reset
 
@@ -845,9 +845,9 @@ This map is deliberately incomplete. It gives the reader a starting point across
 
 | Domain | Scenario families in this initial pass | Current catalog state | Authoritative starting point |
 | --- | --- | --- | --- |
-| Harvester — shared account/order/portfolio | Account-wide commitments, canonical fill identity, exchange filters | TEST-MAPPED | [Harvester domain test inventory](../../apps/harvester/docs/domain/DOMAIN_TEST_INVENTORY.md) |
-| Harvester — Conservative (CG) | Initial BUY, recovery SELL, next-BUY gating, partial fills, residual/dust completion | TEST-MAPPED | [Conservative Domain Specification](../../apps/harvester/docs/domain/CONSERVATIVE_DOMAIN_SPECIFICATION.md) |
-| Harvester — Legacy Position Reducer (RS) | Legacy authorization/custody, BUY accounting, mixed SELL, profitability, one-SELL lifecycle, STOP, concurrency | PARTIAL — RS-001/002 have registered evidence with explicit blockers; RS-003/004/005/006/007 remain partial; RS-004-013…020 TEST-MAPPED by PR #2167; RS-008 PARTIAL (RS-008-017-A/B/C/D/E and RS-008-018-A/B/C/D/E/F TEST-MAPPED; runtime BUY serialization and runtime SELL rejection against seeded reservations mapped; concurrent newly-created SELL/base intents and cross-asset atomicity remain missing); RS-009 SPECIFIED with implementation evidence MISSING; RS-010 UNSUPPORTED/BLOCKED | [RS scenario issue #1780](https://github.com/45s/coinzilla/issues/1780), [RS playbook](../../apps/harvester/docs/domain/legacy-position-reducer-scenario-testing.md) and [RS domain specification](../../apps/harvester/docs/domain/legacy-position-reducer-domain-specification.md) |
+| Harvester — shared account/order/portfolio | Account-wide commitments, canonical fill identity, exchange filters | TEST-MAPPED | [Harvester domain test inventory](../../apps/harvester/docs/testing/domain-test-inventory.md) |
+| Harvester — Conservative (CG) | Initial BUY, recovery SELL, next-BUY gating, partial fills, residual/dust completion | TEST-MAPPED | [Conservative Domain Specification](../../apps/harvester/docs/strategies/conservative/conservative-domain-specification.md) |
+| Harvester — Legacy Position Reducer (RS) | Legacy authorization/custody, BUY accounting, mixed SELL, profitability, one-SELL lifecycle, STOP, concurrency | PARTIAL — RS-001/002 have registered evidence with explicit blockers; RS-003/004/005/006/007 remain partial; RS-004-013…020 TEST-MAPPED by PR #2167; RS-008 PARTIAL (RS-008-017-A/B/C/D/E and RS-008-018-A/B/C/D/E/F TEST-MAPPED; runtime BUY serialization and runtime SELL rejection against seeded reservations mapped; concurrent newly-created SELL/base intents and cross-asset atomicity remain missing); RS-009 SPECIFIED with implementation evidence MISSING; RS-010 UNSUPPORTED/BLOCKED | [RS scenario issue #1780](https://github.com/45s/coinzilla/issues/1780), [RS playbook](../../apps/harvester/docs/strategies/lpr/legacy-position-reducer-scenario-testing.md) and [RS domain specification](../../apps/harvester/docs/strategies/lpr/legacy-position-reducer-domain-specification.md) |
 | Brokers | Canonical request/response contracts, unknown mutation outcomes, provider capability boundaries | SPECIFIED / mapping incomplete | [Broker API contract](../../packages/brokers/BROKER_API.md) |
 | Entities | Exact financial values, canonical market/order/fill identity, immutable domain contracts | SPECIFIED / mapping incomplete | [Entities roadmap](../../packages/entities/ROADMAP.md) |
 | Database | CRUD conformance, transaction rollback, persistence across connections, locking | SPECIFIED / mapping incomplete | [Database CRUD decision](../../packages/db/docs/decisions/0001-provider-neutral-record-crud-api.md) |
@@ -1038,7 +1038,7 @@ The repository-wide method for designing domain scenarios is being established s
 
 ## Harvester — Conservative strategy (CG)
 
-The [Conservative Domain Specification](../../apps/harvester/docs/domain/CONSERVATIVE_DOMAIN_SPECIFICATION.md) remains the authority for Conservative business rules. The following entries are an initial readable map of important existing behaviors, not a declaration that the full Conservative scenario matrix is complete.
+The [Conservative Domain Specification](../../apps/harvester/docs/strategies/conservative/conservative-domain-specification.md) remains the authority for Conservative business rules. The following entries are an initial readable map of important existing behaviors, not a declaration that the full Conservative scenario matrix is complete.
 
 ### CG-001 — A confirmed BUY creates recovery work, but the next BUY waits for SELL acknowledgement
 
@@ -1191,7 +1191,7 @@ The [Conservative Domain Specification](../../apps/harvester/docs/domain/CONSERV
 
 ## Harvester — Legacy Position Reducer (RS)
 
-The [Legacy Position Reducer Domain Specification](../../apps/harvester/docs/domain/legacy-position-reducer-domain-specification.md) is the behavior authority; [issue #1780](https://github.com/45s/coinzilla/issues/1780) owns the RS-specific scenario matrix and evidence. The detailed AI-agent implementation contract is the [RS Scenario Testing Playbook](../../apps/harvester/docs/domain/legacy-position-reducer-scenario-testing.md). The shared, strategy-neutral authoring method is [DOMAIN_SCENARIO_TESTING.md](./DOMAIN_SCENARIO_TESTING.md), tracked separately by [#1779](https://github.com/45s/coinzilla/issues/1779).
+The [Legacy Position Reducer Domain Specification](../../apps/harvester/docs/strategies/lpr/legacy-position-reducer-domain-specification.md) is the behavior authority; [issue #1780](https://github.com/45s/coinzilla/issues/1780) owns the RS-specific scenario matrix and evidence. The detailed AI-agent implementation contract is the [RS Scenario Testing Playbook](../../apps/harvester/docs/strategies/lpr/legacy-position-reducer-scenario-testing.md). The shared, strategy-neutral authoring method is [DOMAIN_SCENARIO_TESTING.md](./DOMAIN_SCENARIO_TESTING.md), tracked separately by [#1779](https://github.com/45s/coinzilla/issues/1779).
 
 **Coverage rule:** this initiative starts at zero. Existing RS unit, workflow, runtime, and operator tests are ordinary regression evidence only; they do not earn scenario-matrix credit. A scenario is not COVERED merely because a related helper test exists or because a test file name sounds relevant. Domain scenarios must prove a coherent business outcome through real domain components. Application-boundary claims require application-level scenarios.
 
@@ -1742,7 +1742,7 @@ The package entries below make the repository-wide scope visible, but their exac
 - [Engineering standards — testing requirements](../../ENGINEERING_STANDARDS.md)
 - [Shared Domain Scenario Testing methodology — issue #1779](https://github.com/45s/coinzilla/issues/1779)
 - [Legacy Position Reducer from-scratch scenario matrix — issue #1780](https://github.com/45s/coinzilla/issues/1780)
-- [Harvester domain test inventory](../../apps/harvester/docs/domain/DOMAIN_TEST_INVENTORY.md)
+- [Harvester domain test inventory](../../apps/harvester/docs/testing/domain-test-inventory.md)
 - [Harvester reliability acceptance and critical behavior inventory — issue #1639](https://github.com/45s/coinzilla/issues/1639)
 
 ## HARVESTER-ACC-003 — Account-scoped safety blocker closes global admission
@@ -1815,7 +1815,7 @@ The package entries below make the repository-wide scope visible, but their exac
 
 The executable definitions are maintained in `apps/harvester/test/scenarios/conservative/`; shared tooling is under `apps/harvester/test/scenarios/shared/`. The registry reuses `apps/harvester/docs/critical-behaviors.json` for critical behavior ownership and named test evidence. Run with `pnpm --filter @coinzilla/harvester scenarios:conservative`. Generated inventory, execution and coverage reports are written to `apps/harvester/reports/conservative-scenarios/` and uploaded by the conditional scenario step in the existing Harvester Targeted Tests workflow.
 
-The package-owned Conservative scenario inventory, including scenario counts, mappings, status, and implementation-specific runner/report details, is maintained in the [Harvester domain test inventory](../../apps/harvester/docs/domain/DOMAIN_TEST_INVENTORY.md) and [Conservative domain scenario guide](../../apps/harvester/docs/domain/CONSERVATIVE_DOMAIN_SCENARIO_TESTS.md). This repository catalog remains the cross-workspace behavior index; consult those owning documents for current Harvester scenario evidence rather than duplicating package-level inventory here.
+The package-owned Conservative scenario inventory, including scenario counts, mappings, status, and implementation-specific runner/report details, is maintained in the [Harvester domain test inventory](../../apps/harvester/docs/testing/domain-test-inventory.md) and [Conservative domain scenario guide](../../apps/harvester/docs/strategies/conservative/conservative-domain-scenario-tests.md). This repository catalog remains the cross-workspace behavior index; consult those owning documents for current Harvester scenario evidence rather than duplicating package-level inventory here.
 
 ### Legacy Position Reducer — RS-002-006-B update (2026-11-25)
 
@@ -1829,7 +1829,7 @@ The opt-in integration test `apps/harvester/src/infrastructure/scenario-runner/l
 
 ### Harvester Legacy Position Reducer scenarios
 
-The Legacy Position Reducer scenario matrix, application/domain boundary, executable mappings and detailed evidence are owned by the [Harvester RS scenario playbook](../../apps/harvester/docs/domain/legacy-position-reducer-scenario-testing.md) and [tracking issue #1780](https://github.com/45s/coinzilla/issues/1780). This repository-wide catalog indexes the owning domain; keep RS subcases and verification evidence in those canonical sources rather than duplicating them here.
+The Legacy Position Reducer scenario matrix, application/domain boundary, executable mappings and detailed evidence are owned by the [Harvester RS scenario playbook](../../apps/harvester/docs/strategies/lpr/legacy-position-reducer-scenario-testing.md) and [tracking issue #1780](https://github.com/45s/coinzilla/issues/1780). This repository-wide catalog indexes the owning domain; keep RS subcases and verification evidence in those canonical sources rather than duplicating them here.
 
 ## Historical ADA min-profit / dust regression (2026-11-17)
 

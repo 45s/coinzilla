@@ -3,7 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-11-23
 - **Owners:** Harvester
-- **Related:** [ADR-0001](0001-application-owned-recovery-facts.md), [ADR-0003](0003-process-lifetime-operator-pause.md), [ADR-0004](0004-startup-open-orders-are-external.md), [ADR-0006](0006-market-pause-cancels-owned-buys.md), [Conservative Domain Specification](../../domain/CONSERVATIVE_DOMAIN_SPECIFICATION.md), [issue #1749](https://github.com/45s/coinzilla/issues/1749)
+- **Related:** [ADR-0001](0001-application-owned-recovery-facts.md), [ADR-0003](0003-process-lifetime-operator-pause.md), [ADR-0004](0004-startup-open-orders-are-external.md), [ADR-0006](0006-market-pause-cancels-owned-buys.md), [Conservative Domain Specification](../../strategies/conservative/conservative-domain-specification.md), [issue #1749](https://github.com/45s/coinzilla/issues/1749)
 
 ## Context
 

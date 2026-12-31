@@ -41,6 +41,6 @@ The first newly explicit component selector is `components.tradingHistoryApi.ena
 - [Application config validator](../../src/infrastructure/config/app-config.js)
 - [Shipped application config](../../config/index.js)
 - [Trading-history API lifecycle](../../src/index.js)
-- [Journal operations and durability contract](../JOURNAL_OPERATIONS.md)
+- [Journal operations and durability contract](../journal/journal-operations.md)
 - [Telegram Command Center operator contract](../operations/telegram-command-center.md)
 - [Harvester roadmap](../../ROADMAP.md)

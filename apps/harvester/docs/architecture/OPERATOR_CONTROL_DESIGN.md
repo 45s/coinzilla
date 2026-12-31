@@ -379,9 +379,9 @@ Typed `/pause SYMBOL` and `/resume SYMBOL` remain explicit command invocations a
 - [ADR-0005 — Emergency BUY pause](./decisions/0005-emergency-buy-pause.md)
 - [ADR-0001 — Application-owned durable facts](./decisions/0001-application-owned-recovery-facts.md)
 - [Harvester roadmap](../../ROADMAP.md)
-- [Harvester architecture](../architecture.md)
+- [Harvester architecture](overview.md)
 - [Harvester documentation index](../README.md)
-- [Trading First](../TRADING_FIRST.md)
+- [Trading First](../operations/trading-first.md)
 
 ## Telegram interaction diagnostics
 
@@ -389,6 +389,6 @@ The Telegram adapter owns transport-level interaction diagnostics; the applicati
 
 For state-changing interactions, diagnostics distinguish whether the application use case was invoked, whether it completed, and whether the state changed. A failed callback acknowledgement before operation invocation is retried without advancing the update offset. A failed Telegram response after a completed application operation is reported as a delivery failure, not as an application-operation failure. Original thrown exceptions and nested causes are retained at the interaction boundary; non-exception failures carry a stable classification.
 
-The exact lifecycle events, safe fields, failure interpretation and operational verification limits are documented in the [Telegram Command Center runbook](../operations/telegram-command-center.md) and [Harvester logging standard](../LOGGING.md).
+The exact lifecycle events, safe fields, failure interpretation and operational verification limits are documented in the [Telegram Command Center runbook](../operations/telegram-command-center.md) and [Harvester logging standard](../observability/logging.md).
 
 Conservative implementation and its strategy-specific workflows are grouped under `src/strategies/coin-grabber/conservative/use-cases/`; `trading-engine.js` is the strategy composition facade. Generic orchestration stays outside this folder.

@@ -1,7 +1,7 @@
 export const CONSERVATIVE_SCENARIO_DEFAULTS = Object.freeze({
   family: "CG-conservative",
   authority: Object.freeze([
-    "apps/harvester/docs/domain/CONSERVATIVE_DOMAIN_SPECIFICATION.md",
+    "apps/harvester/docs/strategies/conservative/conservative-domain-specification.md",
   ]),
   layer: "APPLICATION",
   configFields: Object.freeze([]),

@@ -11,7 +11,7 @@
 **Status: IN PROGRESS — Conservative retry count is finite and regression-covered; exact-head CI and full shutdown lifecycle verification remain required.** Signal-driven Conservative shutdown permits at most three complete safety-proof passes; direct participant calls retain the two-pass limit. Permanent Recovery SELL replacement failures remain terminal immediately. Exhausting the transient retry budget returns `CONSERVATIVE_SHUTDOWN_SAFETY_UNPROVEN` with the last market blockers and never publishes a safe marker. Offline participant regressions cover permanent exchange-filter rejection, repeated transient failure exhaustion, and late partial BUY-fill invalidation followed by a second Recovery SELL reconciliation/coverage proof. Runtime-composition coverage asserts that Aggressive, Grid, LPR, and Conservative participants are registered in the shared lifecycle. Remaining acceptance work is deterministic end-to-end coverage through full production composition and verification of strategy-coordinator/process-teardown paths, including the DEV child-process runner. Do not claim real-exchange acceptance: automated exchange mutations remain TESTNET-only and no live exchange operation is part of this task.
 ## Issue #2305 — preserve exact shutdown Recovery SELL filter evidence
 
-**Status: IN PROGRESS — implementation, fail-closed ownership handling, direct regression coverage and documentation committed; exact-head GitHub Actions verification pending.** Conservative shutdown recovery planning retains the complete strategy `inventoryDisposition` and original decision reason/code through the coverage finding and per-market safety diagnostic. Replacement failures carry typed `ShutdownRecoveryError` identity, stable codes, safe scalar context and the original cause. Market-metadata and order-ownership lookup failures remain explicit unknown states; an uncertain SELL is never silently classified as unowned or cancelled, and shutdown does not attempt a replacement while ownership proof is unavailable. Inventory/ownership, coverage assessment and coverage audit are separated into cohesive use-case modules with colocated tests; production modules remain below the Harvester 600-line limit. This is diagnostic and fail-closed correctness work: exchange filters, profitability, external-order ownership, shutdown proof predicates and process-lock behavior are not relaxed. LINKUSDT is configured with `externalOrdersPolicy: IGNORE`; the observed `SELL_EXCHANGE_FILTER_REJECTED` is not evidence that an unrelated legacy order caused the Conservative rejection. The LPR `PAIR_NOT_CONFIGURED` trace is a separate route-skip diagnostic, not proof of the Conservative coverage blocker. See [issue #2305](https://github.com/45s/coinzilla/issues/2305), [PR #2306](https://github.com/45s/coinzilla/pull/2306) and the shutdown diagnostics contract in [JOURNAL_OPERATIONS.md](./docs/JOURNAL_OPERATIONS.md).
+**Status: IN PROGRESS — implementation, fail-closed ownership handling, direct regression coverage and documentation committed; exact-head GitHub Actions verification pending.** Conservative shutdown recovery planning retains the complete strategy `inventoryDisposition` and original decision reason/code through the coverage finding and per-market safety diagnostic. Replacement failures carry typed `ShutdownRecoveryError` identity, stable codes, safe scalar context and the original cause. Market-metadata and order-ownership lookup failures remain explicit unknown states; an uncertain SELL is never silently classified as unowned or cancelled, and shutdown does not attempt a replacement while ownership proof is unavailable. Inventory/ownership, coverage assessment and coverage audit are separated into cohesive use-case modules with colocated tests; production modules remain below the Harvester 600-line limit. This is diagnostic and fail-closed correctness work: exchange filters, profitability, external-order ownership, shutdown proof predicates and process-lock behavior are not relaxed. LINKUSDT is configured with `externalOrdersPolicy: IGNORE`; the observed `SELL_EXCHANGE_FILTER_REJECTED` is not evidence that an unrelated legacy order caused the Conservative rejection. The LPR `PAIR_NOT_CONFIGURED` trace is a separate route-skip diagnostic, not proof of the Conservative coverage blocker. See [issue #2305](https://github.com/45s/coinzilla/issues/2305), [PR #2306](https://github.com/45s/coinzilla/pull/2306) and the shutdown diagnostics contract in [JOURNAL_OPERATIONS.md](./docs/journal/journal-operations.md).
 
 ## Issue #2302 — provider-neutral Futures Trading Console and Bitunix adapter
 
@@ -123,7 +123,7 @@ All Ledger-owned source now lives under `src/ledger/{domain,use-cases,applicatio
 **Scope:** current Harvester priorities only. Issue threads own task details and status; domain specifications and ADRs own behavior.
 **Last reviewed:** 2026-12-18
 
-> Historical delivery notes and the pre-cleanup roadmap are preserved in [the consolidated roadmap archive](../../docs/archive/roadmap-history-2026-11-26.md#harvester-roadmap). Earlier extracted history remains in [the audit roadmap history](docs/audits/ROADMAP_HISTORY.md).
+> Historical delivery notes and the pre-cleanup roadmap are preserved in [the consolidated roadmap archive](../../docs/archive/roadmap-history-2026-11-26.md#harvester-roadmap). Earlier extracted history remains in [the audit roadmap history](docs/archive/audits/ROADMAP_HISTORY.md).
 
 ## Issue #2150 — database, history and Ledger failure repair (runtime attribution open; diagnostics follow-up in PR #2174)
 
@@ -295,7 +295,7 @@ The current `develop` shutdown composition includes a durable account-wide `CLOS
 
 ## Reliability engineering baseline — issue #1639
 
-The source-backed [2026-11-26 reliability baseline report](docs/audits/reports/2026-11-26_harvester-reliability-engineering-baseline.md) owns the audit findings and evidence; [issue #1639](https://github.com/45s/coinzilla/issues/1639) owns the umbrella execution plan, fault-domain model and R0–R6 gates.
+The source-backed [2026-11-26 reliability baseline report](docs/archive/audits/reports/2026-11-26_harvester-reliability-engineering-baseline.md) owns the audit findings and evidence; [issue #1639](https://github.com/45s/coinzilla/issues/1639) owns the umbrella execution plan, fault-domain model and R0–R6 gates.
 
 - **R0 — baseline and incident triage.** The report records a 300.10-second Harvester Targeted Tests timeout in the inspected PR #1858 head; its root cause remains unconfirmed. The current `develop` commit `fcfc11107ea077f96ee4af635ed66db8e01a4ea8` has six successful workflow runs, including Harvester Targeted Tests and Harvester Process Lock. Treat the timeout as unresolved historical evidence, not a current failing check or a proven fix.
 - **Readiness review.** PR #1861 merged, but the baseline report records `action_required` workflows and calls for independent review of readiness-report/startup composition; those runs are not passing validation evidence.
@@ -333,7 +333,7 @@ All twelve runtime scenarios remain PARTIAL. No real broker/exchange access, cre
 
 ## Canonical behavior and documentation
 
-- Follow the [Conservative Domain Specification](docs/domain/CONSERVATIVE_DOMAIN_SPECIFICATION.md) for strategy behavior.
+- Follow the [Conservative Domain Specification](docs/strategies/conservative/conservative-domain-specification.md) for strategy behavior.
 - Follow accepted Harvester ADRs and architecture/domain documents for decisions and contracts.
 - Keep detailed implementation plans in the owning issue or scoped plan; this page is only the active priority index.
 - Never use this roadmap as authority for strategy rules, API contracts, or acceptance evidence.
@@ -439,7 +439,7 @@ The decomposition is intended to preserve behavior, public exports, strategy/acc
 
 ## GC-aggressive strategy — in-process runtime implementation
 
-[Issue #2068](https://github.com/45s/coinzilla/issues/2068) owns the separate `GC-aggressive` grid/recovery implementation. The canonical behavior is in [the Aggressive Domain Specification](docs/domain/AGGRESSIVE_DOMAIN_SPECIFICATION.md); the complete visual walkthrough is in [GC-aggressive Runtime Flows](docs/domain/AGGRESSIVE_RUNTIME_FLOWS.md).
+[Issue #2068](https://github.com/45s/coinzilla/issues/2068) owns the separate `GC-aggressive` grid/recovery implementation. The canonical behavior is in [the Aggressive Domain Specification](docs/strategies/aggressive/aggressive-domain-specification.md); the complete visual walkthrough is in [GC-aggressive Runtime Flows](docs/strategies/aggressive/aggressive-runtime-flows.md).
 
 The domain/planner foundation from [PR #2069](https://github.com/45s/coinzilla/pull/2069) is continued in draft [PR #2075](https://github.com/45s/coinzilla/pull/2075).
 
@@ -818,7 +818,7 @@ YouTube Data API rejection errors retain bounded, redacted provider code/message
 
 ## YouTube integration — PR #2179 (Harvester-hosted implementation)
 
-The current behavior and ownership contract is maintained in [Harvester-hosted YouTube Manager integration](docs/youtube-manager-integration.md).
+The current behavior and ownership contract is maintained in [Harvester-hosted YouTube Manager integration](docs/integrations/youtube-manager.md).
 
 The runtime is the existing System UI + Harvester pair. System UI owns presentation, framework-independent client use cases and its typed adapter. Harvester owns the YouTube server module (OAuth state/PKCE, owner-scoped sessions, encrypted credentials, account/draft/submission repositories, YouTube Data API calls and HTTP routes) mounted on the existing loopback API listener at port 4201. The standalone `apps/youtube-manager` workspace is removed; there is no YouTube-specific listener or third deployable process.
 

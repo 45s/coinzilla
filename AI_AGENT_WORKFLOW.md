@@ -7,7 +7,7 @@ This document owns branch, commit, PR, synchronization, handoff, CI-verification
 ## Task start and delivery summary
 
 1. Understand the requested outcome, scope, acceptance criteria, ownership and safety constraints. For non-trivial work, create or adopt one GitHub Issue as the live task contract.
-2. Read only the owning domain's instructions/roadmap and standards relevant to the task. Harvester priorities live in [TRADING_FIRST.md](apps/harvester/docs/TRADING_FIRST.md).
+2. Read the owning domain's instructions and only the roadmap sections needed to establish task scope, priorities, dependencies or delivery status. Harvester priorities live in [TRADING_FIRST.md](apps/harvester/docs/operations/trading-first.md).
 3. Create one short-lived branch from the latest `develop`; implement one coherent task in one PR targeting `develop`.
 4. Use test-first development for behavior changes. Include implementation, regression tests and affected living documentation in the same PR.
 5. Use GitHub Actions on the exact PR head as required verification. Local execution is useful when available but is not a prerequisite when supported remote checks can verify the work.
@@ -162,7 +162,7 @@ This restriction exists because GitHub's automatic head-branch deletion is not g
 
 ## 3. Domain ownership
 
-The authoritative domain/path/responsibility map is [DOMAIN_OWNERSHIP.md](docs/engineering/DOMAIN_OWNERSHIP.md). Each task must have one primary owning domain. Read that domain's local `AGENTS.md` and `ROADMAP.md`; local instructions add domain constraints but do not redefine repository-wide policy.
+The authoritative domain/path/responsibility map is [DOMAIN_OWNERSHIP.md](docs/engineering/DOMAIN_OWNERSHIP.md). Each task must have one primary owning domain. Read that domain's local `AGENTS.md`. Read its `ROADMAP.md` only when task scope, priority, dependencies or delivery status require it; local instructions add domain constraints but do not redefine repository-wide policy.
 
 Shared infrastructure is identified in the ownership document. Coordinate changes that cross ownership boundaries rather than silently modifying another domain.
 
