@@ -572,6 +572,33 @@ function createLifecycle({ port, state, ensurePrivateSession, reconcile }) {
   }
 }
 
+function createMerger({ port, state, allowLiveOrderMutations }) {
+  const requiredMethods = [
+    "readOrders",
+    "listMergeableOrders",
+    "readMarketRules",
+    "cancelOrder",
+    "submitOrder",
+  ]
+  const available = requiredMethods.every(method => typeof port[method] === "function")
+  if (!available) {
+    return null
+  }
+  return createOrderMerger({
+    port: {
+      readOrders: input => port.readOrders(input),
+      listMergeableOrders: input => port.listMergeableOrders(input),
+      readMarketRules: input => port.readMarketRules(input),
+      cancelOrder: input => port.cancelOrder(input),
+      submitOrder: input => port.submitOrder(input),
+      isMutationReady: () => allowLiveOrderMutations
+        && state.connected
+        && state.orderMutationState === "READY"
+        && port.isPrivateSessionReady === true,
+    },
+  })
+}
+
 /** @param {{ port: FuturesTradingConsolePort, allowLiveOrderMutations?: boolean }} options */
 export function createFuturesTradingConsole({
   port,
@@ -595,28 +622,11 @@ export function createFuturesTradingConsole({
     state,
     allowLiveOrderMutations,
   })
-  const mergeCapabilityAvailable = [
-    "readOrders",
-    "listMergeableOrders",
-    "readMarketRules",
-    "cancelOrder",
-    "submitOrder",
-  ].every(method => typeof port[method] === "function")
-  const merger = mergeCapabilityAvailable
-    ? createOrderMerger({
-      port: {
-        readOrders: input => port.readOrders(input),
-        listMergeableOrders: input => port.listMergeableOrders(input),
-        readMarketRules: input => port.readMarketRules(input),
-        cancelOrder: input => port.cancelOrder(input),
-        submitOrder: input => port.submitOrder(input),
-        isMutationReady: () => allowLiveOrderMutations
-          && state.connected
-          && state.orderMutationState === "READY"
-          && port.isPrivateSessionReady === true,
-      },
-    })
-    : null
+  const merger = createMerger({
+    port,
+    state,
+    allowLiveOrderMutations,
+  })
   const getWorkspace = createWorkspaceReader({
     port,
     state,
