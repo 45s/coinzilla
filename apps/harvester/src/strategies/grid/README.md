@@ -97,7 +97,7 @@ commission status defers replacement until authoritative reconciliation.
 Invalid fee rates fail settings validation. A commission charged in an unpriced
 third asset fails closed rather than being silently omitted from profitability.
 
-Grid's realized `profit` statistic uses canonical fill quote notionals and
+Grid's net quote-cash-flow `profit` statistic uses canonical fill quote notionals and
 base-/quote-asset commissions converted to quote value at the actual execution
 price. The configured fee rate
 is a conservative planning reserve; actual canonical commission facts remain
