@@ -137,7 +137,7 @@ export const DEMO_CANDLES: readonly DemoCandle[] = Object.freeze(
       </div>
       <footer class="chart-footer">
         <span>{{ activeTimeframe }} · {{ visibleCount }} visible candles</span>
-        <span>{{ activeCandle.time * 1000 | date: 'yyyy-MM-dd HH:mm' : 'UTC' }}</span>
+        <span>{{ activeCandleTimeLabel }}</span>
       </footer>
     </section>
   `,
@@ -182,9 +182,9 @@ export class DemoCandlestickChartComponent {
   readonly timeframeOptions = TIMEFRAMES
   readonly candleWidth = CHART.candleWidth
   activeTimeframe = "15m"
-  private activeCandles = aggregateCandles(DEMO_CANDLES, 900)
+  private selectedCandles = aggregateCandles(DEMO_CANDLES, 900)
   private chartModel = createChartInteractionModel({
-    candles: this.activeCandles,
+    candles: this.selectedCandles,
     minVisibleCount: 8,
   })
   private dragLastX: number | null = null
@@ -220,7 +220,7 @@ export class DemoCandlestickChartComponent {
   }
 
   get activeCandles(): readonly DemoCandle[] {
-    return this.activeCandles
+    return this.selectedCandles
   }
 
   get visibleCandles(): readonly DemoCandle[] {
@@ -248,9 +248,13 @@ export class DemoCandlestickChartComponent {
     return this.activeCandles[this.activeCandleIndex]
   }
 
+  get activeCandleTimeLabel(): string {
+    return new Date(this.activeCandle.time * 1000).toISOString().slice(0, 16).replace("T", " ")
+  }
+
   get ticks(): readonly PriceTick[] {
     return getPriceTicksForViewport({
-      candles: this.activeCandles,
+      candles: this.selectedCandles,
       viewport: this.chartModel.getSnapshot().viewport,
       top: CHART.top,
       bottom: CHART.bottom,
@@ -261,7 +265,7 @@ export class DemoCandlestickChartComponent {
     const timeframe = this.timeframeOptions.find((item) => item.id === timeframeId)
     if (!timeframe) return
     this.activeTimeframe = timeframe.id
-    this.activeCandles = aggregateCandles(DEMO_CANDLES, timeframe.seconds)
+    this.selectedCandles = aggregateCandles(DEMO_CANDLES, timeframe.seconds)
     this.chartModel = createChartInteractionModel({
       candles: this.activeCandles,
       minVisibleCount: Math.min(8, this.activeCandles.length),
