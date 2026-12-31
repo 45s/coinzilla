@@ -75,3 +75,35 @@ export function getPriceTicks(options: {
   bottom?: number
   precision?: number
 }): ReadonlyArray<Readonly<PriceTick>>
+
+export interface ChartCrosshair {
+  readonly candleIndex: number
+  readonly horizontalRatio: number
+  readonly verticalRatio: number
+  readonly price: number
+}
+
+export interface ChartInteractionSnapshot {
+  readonly viewport: ChartViewport
+  readonly selectedIndex: number
+  readonly crosshair: ChartCrosshair | null
+}
+
+export interface ChartInteractionModel {
+  getSnapshot(): Readonly<ChartInteractionSnapshot>
+  zoom(options: {
+    delta: number
+    anchorRatio?: number
+  }): Readonly<ChartInteractionSnapshot>
+  inspect(options: {
+    horizontalRatio: number
+    verticalRatio: number
+  }): Readonly<ChartInteractionSnapshot>
+  clearInspection(): Readonly<ChartInteractionSnapshot>
+  reset(): Readonly<ChartInteractionSnapshot>
+}
+
+export function createChartInteractionModel(options: {
+  candles: readonly Candle[]
+  minVisibleCount?: number
+}): ChartInteractionModel
