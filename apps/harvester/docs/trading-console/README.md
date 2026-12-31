@@ -5,7 +5,7 @@
 
 ## Merge open orders
 
-The Harvester-owned merge use case accepts only broker order IDs from the client. The broker port supplies the normalized open-order snapshot, current market rules, exact individual cancellation, authoritative cancellation readback, and canonical replacement submission. Browser-provided order objects or market filters are never accepted as execution inputs.
+The Harvester-owned merge use case lives in `src/trading-console/use-cases/merge-orders/` and accepts only broker order IDs from the client. Exact weighted-price calculation and exchange-filter validation remain in the Trading Console domain. The broker port supplies the normalized open-order snapshot, current market rules, exact individual cancellation, authoritative cancellation readback, and canonical replacement submission. Browser-provided order objects or market filters are never accepted as execution inputs.
 
 A provider instance exposes merge only when it implements the complete manual-order capability: `listMergeableOrders`, `readOrders`, `readMarketRules`, `cancelOrder`, `submitOrder`, and a live `isMutationReady()` check. The normalized order snapshot must include provider-instance/account/environment identity, exact original/executed/remaining quantities, exact limit price, order type, time-in-force, expiry, and every immutable execution attribute needed to recreate the order. Missing or unsupported fields mean that provider instance does not support merge.
 
