@@ -12,7 +12,7 @@ export const scenario = defineScenario({
   priority: "P0",
   authority: [
     "apps/harvester/docs/domain/legacy-position-reducer-domain-specification.md",
-    "apps/harvester/docs/exchange-trading-constraints.md",
+    "apps/harvester/docs/operations/exchange-trading-constraints.md",
   ],
   layer: "APPLICATION",
   configFields: [],
