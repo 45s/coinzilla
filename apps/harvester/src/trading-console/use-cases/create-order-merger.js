@@ -306,6 +306,7 @@ async function submitReplacement({ port, replacement, cancelled } = {}) {
  */
 export function createOrderMerger({ port, calculate = calculateMergedLimitOrder } = {}) {
   if (!port || typeof port.readOrders !== "function"
+    || typeof port.listMergeableOrders !== "function"
     || typeof port.readMarketRules !== "function"
     || typeof port.cancelOrder !== "function"
     || typeof port.submitOrder !== "function"
@@ -314,6 +315,28 @@ export function createOrderMerger({ port, calculate = calculateMergedLimitOrder 
   }
 
   let running = false
+
+  async function listMergeableOrders({ symbol } = {}) {
+    if (typeof symbol !== "string" || symbol.trim() === "") {
+      return failure({
+        code: "TRADING_CONSOLE_MERGE_MARKET_REQUIRED",
+        message: "Select a market before loading mergeable orders.",
+      })
+    }
+    let result
+    try {
+      result = await port.listMergeableOrders({ symbol })
+    } catch {
+      result = null
+    }
+    if (result?.ok !== true || !Array.isArray(result.data)) {
+      return failure({
+        code: "TRADING_CONSOLE_MERGE_ORDERS_UNAVAILABLE",
+        message: "The broker cannot provide an authoritative mergeable-order snapshot.",
+      })
+    }
+    return { ok: true, data: result.data }
+  }
 
   async function previewOrders({ sourceOrderIds } = {}) {
     if (running) {
@@ -383,6 +406,7 @@ export function createOrderMerger({ port, calculate = calculateMergedLimitOrder 
   }
 
   return Object.freeze({
+    listMergeableOrders,
     previewOrders,
     mergeOrders,
   })
