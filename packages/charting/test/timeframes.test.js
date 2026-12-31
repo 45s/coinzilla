@@ -71,6 +71,7 @@ describe("panViewport", () => {
     assert.equal(panViewport({ viewport, deltaItems: -2 }).startIndex, 6)
     assert.equal(panViewport({ viewport, deltaItems: 20 }).startIndex, 0)
     assert.equal(panViewport({ viewport, deltaItems: -20 }).startIndex, 8)
+    assert.equal(panViewport({ viewport, deltaItems: 0 }).startIndex, viewport.startIndex)
   })
 
   it("rejects non-finite movement", () => {
@@ -84,8 +85,8 @@ describe("chart interaction model panning", () => {
       candles: candles.map(({ open, high, low, close }) => ({ open, high, low, close })),
       minVisibleCount: 4,
     })
-    model.zoom({ delta: -1 })
-    const snapshot = model.pan({ deltaItems: 2 })
+    model.zoom({ delta: -1, anchorRatio: 0 })
+    const snapshot = model.pan({ deltaItems: -2 })
     assert.equal(snapshot.viewport.startIndex, 2)
     assert.ok(snapshot.selectedIndex >= snapshot.viewport.startIndex)
     assert.ok(snapshot.selectedIndex < snapshot.viewport.startIndex + snapshot.viewport.visibleCount)
