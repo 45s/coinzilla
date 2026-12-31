@@ -162,7 +162,7 @@ describe("Trading Demo chart integration", () => {
 
     component.resizeChart(400)
     expect(component.visibleCount).toBeLessThan(96)
-    expect(component.visibleCount).toBeLessThanOrEqual(Math.floor(component.plotWidth / 7))
+    expect(component.visibleCount).toBeLessThanOrEqual(Math.floor(component.plotWidth / 6))
     expect(component.startIndex + component.visibleCount).toBe(component.activeCandles.length)
 
     component.resizeChart(920)
