@@ -36,6 +36,14 @@ function sameExecutionDetails({ left, right } = {}) {
       === JSON.stringify(right?.executionPolicy ?? null)
 }
 
+function sameReplacementPolicy({ left, right } = {}) {
+  return left?.limitPrice === right?.limitPrice
+    && left?.timeInForce === right?.timeInForce
+    && left?.expiryTime === right?.expiryTime
+    && JSON.stringify(left?.executionPolicy ?? null)
+      === JSON.stringify(right?.executionPolicy ?? null)
+}
+
 async function readOrders({ port, sourceOrderIds } = {}) {
   try {
     const result = await port.readOrders({ sourceOrderIds })
@@ -132,6 +140,15 @@ async function verifyCancellation({ port, source, cancelled } = {}) {
       field: "unresolvedOrderId",
     })
   }
+  if (!sameOrderIdentity({ left: source, right: observed })) {
+    return cancellationFailure({
+      code: "TRADING_CONSOLE_MERGE_CANCELLATION_UNVERIFIED",
+      message: "The canceled order identity does not match the selected source order. No replacement was submitted.",
+      cancelled,
+      source,
+      field: "unresolvedOrderId",
+    })
+  }
   if (observed.remainingQuantity !== source.remainingQuantity
     || observed.executedQuantity !== source.executedQuantity) {
     return cancellationFailure({
@@ -140,6 +157,15 @@ async function verifyCancellation({ port, source, cancelled } = {}) {
       cancelled,
       source,
       field: "changedOrderId",
+    })
+  }
+  if (!sameReplacementPolicy({ left: source, right: observed })) {
+    return cancellationFailure({
+      code: "TRADING_CONSOLE_MERGE_CANCELLATION_UNVERIFIED",
+      message: "The canceled order's immutable replacement attributes changed during cancellation.",
+      cancelled,
+      source,
+      field: "unresolvedOrderId",
     })
   }
   return {
