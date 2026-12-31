@@ -285,3 +285,48 @@ test("reconcile forwards the selected exchange market to Harvester", async () =>
   assert.deepEqual(requested, { symbol: "BTCUSDT" },
     "The selected market must be reconciled before the order gate can open.")
 })
+
+
+test("merge endpoint requires explicit confirmation before invoking the broker-neutral merger", async () => {
+  let invoked = false
+  const response = createResponse()
+  await handleTradingConsoleRequest({
+    request: createRequest({ method: "POST", body: { confirmation: "no" } }),
+    response,
+    pathname: `${route}/merge`,
+    tradingConsoles: createConsoleRegistry({
+      mergeOrders: async () => { invoked = true; return { ok: true } },
+    }),
+  })
+  assert.equal(response.status, 400)
+  assert.equal(invoked, false)
+})
+
+test("merge endpoint delegates to the generic merger only after explicit confirmation", async () => {
+  let received
+  const response = createResponse()
+  const command = { orders: [{ brokerOrderId: "1" }], marketRules: { tickSize: "0.01" } }
+  await handleTradingConsoleRequest({
+    request: createRequest({ method: "POST", body: { ...command, confirmation: "MERGE SELECTED ORDERS" } }),
+    response,
+    pathname: `${route}/merge`,
+    tradingConsoles: createConsoleRegistry({
+      mergeOrders: async input => { received = input; return { ok: true, data: { merged: true } } },
+    }),
+  })
+  assert.equal(response.status, 200)
+  assert.deepEqual(received, command)
+  assert.deepEqual(response.body.data, { merged: true })
+})
+
+test("merge endpoint fails closed when a provider adapter has no verified merge capability", async () => {
+  const response = createResponse()
+  await handleTradingConsoleRequest({
+    request: createRequest({ method: "POST", body: { confirmation: "MERGE SELECTED ORDERS" } }),
+    response,
+    pathname: `${route}/merge`,
+    tradingConsoles: createConsoleRegistry(),
+  })
+  assert.equal(response.status, 501)
+  assert.equal(response.body.error.code, "TRADING_CONSOLE_MERGE_UNSUPPORTED")
+})
