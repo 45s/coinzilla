@@ -37,6 +37,7 @@ value: { amount: "5" } },
   },
 }
 const pairConfig = {
+  investmentLimit: "100",
   priceStepPercent: 0.05,
   orderQuantity: "100",
   keepQuantity: 1,
