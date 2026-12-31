@@ -7,10 +7,12 @@ This package is plain JavaScript ESM with JSDoc and a small declaration file for
 ## Public API
 
 - `normalizeCandles(candles)` validates finite OHLC values and returns a frozen copy.
-- `createChartInteractionModel({ candles, minVisibleCount })` owns viewport state, visible-candle selection, pointer selection, crosshair price mapping, zoom, leave/clear and reset behavior without depending on a framework, DOM or renderer.
+- `createChartInteractionModel({ candles, minVisibleCount })` owns viewport state, visible-candle selection, pointer selection, crosshair price mapping, anchored zoom, horizontal panning, leave/clear and reset behavior without depending on a framework, DOM or renderer.
+- `TIMEFRAMES` exposes the supported `1m`, `5m`, `15m`, `1h`, `4h` and `1d` intervals; `aggregateCandles(candles, intervalSeconds)` combines timestamped OHLC records into larger buckets. Times are Unix seconds and input candles must be strictly ordered.
 - `getPriceTicksForViewport({ candles, viewport, ... })` builds the price scale from the currently visible candles without requiring the application to calculate chart domains.
 - `createViewport({ totalItems, visibleCount, startIndex })` creates a validated immutable viewport over a non-empty dataset. By default, all items are visible.
 - `zoomViewport({ viewport, totalItems, delta, anchorRatio, minVisibleCount })` changes the visible range while preserving the horizontal pointer anchor as closely as possible. Negative delta zooms in; positive delta zooms out.
+- `panViewport({ viewport, deltaItems })` shifts the visible range horizontally and clamps it to the available dataset. Positive movement shifts toward earlier candles.
 - `selectCandleIndex({ viewport, pointerRatio })` maps a horizontal ratio to an absolute dataset index. Ratios outside 0–1 are clamped.
 - `getPriceAtPointer({ candles, viewport, pointerRatio, paddingRatio })` maps a vertical ratio to a price over the visible candles' padded high/low range. A zero-width price range receives a one-unit fallback pad.
 
