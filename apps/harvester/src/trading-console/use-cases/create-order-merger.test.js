@@ -3,6 +3,7 @@ import test from "node:test"
 import { createOrderMerger } from "./create-order-merger.js"
 
 const marketRules = {
+  symbol: "ADAUSDT",
   tickSize: "0.01",
   stepSize: "0.1",
   minQuantity: "0.1",
