@@ -53,12 +53,12 @@ const marketMetadata = {
   },
 }
 const pairConfig = {
+  investmentLimit: "1000",
   priceStepPercent: 0.05,
-  orderQuantity: 100,
+  orderQuantity: "100",
   keepQuantity: 0.1,
   minProfit: 0.01,
-  makerPercent: 0,
-  takerPercent: 0.075,
+  fees: { makerRate: "0", takerRate: "0.00075" },
 }
 const settings = {}
 const marketPrice = {
