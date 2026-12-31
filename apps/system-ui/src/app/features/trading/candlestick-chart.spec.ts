@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest"
 
 import { buildCandleGeometry, getPriceTicks } from "./candlestick-chart"
 
-describe("static candlestick chart geometry", () => {
+describe("interactive candlestick chart geometry", () => {
   it("maps each OHLC candle to a wick and a direction-aware body", () => {
     const geometry = buildCandleGeometry([
       { open: 10, high: 13, low: 9, close: 12 },
