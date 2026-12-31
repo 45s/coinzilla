@@ -40,9 +40,10 @@ const appConfig = {
           // The two archived BUY executions below are replayed as partial fills of one pre-existing order.
           // This preserves their execution economics without creating a new BUY during recovery.
           // Actual fill commissions are supplied explicitly.
+          // 0.075% is represented as a fractional fee rate.
           fees: {
-            makerRate: "0.075",
-            takerRate: "0.075",
+            makerRate: "0.00075",
+            takerRate: "0.00075",
           },
         },
       },
