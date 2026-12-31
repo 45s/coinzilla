@@ -2,12 +2,9 @@ import { ChangeDetectionStrategy, Component } from "@angular/core"
 
 import {
   buildCandleGeometry,
-  createViewport,
-  getPriceAtPointer,
+  createChartInteractionModel,
   getPriceTicks,
   normalizeCandles,
-  selectCandleIndex,
-  zoomViewport,
   type Candle,
   type CandleGeometry,
   type PriceTick,
@@ -144,22 +141,46 @@ export const DEMO_CANDLES: readonly DemoCandle[] = normalizeCandles([
 export class DemoCandlestickChartComponent {
   readonly DEMO_CANDLES = DEMO_CANDLES
   readonly candleWidth = CHART.candleWidth
-  visibleCount = DEMO_CANDLES.length
-  startIndex = 0
-  activeVisibleIndex = DEMO_CANDLES.length - 1
-  crosshairVisible = false
-  crosshairX = 0
-  crosshairY = 0
-  crosshairPrice = 0
+  private readonly chartModel = createChartInteractionModel({
+    candles: DEMO_CANDLES,
+    minVisibleCount: 6,
+  })
+
+  get visibleCount(): number {
+    return this.chartModel.getSnapshot().viewport.visibleCount
+  }
+
+  get crosshairVisible(): boolean {
+    return this.chartModel.getSnapshot().crosshair !== null
+  }
+
+  get crosshairX(): number {
+    const crosshair = this.chartModel.getSnapshot().crosshair
+    return crosshair
+      ? CHART.left + crosshair.horizontalRatio * (CHART.right - CHART.left)
+      : 0
+  }
+
+  get crosshairY(): number {
+    const crosshair = this.chartModel.getSnapshot().crosshair
+    return crosshair
+      ? CHART.top + crosshair.verticalRatio * (CHART.bottom - CHART.top)
+      : 0
+  }
+
+  get crosshairPrice(): number {
+    return this.chartModel.getSnapshot().crosshair?.price ?? 0
+  }
 
   get visibleCandles(): readonly DemoCandle[] {
-    return DEMO_CANDLES.slice(this.startIndex, this.startIndex + this.visibleCount)
+    const { startIndex, visibleCount } = this.chartModel.getSnapshot().viewport
+    return DEMO_CANDLES.slice(startIndex, startIndex + visibleCount)
   }
 
   get geometry(): readonly CandleGeometry[] {
     return buildCandleGeometry({
       candles: this.visibleCandles,
-      startIndex: this.startIndex,
+      startIndex: this.chartModel.getSnapshot().viewport.startIndex,
       width: CHART.width,
       height: CHART.height,
       left: CHART.left,
@@ -170,7 +191,7 @@ export class DemoCandlestickChartComponent {
   }
 
   get activeCandleIndex(): number {
-    return Math.min(this.startIndex + this.activeVisibleIndex, DEMO_CANDLES.length - 1)
+    return this.chartModel.getSnapshot().selectedIndex
   }
 
   get activeCandle(): DemoCandle {
@@ -193,63 +214,36 @@ export class DemoCandlestickChartComponent {
   onWheel(event: WheelEvent): void {
     event.preventDefault()
     const rect = (event.currentTarget as SVGSVGElement).getBoundingClientRect()
+    if (rect.width <= 0) return
+
     const pointerX = ((event.clientX - rect.left) / rect.width) * CHART.width
-    const anchor = Math.max(0, Math.min(1, (pointerX - CHART.left) / (CHART.right - CHART.left)))
-    const viewport = zoomViewport({
-      viewport: createViewport({
-        totalItems: DEMO_CANDLES.length,
-        visibleCount: this.visibleCount,
-        startIndex: this.startIndex,
-      }),
-      totalItems: DEMO_CANDLES.length,
+    const anchorRatio = (pointerX - CHART.left) / (CHART.right - CHART.left)
+    this.chartModel.zoom({
       delta: event.deltaY,
-      anchorRatio: anchor,
-      minVisibleCount: 6,
+      anchorRatio: Math.max(0, Math.min(1, anchorRatio)),
     })
-    this.visibleCount = viewport.visibleCount
-    this.startIndex = viewport.startIndex
-    this.activeVisibleIndex = selectCandleIndex({
-      viewport,
-      pointerRatio: anchor,
-    }) - viewport.startIndex
-    this.crosshairVisible = false
   }
 
   onPointerMove(event: MouseEvent): void {
     const rect = (event.currentTarget as SVGSVGElement).getBoundingClientRect()
-    const x = ((event.clientX - rect.left) / rect.width) * CHART.width
-    const y = ((event.clientY - rect.top) / rect.height) * CHART.height
-    if (x < CHART.left || x > CHART.right || y < CHART.top || y > CHART.bottom) {
-      this.crosshairVisible = false
+    if (rect.width <= 0 || rect.height <= 0) {
+      this.chartModel.clearInspection()
       return
     }
-    const viewport = createViewport({
-      totalItems: DEMO_CANDLES.length,
-      visibleCount: this.visibleCount,
-      startIndex: this.startIndex,
+
+    const x = ((event.clientX - rect.left) / rect.width) * CHART.width
+    const y = ((event.clientY - rect.top) / rect.height) * CHART.height
+    this.chartModel.inspect({
+      horizontalRatio: (x - CHART.left) / (CHART.right - CHART.left),
+      verticalRatio: (y - CHART.top) / (CHART.bottom - CHART.top),
     })
-    const horizontalRatio = (x - CHART.left) / (CHART.right - CHART.left)
-    const selectedIndex = selectCandleIndex({ viewport, pointerRatio: horizontalRatio })
-    const slotWidth = (CHART.right - CHART.left) / this.visibleCount
-    this.activeVisibleIndex = selectedIndex - this.startIndex
-    this.crosshairX = CHART.left + slotWidth * (this.activeVisibleIndex + 0.5)
-    this.crosshairY = y
-    this.crosshairPrice = getPriceAtPointer({
-      candles: DEMO_CANDLES,
-      viewport,
-      pointerRatio: (y - CHART.top) / (CHART.bottom - CHART.top),
-    })
-    this.crosshairVisible = true
   }
 
   onPointerLeave(): void {
-    this.crosshairVisible = false
+    this.chartModel.clearInspection()
   }
 
   resetZoom(): void {
-    this.visibleCount = DEMO_CANDLES.length
-    this.startIndex = 0
-    this.activeVisibleIndex = DEMO_CANDLES.length - 1
-    this.crosshairVisible = false
+    this.chartModel.reset()
   }
 }
