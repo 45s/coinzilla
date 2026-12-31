@@ -5,6 +5,7 @@ import {
   createViewport,
   getPriceAtPointer,
   getPriceTicks,
+  normalizeCandles,
   selectCandleIndex,
   zoomViewport,
   type Candle,
@@ -12,7 +13,7 @@ import {
   type PriceTick,
 } from "@coinzilla/charting"
 
-export interface DemoCandle extends Candle {}
+export type DemoCandle = Candle
 
 const CHART = Object.freeze({
   width: 920,
@@ -24,7 +25,7 @@ const CHART = Object.freeze({
   candleWidth: 15,
 })
 
-export const DEMO_CANDLES: readonly DemoCandle[] = Object.freeze([
+export const DEMO_CANDLES: readonly DemoCandle[] = normalizeCandles([
   { open: 102.4, high: 104.2, low: 101.8, close: 103.6 },
   { open: 103.6, high: 105.1, low: 102.9, close: 104.7 },
   { open: 104.7, high: 105.4, low: 102.7, close: 103.2 },
@@ -88,7 +89,7 @@ export const DEMO_CANDLES: readonly DemoCandle[] = Object.freeze([
               [attr.y2]="candle.wickBottom" [attr.class]="candle.rising ? 'wick rising' : 'wick falling'" />
             <rect [attr.x]="candle.x - candleWidth / 2" [attr.y]="candle.bodyY" [attr.width]="candleWidth"
               [attr.height]="candle.bodyHeight" [attr.class]="candle.rising ? 'body rising' : 'body falling'"
-              [class.selected]="candle.index === activeVisibleIndex" />
+              [class.selected]="candle.index === activeCandleIndex" />
           }
           @if (crosshairVisible) {
             <line [attr.x1]="crosshairX" [attr.x2]="crosshairX" y1="18" y2="320" class="crosshair" />
@@ -165,7 +166,6 @@ export class DemoCandlestickChartComponent {
       right: CHART.right,
       top: CHART.top,
       bottom: CHART.bottom,
-      candleWidth: CHART.candleWidth,
     })
   }
 
