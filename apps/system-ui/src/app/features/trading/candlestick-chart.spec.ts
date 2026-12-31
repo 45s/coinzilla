@@ -110,10 +110,14 @@ describe("Trading Demo chart integration", () => {
       releasePointerCapture: vi.fn(),
     }
     component.zoomIn()
-    const down = { button: 0, clientX: 500, pointerId: 1, currentTarget: target } as unknown as PointerEvent
-    const move = { clientX: 300, clientY: 180, pointerId: 1, currentTarget: target } as unknown as PointerEvent
+    component.zoomIn()
+    component.zoomIn()
+    const startIndex = component.startIndex
+    const down = { button: 0, clientX: 300, pointerId: 1, currentTarget: target } as unknown as PointerEvent
+    const move = { clientX: 400, clientY: 180, pointerId: 1, currentTarget: target } as unknown as PointerEvent
     component.onPointerDown(down)
     component.onPointerMove(move)
+    expect(component.startIndex).toBeLessThan(startIndex)
     expect(component.startIndex).toBeGreaterThan(0)
     expect(component.crosshairVisible).toBe(false)
     component.onPointerUp(move)
@@ -123,19 +127,21 @@ describe("Trading Demo chart integration", () => {
   it("maps drag distance to the plot width rather than the full SVG including the price axis", () => {
     const component = new DemoCandlestickChartComponent()
     component.zoomIn()
+    component.zoomIn()
+    component.zoomIn()
     const startIndex = component.startIndex
     const visibleCount = component.visibleCount
-    const dragDistance = component.plotWidth
+    const dragDistance = component.plotWidth / 4
     const target = {
       getBoundingClientRect: () => ({ left: 0, top: 0, width: 920, height: 360 }),
       setPointerCapture: vi.fn(),
       hasPointerCapture: vi.fn(() => true),
       releasePointerCapture: vi.fn(),
     }
-    component.onPointerDown({ button: 0, clientX: 500, pointerId: 1, currentTarget: target } as unknown as PointerEvent)
-    component.onPointerMove({ clientX: 500 - dragDistance, clientY: 180, pointerId: 1, currentTarget: target } as unknown as PointerEvent)
+    component.onPointerDown({ button: 0, clientX: 300, pointerId: 1, currentTarget: target } as unknown as PointerEvent)
+    component.onPointerMove({ clientX: 300 + dragDistance, clientY: 180, pointerId: 1, currentTarget: target } as unknown as PointerEvent)
 
-    expect(component.startIndex).toBe(startIndex + visibleCount)
+    expect(component.startIndex).toBe(startIndex - Math.round((dragDistance / component.plotWidth) * visibleCount))
   })
 
   it("preserves a manually panned historical viewport when the container grows", () => {
@@ -147,8 +153,8 @@ describe("Trading Demo chart integration", () => {
       hasPointerCapture: vi.fn(() => true),
       releasePointerCapture: vi.fn(),
     }
-    component.onPointerDown({ button: 0, clientX: 500, pointerId: 1, currentTarget: target } as unknown as PointerEvent)
-    component.onPointerMove({ clientX: 300, clientY: 180, pointerId: 1, currentTarget: target } as unknown as PointerEvent)
+    component.onPointerDown({ button: 0, clientX: 300, pointerId: 1, currentTarget: target } as unknown as PointerEvent)
+    component.onPointerMove({ clientX: 500, clientY: 180, pointerId: 1, currentTarget: target } as unknown as PointerEvent)
     const pannedStartIndex = component.startIndex
     expect(pannedStartIndex).toBeGreaterThan(0)
 
