@@ -11,6 +11,14 @@ import {
   zoomViewport,
 } from "../src/index.js"
 
+function valuesFor(records, key) {
+  const values = []
+  for (const record of records) {
+    values.push(record[key])
+  }
+  return values
+}
+
 const candles = [
   {
     open: 10,
@@ -417,9 +425,9 @@ describe("getPriceTicks", () => {
       bottom: 50,
     })
 
-    assert.deepEqual(ticks.map((tick) => tick.value), [20, 15, 10])
-    assert.deepEqual(ticks.map((tick) => tick.y), [10, 30, 50])
-    assert.deepEqual(ticks.map((tick) => tick.label), ["20.00", "15.00", "10.00"])
+    assert.deepEqual(valuesFor(ticks, "value"), [20, 15, 10])
+    assert.deepEqual(valuesFor(ticks, "y"), [10, 30, 50])
+    assert.deepEqual(valuesFor(ticks, "label"), ["20.00", "15.00", "10.00"])
   })
 
   it("rejects invalid price tick options", () => {
