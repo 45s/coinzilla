@@ -594,6 +594,16 @@ describe("createChartInteractionModel validation", () => {
       horizontalRatio: NaN,
       verticalRatio: 0.5,
     }), RangeError)
+
+    const boundedModel = createChartInteractionModel({
+      candles,
+      minVisibleCount: 3,
+    })
+    const boundedSnapshot = boundedModel.zoom({
+      delta: -1,
+      anchorRatio: 1.5,
+    })
+    assert.equal(boundedSnapshot.viewport.startIndex, 2)
   })
 })
 
