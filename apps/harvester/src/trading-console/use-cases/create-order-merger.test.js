@@ -424,3 +424,22 @@ test("preserves NOT_IMPLEMENTED when the provider cannot list mergeable orders",
   assert.equal(result.error.code, "NOT_IMPLEMENTED")
   assert.match(result.error.message, /not implemented/)
 })
+
+test("rejects selected orders without provider and account identity before preview", async () => {
+  const state = fixture()
+  state.orders[0].accountId = ""
+
+  const result = await preview({ state })
+
+  assert.equal(result.ok, false, "Orders without a complete account identity must not be previewed.")
+  assert.equal(
+    result.error.code,
+    "TRADING_CONSOLE_MERGE_PREFLIGHT_INVALID",
+    "Missing provider/account/environment identity must fail the authoritative preflight.",
+  )
+  assert.deepEqual(
+    state.calls,
+    [["read", ["1", "2", "3"]]],
+    "Market rules must not be read after an incomplete order identity is detected.",
+  )
+})
