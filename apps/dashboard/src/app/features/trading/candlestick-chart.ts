@@ -170,5 +170,6 @@ export class DemoCandlestickChartComponent {
   readonly geometry = buildCandleGeometry(DEMO_CANDLES)
   readonly minimum = Math.min(...DEMO_CANDLES.map((candle) => candle.low))
   readonly maximum = Math.max(...DEMO_CANDLES.map((candle) => candle.high))
-  readonly ticks = getPriceTicks(this.minimum - 1, this.maximum + 1)
+  readonly padding = (this.maximum - this.minimum) * 0.08 || 1
+  readonly ticks = getPriceTicks(this.minimum - this.padding, this.maximum + this.padding)
 }
