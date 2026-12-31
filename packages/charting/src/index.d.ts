@@ -11,7 +11,7 @@ export interface ChartViewport {
   readonly totalItems: number
 }
 
-export function normalizeCandles(candles: Candle[]): ReadonlyArray<Readonly<Candle>>
+export function normalizeCandles(candles: readonly Candle[]): ReadonlyArray<Readonly<Candle>>
 
 export function createViewport(options: {
   totalItems: number
@@ -33,7 +33,7 @@ export function selectCandleIndex(options: {
 }): number
 
 export function getPriceAtPointer(options: {
-  candles: Candle[]
+  candles: readonly Candle[]
   viewport: ChartViewport
   pointerRatio: number
   paddingRatio?: number
@@ -56,7 +56,7 @@ export interface PriceTick {
 }
 
 export function buildCandleGeometry(options: {
-  candles: Candle[]
+  candles: readonly Candle[]
   startIndex?: number
   width?: number
   height?: number
