@@ -590,9 +590,8 @@ test("accepts Dashboard WebSocket upgrades from a dynamically selected localhost
   )
 })
 
-test("broadcasts fresh open-order snapshots immediately for submitted, updated and filled order events", async (t) => {
-  const eventBus = new EventBus()
-  let currentOrder = {
+function createLiveOrder(overrides = {}) {
+  return {
     symbol: "BTCUSDT",
     side: "BUY",
     type: "LIMIT",
@@ -601,12 +600,11 @@ test("broadcasts fresh open-order snapshots immediately for submitted, updated a
     executedQuantity: "0",
     remainingQuantity: "0.01",
     status: "NEW",
+    ...overrides,
   }
-  const account = createExchangeAccount()
-  account.readOpenOrders = async () => ({
-    ok: true,
-    data: [{ value: currentOrder }],
-  })
+}
+
+async function openAccountSocket({ t, eventBus, account } = {}) {
   const api = await startApi({
     t,
     eventBus,
@@ -614,220 +612,165 @@ test("broadcasts fresh open-order snapshots immediately for submitted, updated a
   })
   const socket = new WebSocket(`ws://127.0.0.1:${api.address.port}/api/v1/trading/events`)
   t.after(() => socket.close())
-
   await waitForSocketOpen(socket)
+  return socket
+}
+
+function createDelayedOrderReader({ delayReadNumber } = {}) {
+  let reads = 0
+  let currentOrder = createLiveOrder()
+  let releaseDelayedRead
+  let markDelayedReadStarted
+  const delayedReadStarted = new Promise(resolve => {
+    markDelayedReadStarted = resolve
+  })
+  const delayedRead = new Promise(resolve => {
+    releaseDelayedRead = resolve
+  })
+  const account = createExchangeAccount()
+  account.readOpenOrders = () => {
+    reads += 1
+    if (reads === delayReadNumber) {
+      markDelayedReadStarted()
+      return delayedRead
+    }
+    return Promise.resolve({
+      ok: true,
+      data: [{ value: currentOrder }],
+    })
+  }
+  return {
+    account,
+    delayedReadStarted,
+    setOrder: order => {
+      currentOrder = order
+    },
+    releaseDelayedRead: order => {
+      releaseDelayedRead({
+        ok: true,
+        data: [{ value: order }],
+      })
+    },
+  }
+}
+
+function publishOrderUpdate({ eventBus, event = "order.updated" } = {}) {
+  return eventBus.publish({
+    name: event,
+    source: "test.order-lifecycle",
+    data: { symbol: "BTCUSDT" },
+  })
+}
+
+test("broadcasts fresh open-order snapshots immediately for submitted, updated and filled order events", async (t) => {
+  const eventBus = new EventBus()
+  let currentOrder = createLiveOrder()
+  const account = createExchangeAccount()
+  account.readOpenOrders = async () => ({
+    ok: true,
+    data: [{ value: currentOrder }],
+  })
+  const socket = await openAccountSocket({
+    t,
+    eventBus,
+    account,
+  })
   const initial = await waitForMessage(socket)
   assert.equal(initial.accounts[0].openOrders[0].status, "NEW")
 
   const transitions = [
     {
       event: "order.submitted",
-      order: {
-        ...currentOrder,
-        status: "NEW",
-        exchangeOrderId: "order-1",
-      },
+      order: createLiveOrder({ exchangeOrderId: "order-1" }),
     },
     {
       event: "order.updated",
-      order: {
-        ...currentOrder,
+      order: createLiveOrder({
         exchangeOrderId: "order-1",
         price: "64000.00000000",
         status: "PARTIALLY_FILLED",
         executedQuantity: "0.004",
         remainingQuantity: "0.006",
-      },
+      }),
     },
     {
       event: "execution.fill_applied",
-      order: {
-        ...currentOrder,
+      order: createLiveOrder({
         exchangeOrderId: "order-1",
         status: "FILLED",
         executedQuantity: "0.01",
         remainingQuantity: "0",
-      },
+      }),
     },
   ]
-
   for (const transition of transitions) {
     currentOrder = transition.order
-    const publication = eventBus.publish({
-      name: transition.event,
-      source: "test.order-lifecycle",
-      data: { symbol: "BTCUSDT" },
-    })
-    assert.equal(publication.ok, true, `${transition.event} must be accepted by EventBus.`)
+    assert.equal(publishOrderUpdate({
+      eventBus,
+      event: transition.event,
+    }).ok, true)
     const message = await waitForMessage(socket)
-    assert.equal(message.type, "exchange-accounts.updated")
-    assert.deepEqual(
-      message.accounts[0].openOrders[0],
-      currentOrder,
-      `${transition.event} must publish the latest authoritative open-order snapshot.`,
-    )
+    assert.deepEqual(message.accounts[0].openOrders[0], currentOrder)
   }
 })
 
 test("drops an older account snapshot when a newer order event has already been published", async (t) => {
   const eventBus = new EventBus()
-  let reads = 0
-  let releaseFirstRead
-  let markFirstReadStarted
-  const firstReadStarted = new Promise(resolve => {
-    markFirstReadStarted = resolve
-  })
-  const staleRead = new Promise(resolve => {
-    releaseFirstRead = resolve
-  })
-  let latestOrder = {
-    symbol: "BTCUSDT",
-    side: "BUY",
-    type: "LIMIT",
-    price: "65000.00000000",
-    originalQuantity: "0.01",
-    executedQuantity: "0",
-    remainingQuantity: "0.01",
-    status: "NEW",
-  }
-  const account = createExchangeAccount()
-  account.readOpenOrders = () => {
-    reads += 1
-    if (reads === 2) {
-      markFirstReadStarted()
-      return staleRead
-    }
-    return Promise.resolve({
-      ok: true,
-      data: [{ value: latestOrder }],
-    })
-  }
-  const api = await startApi({
+  const reader = createDelayedOrderReader({ delayReadNumber: 2 })
+  const socket = await openAccountSocket({
     t,
     eventBus,
-    exchangeAccounts: [account],
+    account: reader.account,
   })
-  const socket = new WebSocket(`ws://127.0.0.1:${api.address.port}/api/v1/trading/events`)
-  t.after(() => socket.close())
-
-  await waitForSocketOpen(socket)
   await waitForMessage(socket)
+  publishOrderUpdate({ eventBus })
+  await reader.delayedReadStarted
 
-  eventBus.publish({
-    name: "order.updated",
-    source: "test.order-lifecycle",
-    data: { symbol: "BTCUSDT" },
-  })
-  await firstReadStarted
-
-  latestOrder = {
-    ...latestOrder,
+  const latestOrder = createLiveOrder({
     price: "64000.00000000",
     status: "PARTIALLY_FILLED",
     executedQuantity: "0.004",
     remainingQuantity: "0.006",
-  }
-  eventBus.publish({
-    name: "order.updated",
-    source: "test.order-lifecycle",
-    data: { symbol: "BTCUSDT" },
   })
-
+  reader.setOrder(latestOrder)
+  publishOrderUpdate({ eventBus })
   const latestMessage = await waitForMessage(socket)
   assert.equal(latestMessage.accounts[0].openOrders[0].status, "PARTIALLY_FILLED")
-  releaseFirstRead({
-    ok: true,
-    data: [{
-      value: {
-        ...latestOrder,
-        price: "65000.00000000",
-        status: "NEW",
-        executedQuantity: "0",
-        remainingQuantity: "0.01",
-      },
-    }],
-  })
+
+  reader.releaseDelayedRead(createLiveOrder())
   const staleMessage = await Promise.race([
     waitForMessage(socket),
     new Promise(resolve => setTimeout(() => resolve(null), 100)),
   ])
-  assert.equal(staleMessage, null, "A delayed older snapshot must not overwrite the latest live order status.")
+  assert.equal(staleMessage, null)
 })
 
 test("does not deliver a delayed initial snapshot after a newer live order update", async (t) => {
   const eventBus = new EventBus()
-  let reads = 0
-  let releaseInitialRead
-  let markInitialReadStarted
-  const initialReadStarted = new Promise(resolve => {
-    markInitialReadStarted = resolve
-  })
-  const initialRead = new Promise(resolve => {
-    releaseInitialRead = resolve
-  })
-  let latestOrder = {
-    symbol: "BTCUSDT",
-    side: "BUY",
-    type: "LIMIT",
-    price: "65000.00000000",
-    originalQuantity: "0.01",
-    executedQuantity: "0",
-    remainingQuantity: "0.01",
-    status: "NEW",
-  }
-  const account = createExchangeAccount()
-  account.readOpenOrders = () => {
-    reads += 1
-    if (reads === 1) {
-      markInitialReadStarted()
-      return initialRead
-    }
-    return Promise.resolve({
-      ok: true,
-      data: [{ value: latestOrder }],
-    })
-  }
-  const api = await startApi({
+  const reader = createDelayedOrderReader({ delayReadNumber: 1 })
+  const socket = await openAccountSocket({
     t,
     eventBus,
-    exchangeAccounts: [account],
+    account: reader.account,
   })
-  const socket = new WebSocket(`ws://127.0.0.1:${api.address.port}/api/v1/trading/events`)
-  t.after(() => socket.close())
+  await reader.delayedReadStarted
 
-  await waitForSocketOpen(socket)
-  await initialReadStarted
-  latestOrder = {
-    ...latestOrder,
+  const latestOrder = createLiveOrder({
     price: "64000.00000000",
     status: "PARTIALLY_FILLED",
     executedQuantity: "0.004",
     remainingQuantity: "0.006",
-  }
-  eventBus.publish({
-    name: "order.updated",
-    source: "test.order-lifecycle",
-    data: { symbol: "BTCUSDT" },
   })
-
+  reader.setOrder(latestOrder)
+  publishOrderUpdate({ eventBus })
   const latestMessage = await waitForMessage(socket)
   assert.equal(latestMessage.type, "exchange-accounts.updated")
   assert.equal(latestMessage.accounts[0].openOrders[0].status, "PARTIALLY_FILLED")
-  releaseInitialRead({
-    ok: true,
-    data: [{
-      value: {
-        ...latestOrder,
-        price: "65000.00000000",
-        status: "NEW",
-        executedQuantity: "0",
-        remainingQuantity: "0.01",
-      },
-    }],
-  })
+
+  reader.releaseDelayedRead(createLiveOrder())
   const staleMessage = await Promise.race([
     waitForMessage(socket),
     new Promise(resolve => setTimeout(() => resolve(null), 100)),
   ])
-  assert.equal(staleMessage, null, "A delayed initial snapshot must not overwrite a newer live order update.")
+  assert.equal(staleMessage, null)
 })
