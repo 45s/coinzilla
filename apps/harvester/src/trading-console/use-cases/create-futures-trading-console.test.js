@@ -891,9 +891,8 @@ test("keeps the order gate closed when explicit account reconciliation fails", a
   await console.close()
 })
 
-test("wires server-authoritative merge only when the provider supplies exact manual-order capabilities", async () => {
-  const fixture = createBroker()
-  const orders = [
+function createMergeSourceOrders() {
+  return [
     {
       brokerOrderId: "merge-1",
       providerInstanceId: "provider-a",
@@ -925,26 +924,43 @@ test("wires server-authoritative merge only when the provider supplies exact man
       timeInForce: "GTC",
     },
   ]
-  const submitted = []
-  const port = {
+}
+
+function createMergeCapabilityPort({ fixture, orders, submitted }) {
+  return {
     ...fixture.broker,
-    get isPrivateSessionReady() { return fixture.broker.isPrivateSessionReady },
+    get isPrivateSessionReady() {
+      return fixture.broker.isPrivateSessionReady
+    },
     listMergeableOrders: async ({ symbol }) => ({
       ok: true,
       data: orders.filter(order => order.symbol === symbol && order.status === "OPEN"),
     }),
     readOrders: async ({ sourceOrderIds }) => ({
       ok: true,
-      data: orders.filter(order => sourceOrderIds.includes(order.brokerOrderId)).map(order => ({ ...order })),
+      data: orders
+        .filter(order => sourceOrderIds.includes(order.brokerOrderId))
+        .map(order => ({ ...order })),
     }),
     readMarketRules: async () => ({
       ok: true,
-      data: { symbol: "XAGUSDT", tickSize: "0.01", stepSize: "0.1", minQuantity: "0.1", minNotional: "1" },
+      data: {
+        symbol: "XAGUSDT",
+        tickSize: "0.01",
+        stepSize: "0.1",
+        minQuantity: "0.1",
+        minNotional: "1",
+      },
     }),
     cancelOrder: async ({ brokerOrderId }) => {
       const order = orders.find(item => item.brokerOrderId === brokerOrderId)
-      if (order) order.status = "CANCELED"
-      return { ok: true, mutationOutcome: "CONFIRMED" }
+      if (order) {
+        order.status = "CANCELED"
+      }
+      return {
+        ok: true,
+        mutationOutcome: "CONFIRMED",
+      }
     },
     submitOrder: async input => {
       submitted.push(input)
@@ -969,6 +985,17 @@ test("wires server-authoritative merge only when the provider supplies exact man
       }
     },
   }
+}
+
+test("wires server-authoritative merge only when the provider supplies exact manual-order capabilities", async () => {
+  const fixture = createBroker()
+  const orders = createMergeSourceOrders()
+  const submitted = []
+  const port = createMergeCapabilityPort({
+    fixture,
+    orders,
+    submitted,
+  })
   const console = createFuturesTradingConsole({
     port,
     allowLiveOrderMutations: true,
