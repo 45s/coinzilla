@@ -1,4 +1,4 @@
-import { failure, isOpen } from "./merge-orders-helpers.js"
+import { failure, isOpen } from "./merge-order-results.js"
 
 function hasMergeOrderIdentity({ order, symbol, identities }) {
   return typeof order?.brokerOrderId === "string"
