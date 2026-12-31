@@ -355,6 +355,8 @@ export function createOrderMerger({ port, calculate = calculateMergedLimitOrder 
           brokerOrderId: order.brokerOrderId,
           symbol: order.symbol,
           side: order.side,
+          type: order.type,
+          status: order.status,
           remainingQuantity: order.remainingQuantity,
           limitPrice: order.limitPrice,
           timeInForce: order.timeInForce,
