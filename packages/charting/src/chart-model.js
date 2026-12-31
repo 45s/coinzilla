@@ -478,17 +478,18 @@ function createZoomHandler({ state, totalItems, minVisibleCount }) {
       delta,
       anchorRatio = 0.5,
     } = options
+    const boundedAnchorRatio = Math.max(0, Math.min(1, anchorRatio))
 
     state.viewport = zoomViewport({
       viewport: state.viewport,
       totalItems,
       delta,
-      anchorRatio,
+      anchorRatio: boundedAnchorRatio,
       minVisibleCount,
     })
     state.selectedIndex = selectCandleIndex({
       viewport: state.viewport,
-      pointerRatio: anchorRatio,
+      pointerRatio: boundedAnchorRatio,
     })
     state.crosshair = null
     return getInteractionSnapshot(state)
