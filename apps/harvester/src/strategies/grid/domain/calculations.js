@@ -371,14 +371,9 @@ export function calculateGridReplacementOrder({
   settings,
   logger = { warn() {} },
 } = {}) {
-  const validated = validateReplacementInput({ executedOrder,
-  settings })
-  const adjustedQuantity = calculateNetQuantity({
-    side: validated.side,
-    quantity: validated.quantity,
-    commission: validated.commission,
-    feeRate,
-    quantityPrecision: settings.quantityPrecision,
+  const validated = validateReplacementInput({
+    executedOrder,
+    settings,
   })
   const feeRate = settings.fees?.reservedRate
   try {
@@ -390,7 +385,9 @@ export function calculateGridReplacementOrder({
     throw createGridCalculationError({
       code: GRID_CALCULATION_ERROR_CODES.INVALID_ORDER_COMMISSION,
       message: "Grid requires validated makerRate and takerRate fee configuration",
-      context: { field: "fees" },
+      context: {
+        field: "fees",
+      },
     })
   }
   if (compareDecimal({
@@ -398,15 +395,24 @@ export function calculateGridReplacementOrder({
     right: "0",
   }) < 0 ||
       compareDecimal({
-      left: feeRate,
-      right: "1",
-    }) >= 0) {
+        left: feeRate,
+        right: "1",
+      }) >= 0) {
     throw createGridCalculationError({
       code: GRID_CALCULATION_ERROR_CODES.INVALID_ORDER_COMMISSION,
       message: "Grid fee reserve must be in the range [0, 1)",
-      context: { field: "fees" },
+      context: {
+        field: "fees",
+      },
     })
   }
+  const adjustedQuantity = calculateNetQuantity({
+    side: validated.side,
+    quantity: validated.quantity,
+    commission: validated.commission,
+    feeRate,
+    quantityPrecision: settings.quantityPrecision,
+  })
   const price = calculateReplacementPrice({
     ...validated,
     adjustedQuantity,
@@ -421,7 +427,6 @@ export function calculateGridReplacementOrder({
     quantity: adjustedQuantity,
   }
 }
-
 /** Return configured BUY levels strictly below current price, highest first. */
 export function findGridBuyPriceLevels({ currentPrice,
 levelsInfo } = {}) {
