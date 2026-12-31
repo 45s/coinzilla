@@ -188,39 +188,47 @@ async function dispatchMerge({
   }
 }
 
+async function dispatchWorkspace({ request, response, tradingConsole }) {
+  const result = await tradingConsole.getWorkspace({
+    symbol: requestedSymbol(request),
+  })
+  send({
+    response,
+    status: result?.ok === true ? 200 : 503,
+    body: result,
+  })
+}
+
+async function dispatchReconciliation({ response, input, tradingConsole }) {
+  const result = await tradingConsole.reconcile({
+    symbol: input?.symbol,
+  })
+  send({
+    response,
+    status: result?.ok === true ? 200 : 409,
+    body: result,
+  })
+}
+
+function resolveOperationHandler({ operation, method }) {
+  const handlers = {
+    "GET:workspace": dispatchWorkspace,
+    "POST:reconcile": dispatchReconciliation,
+    "POST:merge-preview": dispatchMergePreview,
+    "POST:merge": dispatchMerge,
+    "POST:orders": dispatchOrder,
+  }
+  return handlers[`${method}:${operation}`]
+}
+
 async function dispatchOperation({ request, response, operation, input, tradingConsole }) {
-  if (operation === "workspace" && request.method === "GET") {
-    const result = await tradingConsole.getWorkspace({ symbol: requestedSymbol(request) })
-    send({
-      response,
-      status: result?.ok === true ? 200 : 503,
-      body: result,
-    })
-    return
-  }
-  if (operation === "reconcile" && request.method === "POST") {
-    const result = await tradingConsole.reconcile({ symbol: input?.symbol })
-    send({
-      response,
-      status: result?.ok === true ? 200 : 409,
-      body: result,
-    })
-    return
-  }
-  if (operation === "merge-preview" && request.method === "POST") {
-    await dispatchMergePreview({ response, input, tradingConsole })
-    return
-  }
-  if (operation === "merge" && request.method === "POST") {
-    await dispatchMerge({
-      response,
-      input,
-      tradingConsole,
-    })
-    return
-  }
-  if (operation === "orders" && request.method === "POST") {
-    await dispatchOrder({
+  const handler = resolveOperationHandler({
+    operation,
+    method: request.method,
+  })
+  if (handler) {
+    await handler({
+      request,
       response,
       input,
       tradingConsole,
