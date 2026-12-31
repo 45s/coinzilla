@@ -4408,7 +4408,8 @@
         "src/strategies/coin-grabber/aggressive/domain/sell-plan.js",
         "src/strategies/coin-grabber/aggressive/domain/strategy.js",
         "src/strategies/coin-grabber/aggressive/domain/recovery-sell-plan.js",
-        "src/domain/orders/sell-price.js"
+        "src/domain/orders/sell-price.js",
+        "src/strategies/coin-grabber/aggressive/domain/decision.js"
       ],
       "tests": [
         {
@@ -4565,6 +4566,16 @@
           "path": "src/strategies/coin-grabber/aggressive/domain/strategy.test.js",
           "name": "explains an Aggressive no-plan decision when no grid budget remains",
           "kind": "failure"
+        },
+        {
+          "path": "src/strategies/coin-grabber/aggressive/domain/decision.test.js",
+          "name": "describes an eligible Aggressive order plan without converting it into an order",
+          "kind": "normal"
+        },
+        {
+          "path": "src/strategies/coin-grabber/aggressive/domain/decision.test.js",
+          "name": "explains an Aggressive decision blocker with its stable reason code",
+          "kind": "failure"
         }
       ],
       "runtimeStatus": "offline-only",
@@ -4648,7 +4659,8 @@
       "title": "GC-aggressive bounded fixed-anchor GRID BUY planning",
       "sourceModules": [
         "src/strategies/coin-grabber/aggressive/domain/grid-buy-plan.js",
-        "src/strategies/coin-grabber/aggressive/domain/strategy.js"
+        "src/strategies/coin-grabber/aggressive/domain/strategy.js",
+        "src/strategies/coin-grabber/aggressive/domain/fee-rate.js"
       ],
       "integrationRequired": false,
       "tests": [
@@ -4709,7 +4721,7 @@
         },
         {
           "path": "src/strategies/coin-grabber/aggressive/domain/grid-buy-plan.test.js",
-          "name": "rejects non-positive price step, anchor, investment, and order quantity",
+          "name": "rejects non-positive price step, anchor, investmentLimit, and order quantity",
           "kind": "normal"
         },
         {
@@ -4740,6 +4752,46 @@
         {
           "path": "src/strategies/coin-grabber/aggressive/domain/grid-buy-plan.test.js",
           "name": "does not create levels beyond the configured gridDepth",
+          "kind": "normal"
+        },
+        {
+          "name": "resolves the higher maker/taker estimate for ordinary Aggressive LIMIT orders",
+          "path": "src/strategies/coin-grabber/aggressive/domain/fee-rate.test.js",
+          "kind": "normal"
+        },
+        {
+          "name": "accepts zero maker rate without changing fractional rate units",
+          "path": "src/strategies/coin-grabber/aggressive/domain/fee-rate.test.js",
+          "kind": "normal"
+        },
+        {
+          "name": "rejects missing or malformed Aggressive fee configuration with the shared typed error",
+          "path": "src/strategies/coin-grabber/aggressive/domain/fee-rate.test.js",
+          "kind": "failure"
+        },
+        {
+          "name": "reserves the higher configured maker/taker rate for ordinary LIMIT grid BUYs",
+          "path": "src/strategies/coin-grabber/aggressive/domain/strategy.test.js",
+          "kind": "normal"
+        },
+        {
+          "name": "reserves the higher configured maker/taker rate for ordinary LIMIT grid SELLs",
+          "path": "src/strategies/coin-grabber/aggressive/domain/strategy.test.js",
+          "kind": "normal"
+        },
+        {
+          "name": "blocks GRID planning when configured fee estimates are missing",
+          "path": "src/strategies/coin-grabber/aggressive/domain/strategy.test.js",
+          "kind": "failure"
+        },
+        {
+          "name": "blocks GRID planning when authoritative exchange market rules are missing",
+          "path": "src/strategies/coin-grabber/aggressive/domain/strategy.test.js",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/coin-grabber/aggressive/domain/fee-rate.test.js",
+          "name": "uses only the maker estimate for an explicitly maker-only Aggressive order",
           "kind": "normal"
         }
       ],
@@ -6777,7 +6829,7 @@
           "kind": "normal"
         },
         {
-          "path": "src/bootstrap/create-harvester-portfolio-context.test.js",
+          "path": "src/bootstrap/start-harvester-runtime-contexts.test.js",
           "name": "composes strategy-owned capabilities for the trading-engine Portfolio workflow",
           "kind": "normal"
         },
@@ -8081,7 +8133,9 @@
         "src/strategies/coin-grabber/aggressive/infrastructure/validate-config.js",
         "src/strategies/coin-grabber/conservative/infrastructure/validate-config.js",
         "src/strategies/legacy-position-reducer/infrastructure/validate-config.js",
-        "src/strategies/grid/infrastructure/validate-config.js"
+        "src/strategies/grid/infrastructure/validate-config.js",
+        "src/shared/domain/financial-configuration.js",
+        "src/shared/domain/financial-configuration-error.js"
       ],
       "integrationRequired": false,
       "tests": [
@@ -8104,6 +8158,31 @@
           "path": "src/strategies/grid/infrastructure/validate-config.test.js",
           "name": "accepts an enabled Grid market with token-derived exchange precision",
           "kind": "normal"
+        },
+        {
+          "path": "src/shared/domain/financial-configuration.test.js",
+          "name": "normalizes shared quote budget, base quantity, and fractional fee rates without unit conversion",
+          "kind": "normal"
+        },
+        {
+          "path": "src/shared/domain/financial-configuration.test.js",
+          "name": "rejects missing or malformed financial configuration fields",
+          "kind": "failure"
+        },
+        {
+          "path": "src/shared/domain/financial-configuration.test.js",
+          "name": "rejects legacy financial aliases even when the new contract is also present",
+          "kind": "failure"
+        },
+        {
+          "name": "rejects missing fee objects and unsupported fee fields with typed configuration errors",
+          "path": "src/shared/domain/financial-configuration.test.js",
+          "kind": "failure"
+        },
+        {
+          "name": "rejects non-object financial configuration with its shared typed error",
+          "path": "src/shared/domain/financial-configuration.test.js",
+          "kind": "failure"
         }
       ],
       "runtimeStatus": "active",
@@ -12832,7 +12911,6 @@
         "functions": 80
       }
     },
-
     {
       "path": "src/strategies/grid/index.js",
       "baselineStatus": "new",
@@ -14766,6 +14844,42 @@
     },
     {
       "path": "src/ledger/infrastructure/ledger-store-write-operations.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/coin-grabber/aggressive/domain/decision.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/shared/domain/financial-configuration.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/shared/domain/financial-configuration-error.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/coin-grabber/aggressive/domain/fee-rate.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,

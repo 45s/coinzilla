@@ -1,3 +1,7 @@
+import {
+  assertDecimalString,
+  compareDecimal,
+} from "@coinzilla/utils"
 import { StrategyId } from "../../../shared/domain/strategy-ids.js"
 import { BROKER_IDS } from "../../../shared/domain/broker-identifiers.js"
 import { TRADING_ENVIRONMENTS } from "../../../domain/trading-environment.js"
@@ -15,9 +19,7 @@ const GRID_PAIR_FIELDS = new Set([
   "minRangePrice",
   "maxRangePrice",
   "levels",
-  "amount",
-  "makerFee",
-  "takerFee",
+  "gridQuoteSizingAmount",
   "pricePrecision",
   "quantityPrecision",
   "enableVolatilityProtection",
@@ -25,9 +27,9 @@ const GRID_PAIR_FIELDS = new Set([
 ])
 
 function validateGridPairShape({
-    pair,
-    path,
-  }) {
+  pair,
+  path,
+}) {
   requireRecord({
     value: pair,
     path,
@@ -57,27 +59,27 @@ function validateGridPairShape({
   }
 }
 
-function validateGridPairNumbers({
-    pair,
-    path,
-  }) {
+function validateGridBroker({
+  pair,
+  path,
+}) {
   if (pair.broker !== BROKER_IDS.BINANCE) {
     fail({
       path: `${path}.broker`,
       expectation: "the configured Binance broker",
     })
   }
-  const requiredNumbers = [
-    "minRangePrice",
-    "maxRangePrice",
+}
+
+function validateGridNumericFields({
+  pair,
+  path,
+}) {
+  for (const field of [
     "levels",
-    "amount",
-    "makerFee",
-    "takerFee",
     "pricePrecision",
     "quantityPrecision",
-  ]
-  for (const field of requiredNumbers) {
+  ]) {
     if (!Number.isFinite(pair[field])) {
       fail({
         path: `${path}.${field}`,
@@ -85,36 +87,142 @@ function validateGridPairNumbers({
       })
     }
   }
-  if (pair.minRangePrice <= 0 || pair.maxRangePrice <= pair.minRangePrice) {
+}
+
+function validateGridPriceRange({
+  pair,
+  path,
+}) {
+  for (const field of ["minRangePrice", "maxRangePrice"]) {
+    if (typeof pair[field] !== "string") {
+      fail({
+        path: `${path}.${field}`,
+        expectation: "an exact decimal string",
+      })
+    }
+    try {
+      assertDecimalString({
+        value: pair[field],
+        field: `${path}.${field}`,
+      })
+    } catch {
+      fail({
+        path: `${path}.${field}`,
+        expectation: "a valid exact decimal string",
+      })
+    }
+  }
+  if (compareDecimal({
+    left: pair.minRangePrice,
+    right: "0",
+  }) <= 0 ||
+      compareDecimal({
+        left: pair.maxRangePrice,
+        right: pair.minRangePrice,
+      }) <= 0) {
     fail({
       path,
       expectation: "a positive range where minRangePrice is below maxRangePrice",
     })
   }
-  if (!Number.isInteger(pair.levels) || pair.levels < 1 || pair.amount <= 0) {
+}
+
+function validateGridLevelCount({
+  pair,
+  path,
+}) {
+  if (!Number.isInteger(pair.levels) || pair.levels < 1) {
     fail({
       path,
-      expectation: "a positive level count and quote amount",
-    })
-  }
-  if (!Number.isInteger(pair.pricePrecision) || pair.pricePrecision < 0 || pair.pricePrecision > 100) {
-    fail({
-      path: `${path}.pricePrecision`,
-      expectation: "an integer from 0 to 100 exchange price precision from token specifications",
-    })
-  }
-  if (!Number.isInteger(pair.quantityPrecision) || pair.quantityPrecision < 0 || pair.quantityPrecision > 100) {
-    fail({
-      path: `${path}.quantityPrecision`,
-      expectation: "an integer from 0 to 100 exchange quantity precision from token specifications",
+      expectation: "a positive level count",
     })
   }
 }
 
-function validateGridPairPolicies({
+function validateGridPrecision({
+  pair,
+  path,
+}) {
+  for (const [field, label] of [
+    ["pricePrecision", "price"],
+    ["quantityPrecision", "quantity"],
+  ]) {
+    if (!Number.isInteger(pair[field]) || pair[field] < 0 || pair[field] > 100) {
+      fail({
+        path: `${path}.${field}`,
+        expectation: `an integer from 0 to 100 exchange ${label} precision from token specifications`,
+      })
+    }
+  }
+}
+
+function validateGridQuoteSizingAmount({
+  pair,
+  path,
+}) {
+  const fieldPath = `${path}.gridQuoteSizingAmount`
+  if (typeof pair.gridQuoteSizingAmount !== "string") {
+    fail({
+      path: fieldPath,
+      expectation: "an exact quote-asset decimal string",
+    })
+  }
+  try {
+    assertDecimalString({
+      value: pair.gridQuoteSizingAmount,
+      field: fieldPath,
+    })
+  } catch {
+    fail({
+      path: fieldPath,
+      expectation: "a valid exact quote-asset decimal string",
+    })
+  }
+  if (compareDecimal({
+    left: pair.gridQuoteSizingAmount,
+    right: "0",
+  }) <= 0) {
+    fail({
+      path: fieldPath,
+      expectation: "a positive quote-asset sizing amount",
+    })
+  }
+}
+
+function validateGridPairNumbers({
+  pair,
+  path,
+}) {
+  validateGridBroker({
     pair,
     path,
-  }) {
+  })
+  validateGridNumericFields({
+    pair,
+    path,
+  })
+  validateGridPriceRange({
+    pair,
+    path,
+  })
+  validateGridLevelCount({
+    pair,
+    path,
+  })
+  validateGridPrecision({
+    pair,
+    path,
+  })
+  validateGridQuoteSizingAmount({
+    pair,
+    path,
+  })
+}
+
+function validateGridPairPolicies({
+  pair,
+  path,
+}) {
   if (pair.enableVolatilityProtection !== undefined) {
     requireBoolean({
       value: pair.enableVolatilityProtection,
@@ -130,7 +238,10 @@ function validateGridPairPolicies({
   }
 }
 
-function validateGridPair({ pair, path }) {
+function validateGridPair({
+  pair,
+  path,
+}) {
   validateGridPairShape({
     pair,
     path,
@@ -172,7 +283,7 @@ export function validateGridConfiguration(config) {
   })
   requireRecord({
     value: strategy.pairs,
-    path: `${path}.pairs`,
+    path,
   })
   const enabledPairs = Object.entries(strategy.pairs)
     .filter(([, pair]) => pair?.enabled === true)

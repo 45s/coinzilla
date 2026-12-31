@@ -218,7 +218,7 @@ function createFixtureBroker({
 
 function createFixtureAppConfig({
   externalOrdersPolicy,
-  orderQuantity = 10,
+  orderQuantity = "10",
 } = {}) {
   return {
     strategies: {
@@ -237,9 +237,11 @@ function createFixtureAppConfig({
             orderQuantity,
             keepQuantity: 1,
             minProfit: 0.01,
-            makerPercent: 0,
-            takerPercent: 0,
-            investment: 1000,
+            fees: {
+              makerRate: "0",
+              takerRate: "0",
+            },
+            investmentLimit: "1000",
           },
         },
       },
@@ -433,7 +435,7 @@ const createFixture = ({
   getVolatilityData,
   pausedMarkets = [],
   initialOrderRegistry,
-  orderQuantity = 10,
+  orderQuantity = "10",
 } = {}) => {
   const { baseAsset, quoteAsset, market, marketMetadata, accountSnapshot } = createMarketFixture()
   const brokerState = createFixtureBroker({
@@ -1154,7 +1156,7 @@ test("a pre-existing partially filled BUY is reconciled during recovery SELL ack
   const fixture = createFixture({
     deferFirstSell: true,
     deferCancellation: true,
-    orderQuantity: 20,
+    orderQuantity: "20",
   })
   const scenario = await startDeferredRecoveryScenario(fixture)
   const { sellFillEvent } = await completeDeferredRecoverySellCancellation({

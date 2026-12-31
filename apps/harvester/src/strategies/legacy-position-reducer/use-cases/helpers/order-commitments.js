@@ -6,9 +6,11 @@ import {
   compareDecimal,
   divideDecimal,
   multiplyDecimal,
+  maxDecimal,
   subtractDecimal,
 } from "@coinzilla/utils"
 import { StrategyId } from "../../../../shared/domain/strategy-ids.js"
+import { normalizeFeeConfiguration } from "../../../../shared/domain/financial-configuration.js"
 import {
   LEGACY_POSITION_REDUCER_ACCOUNTING_ERROR_CODES,
   LegacyPositionReducerAccountingError,
@@ -108,21 +110,38 @@ export function sumLegacyPositionReducerCanonicalFillQuantities({ canonicalFills
 export function calculateLegacyPositionReducerPendingBuyCommitment({
   activeOrders,
   cycleId,
+  pairConfig,
 }) {
+  const pendingOrders = activeOrders.filter((order) =>
+    order.side === "BUY" &&
+    order.ownership?.strategyId === StrategyId.LEGACY_POSITION_REDUCER &&
+    order.ownership.cycleId === cycleId)
+  if (pendingOrders.length === 0) {
+    return "0"
+  }
+  const { makerRate, takerRate } = normalizeFeeConfiguration(pairConfig?.fees)
   let total = "0"
-  for (const order of activeOrders) {
-    if (order.side !== "BUY" ||
-        order.ownership?.strategyId !== StrategyId.LEGACY_POSITION_REDUCER ||
-        order.ownership.cycleId !== cycleId) {
-      continue
-    }
+  for (const order of pendingOrders) {
     const remainingQuantity = subtractDecimal({
       left: order.originalQuantity.amount,
       right: order.executedQuantity.amount,
     })
-    const quoteCommitment = multiplyDecimal({
+    const notional = multiplyDecimal({
       left: remainingQuantity,
       right: order.limitPrice.amount,
+    })
+    const feeRate = order.type === "LIMIT_MAKER"
+      ? makerRate
+      : maxDecimal({
+        left: makerRate,
+        right: takerRate,
+      })
+    const quoteCommitment = addDecimal({
+      left: notional,
+      right: multiplyDecimal({
+        left: notional,
+        right: feeRate,
+      }),
     })
     total = addDecimal({
       left: total,

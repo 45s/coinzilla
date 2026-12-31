@@ -96,30 +96,55 @@ const buyPolicyMarketMetadata = {
 }
 
 
-function evaluateBuyPolicyCase({ overrides }) {
-  const result = evaluateLegacyPositionReducerBuyDecision({
-    stopState: createLegacyPositionReducerStopState(),
-    marketPrice: {
+function createBuyPolicyOverrides({ overrides, defaultPairConfig }) {
+  const hasOverride = (key) => Object.hasOwn(overrides, key)
+  const pairConfigOverrides = overrides.pairConfig ?? {}
+  return {
+    marketPrice: hasOverride("marketPrice") ? overrides.marketPrice : {
       symbol: "ZROUSDT",
       price: "2",
     },
-    pairConfig: {
-      orderQuantity: "5",
-      priceStepPercent: "0.05",
-      investment: "100",
+    marketMetadata: hasOverride("marketMetadata") ? overrides.marketMetadata : buyPolicyMarketMetadata,
+    strategyStopped: hasOverride("strategyStopped") ? overrides.strategyStopped : false,
+    marketPaused: hasOverride("marketPaused") ? overrides.marketPaused : false,
+    reconciliationComplete: hasOverride("reconciliationComplete") ? overrides.reconciliationComplete : true,
+    pairConfig: hasOverride("pairConfig") && (overrides.pairConfig === null || overrides.pairConfig === undefined)
+      ? overrides.pairConfig
+      : {
+        ...defaultPairConfig,
+        ...pairConfigOverrides,
+        fees: {
+          ...defaultPairConfig.fees,
+          ...pairConfigOverrides.fees,
+        },
+      },
+  }
+}
+
+function evaluateBuyPolicyCase({ overrides = {} }) {
+  const defaultPairConfig = {
+    orderQuantity: "5",
+    priceStepPercent: "0.05",
+    investmentLimit: "100",
+    fees: {
+      makerRate: "0",
+      takerRate: "0.001",
     },
-    marketMetadata: buyPolicyMarketMetadata,
+  }
+  const result = evaluateLegacyPositionReducerBuyDecision({
+    stopState: createLegacyPositionReducerStopState(),
     activeOrders: [],
     cycleState: createLegacyPositionReducerCycleState({
       cycleId: "rs-policy-cycle",
       positionId: "rs-policy-position",
     }),
-    strategyStopped: false,
-    marketPaused: false,
-    reconciliationComplete: true,
     cumulativeNetSellProceeds: "0",
     pendingBuyCommitment: "0",
     ...overrides,
+    ...createBuyPolicyOverrides({
+      overrides,
+      defaultPairConfig,
+    }),
   })
   const { action } = result
   const { orderIdentity } = result.decision
@@ -135,6 +160,7 @@ function evaluateBuyPolicyCase({ overrides }) {
       price: action.price,
       quantity: action.quantity,
       notional: action.notional,
+      quoteFeeRate: action.quoteFeeRate,
       reason: action.reason,
     } : null,
     stopStatus: result.stopState.status,
@@ -248,7 +274,7 @@ function createBudgetAuthorizer({ activeOrders }) {
   const authorize = createLegacyPositionReducerActionAuthorizer({
     state,
     legacyPositionReducerPairs: {
-      ZROUSDT: { investment: 100 },
+      ZROUSDT: { investmentLimit: "100" },
     },
     legacyPositionReducerStopWorkflow: {
       latch: async () => {
@@ -289,7 +315,11 @@ function createRSBudgetPolicyOverrides() {
     pairConfig: {
       orderQuantity: "5",
       priceStepPercent: "0.05",
-      investment: "19.994",
+      investmentLimit: "19.994",
+      fees: {
+        makerRate: "0",
+        takerRate: "0.001",
+      },
     },
     recoveryPosition: {
       positionId: "rs-policy-position",

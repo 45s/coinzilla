@@ -135,7 +135,7 @@ Required adversarial variants include:
 
 ## Executable Conservative scenario inventory
 
-The executable definitions live under `test/scenarios/conservative/` and use stable `CON-*` IDs. Shared tooling lives under `test/scenarios/shared/`; it resolves scenario evidence against the existing `docs/critical-behaviors.json` contract and supplemental named test mappings. That critical-behavior file remains authoritative for ownership and named evidence; this suite does not create a parallel registry.
+The executable definitions live under `test/scenarios/conservative/` and use stable `CON-*` IDs. Shared tooling lives under `test/scenarios/shared/`; it resolves scenario evidence against the existing `docs/critical-behaviors.json` contract and supplemental named test mappings. Each supplemental mapping in `additional-test-mappings.js` must use the exact current Node test title; renamed tests must update their mappings in the same change. That critical-behavior file remains authoritative for ownership and named evidence; this suite does not create a parallel registry.
 
 Run the mapped offline suite and generate its three JSON reports:
 

@@ -9,14 +9,12 @@ import { createGridRuntimeState } from "./runtime-state.js"
 
 function createContext(overrides = {}) {
   const settings = createGridSettings({
-    minRangePrice: 10,
-    maxRangePrice: 14,
+    minRangePrice: "10",
+    maxRangePrice: "14",
     levels: 4,
-    amount: 80,
+    gridQuoteSizingAmount: "80",
     symbol: "TESTUSDT",
-    makerFee: 0,
-    takerFee: 0.001,
-    pricePrecision: 4,
+            pricePrecision: 4,
     quantityPrecision: 2,
     settingsId: "grid-manager-test",
   })
@@ -42,7 +40,7 @@ import { createGridMarketManager } from "./create-market-manager.js"
 test("submits the previous empty BUY level on an exact price transition", async () => {
   const context = createContext()
   context.running = true
-  context.currentPrice = 12
+  context.currentPrice = "12"
   const submitted = []
   const manager = createGridMarketManager({
     context,
@@ -53,27 +51,25 @@ test("submits the previous empty BUY level on an exact price transition", async 
   })
 
   await manager.observePrice({
-    currentPrice: 13,
+    currentPrice: "13",
   })
 
   assert.deepEqual(submitted, [
     {
       side: "BUY",
-      price: 11,
+      price: "11",
     },
   ])
 })
 
 function createSequentialStartContext({ wait }) {
   const settings = createGridSettings({
-    minRangePrice: 1,
-    maxRangePrice: 102,
+    minRangePrice: "1",
+    maxRangePrice: "102",
     levels: 101,
-    amount: 101,
+    gridQuoteSizingAmount: "101",
     symbol: "TESTUSDT",
-    makerFee: 0,
-    takerFee: 0.001,
-    pricePrecision: 5,
+            pricePrecision: 5,
     quantityPrecision: 2,
     settingsId: "grid-sequential-start",
   })
@@ -89,7 +85,7 @@ function createSequentialStartContext({ wait }) {
     isTradingReady: () => true,
     wait,
   })
-  context.currentPrice = 103
+  context.currentPrice = "103"
   return context
 }
 
@@ -126,7 +122,7 @@ test("submits initial BUY orders sequentially and waits before order 100", async
 
 test("does not mark Grid startup running when an initial BUY submission is unacknowledged", async () => {
   const context = createContext()
-  context.currentPrice = 12
+  context.currentPrice = "12"
   const attempts = []
   const acceptedOrders = []
   let rejectFirst = true
@@ -156,7 +152,7 @@ test("does not mark Grid startup running when an initial BUY submission is unack
   assert.equal(context.running, false)
   assert.deepEqual(attempts, [{
     side: "BUY",
-    price: 11,
+    price: "11",
   }], "Initial placement must stop at the first unacknowledged order.")
 
   const retry = await manager.start()
@@ -166,15 +162,15 @@ test("does not mark Grid startup running when an initial BUY submission is unack
   assert.deepEqual(attempts, [
     {
       side: "BUY",
-      price: 11,
+      price: "11",
     },
     {
       side: "BUY",
-      price: 11,
+      price: "11",
     },
     {
       side: "BUY",
-      price: 10,
+      price: "10",
     },
   ])
   assert.equal(acceptedOrders.length, 2)

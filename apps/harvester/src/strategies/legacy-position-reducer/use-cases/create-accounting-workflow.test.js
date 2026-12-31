@@ -203,6 +203,10 @@ function makeTransitionSnapshotInput() {
     marketMetadata: { market },
     pairConfig: {
       sellQuantity: "50",
+      fees: {
+        makerRate: "0",
+        takerRate: "0.001",
+      },
     },
     accountSnapshot: {
       balances: [

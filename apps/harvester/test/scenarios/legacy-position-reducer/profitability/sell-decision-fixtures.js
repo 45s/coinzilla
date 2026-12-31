@@ -1,8 +1,10 @@
 export const BASE_SELL_DECISION_INPUT = Object.freeze({
   pairConfig: Object.freeze({
     minProfit: 0.01,
-    makerPercent: 0.1,
-    takerPercent: 0.1,
+    fees: Object.freeze({
+      makerRate: "0.001",
+      takerRate: "0.001",
+    }),
     sellFeeAsset: "QUOTE",
   }),
   marketMetadata: Object.freeze({

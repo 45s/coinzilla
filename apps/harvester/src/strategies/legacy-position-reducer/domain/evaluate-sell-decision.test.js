@@ -1,6 +1,12 @@
 import test from "node:test"
 import assert from "node:assert/strict"
-import { Asset, Market, Money, Quantity, TradingRules } from "@coinzilla/entities"
+import {
+  Asset,
+  Market,
+  Money,
+  Quantity,
+  TradingRules
+} from "@coinzilla/entities"
 import { createLegacyPositionReducerCycleState } from "./cycle-state.js"
 import { evaluateLegacyPositionReducerSellDecision } from "./evaluate-sell-decision.js"
 import {
@@ -75,7 +81,12 @@ const FILTER_DEFINITIONS = Object.freeze([
   },
 ])
 
-function createFilterConstraint({ type, kind, amount, asset }) {
+function createFilterConstraint({
+  type,
+  kind,
+  amount,
+  asset
+}) {
   const value = kind === "MONEY"
     ? new Money({
       amount,
@@ -130,8 +141,10 @@ function createTradingRules({
 const validInput = {
   pairConfig: {
     minProfit: 0.01,
-    makerPercent: 0,
-    takerPercent: 0.075,
+    fees: {
+      makerRate: "0",
+      takerRate: "0.00075"
+    },
   },
   marketMetadata: createTradingRules(),
   cycleState: createLegacyPositionReducerCycleState({
@@ -169,26 +182,28 @@ test("preserves a named SELL policy failure when normalized trading rules are mi
   assert.match(result.failure.cause.message, /normalized tradingRules\.constraints/)
 })
 
-test("selects post-only SELL and maker fee reserve when makerPercent is zero", () => {
+test("selects post-only SELL and maker fee reserve when makerRate is zero", () => {
   const result = evaluateLegacyPositionReducerSellDecision(validInput)
 
   assert.equal(result.decision.outcome, "SUBMIT",
     "A valid recovery SELL with available post-only support must produce one eligible intent.")
   assert.equal(result.orderIntent.type, "LIMIT_MAKER",
-    "A zero configured makerPercent must select the Conservative post-only order type.")
+    "A zero configured makerRate must select the Conservative post-only order type.")
   assert.equal(result.orderIntent.quoteFeeRate, "0",
     "A post-only SELL must reserve the configured maker fee, including a zero maker fee.")
   assert.equal(result.orderIntent.baseFeeRate, "0",
     "Base-fee quantity planning must use the same configured maker reserve for a post-only SELL.")
 })
 
-test("selects ordinary LIMIT and the higher configured fee when makerPercent is non-zero", () => {
+test("selects ordinary LIMIT and the higher configured fee when makerRate is non-zero", () => {
   const result = evaluateLegacyPositionReducerSellDecision({
     ...validInput,
     pairConfig: {
       minProfit: 0.01,
-      makerPercent: 0.075,
-      takerPercent: 0.2,
+      fees: {
+        makerRate: "0.00075",
+        takerRate: "0.002"
+      },
     },
     planInput: validInput.planInput,
   })
@@ -196,7 +211,7 @@ test("selects ordinary LIMIT and the higher configured fee when makerPercent is 
   assert.equal(result.decision.outcome, "SUBMIT",
     "A valid ordinary LIMIT recovery SELL must remain eligible when all filters pass.")
   assert.equal(result.orderIntent.type, "LIMIT",
-    "A non-zero makerPercent must select ordinary LIMIT exactly as Conservative does.")
+    "A non-zero makerRate must select ordinary LIMIT exactly as Conservative does.")
   assert.equal(result.orderIntent.quoteFeeRate, "0.002",
     "An ordinary LIMIT SELL must reserve the higher configured maker/taker fee.")
   assert.equal(result.orderIntent.baseFeeRate, "0",
@@ -210,8 +225,10 @@ test("supports an explicitly configured base-asset SELL commission reserve", () 
     ...validInput,
     pairConfig: {
       ...validInput.pairConfig,
-      makerPercent: 1,
-      takerPercent: 1,
+      fees: {
+        makerRate: "0.01",
+        takerRate: "0.01"
+      },
       sellFeeAsset: "BASE",
     },
     planInput: {
@@ -245,8 +262,10 @@ test("honors an explicit quote-asset SELL commission policy for non-Binance venu
     }),
     pairConfig: {
       ...validInput.pairConfig,
-      makerPercent: 0.1,
-      takerPercent: 0.2,
+      fees: {
+        makerRate: "0.001",
+        takerRate: "0.002"
+      },
       sellFeeAsset: "QUOTE",
     },
   })
@@ -490,32 +509,41 @@ test("latches STOP when the recovery cycle state is malformed", () => {
     "Malformed cycle state must never produce an executable SELL intent.")
 })
 
-test("latches STOP when configured maker or taker percentages are invalid", () => {
+test("latches STOP when configured maker or taker fractional rates are invalid", () => {
   const result = evaluateLegacyPositionReducerSellDecision({
     ...validInput,
     pairConfig: {
       ...validInput.pairConfig,
-      makerPercent: -0.1,
+      fees: {
+        ...validInput.pairConfig.fees,
+        makerRate: "-0.001"
+      },
     },
   })
 
   assert.equal(result.decision.outcome, "BLOCK",
-    "Invalid configured fee percentages must fail closed at the SELL policy boundary.")
+    "Invalid configured fractional fee rates must fail closed at the SELL policy boundary.")
   assert.equal(result.stopState.status, "STOPPED",
-    "Invalid configured fee percentages must latch the global LPR STOP.")
+    "Invalid configured fractional fee rates must latch the global LPR STOP.")
   assert.equal(result.orderIntent, undefined,
-    "Invalid configured fee percentages must never produce a SELL intent.")
+    "Invalid configured fractional fee rates must never produce a SELL intent.")
 })
 
-test("latches STOP when pair percentages or minProfit are not finite numbers", () => {
+test("latches STOP when pair fee rates or minProfit violate their validated types", () => {
   const invalidPairConfigs = [
     {
       ...validInput.pairConfig,
-      makerPercent: "0",
+      fees: {
+        ...validInput.pairConfig.fees,
+        makerRate: 0,
+      },
     },
     {
       ...validInput.pairConfig,
-      takerPercent: "0.075",
+      fees: {
+        ...validInput.pairConfig.fees,
+        takerRate: "not-a-decimal",
+      },
     },
     {
       ...validInput.pairConfig,
@@ -530,11 +558,11 @@ test("latches STOP when pair percentages or minProfit are not finite numbers", (
     })
 
     assert.equal(result.decision.outcome, "BLOCK",
-      "Pair policy values must be finite numbers from the validated app configuration.")
+      "Pair fee rates must be exact decimal strings and minProfit must be numeric.")
     assert.equal(result.stopState.status, "STOPPED",
-      "A non-numeric pair policy value must latch the global LPR STOP.")
+      "A malformed fee rate or minProfit must latch the global LPR STOP.")
     assert.equal(result.orderIntent, undefined,
-      "A non-numeric pair policy value must never produce a SELL intent.")
+      "A malformed fee rate or minProfit must never produce a SELL intent.")
   }
 })
 

@@ -129,8 +129,7 @@ function createRecoverySellAction({ context, accounting, sellPlan, residualPrice
 
 function createRecoverySellPlanForPosition({ context, accounting }) {
   const { feeRate } = calculateSellFeeRate({
-    makerPercent: String(context.pairConfig.makerPercent),
-    takerPercent: String(context.pairConfig.takerPercent),
+    fees: context.pairConfig.fees,
     orderType: context.marketMetadata.orderType,
   })
   return calculateRecoverySellPlan({

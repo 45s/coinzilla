@@ -126,8 +126,8 @@ When R = 0, the recovery profit target is already secured. Continue selling ever
 
 Preserve the existing order-type selection policy:
 
-- makerPercent = 0 selects LIMIT_MAKER (POST-ONLY). Its planning reserve is the configured maker fee.
-- Non-zero makerPercent selects regular LIMIT. Because it may execute as maker or taker, its planning reserve is the higher applicable configured maker/taker rate.
+- `fees.makerRate === "0"` selects LIMIT_MAKER (POST-ONLY). Its planning reserve is the configured `fees.makerRate`.
+- A non-zero `fees.makerRate` selects regular LIMIT. Because it may execute as maker or taker, its planning reserve is `max(fees.makerRate, fees.takerRate)`.
 - The applicable reserve is a planning estimate only. It is not an actual commission and must never be booked as one.
 - The actual commission amount and asset reported on every confirmed fill determine accounting and final realized profit.
 

@@ -32,6 +32,21 @@ function createDurableEventPublisherStub() {
   return eventPublisher
 }
 
+function createTransitionTestPairConfig() {
+  return {
+    enabled: true,
+    investmentLimit: "100",
+    orderQuantity: "1",
+    keepQuantity: 0,
+    minProfit: 0.01,
+    priceStepPercent: 0.05,
+    fees: {
+      makerRate: "0",
+      takerRate: "0",
+    },
+  }
+}
+
 function createDependencies({ hardPause = false } = {}) {
   const symbol = "DOGEUSDT"
   const state = {
@@ -77,7 +92,7 @@ function createDependencies({ hardPause = false } = {}) {
     getRecoveryLedger: () => ({
       value: {},
     }),
-    pairs: { [symbol]: { enabled: true } },
+    pairs: { [symbol]: createTransitionTestPairConfig() },
     settings: {},
     logger: { debug: () => {} },
     eventPublisher: createDurableEventPublisherStub(),
@@ -479,12 +494,14 @@ function configureDustCompletionFailureMarket({ dependencies, symbol, publishedE
   dependencies.state.trailingBuy = new Map()
   dependencies.pairs[symbol] = {
     enabled: true,
-    orderQuantity: 400,
-    investment: 100,
+    investmentLimit: "100",
+    orderQuantity: "400",
     keepQuantity: 1,
     priceStepPercent: 0.05,
-    makerPercent: 0.1,
-    takerPercent: 0.1,
+    fees: {
+      makerRate: "0.001",
+      takerRate: "0.001",
+    },
     minProfit: 0.01,
   }
   dependencies.getCurrentMarketMetadata = () => createDustCompletionFailureMarketMetadata({ symbol })
@@ -667,12 +684,14 @@ function configureResidualSellThroughDecision({
 } = {}) {
   dependencies.pairs[symbol] = {
     enabled: true,
-    investment: 100,
-    orderQuantity: activeQuantity,
+    investmentLimit: "100",
+    orderQuantity: String(activeQuantity),
     keepQuantity,
     priceStepPercent: 0.05,
-    makerPercent: 0.1,
-    takerPercent: 0.1,
+    fees: {
+      makerRate: "0.001",
+      takerRate: "0.001",
+    },
     minProfit: 0.01,
   }
   dependencies.strategyPolicy.evaluate = ({ activeOrders = [] } = {}) => {

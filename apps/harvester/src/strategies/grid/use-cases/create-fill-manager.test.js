@@ -9,13 +9,13 @@ import { createGridRuntimeState } from "./runtime-state.js"
 
 function createContext(overrides = {}) {
   const settings = createGridSettings({
-    minRangePrice: 10,
-    maxRangePrice: 14,
+    minRangePrice: "10",
+    maxRangePrice: "14",
     levels: 4,
-    amount: 80,
+    gridQuoteSizingAmount: "80",
     symbol: "TESTUSDT",
-    makerFee: 0,
-    takerFee: 0.001,
+    
+    
     pricePrecision: 4,
     quantityPrecision: 2,
     settingsId: "grid-manager-test",
@@ -41,10 +41,10 @@ import { createGridFillManager } from "./create-fill-manager.js"
 
 test("applies a canonical owned fill and submits its paired Grid order", async () => {
   const context = createContext()
-  context.levelsInfo.get(11).orders.push({
+  context.levelsInfo.get("11").orders.push({
     id: "buy-1",
     side: "BUY",
-    price: 11,
+    price: "11",
   })
   const submitted = []
   const manager = createGridFillManager({
@@ -86,11 +86,11 @@ test("applies a canonical owned fill and submits its paired Grid order", async (
   assert.deepEqual(submitted, [
     {
       side: "SELL",
-      price: 12,
-      quantity: 1,
+      price: "12",
+      quantity: "1",
     },
   ])
-  assert.deepEqual(context.levelsInfo.get(11).orders, [])
+  assert.deepEqual(context.levelsInfo.get("11").orders, [])
 })
 
 
@@ -99,9 +99,9 @@ test("retains an owned filled order when paired replacement submission is reject
   const ownedOrder = {
     id: "buy-rejected-replacement",
     side: "BUY",
-    price: 11,
+    price: "11",
   }
-  context.levelsInfo.get(11).orders.push(ownedOrder)
+  context.levelsInfo.get("11").orders.push(ownedOrder)
   const manager = createGridFillManager({
     context,
     placeOrder: async () => ({
@@ -127,7 +127,7 @@ test("retains an owned filled order when paired replacement submission is reject
   })
   assert.equal(result.matched, true)
   assert.equal(result.deferred, true)
-  assert.equal(context.levelsInfo.get(11).orders[0], ownedOrder)
+  assert.equal(context.levelsInfo.get("11").orders[0], ownedOrder)
 })
 
 test("waits for complete commission evidence before replacing an owned filled order", async () => {
@@ -135,9 +135,9 @@ test("waits for complete commission evidence before replacing an owned filled or
   const ownedOrder = {
     id: "buy-pending-commission",
     side: "BUY",
-    price: 11,
+    price: "11",
   }
-  context.levelsInfo.get(11).orders.push(ownedOrder)
+  context.levelsInfo.get("11").orders.push(ownedOrder)
   const submitted = []
   const manager = createGridFillManager({
     context,
@@ -185,8 +185,8 @@ test("waits for complete commission evidence before replacing an owned filled or
   assert.equal(completed.matched, true)
   assert.deepEqual(submitted, [{
     side: "SELL",
-    price: 12,
-    quantity: 0.99,
+    price: "12",
+    quantity: "0.99",
   }])
   assert.equal(context.pendingFillReconciliation.has(ownedOrder.id), false)
 })
@@ -241,9 +241,9 @@ test("does not submit duplicate paired orders when the same canonical fill is de
   const ownedOrder = {
     id: "buy-concurrent-fill",
     side: "BUY",
-    price: 11,
+    price: "11",
   }
-  context.levelsInfo.get(11).orders.push(ownedOrder)
+  context.levelsInfo.get("11").orders.push(ownedOrder)
   let releaseSubmission
   const submissionGate = new Promise((resolve) => {
     releaseSubmission = resolve
@@ -294,7 +294,7 @@ test("does not submit duplicate paired orders when the same canonical fill is de
     "The first owned fill must complete after its paired order is acknowledged.")
   assert.equal(secondResult.deferred, true,
     "A concurrent duplicate fill must be deferred behind the in-flight paired-order submission.")
-  assert.deepEqual(context.levelsInfo.get(11).orders, [],
+  assert.deepEqual(context.levelsInfo.get("11").orders, [],
     "The filled source order must be retired only after one paired replacement is acknowledged.")
 })
 
@@ -303,9 +303,9 @@ test("rejects malformed base-asset commission evidence with a typed Grid error",
   const ownedOrder = {
     id: "buy-invalid-commission",
     side: "BUY",
-    price: 11,
+    price: "11",
   }
-  context.levelsInfo.get(11).orders.push(ownedOrder)
+  context.levelsInfo.get("11").orders.push(ownedOrder)
   const manager = createGridFillManager({
     context,
     placeOrder: async () => undefined,
@@ -340,9 +340,9 @@ test("rejects malformed canonical fill quantity with a typed Grid error", async 
   const ownedOrder = {
     id: "buy-invalid-quantity",
     side: "BUY",
-    price: 11,
+    price: "11",
   }
-  context.levelsInfo.get(11).orders.push(ownedOrder)
+  context.levelsInfo.get("11").orders.push(ownedOrder)
   const manager = createGridFillManager({
     context,
     placeOrder: async () => undefined,

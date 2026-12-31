@@ -77,7 +77,7 @@ function createAuthorizer({
   actionOverride = action,
   snapshotOverride = snapshot,
   portfolioOverride,
-  investment = 100,
+  investmentLimit = "100",
 } = {}) {
   let latchCount = 0
   const state = createAuthorizerState({ activeOrders })
@@ -99,7 +99,7 @@ function createAuthorizer({
   const authorize = createLegacyPositionReducerActionAuthorizer({
     state,
     legacyPositionReducerPairs: {
-      [symbol]: { investment },
+      [symbol]: { investmentLimit },
     },
     legacyPositionReducerStopWorkflow,
     getPortfolio: () => portfolio,
@@ -310,7 +310,7 @@ test("RS-002-020-B: counts an owned pending BUY commitment exactly once at the p
 
   const belowCapRuntime = createAuthorizer({
     quoteBalance: "1000",
-    investment: 99,
+    investmentLimit: "99",
     activeOrders: [pendingRecoveryBuy],
     actionOverride: {
       side: "BUY",
@@ -340,7 +340,7 @@ test("canonical LPR action-authorizer factory accepts its durable STOP and strat
     legacyPositionReducerPairs: {
       [symbol]: {
         enabled: true,
-        investment: 100,
+        investmentLimit: "100",
       },
     },
     legacyPositionReducerStopWorkflow: createAuthorizerStopWorkflow({ onLatch: () => {} }),

@@ -75,14 +75,16 @@ export const MIN_PROFIT = "0.05"
 
 export const PAIR_CONFIG = Object.freeze({
   enabled: true,
-  investment: 15.3,
-  orderQuantity: 100,
+  investmentLimit: "15.3",
+  orderQuantity: "100",
   sellQuantity: 100,
   keepQuantity: 0,
   minProfit: 0.05,
   priceStepPercent: 0.05,
-  makerPercent: 0.1,
-  takerPercent: 0.1,
+  fees: Object.freeze({
+    makerRate: "0.001",
+    takerRate: "0.001",
+  }),
   thirdAssetFeeQuoteValue: "0",
   pricePrecision: 4,
   quantityPrecision: 1,

@@ -32,7 +32,7 @@ function createStrategyOrderCommitmentInput({ balances, metadata, pairConfig, ac
     committedBaseBalanceBaseline: accountSnapshot.getCommittedBaseBalanceBaseline({
       assetId: metadata.market.baseAsset.id,
     }),
-    investmentLimit: String(pairConfig.investment),
+    investmentLimit: String(pairConfig.investmentLimit),
   }
 }
 
@@ -82,7 +82,7 @@ export function allocateEvaluationActions({ dependencies, context, balances } = 
     committedBase,
     committedBaseBalance,
     committedBaseBalanceBaseline: accountSnapshot.getCommittedBaseBalanceBaseline({ assetId: metadata.market.baseAsset.id }),
-    investmentLimit: String(pairConfig.investment),
+    investmentLimit: String(pairConfig.investmentLimit),
   })
   if (!allocation.ok) {
     throw allocation.errors[0] ?? new Error("Unable to allocate strategy order commitments")

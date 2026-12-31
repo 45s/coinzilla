@@ -7,12 +7,10 @@ function createPair(overrides = {}) {
     enabled: true,
     broker: "binance",
     tradingEnvironment: "testnet",
-    minRangePrice: 10,
-    maxRangePrice: 14,
+    minRangePrice: "10",
+    maxRangePrice: "14",
     levels: 4,
-    amount: 80,
-    makerFee: 0.001,
-    takerFee: 0.001,
+    gridQuoteSizingAmount: "80",
     pricePrecision: 2,
     quantityPrecision: 5,
     ...overrides,
@@ -106,9 +104,7 @@ test("rejects invalid broker and every missing or non-finite numeric market fiel
     "minRangePrice",
     "maxRangePrice",
     "levels",
-    "amount",
-    "makerFee",
-    "takerFee",
+    "gridQuoteSizingAmount",
     "pricePrecision",
     "quantityPrecision",
   ]) {
@@ -118,19 +114,19 @@ test("rejects invalid broker and every missing or non-finite numeric market fiel
   }
 })
 
-test("rejects invalid range, level count and amount", () => {
+test("rejects invalid range, level count and gridQuoteSizingAmount", () => {
   assert.throws(() => validateGridConfiguration(createConfig({
-    pair: createPair({ minRangePrice: 0 }),
+    pair: createPair({ minRangePrice: "0" }),
   })), /positive range/)
   assert.throws(() => validateGridConfiguration(createConfig({
-    pair: createPair({ maxRangePrice: 10 }),
+    pair: createPair({ maxRangePrice: "10" }),
   })), /positive range/)
   assert.throws(() => validateGridConfiguration(createConfig({
     pair: createPair({ levels: 0 }),
   })), /positive level count/)
   assert.throws(() => validateGridConfiguration(createConfig({
-    pair: createPair({ amount: 0 }),
-  })), /positive level count/)
+    pair: createPair({ gridQuoteSizingAmount: "0" }),
+  })), /positive quote-asset sizing amount/)
 })
 
 test("rejects invalid exchange precision values and operator-owned legacy precision", () => {

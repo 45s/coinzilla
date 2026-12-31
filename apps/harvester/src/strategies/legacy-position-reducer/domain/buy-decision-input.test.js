@@ -12,7 +12,11 @@ const marketPrice = {
 const pairConfig = {
   orderQuantity: "5",
   priceStepPercent: "0.05",
-  investment: "100",
+  investmentLimit: "100",
+  fees: {
+    makerRate: "0",
+    takerRate: "0.001",
+  },
 }
 
 const constraints = [

@@ -127,13 +127,15 @@ const appConfig = {
       pairs: {
     DOGEUSDT: {
       enabled: true,
-      investment: 1000,
-      orderQuantity: 1,
+      investmentLimit: "1000",
+      orderQuantity: "1",
       keepQuantity: 0.1,
       minProfit: 0.01,
       priceStepPercent: 0.05,
-      makerPercent: 0,
-      takerPercent: 0.075,
+      fees: {
+        makerRate: "0",
+        takerRate: "0.00075",
+      },
       },
     },
   },
@@ -3588,8 +3590,10 @@ function createZeroFeeCycleConfig({ keepQuantity }) {
           DOGEUSDT: {
             ...appConfig.strategies[StrategyId.COIN_GRABBER].pairs.DOGEUSDT,
             keepQuantity,
-            makerPercent: 0,
-            takerPercent: 0,
+            fees: {
+              makerRate: "0",
+              takerRate: "0",
+            },
           },
         },
       },
@@ -6769,7 +6773,7 @@ function createRecoveryOnlyStrategyPolicy(observedReferences) {
         ...input,
         pairConfig: {
           ...input.pairConfig,
-          orderQuantity: 1.1,
+          orderQuantity: "1.1",
           keepQuantity: 1,
         },
       })

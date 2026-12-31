@@ -13,12 +13,12 @@ const GRID_PAIR = Object.freeze({
   enabled: true,
   broker: BROKER_IDS.BINANCE,
   tradingEnvironment: TRADING_ENVIRONMENTS.TESTNET,
-  minRangePrice: 10,
-  maxRangePrice: 14,
+  minRangePrice: "10",
+  maxRangePrice: "14",
   levels: 4,
-  amount: 80,
-  makerFee: 0.001,
-  takerFee: 0.001,
+  gridQuoteSizingAmount: "80",
+  
+  
   pricePrecision: 2,
   quantityPrecision: 5,
 })
@@ -76,8 +76,8 @@ function createScenarioEngine({ orders, positionId, reconciliationResult, reconc
           symbol: "BTCUSDT",
           side: "BUY",
           type: "LIMIT",
-          quantity: 1,
-          price: 11,
+          quantity: "1",
+          price: "11",
         }],
       },
     }),
@@ -166,7 +166,7 @@ test("restores owned Grid orders into configured levels and reconciles by strate
 
   fixture.composition.restoreOwnedOrders()
   const runtime = fixture.startup.gridRuntimes.get("BTCUSDT")
-  assert.equal(runtime.getSnapshot().levels.get(11).orders.length, 1)
+  assert.equal(runtime.getSnapshot().levels.get("11").orders.length, 1)
 
   await fixture.composition.reconcileRestoredOrders()
   assert.deepEqual(fixture.reconciliations, [{
@@ -303,8 +303,8 @@ test("reconciles Grid-owned orders and canonical fills before shutdown completes
     status: "NEW",
     side: "BUY",
     type: "LIMIT",
-    price: 11,
-    quantity: 1,
+    price: { amount: "11" },
+    quantity: { amount: "1" },
   }
   const fixture = createFixture({
     orders: [order],
@@ -354,7 +354,7 @@ test("submits initial Grid BUYs through the neutral strategy decision engine aft
   }
 
   const runtime = fixture.startup.gridRuntimes.get("BTCUSDT")
-  await runtime.observePrice({ currentPrice: 12 })
+  await runtime.observePrice({ currentPrice: "12" })
 
   assert.deepEqual(submitted.map(({ side, price }) => ({
     side,
@@ -362,15 +362,15 @@ test("submits initial Grid BUYs through the neutral strategy decision engine aft
   })), [
     {
       side: "BUY",
-      price: 11,
+      price: "11",
     },
     {
       side: "BUY",
-      price: 10,
+      price: "10",
     },
   ])
-  assert.equal(runtime.getSnapshot().levels.get(11).orders.length, 1)
-  assert.equal(runtime.getSnapshot().levels.get(10).orders.length, 1)
+  assert.equal(runtime.getSnapshot().levels.get("11").orders.length, 1)
+  assert.equal(runtime.getSnapshot().levels.get("10").orders.length, 1)
 })
 
 test("does not submit Grid orders before every host readiness gate is open", async () => {
@@ -387,7 +387,7 @@ test("does not submit Grid orders before every host readiness gate is open", asy
   }
 
   const runtime = fixture.startup.gridRuntimes.get("BTCUSDT")
-  await runtime.observePrice({ currentPrice: 12 })
+  await runtime.observePrice({ currentPrice: "12" })
 
   assert.equal(submissionCalls, 0)
   assert.equal(runtime.getSnapshot().running, false)
@@ -409,7 +409,7 @@ test("keeps Grid submission unresolved when the neutral engine reports an unknow
   }
 
   const runtime = fixture.startup.gridRuntimes.get("BTCUSDT")
-  await runtime.observePrice({ currentPrice: 11 })
+  await runtime.observePrice({ currentPrice: "11" })
 
   assert.equal(submissionCalls, 1)
   assert.equal(runtime.getSnapshot().submissionUnresolved, true)
@@ -440,7 +440,7 @@ test("does not resolve an unknown Grid submission against an unrelated terminal 
   })
 
   const runtime = fixture.startup.gridRuntimes.get("BTCUSDT")
-  await runtime.observePrice({ currentPrice: 11 })
+  await runtime.observePrice({ currentPrice: "11" })
   assert.equal(runtime.getSnapshot().submissionUnresolved, true)
 
   await assert.rejects(
@@ -503,8 +503,8 @@ test("fails closed when a Grid-owned order cancellation is rejected", async () =
     status: "NEW",
     side: "BUY",
     type: "LIMIT",
-    price: 11,
-    quantity: 1,
+    price: { amount: "11" },
+    quantity: { amount: "1" },
   }
   const fixture = createFixture({ orders: [order] })
   const settingsId = fixture.startup.gridSettingsIds.get("BTCUSDT")
@@ -540,10 +540,10 @@ test("keeps definite Grid submission rejection recoverable without marking its o
   })
 
   const runtime = fixture.startup.gridRuntimes.get("BTCUSDT")
-  await runtime.observePrice({ currentPrice: 11 })
+  await runtime.observePrice({ currentPrice: "11" })
 
   assert.equal(runtime.getSnapshot().submissionUnresolved, false)
-  assert.equal(runtime.getSnapshot().levels.get(10).orders.length, 0)
+  assert.equal(runtime.getSnapshot().levels.get("10").orders.length, 0)
 })
 
 test("preserves a deferred Grid submission without treating it as an acknowledgement", async () => {
@@ -555,10 +555,10 @@ test("preserves a deferred Grid submission without treating it as an acknowledge
   })
 
   const runtime = fixture.startup.gridRuntimes.get("BTCUSDT")
-  await runtime.observePrice({ currentPrice: 11 })
+  await runtime.observePrice({ currentPrice: "11" })
 
   assert.equal(runtime.getSnapshot().submissionUnresolved, false)
-  assert.equal(runtime.getSnapshot().levels.get(10).orders.length, 0)
+  assert.equal(runtime.getSnapshot().levels.get("10").orders.length, 0)
 })
 
 test("marks a successful engine response without an acknowledged order as unresolved", async () => {
@@ -570,7 +570,7 @@ test("marks a successful engine response without an acknowledged order as unreso
   })
 
   const runtime = fixture.startup.gridRuntimes.get("BTCUSDT")
-  await runtime.observePrice({ currentPrice: 11 })
+  await runtime.observePrice({ currentPrice: "11" })
 
   assert.equal(runtime.getSnapshot().submissionUnresolved, true)
 })
@@ -582,8 +582,8 @@ test("does not cancel a Grid-owned order without a broker order id", async () =>
     status: "NEW",
     side: "BUY",
     type: "LIMIT",
-    price: 11,
-    quantity: 1,
+    price: { amount: "11" },
+    quantity: { amount: "1" },
   }
   const fixture = createFixture({ orders: [order] })
   fixture.engine.getOrderOwnership = () => ({
@@ -606,8 +606,8 @@ test("fails closed when a Grid-owned order cancellation throws", async () => {
     status: "NEW",
     side: "BUY",
     type: "LIMIT",
-    price: 11,
-    quantity: 1,
+    price: { amount: "11" },
+    quantity: { amount: "1" },
   }
   const fixture = createFixture({ orders: [order] })
   fixture.engine.getOrderOwnership = () => ({
@@ -651,7 +651,7 @@ test("confirms an unknown Grid submission only after its exact broker and client
   })
 
   const runtime = fixture.startup.gridRuntimes.get("BTCUSDT")
-  await runtime.observePrice({ currentPrice: 11 })
+  await runtime.observePrice({ currentPrice: "11" })
   assert.equal(runtime.getSnapshot().submissionUnresolved, true)
 
   const stopped = await runtime.stop()

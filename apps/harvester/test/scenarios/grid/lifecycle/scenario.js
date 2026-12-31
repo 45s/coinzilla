@@ -13,12 +13,12 @@ export const gridLifecycleScenario = defineScenario({
   },
   given: {
     symbol: "GRIDUSDT",
-    minRangePrice: 10,
-    maxRangePrice: 20,
+    minRangePrice: "10",
+    maxRangePrice: "20",
     levels: 5,
-    amount: 100,
-    currentPrice: 16,
-    baseCommission: 0.01,
+    amount: "100",
+    currentPrice: "16",
+    baseCommission: "0.01",
   },
   when: [
     { type: "START_GRID_AFTER_WARMUP" },
@@ -27,16 +27,16 @@ export const gridLifecycleScenario = defineScenario({
     { type: "STOP_AND_RECONCILE_GRID_ORDERS" },
   ],
   then: {
-    initialBuyPrices: [14, 12, 10],
+    initialBuyPrices: ["14", "12", "10"],
     pairedSell: {
       side: "SELL",
-      price: 16,
-      quantity: 1.1,
+      price: "16",
+      quantity: "1.1",
     },
     pairedBuy: {
       side: "BUY",
-      price: 14,
-      quantity: 1.09,
+      price: "14",
+      quantity: "1.09",
     },
     submittedOrderCount: 5,
     shutdown: {

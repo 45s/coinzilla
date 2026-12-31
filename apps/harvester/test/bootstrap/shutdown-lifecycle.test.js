@@ -77,7 +77,7 @@ function createHigherInvestmentConfig() {
           ...appConfig.strategies.CG_coinGrabber.pairs,
           BTCUSDT: {
             ...appConfig.strategies.CG_coinGrabber.pairs.BTCUSDT,
-            investment: 2000,
+            investmentLimit: "2000",
           },
         },
       },
@@ -229,7 +229,7 @@ function createShutdownBuyCancellationConfig() {
           ...appConfig.strategies.CG_coinGrabber.pairs,
           BTCUSDT: {
             ...appConfig.strategies.CG_coinGrabber.pairs.BTCUSDT,
-            orderQuantity: 0.001,
+            orderQuantity: "0.001",
           },
         },
       },

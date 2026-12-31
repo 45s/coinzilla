@@ -37,8 +37,8 @@ export const scenario = defineScenario({
   layer: "DOMAIN",
   configFields: [
     "RS_PAIR.minProfit",
-    "RS_PAIR.makerPercent",
-    "RS_PAIR.takerPercent",
+    "RS_PAIR.fees.makerRate",
+    "RS_PAIR.fees.takerRate",
   ],
   covers: {
     rules: [
