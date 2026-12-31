@@ -3590,8 +3590,10 @@ function createZeroFeeCycleConfig({ keepQuantity }) {
           DOGEUSDT: {
             ...appConfig.strategies[StrategyId.COIN_GRABBER].pairs.DOGEUSDT,
             keepQuantity,
-            makerPercent: 0,
-            takerPercent: 0,
+            fees: {
+              makerRate: "0",
+              takerRate: "0",
+            },
           },
         },
       },
