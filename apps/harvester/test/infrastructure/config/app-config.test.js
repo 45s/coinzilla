@@ -49,7 +49,7 @@ test('accepts nested CG_coinGrabber config and preserves mode toggles', () => {
   assert.equal(Object.hasOwn(validConfig, 'runtime'), false, 'exchange selection must not be stored in the application config module');
   assert.equal(strategy(validConfig).enabled, true);
   assert.equal(strategy(validConfig).settings.minProfit, undefined);
-  assert.equal(strategy(validConfig).pairs.LINKUSDT.minProfit, "0.001");
+  assert.equal(strategy(validConfig).pairs.LINKUSDT.minProfit, 0.1);
   assert.equal(strategy(validConfig).pairs.ZROUSDT.minProfit, 0.01);
   assert.equal(strategy(validConfig).settings.conservative.enabled, true);
   assert.equal(strategy(validConfig).settings.aggressive.enabled, false);
@@ -126,7 +126,7 @@ test('rejects invalid pair enabled flags, amounts, fees, and precision', () => {
   assert.throws(() => validateConfig(invalidEnabled), /pairs.*DOGEUSDT.*enabled.*expected a boolean/);
   const invalidInvestment = structuredClone(validConfig); strategy(invalidInvestment).pairs.DOGEUSDT.investmentLimit = "0";
   assert.throws(() => validateConfig(invalidInvestment), /investmentLimit.*greater than zero/);
-  const invalidOrderQuantity = structuredClone(validConfig); strategy(invalidOrderQuantity).pairs.DOGEUSDT.orderQuantity = 0;
+  const invalidOrderQuantity = structuredClone(validConfig); strategy(invalidOrderQuantity).pairs.DOGEUSDT.orderQuantity = "0";
   assert.throws(() => validateConfig(invalidOrderQuantity), /orderQuantity.*greater than 0/);
   const negativeFee = structuredClone(validConfig); strategy(negativeFee).pairs.DOGEUSDT.fees.makerRate = "-0.01";
   assert.throws(() => validateConfig(negativeFee), /makerRate/);
