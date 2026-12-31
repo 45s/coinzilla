@@ -863,10 +863,7 @@ async function processInitialBuyFill({ harvester, scenarioContext, buyOrder }) {
     order: buyOrder,
     quoteAsset,
     baseAsset,
-    buyCommissionPercent: multiplyDecimal({
-      left: scenarioContext.input.buyCommissionRate ?? "0",
-      right: "100",
-    }),
+    buyCommissionPercent: scenarioContext.input.buyCommissionPercent ?? 0,
     buyCommissionAsset: scenarioContext.input.buyCommissionAsset ?? "BASE",
   })
   const executedOrder = createFilledOrder({
