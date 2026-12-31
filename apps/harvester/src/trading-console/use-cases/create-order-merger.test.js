@@ -29,9 +29,18 @@ function source({ id, price } = {}) {
 
 function fixture({ cancel, submit } = {}) {
   const orders = [
-    source({ id: "1", price: "1" }),
-    source({ id: "2", price: "2" }),
-    source({ id: "3", price: "3" }),
+    source({
+      id: "1",
+      price: "1",
+    }),
+    source({
+      id: "2",
+      price: "2",
+    }),
+    source({
+      id: "3",
+      price: "3",
+    }),
   ]
   const calls = []
   const port = {
@@ -45,8 +54,14 @@ function fixture({ cancel, submit } = {}) {
     async cancelOrder(input) {
       calls.push(["cancel", input.brokerOrderId])
       const result = cancel
-        ? await cancel({ input, orders })
-        : { ok: true, mutationOutcome: "CONFIRMED" }
+        ? await cancel({
+            input,
+            orders,
+          })
+        : {
+            ok: true,
+            mutationOutcome: "CONFIRMED",
+          }
       if (result?.ok === true || result?.mutationOutcome === "CONFIRMED") {
         const order = orders.find(item => item.brokerOrderId === input.brokerOrderId)
         if (order) {
@@ -91,12 +106,17 @@ test("cancels and verifies every source order before submitting one exact replac
   assert.equal(state.calls.filter(call => call[0] === "cancel").length, 3)
   assert.equal(state.calls.filter(call => call[0] === "submit").length, 1)
   assert.ok(state.calls.findIndex(call => call[0] === "submit") >
-    Math.max(...state.calls.map((call, index) => call[0] === "read" ? index : -1)))
+    Math.max(...state.calls.map((call, index) => call[0] === "read"
+      ? index
+      : -1)))
 })
 
 test("requires explicit confirmation and performs no broker operations", async () => {
   const state = fixture()
-  const result = await merge({ state, confirmation: undefined })
+  const result = await merge({
+    state,
+    confirmation: undefined,
+  })
 
   assert.equal(result.error.code, "TRADING_CONSOLE_MERGE_CONFIRMATION_REQUIRED")
   assert.deepEqual(state.calls, [])
