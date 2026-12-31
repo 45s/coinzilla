@@ -2,8 +2,10 @@ import assert from "node:assert/strict"
 import { describe, it } from "node:test"
 
 import {
+  buildCandleGeometry,
   createViewport,
   getPriceAtPointer,
+  getPriceTicks,
   normalizeCandles,
   selectCandleIndex,
   zoomViewport,
@@ -162,5 +164,71 @@ describe("getPriceAtPointer", () => {
       pointerRatio: 0.5,
       paddingRatio: -1,
     }), RangeError)
+  })
+})
+
+describe("buildCandleGeometry", () => {
+  it("maps visible OHLC records to renderer-independent candle coordinates", () => {
+    const geometry = buildCandleGeometry({
+      candles: [
+        { open: 10, high: 13, low: 9, close: 12 },
+        { open: 12, high: 14, low: 8, close: 10 },
+      ],
+      startIndex: 5,
+      width: 200,
+      height: 100,
+      left: 10,
+      right: 190,
+      top: 10,
+      bottom: 90,
+    })
+
+    assert.equal(geometry.length, 2)
+    assert.equal(geometry[0].index, 5)
+    assert.equal(geometry[1].index, 6)
+    assert.equal(geometry[0].rising, true)
+    assert.equal(geometry[1].rising, false)
+    assert.ok(geometry[0].wickTop < geometry[0].bodyY)
+    assert.ok(geometry[0].bodyHeight > 0)
+    assert.ok(geometry[0].x < geometry[1].x)
+    assert.equal(Object.isFrozen(geometry), true)
+  })
+
+  it("returns an empty immutable geometry list for no candles", () => {
+    const geometry = buildCandleGeometry({ candles: [] })
+
+    assert.deepEqual(geometry, [])
+    assert.equal(Object.isFrozen(geometry), true)
+  })
+
+  it("rejects invalid chart bounds", () => {
+    assert.throws(() => buildCandleGeometry({
+      candles,
+      width: 100,
+      left: 50,
+      right: 40,
+    }), RangeError)
+  })
+})
+
+describe("getPriceTicks", () => {
+  it("creates descending ticks and matching top-to-bottom coordinates", () => {
+    const ticks = getPriceTicks({
+      minimum: 10,
+      maximum: 20,
+      count: 3,
+      top: 10,
+      bottom: 50,
+    })
+
+    assert.deepEqual(ticks.map((tick) => tick.value), [20, 15, 10])
+    assert.deepEqual(ticks.map((tick) => tick.y), [10, 30, 50])
+    assert.deepEqual(ticks.map((tick) => tick.label), ["20.00", "15.00", "10.00"])
+  })
+
+  it("rejects invalid price domains and tick counts", () => {
+    assert.throws(() => getPriceTicks({ minimum: 10, maximum: 10 }), RangeError)
+    assert.throws(() => getPriceTicks({ minimum: 20, maximum: 10 }), RangeError)
+    assert.throws(() => getPriceTicks({ minimum: 10, maximum: 20, count: 1 }), RangeError)
   })
 })

@@ -1,6 +1,8 @@
 export {
+  buildCandleGeometry,
   createViewport,
   getPriceAtPointer,
+  getPriceTicks,
   normalizeCandles,
   selectCandleIndex,
   zoomViewport,

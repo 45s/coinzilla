@@ -38,3 +38,41 @@ export function getPriceAtPointer(options: {
   pointerRatio: number
   paddingRatio?: number
 }): number
+
+export interface CandleGeometry extends Candle {
+  readonly index: number
+  readonly x: number
+  readonly bodyY: number
+  readonly bodyHeight: number
+  readonly wickTop: number
+  readonly wickBottom: number
+  readonly rising: boolean
+}
+
+export interface PriceTick {
+  readonly value: number
+  readonly y: number
+  readonly label: string
+}
+
+export function buildCandleGeometry(options: {
+  candles: Candle[]
+  startIndex?: number
+  width?: number
+  height?: number
+  left?: number
+  right?: number
+  top?: number
+  bottom?: number
+  candleWidth?: number
+  paddingRatio?: number
+}): ReadonlyArray<Readonly<CandleGeometry>>
+
+export function getPriceTicks(options: {
+  minimum: number
+  maximum: number
+  count?: number
+  top?: number
+  bottom?: number
+  precision?: number
+}): ReadonlyArray<Readonly<PriceTick>>

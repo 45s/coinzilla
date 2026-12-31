@@ -203,3 +203,11 @@ export function getPriceAtPointer(options) {
 
   return domainMaximum - ratio * (domainMaximum - domainMinimum)
 }
+
+export function buildCandleGeometry() {
+  return null
+}
+
+export function getPriceTicks() {
+  return null
+}
