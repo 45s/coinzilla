@@ -948,7 +948,25 @@ test("wires server-authoritative merge only when the provider supplies exact man
     },
     submitOrder: async input => {
       submitted.push(input)
-      return { ok: true, data: { brokerOrderId: "merge-replacement" } }
+      return {
+        ok: true,
+        mutationOutcome: "CONFIRMED",
+        orderOutcome: "CONFIRMED",
+        data: {
+          brokerOrderId: "merge-replacement",
+          providerInstanceId: orders[0].providerInstanceId,
+          accountId: orders[0].accountId,
+          environment: orders[0].environment,
+          symbol: input.symbol,
+          side: input.side,
+          type: input.orderType,
+          originalQuantity: input.quantity,
+          limitPrice: input.price,
+          timeInForce: input.timeInForce,
+          expiryTime: input.expiryTime,
+          executionPolicy: input.executionPolicy,
+        },
+      }
     },
   }
   const console = createFuturesTradingConsole({
