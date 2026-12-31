@@ -422,3 +422,124 @@ export function getPriceTicks(options) {
 
   return Object.freeze(ticks)
 }
+
+/**
+ * Create a framework- and renderer-neutral interaction model for a candle chart.
+ * DOM coordinates must be normalized by the renderer before calling this API.
+ *
+ * @param {object} options
+ * @param {readonly Candle[]} options.candles
+ * @param {number} [options.minVisibleCount=6]
+ * @returns {{
+ *   getSnapshot: () => object,
+ *   zoom: (options: { delta: number, anchorRatio?: number }) => object,
+ *   inspect: (options: { horizontalRatio: number, verticalRatio: number }) => object,
+ *   clearInspection: () => object,
+ *   reset: () => object
+ * }}
+ */
+export function createChartInteractionModel(options) {
+  requireRecord(options, "Chart interaction model options")
+  const {
+    candles,
+    minVisibleCount = 6,
+  } = options
+  const data = normalizeCandles(candles)
+  const totalItems = data.length
+
+  if (totalItems === 0) {
+    throw new RangeError("Chart interaction model requires at least one candle")
+  }
+  if (!Number.isInteger(minVisibleCount) || minVisibleCount < 1 || minVisibleCount > totalItems) {
+    throw new RangeError("Chart interaction minimum visible count must fit the dataset")
+  }
+
+  let viewport = createViewport({ totalItems })
+  let selectedIndex = totalItems - 1
+  let crosshair = null
+
+  function getSnapshot() {
+    return Object.freeze({
+      viewport,
+      selectedIndex,
+      crosshair,
+    })
+  }
+
+  function zoom(zoomOptions) {
+    requireRecord(zoomOptions, "Chart zoom options")
+    const {
+      delta,
+      anchorRatio = 0.5,
+    } = zoomOptions
+
+    viewport = zoomViewport({
+      viewport,
+      totalItems,
+      delta,
+      anchorRatio,
+      minVisibleCount,
+    })
+    selectedIndex = selectCandleIndex({
+      viewport,
+      pointerRatio: anchorRatio,
+    })
+    crosshair = null
+    return getSnapshot()
+  }
+
+  function inspect(pointer) {
+    requireRecord(pointer, "Chart pointer options")
+    const {
+      horizontalRatio,
+      verticalRatio,
+    } = pointer
+
+    if (!Number.isFinite(horizontalRatio) || !Number.isFinite(verticalRatio)) {
+      throw new RangeError("Chart pointer ratios must be finite")
+    }
+
+    if (horizontalRatio < 0 || horizontalRatio > 1 || verticalRatio < 0 || verticalRatio > 1) {
+      crosshair = null
+      return getSnapshot()
+    }
+
+    selectedIndex = selectCandleIndex({
+      viewport,
+      pointerRatio: horizontalRatio,
+    })
+    const visibleIndex = selectedIndex - viewport.startIndex
+    const candleCenterRatio = (visibleIndex + 0.5) / viewport.visibleCount
+    crosshair = Object.freeze({
+      candleIndex: selectedIndex,
+      horizontalRatio: candleCenterRatio,
+      verticalRatio,
+      price: getPriceAtPointer({
+        candles: data,
+        viewport,
+        pointerRatio: verticalRatio,
+      }),
+    })
+    return getSnapshot()
+  }
+
+  function clearInspection() {
+    crosshair = null
+    return getSnapshot()
+  }
+
+  function reset() {
+    viewport = createViewport({ totalItems })
+    selectedIndex = totalItems - 1
+    crosshair = null
+    return getSnapshot()
+  }
+
+  return Object.freeze({
+    getSnapshot,
+    zoom,
+    inspect,
+    clearInspection,
+    reset,
+  })
+}
