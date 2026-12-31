@@ -1,4 +1,4 @@
-import { testFile } from "../support/mixed-sell-planning-core-factory.js"
+import { testFile } from "../../../scenario-support/mixed-sell-planning-core-factory.js"
 export { testFile }
 export {
   createMixedSellFillAllocationScenario,
@@ -6,7 +6,7 @@ export {
   mixedSellFillTestFile,
   mixedSellFillTestTitle,
   commonInput,
-} from "./mixed-sell-planning-core-factory.js"
+} from "../../../scenario-support/mixed-sell-planning-core-factory.js"
 
 export function createSpotAllocationScenario({
   id,
