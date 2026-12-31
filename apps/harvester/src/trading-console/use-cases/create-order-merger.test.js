@@ -236,3 +236,20 @@ test("stops when immutable order type changes in the cancellation readback", asy
   assert.equal(result.error.code, "TRADING_CONSOLE_MERGE_CANCELLATION_UNVERIFIED")
   assert.equal(state.calls.some(call => call[0] === "submit"), false)
 })
+
+test("stops when original source quantity changes in cancellation readback", async () => {
+  const state = fixture({
+    cancel: async ({ input, orders }) => {
+      const order = orders.find(item => item.brokerOrderId === input.brokerOrderId)
+      order.originalQuantity = "11"
+      return {
+        ok: true,
+        mutationOutcome: "CONFIRMED",
+      }
+    },
+  })
+  const result = await merge({ state })
+
+  assert.equal(result.error.code, "TRADING_CONSOLE_MERGE_SOURCE_FILLED_DURING_CANCEL")
+  assert.equal(state.calls.some(call => call[0] === "submit"), false)
+})
