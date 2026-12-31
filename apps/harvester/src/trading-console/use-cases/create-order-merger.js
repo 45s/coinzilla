@@ -317,21 +317,23 @@ async function cancelAndVerify({ port, orders } = {}) {
   return { ok: true, data: cancelled }
 }
 
-function isVerifiedReplacement({ order, replacement, source } = {}) {
-  return typeof order?.brokerOrderId === "string"
-    && order.brokerOrderId.trim() !== ""
-    && order.symbol === replacement.symbol
+function matchesReplacementTerms({ order, replacement } = {}) {
+  return order.symbol === replacement.symbol
     && order.side === replacement.side
     && order.type === "LIMIT"
     && order.originalQuantity === replacement.quantity
     && order.limitPrice === replacement.price
     && order.timeInForce === replacement.timeInForce
     && order.expiryTime === replacement.expiryTime
-    && JSON.stringify(order.executionPolicy ?? null)
-      === JSON.stringify(replacement.executionPolicy ?? null)
-    && order.providerInstanceId === source.providerInstanceId
-    && order.accountId === source.accountId
-    && order.environment === source.environment
+    && sameExecutionPolicy({ left: order, right: replacement })
+}
+
+function isVerifiedReplacement({ order, replacement, source } = {}) {
+  const hasIdentity = typeof order?.brokerOrderId === "string"
+    && order.brokerOrderId.trim() !== ""
+  return hasIdentity
+    && matchesReplacementTerms({ order, replacement })
+    && sameAccountScope({ left: order, right: source })
 }
 
 async function submitReplacement({ port, replacement, cancelled } = {}) {
