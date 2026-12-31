@@ -18,7 +18,7 @@ created: 2026-11-24
 
 ## Scenario ownership and runner boundary
 
-Follow the repository-wide [scenario ownership and scenario-runner contract](../../../../docs/testing/DOMAIN_SCENARIO_TESTING.md#harvester-canonical-scenario-source-and-dsr-contract) and the [canonical Harvester scenario source contract](../../test/scenarios/README.md). LPR definitions are plain immutable objects created only with the shared `defineScenario({...})` factory; never add a `Scenario` class, `defineLegacyPositionReducerScenario`, a second factory, or a second LPR catalogue. The canonical LPR registry includes the runtime definitions, and the DSR catalogue is only a projection of that registry. The LPR executor registry binds executor IDs and invokes the shared execution contract; it does not own scenario metadata.
+Follow the repository-wide [scenario ownership and scenario-runner contract](../../../../../docs/testing/DOMAIN_SCENARIO_TESTING.md#harvester-canonical-scenario-source-and-dsr-contract) and the [canonical Harvester scenario source contract](../../../test/scenarios/README.md). LPR definitions are plain immutable objects created only with the shared `defineScenario({...})` factory; never add a `Scenario` class, `defineLegacyPositionReducerScenario`, a second factory, or a second LPR catalogue. The canonical LPR registry includes the runtime definitions, and the DSR catalogue is only a projection of that registry. The LPR executor registry binds executor IDs and invokes the shared execution contract; it does not own scenario metadata.
 
 ## HSR versus DSR execution eligibility
 
@@ -58,15 +58,15 @@ An AI agent must read these sources before designing or editing an LPR scenario.
 
 | Order | Source | What it controls | What it does not control |
 | --- | --- | --- | --- |
-| 1 | Root [AGENTS.md](../../../../AGENTS.md) and [Harvester AGENTS.md](../../AGENTS.md) | Mandatory agent, branch, safety, docs and delivery rules | LPR business rules |
-| 2 | [ENGINEERING_STANDARDS.md](../../../../ENGINEERING_STANDARDS.md), [AI_AGENT_WORKFLOW.md](../../../../AI_AGENT_WORKFLOW.md), [Task Workflows](../../../../docs/engineering/TASK_WORKFLOWS.md) | Repository engineering, TDD, branch freshness, issue/PR and documentation workflow | LPR business rules |
+| 1 | Root [AGENTS.md](../../../../../../AGENTS.md) and [Harvester AGENTS.md](../../../AGENTS.md) | Mandatory agent, branch, safety, docs and delivery rules | LPR business rules |
+| 2 | [ENGINEERING_STANDARDS.md](../../../../../ENGINEERING_STANDARDS.md), [AI_AGENT_WORKFLOW.md](../../../../../AI_AGENT_WORKFLOW.md), [Task Workflows](../../../../../docs/engineering/TASK_WORKFLOWS.md) | Repository engineering, TDD, branch freshness, issue/PR and documentation workflow | LPR business rules |
 | 3 | [TRADING_FIRST.md](../../operations/trading-first.md) | Harvester trading safety and product priority | Detailed LPR accounting formulas |
 | 4 | [Legacy Position Reducer Domain Specification](./legacy-position-reducer-domain-specification.md) | LPR behavior contract, accounting, lifecycle and safety invariants | Scenario coverage status |
 | 5 | [Legacy Position Reducer Implementation Roadmap](../../archive/plans/legacy-position-reducer-implementation-roadmap.md) | LPR implementation phases and dependencies | Scenario coverage status |
 | 6 | **This playbook** | Exact LPR scenario-authoring and implementation method | New trading policy |
 | 7 | [Issue #1780](https://github.com/45s/coinzilla/issues/1780) | Live LPR scenario matrix, priority, blockers, current evidence and next action | Generic scenario methodology |
-| 8 | [Domain Scenario Testing Methodology](../../../../docs/testing/DOMAIN_SCENARIO_TESTING.md) | Shared strategy-neutral test-design method | LPR-specific rules or matrices |
-| 9 | [Repository Scenario Catalog](../../../../docs/testing/SCENARIO_CATALOG.md) | Repository-wide behavior navigation and concise evidence mapping | Detailed LPR matrix or behavior authority |
+| 8 | [Domain Scenario Testing Methodology](../../../../../docs/testing/DOMAIN_SCENARIO_TESTING.md) | Shared strategy-neutral test-design method | LPR-specific rules or matrices |
+| 9 | [Repository Scenario Catalog](../../../../../docs/testing/SCENARIO_CATALOG.md) | Repository-wide behavior navigation and concise evidence mapping | Detailed LPR matrix or behavior authority |
 | 10 | [Domain Test Inventory](../../testing/domain-test-inventory.md) and [critical behavior contract](../../testing/critical-behaviors.json) | Supplemental source/test inventory and critical-module ownership | New LPR scenario coverage credit |
 
 ### 1.1 Single ownership rules
@@ -479,7 +479,7 @@ An order intent, broker acknowledgement, requested quantity, price quote, cancel
 
 ### 4.7 Global safety and reconciliation
 
-**Account-scoped admission precedence:** an active `scope: ACCOUNT` safety blocker is a stronger shared-engine gate than market-level strategy-pause or volatility exceptions. It blocks every BUY/SELL submission across strategies, markets, sides and purposes, including the Legacy Position Reducer recovery-SELL exception. Existing-order reconciliation and confirmed-fill accounting remain non-trading work and continue under their own safety contracts. See [TRADING_FIRST.md](../../operations/trading-first.md) and [ADR-0008](../architecture/decisions/0008-strategy-safety-pause-cancels-owned-buys.md).
+**Account-scoped admission precedence:** an active `scope: ACCOUNT` safety blocker is a stronger shared-engine gate than market-level strategy-pause or volatility exceptions. It blocks every BUY/SELL submission across strategies, markets, sides and purposes, including the Legacy Position Reducer recovery-SELL exception. Existing-order reconciliation and confirmed-fill accounting remain non-trading work and continue under their own safety contracts. See [TRADING_FIRST.md](../../operations/trading-first.md) and [ADR-0008](../../architecture/decisions/0008-strategy-safety-pause-cancels-owned-buys.md).
 
 The LPR contract requires unexpected, missing, contradictory or unsupported conditions to fail closed. Already-submitted orders and confirmed fills still require reconciliation/accounting; STOP is not permission to abandon them.
 
@@ -909,7 +909,7 @@ An invariant ID is not covered by one happy-path test. It needs adversarial case
 
 ## 8. Test-layer selection and production composition
 
-Follow the shared [Domain Scenario Testing Methodology](../../../../docs/testing/DOMAIN_SCENARIO_TESTING.md). LPR-specific layer choices are:
+Follow the shared [Domain Scenario Testing Methodology](../../../../../docs/testing/DOMAIN_SCENARIO_TESTING.md). LPR-specific layer choices are:
 
 ### 8.1 DOMAIN scenarios
 
@@ -2590,7 +2590,7 @@ This is the approved test-only implementation sequence. Deliver one focused PR p
 
 ### 15.1 Use the shared status vocabulary
 
-Use the exact vocabulary in [Domain Scenario Testing Methodology](../../../../docs/testing/DOMAIN_SCENARIO_TESTING.md):
+Use the exact vocabulary in [Domain Scenario Testing Methodology](../../../../../docs/testing/DOMAIN_SCENARIO_TESTING.md):
 
 | Status | Meaning | Promotion rule |
 | --- | --- | --- |
