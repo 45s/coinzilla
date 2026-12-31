@@ -47,23 +47,26 @@ export function createValidScenarioAppConfig() {
     strategies: {
       CG_coinGrabber: {
         enabled: true,
-  settings: {
+        settings: {
           conservative: { enabled: true },
-  aggressive: { enabled: false },
+          aggressive: { enabled: false },
         },
-  pairs: {
+        pairs: {
           BASEQUOTE: {
             enabled: true,
-  tradingEnvironment: "both",
-  enableVolatilityProtection: true,
-  investmentLimit: "100",
-  orderQuantity: "5",
-  keepQuantity: 0.01,
-  minProfit: 0.01,
-  priceStepPercent: 0.05,
-  pricePrecision: 3,
-  quantityPrecision: 1,
-  fees: { makerRate: "0", takerRate: "0.001" },
+            tradingEnvironment: "both",
+            enableVolatilityProtection: true,
+            investmentLimit: "100",
+            orderQuantity: "5",
+            keepQuantity: 0.01,
+            minProfit: 0.01,
+            priceStepPercent: 0.05,
+            pricePrecision: 3,
+            quantityPrecision: 1,
+            fees: {
+              makerRate: "0",
+              takerRate: "0.001",
+            },
           },
         },
       },
