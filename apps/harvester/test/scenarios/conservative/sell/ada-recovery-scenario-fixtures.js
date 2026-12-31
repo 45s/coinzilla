@@ -280,3 +280,4 @@ export function createAssertion({ name, actual, expected }) {
     actual,
     expected,
   })
+}
