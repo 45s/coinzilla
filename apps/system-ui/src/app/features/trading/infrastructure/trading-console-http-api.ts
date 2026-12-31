@@ -2,6 +2,8 @@ import { HttpClient, HttpErrorResponse } from "@angular/common/http"
 import { Injectable, inject } from "@angular/core"
 import { firstValueFrom } from "rxjs"
 
+import type { MergeEnvelope, MergePreview, MergeSelection, OrderMergeApi } from "../application/order-merge-controller"
+
 import type {
   TradingConsoleApi,
   TradingConsoleEnvelope,
@@ -36,7 +38,7 @@ function describeHttpError(error: unknown): string {
 }
 
 @Injectable({ providedIn: "root" })
-export class TradingConsoleHttpApi implements TradingConsoleApi {
+export class TradingConsoleHttpApi implements TradingConsoleApi, OrderMergeApi {
   private readonly http = inject(HttpClient)
 
   getWorkspace(
@@ -56,6 +58,25 @@ export class TradingConsoleHttpApi implements TradingConsoleApi {
     payload: TradingConsoleOrderPayload,
   ): Promise<TradingConsoleEnvelope<unknown>> {
     return this.post<unknown>(selectedRoute(selection), "/orders", payload)
+  }
+
+  previewMergeOrders(
+    selection: MergeSelection,
+    sourceOrderIds: readonly string[],
+  ): Promise<MergeEnvelope<MergePreview>> {
+    return this.post<MergePreview>(selectedRoute(selection), "/merge-preview", {
+      sourceOrderIds,
+    })
+  }
+
+  mergeOrders(
+    selection: MergeSelection,
+    sourceOrderIds: readonly string[],
+  ): Promise<MergeEnvelope<unknown>> {
+    return this.post<unknown>(selectedRoute(selection), "/merge", {
+      sourceOrderIds,
+      confirmation: "MERGE SELECTED ORDERS",
+    })
   }
 
   private async get<T>(base: string, path: string): Promise<TradingConsoleEnvelope<T>> {

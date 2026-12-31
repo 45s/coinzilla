@@ -22,6 +22,7 @@ export interface TradingConsoleWorkspace {
   readonly userDataStatus?: Record<string, unknown> | null
   readonly allowLiveOrderMutations: boolean
   readonly orderMutationState: string
+  readonly mergeAvailable?: boolean
   readonly status?: Record<string, unknown>
   readonly data: Record<string, unknown>
   readonly observedAt: string

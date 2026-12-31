@@ -90,7 +90,7 @@ function handleOptions({ response }) {
 
 function resolveRoute(pathname) {
   const match = pathname.match(
-    /^\/api\/v1\/trading\/console\/([a-z0-9-]+)\/([a-z0-9-]+)\/(workspace|orders|reconcile)$/,
+    /^\/api\/v1\/trading\/console\/([a-z0-9-]+)\/([a-z0-9-]+)\/(workspace|orders|reconcile|merge-preview|merge)$/,
   )
   if (!match) {
     return null
@@ -109,27 +109,126 @@ function requestedSymbol(request) {
   return new URL(request.url, "http://127.0.0.1").searchParams.get("symbol") ?? undefined
 }
 
-async function dispatchOperation({ request, response, operation, input, tradingConsole }) {
-  if (operation === "workspace" && request.method === "GET") {
-    const result = await tradingConsole.getWorkspace({ symbol: requestedSymbol(request) })
-    send({
+function resolveMergeStatus(result) {
+  if (result?.ok === true) {
+    return 200
+  }
+  if (result?.mutationOutcome === "NOT_SENT") {
+    return 409
+  }
+  return 502
+}
+
+async function dispatchMergePreview({ response, input, tradingConsole }) {
+  if (typeof tradingConsole.previewMergeOrders !== "function") {
+    sendError({
       response,
-      status: result?.ok === true ? 200 : 503,
-      body: result,
+      status: 501,
+      code: "NOT_IMPLEMENTED",
+      message: "This broker and market adapter does not expose authoritative manual-order merge reads.",
     })
     return
   }
-  if (operation === "reconcile" && request.method === "POST") {
-    const result = await tradingConsole.reconcile({ symbol: input?.symbol })
+  try {
+    const result = await tradingConsole.previewMergeOrders({
+      sourceOrderIds: input?.sourceOrderIds,
+    })
     send({
       response,
       status: result?.ok === true ? 200 : 409,
       body: result,
     })
+  } catch (error) {
+    sendError({
+      response,
+      status: 503,
+      code: "TRADING_CONSOLE_MERGE_PREVIEW_FAILED",
+      message: safeError(error).message,
+    })
+  }
+}
+
+async function dispatchMerge({
+      response,
+      input,
+      tradingConsole,
+    }) {
+  if (input?.confirmation !== "MERGE SELECTED ORDERS") {
+    sendError({
+      response,
+      status: 400,
+      code: "TRADING_CONSOLE_MERGE_CONFIRMATION_REQUIRED",
+      message: "Explicitly confirm the order merge before cancellation begins.",
+    })
     return
   }
-  if (operation === "orders" && request.method === "POST") {
-    await dispatchOrder({
+  if (typeof tradingConsole.mergeOrders !== "function") {
+    sendError({
+      response,
+      status: 501,
+      code: "NOT_IMPLEMENTED",
+      message: "This broker and market adapter does not expose the required verified merge capability.",
+    })
+    return
+  }
+  try {
+    const result = await tradingConsole.mergeOrders({
+      sourceOrderIds: input?.sourceOrderIds,
+    })
+    send({
+      response,
+      status: resolveMergeStatus(result),
+      body: result,
+    })
+  } catch (error) {
+    sendUnknownOrderOutcome({
+      response,
+      error,
+    })
+  }
+}
+
+async function dispatchWorkspace({ request, response, tradingConsole }) {
+  const result = await tradingConsole.getWorkspace({
+    symbol: requestedSymbol(request),
+  })
+  send({
+    response,
+    status: result?.ok === true ? 200 : 503,
+    body: result,
+  })
+}
+
+async function dispatchReconciliation({ response, input, tradingConsole }) {
+  const result = await tradingConsole.reconcile({
+    symbol: input?.symbol,
+  })
+  send({
+    response,
+    status: result?.ok === true ? 200 : 409,
+    body: result,
+  })
+}
+
+function resolveOperationHandler({ operation, method }) {
+  const handlers = {
+    "GET:workspace": dispatchWorkspace,
+    "POST:reconcile": dispatchReconciliation,
+    "POST:merge-preview": dispatchMergePreview,
+    "POST:merge": dispatchMerge,
+    "POST:orders": dispatchOrder,
+  }
+  return handlers[`${method}:${operation}`]
+}
+
+async function dispatchOperation({ request, response, operation, input, tradingConsole }) {
+  const handler = resolveOperationHandler({
+    operation,
+    method: request.method,
+  })
+  if (handler) {
+    await handler({
+      request,
       response,
       input,
       tradingConsole,

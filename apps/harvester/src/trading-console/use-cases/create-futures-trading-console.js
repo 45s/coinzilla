@@ -20,6 +20,9 @@
  * @property {() => FuturesPortOperation} readPositions
  * @property {() => FuturesPortOperation} readPendingOrders
  * @property {() => FuturesPortOperation} readPendingConditionalOrders
+ * @property {(input: { symbol: string }) => FuturesPortOperation} [listMergeableOrders]
+ * @property {(input: { sourceOrderIds: string[] }) => FuturesPortOperation} [readOrders]
+ * @property {(input: { brokerOrderId: string, symbol: string }) => FuturesPortOperation} [cancelOrder]
  * @property {(input: { symbol: string }) => FuturesPortOperation} readMarketRules
  * @property {(input: { symbol: string }) => FuturesPortOperation} readMarketPrices
  * @property {(input: { symbols: string[] }) => FuturesPortOperation} readTradingSettings
@@ -30,6 +33,7 @@
  */
 
 import { createOrderSubmitter } from "./create-futures-order-submitter.js"
+import { createOrderMerger } from "./merge-orders/create-order-merger.js"
 import { resultError, safeMessage, sanitizeResult, TradingConsoleMarketError } from "./trading-console-result-boundary.js"
 
 const SYMBOL_PATTERN = /^[A-Z0-9]{2,30}$/
@@ -102,10 +106,6 @@ function resolveAvailableSymbol({ symbol, state }) {
     })
   }
   return normalizedSymbol
-}
-
-function defaultMarketSymbol({ symbols }) {
-  return symbols[0]
 }
 
 function createPrivateSession({
@@ -401,7 +401,7 @@ async function readWorkspaceResource({ name, read, data, errors }) {
   }
 }
 
-async function readWorkspaceData({ port, selectedSymbol, markets }) {
+async function readWorkspaceData({ port, selectedSymbol, markets, listMergeableOrders }) {
   const reads = [
     ["markets", async () => markets],
     ["symbolFilters", () => port.readMarketRules({ symbol: selectedSymbol })],
@@ -420,6 +420,14 @@ async function readWorkspaceData({ port, selectedSymbol, markets }) {
       read,
       data,
       errors,
+    })
+  }
+  if (typeof listMergeableOrders === "function") {
+    await readWorkspaceResource({
+      name: "mergeableOrders",
+      read: () => listMergeableOrders({ symbol: selectedSymbol }),
+      data,
+      errors: [],
     })
   }
   return {
@@ -460,6 +468,7 @@ function createWorkspaceReader({
   state,
   getStatus,
   allowLiveOrderMutations,
+  listMergeableOrders,
 }) {
   async function getWorkspace({ symbol } = {}) {
     if (!state.connected) {
@@ -481,6 +490,7 @@ function createWorkspaceReader({
       port,
       selectedSymbol: selection.selectedSymbol,
       markets: selection.markets,
+      listMergeableOrders,
     })
     if (errors.length > 0) {
       state.orderMutationState = "RECONCILIATION_REQUIRED"
@@ -497,6 +507,7 @@ function createWorkspaceReader({
         observationCount: state.observationCount,
         allowLiveOrderMutations,
         orderMutationState: state.orderMutationState,
+        mergeAvailable: typeof listMergeableOrders === "function",
         data,
         errors,
         observedAt: new Date().toISOString(),
@@ -526,9 +537,7 @@ function createLifecycle({ port, state, ensurePrivateSession, reconcile }) {
             message: "No Futures markets are currently OPEN and API-tradable.",
           })
         }
-        state.selectedSymbol = defaultMarketSymbol({
-          symbols: state.availableSymbols,
-        })
+        [state.selectedSymbol] = state.availableSymbols
         await ensurePrivateSession()
         await reconcile({ symbol: state.selectedSymbol })
         return true
@@ -557,6 +566,33 @@ function createLifecycle({ port, state, ensurePrivateSession, reconcile }) {
   }
 }
 
+function createMerger({ port, state, allowLiveOrderMutations }) {
+  const requiredMethods = [
+    "readOrders",
+    "listMergeableOrders",
+    "readMarketRules",
+    "cancelOrder",
+    "submitOrder",
+  ]
+  const available = requiredMethods.every(method => typeof port[method] === "function")
+  if (!available) {
+    return null
+  }
+  return createOrderMerger({
+    port: {
+      readOrders: input => port.readOrders(input),
+      listMergeableOrders: input => port.listMergeableOrders(input),
+      readMarketRules: input => port.readMarketRules(input),
+      cancelOrder: input => port.cancelOrder(input),
+      submitOrder: input => port.submitOrder(input),
+      isMutationReady: () => allowLiveOrderMutations
+        && state.connected
+        && state.orderMutationState === "READY"
+        && port.isPrivateSessionReady === true,
+    },
+  })
+}
+
 /** @param {{ port: FuturesTradingConsolePort, allowLiveOrderMutations?: boolean }} options */
 export function createFuturesTradingConsole({
   port,
@@ -580,11 +616,17 @@ export function createFuturesTradingConsole({
     state,
     allowLiveOrderMutations,
   })
+  const merger = createMerger({
+    port,
+    state,
+    allowLiveOrderMutations,
+  })
   const getWorkspace = createWorkspaceReader({
     port,
     state,
     getStatus,
     allowLiveOrderMutations,
+    listMergeableOrders: merger?.listMergeableOrders,
   })
   const placeOrder = createOrderSubmitter({
     port,
@@ -604,6 +646,10 @@ export function createFuturesTradingConsole({
     getWorkspace,
     reconcile: reconciliation.reconcilePrivateSession,
     placeOrder,
+    ...(merger === null ? {} : {
+      previewMergeOrders: merger.previewOrders,
+      mergeOrders: merger.mergeOrders,
+    }),
     close: lifecycle.close,
   })
 }

@@ -51,12 +51,16 @@ function createConsole({
       reconciled: true,
     },
   }),
+  mergeOrders,
+  previewMergeOrders,
 } = {}) {
   return {
     available: true,
     getWorkspace,
     reconcile,
     placeOrder,
+    ...(typeof mergeOrders === "function" ? { mergeOrders } : {}),
+    ...(typeof previewMergeOrders === "function" ? { previewMergeOrders } : {}),
   }
 }
 
@@ -284,4 +288,140 @@ test("reconcile forwards the selected exchange market to Harvester", async () =>
   })
   assert.deepEqual(requested, { symbol: "BTCUSDT" },
     "The selected market must be reconciled before the order gate can open.")
+})
+
+
+test("merge endpoint requires explicit confirmation before invoking the broker-neutral merger", async () => {
+  let invoked = false
+  const response = createResponse()
+  await handleTradingConsoleRequest({
+    request: createRequest({
+      method: "POST",
+      body: { confirmation: "no" },
+    }),
+    response,
+    pathname: `${route}/merge`,
+    tradingConsoles: createConsoleRegistry({
+      mergeOrders: async () => { invoked = true; return { ok: true } },
+    }),
+  })
+  assert.equal(response.status, 400)
+  assert.equal(invoked, false)
+})
+
+test("merge endpoint sends only broker order IDs after explicit confirmation", async () => {
+  let received
+  const response = createResponse()
+  const sourceOrderIds = ["order-1", "order-2"]
+  await handleTradingConsoleRequest({
+    request: createRequest({
+      method: "POST",
+      body: {
+        sourceOrderIds,
+        orders: [{ brokerOrderId: "forged" }],
+        marketRules: { tickSize: "0.00000001" },
+        confirmation: "MERGE SELECTED ORDERS",
+      },
+    }),
+    response,
+    pathname: `${route}/merge`,
+    tradingConsoles: createConsoleRegistry({
+      mergeOrders: async input => {
+        received = input
+        return {
+          ok: true,
+          data: { merged: true },
+        }
+      },
+    }),
+  })
+  assert.equal(response.status, 200)
+  assert.deepEqual(received, { sourceOrderIds })
+  assert.deepEqual(response.body.data, { merged: true })
+})
+
+test("merge preview delegates only selected IDs to broker-authoritative reads", async () => {
+  let received
+  const response = createResponse()
+  const sourceOrderIds = ["order-1", "order-2"]
+  await handleTradingConsoleRequest({
+    request: createRequest({
+      method: "POST",
+      body: {
+        sourceOrderIds,
+        orders: [{ brokerOrderId: "forged" }],
+        marketRules: { tickSize: "0.00000001" },
+      },
+    }),
+    response,
+    pathname: `${route}/merge-preview`,
+    tradingConsoles: createConsoleRegistry({
+      previewMergeOrders: async input => {
+        received = input
+        return {
+          ok: true,
+          data: {
+            replacement: {
+              quantity: "2",
+              price: "1",
+            },
+          },
+        }
+      },
+    }),
+  })
+  assert.equal(response.status, 200)
+  assert.deepEqual(received, { sourceOrderIds })
+  assert.deepEqual(response.body.data.replacement, {
+    quantity: "2",
+    price: "1",
+  })
+})
+
+test("merge endpoint fails closed when a provider adapter has no verified merge capability", async () => {
+  const response = createResponse()
+  await handleTradingConsoleRequest({
+    request: createRequest({
+      method: "POST",
+      body: { confirmation: "MERGE SELECTED ORDERS" },
+    }),
+    response,
+    pathname: `${route}/merge`,
+    tradingConsoles: createConsoleRegistry(),
+  })
+  assert.equal(response.status, 501)
+  assert.equal(response.body.error.code, "NOT_IMPLEMENTED")
+})
+
+test("merge preview returns NOT_IMPLEMENTED when the provider has no authoritative merge reads", async () => {
+  const response = createResponse()
+  await handleTradingConsoleRequest({
+    request: createRequest({
+      method: "POST",
+      body: { sourceOrderIds: ["order-1", "order-2"] },
+    }),
+    response,
+    pathname: `${route}/merge-preview`,
+    tradingConsoles: createConsoleRegistry(),
+  })
+  assert.equal(response.status, 501)
+  assert.equal(response.body.error.code, "NOT_IMPLEMENTED")
+})
+
+test("merge returns NOT_IMPLEMENTED without invoking cancellation when the provider has no merge adapter", async () => {
+  const response = createResponse()
+  await handleTradingConsoleRequest({
+    request: createRequest({
+      method: "POST",
+      body: {
+        sourceOrderIds: ["order-1", "order-2"],
+        confirmation: "MERGE SELECTED ORDERS",
+      },
+    }),
+    response,
+    pathname: `${route}/merge`,
+    tradingConsoles: createConsoleRegistry(),
+  })
+  assert.equal(response.status, 501)
+  assert.equal(response.body.error.code, "NOT_IMPLEMENTED")
 })

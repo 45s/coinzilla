@@ -890,3 +890,143 @@ test("keeps the order gate closed when explicit account reconciliation fails", a
   )
   await console.close()
 })
+
+function createMergeSourceOrders() {
+  return [
+    {
+      brokerOrderId: "merge-1",
+      providerInstanceId: "provider-a",
+      accountId: "account-a",
+      environment: "live",
+      symbol: "XAGUSDT",
+      side: "BUY",
+      type: "LIMIT",
+      status: "OPEN",
+      originalQuantity: "1",
+      executedQuantity: "0",
+      remainingQuantity: "1",
+      limitPrice: "100",
+      timeInForce: "GTC",
+    },
+    {
+      brokerOrderId: "merge-2",
+      providerInstanceId: "provider-a",
+      accountId: "account-a",
+      environment: "live",
+      symbol: "XAGUSDT",
+      side: "BUY",
+      type: "LIMIT",
+      status: "OPEN",
+      originalQuantity: "2",
+      executedQuantity: "0",
+      remainingQuantity: "2",
+      limitPrice: "100.03",
+      timeInForce: "GTC",
+    },
+  ]
+}
+
+function createMergeCapabilityPort({ fixture, orders, submitted }) {
+  return {
+    ...fixture.broker,
+    get isPrivateSessionReady() {
+      return fixture.broker.isPrivateSessionReady
+    },
+    listMergeableOrders: async ({ symbol }) => ({
+      ok: true,
+      data: orders.filter(order => order.symbol === symbol && order.status === "OPEN"),
+    }),
+    readOrders: async ({ sourceOrderIds }) => ({
+      ok: true,
+      data: orders
+        .filter(order => sourceOrderIds.includes(order.brokerOrderId))
+        .map(order => ({ ...order })),
+    }),
+    readMarketRules: async () => ({
+      ok: true,
+      data: {
+        symbol: "XAGUSDT",
+        tickSize: "0.01",
+        stepSize: "0.1",
+        minQuantity: "0.1",
+        minNotional: "1",
+      },
+    }),
+    cancelOrder: async ({ brokerOrderId }) => {
+      const order = orders.find(item => item.brokerOrderId === brokerOrderId)
+      if (order) {
+        order.status = "CANCELED"
+      }
+      return {
+        ok: true,
+        mutationOutcome: "CONFIRMED",
+      }
+    },
+    submitOrder: async input => {
+      submitted.push(input)
+      return {
+        ok: true,
+        mutationOutcome: "CONFIRMED",
+        orderOutcome: "CONFIRMED",
+        data: {
+          brokerOrderId: "merge-replacement",
+          providerInstanceId: orders[0].providerInstanceId,
+          accountId: orders[0].accountId,
+          environment: orders[0].environment,
+          symbol: input.symbol,
+          side: input.side,
+          type: input.orderType,
+          originalQuantity: input.quantity,
+          limitPrice: input.price,
+          timeInForce: input.timeInForce,
+          expiryTime: input.expiryTime,
+          executionPolicy: input.executionPolicy,
+        },
+      }
+    },
+  }
+}
+
+test("wires server-authoritative merge only when the provider supplies exact manual-order capabilities", async () => {
+  const fixture = createBroker()
+  const orders = createMergeSourceOrders()
+  const submitted = []
+  const port = createMergeCapabilityPort({
+    fixture,
+    orders,
+    submitted,
+  })
+  const console = createFuturesTradingConsole({
+    port,
+    allowLiveOrderMutations: true,
+  })
+
+  assert.equal(typeof console.previewMergeOrders, "function")
+  assert.equal(typeof console.mergeOrders, "function")
+  assert.equal(await console.start(), true)
+  const workspace = await console.getWorkspace()
+  assert.equal(workspace.data.data.mergeableOrders.ok, true)
+  assert.equal(workspace.data.data.mergeableOrders.data.length, 2)
+
+  const selection = { sourceOrderIds: ["merge-1", "merge-2"] }
+  const preview = await console.previewMergeOrders(selection)
+  assert.equal(preview.ok, true)
+  assert.equal(preview.data.replacement.quantity, "3")
+
+  const blocked = await console.mergeOrders({
+    ...selection,
+    confirmation: "MERGE SELECTED ORDERS",
+  })
+  assert.equal(blocked.error.code, "TRADING_CONSOLE_MERGE_MUTATION_NOT_READY")
+  assert.equal(submitted.length, 0)
+
+  assert.equal((await console.reconcile()).ok, true)
+  const merged = await console.mergeOrders({
+    ...selection,
+    confirmation: "MERGE SELECTED ORDERS",
+  })
+  assert.equal(merged.ok, true)
+  assert.equal(submitted.length, 1)
+  assert.equal(submitted[0].quantity, "3")
+  await console.close()
+})
