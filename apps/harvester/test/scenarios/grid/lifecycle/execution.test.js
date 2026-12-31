@@ -12,16 +12,16 @@ test("GRID-LIFECYCLE-001 executes the production Grid runtime through HSR", asyn
 
   assert.equal(result.output?.passed, true,
     `Grid lifecycle must satisfy the Farmzilla behavior oracle: ${JSON.stringify(result.output?.assertions)}`)
-  assert.deepEqual(result.output.businessState.initialBuyPrices, [14, 12, 10])
+  assert.deepEqual(result.output.businessState.initialBuyPrices, ["14", "12", "10"])
   assert.deepEqual(result.output.businessState.pairedSell, {
     side: "SELL",
-    price: 16,
-    quantity: 1.1,
+    price: "16",
+    quantity: "1.1",
   })
   assert.deepEqual(result.output.businessState.pairedBuy, {
     side: "BUY",
-    price: 14,
-    quantity: 1.09,
+    price: "14",
+    quantity: "1.09",
   })
   assert.deepEqual(result.output.businessState.shutdown, {
     stopped: true,
