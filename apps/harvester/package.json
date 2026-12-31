@@ -450,7 +450,6 @@
       "src/strategies/grid/use-cases/create-order-manager.test.js",
       "src/strategies/grid/use-cases/create-shutdown-manager.test.js",
       "src/strategies/grid/use-cases/runtime-state.test.js",
-      "src/trading-console/use-cases/create-futures-trading-console.test.js",
       "src/trading-console/architecture.test.js",
       "src/trading-console/infrastructure/bitunix-futures-pending-order-reader.test.js",
       "src/trading-console/infrastructure/bitunix-futures-trading-console-port.test.js",
