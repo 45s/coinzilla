@@ -289,3 +289,30 @@ test("treats a thrown cancellation transport failure as an unknown outcome", asy
   assert.equal(result.error.code, "TRADING_CONSOLE_MERGE_CANCELLATION_OUTCOME_UNKNOWN")
   assert.equal(state.calls.some(call => call[0] === "submit"), false)
 })
+
+test("does not report success when canonical replacement readback differs from the requested order", async () => {
+  const state = fixture({
+    submit: async input => ({
+      ok: true,
+      mutationOutcome: "CONFIRMED",
+      orderOutcome: "CONFIRMED",
+      data: {
+        brokerOrderId: "replacement",
+        providerInstanceId: "provider-a",
+        accountId: "account-a",
+        environment: "testnet",
+        symbol: input.symbol,
+        side: input.side,
+        type: input.orderType,
+        originalQuantity: input.quantity,
+        limitPrice: "999",
+        timeInForce: input.timeInForce,
+      },
+    }),
+  })
+  const result = await merge(state)
+
+  assert.equal(result.ok, false)
+  assert.equal(result.error.code, "TRADING_CONSOLE_MERGE_REPLACEMENT_OUTCOME_UNKNOWN")
+  assert.equal(result.mutationOutcome, "CONFIRMED")
+})
