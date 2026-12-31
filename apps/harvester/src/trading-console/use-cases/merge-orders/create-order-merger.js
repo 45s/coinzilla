@@ -30,7 +30,13 @@ function sameAccountScope({ left, right } = {}) {
 }
 
 function sameOrderIdentity({ left, right } = {}) {
-  return sameExchangeOrder({ left, right }) && sameAccountScope({ left, right })
+  return sameExchangeOrder({
+    left,
+    right,
+  }) && sameAccountScope({
+    left,
+    right,
+  })
 }
 
 function sameQuantities({ left, right } = {}) {
@@ -55,7 +61,10 @@ function sameReplacementPolicy({ left, right } = {}) {
   return sameOrderTerms({
     left,
     right,
-  }) && sameExecutionPolicy({ left, right })
+  }) && sameExecutionPolicy({
+    left,
+    right,
+  })
 }
 
 function sameExecutionDetails({ left, right } = {}) {
@@ -102,7 +111,10 @@ function indexSelectedOrders(orders) {
     }
     byId.set(id, order)
   }
-  return { ok: true, data: byId }
+  return {
+    ok: true,
+    data: byId,
+  }
 }
 
 function resolveSelectedOrders({ sourceOrderIds, byId }) {
@@ -120,7 +132,10 @@ function resolveSelectedOrders({ sourceOrderIds, byId }) {
       message: "Only currently open source orders can be merged.",
     })
   }
-  return { ok: true, data: orders }
+  return {
+    ok: true,
+    data: orders,
+  }
 }
 
 function readSelectedOrdersFailure(result) {
@@ -171,7 +186,10 @@ async function readMarketRules({ port, symbol } = {}) {
       message: "Current exchange market rules could not be verified.",
     })
   }
-  return { ok: true, data: result.data }
+  return {
+    ok: true,
+    data: result.data,
+  }
 }
 
 async function prepareMerge({ port, calculate, sourceOrderIds } = {}) {
@@ -196,7 +214,10 @@ async function prepareMerge({ port, calculate, sourceOrderIds } = {}) {
       message: "All selected orders must belong to the same market.",
     })
   }
-  const rules = await readMarketRules({ port, symbol })
+  const rules = await readMarketRules({
+    port,
+    symbol,
+  })
   if (!rules.ok) {
     return rules
   }
@@ -245,7 +266,10 @@ async function verifyPreflight({ port, orders } = {}) {
       message: "A selected order changed after preview. Refresh and preview again.",
     })
   }
-  return { ok: true, data: current.data }
+  return {
+    ok: true,
+    data: current.data,
+  }
 }
 
 function cancellationFailure({
@@ -277,7 +301,10 @@ async function verifyCancellation({ port, source, cancelled } = {}) {
   const observed = result?.ok === true && Array.isArray(result.data)
     ? result.data.find(order => order?.brokerOrderId === source.brokerOrderId)
     : null
-  if (observed && !sameQuantities({ left: source, right: observed })) {
+  if (observed && !sameQuantities({
+    left: source,
+    right: observed,
+  })) {
     return cancellationFailure({
       code: "TRADING_CONSOLE_MERGE_SOURCE_FILLED_DURING_CANCEL",
       message: "A source order filled during cancellation. Reconcile balances and orders before merging.",
@@ -288,8 +315,14 @@ async function verifyCancellation({ port, source, cancelled } = {}) {
     })
   }
   if (!observed || !["CANCELED", "CANCELLED"].includes(observed.status)
-    || !sameOrderIdentity({ left: source, right: observed })
-    || !sameExecutionDetails({ left: source, right: observed })) {
+    || !sameOrderIdentity({
+      left: source,
+      right: observed,
+    })
+    || !sameExecutionDetails({
+      left: source,
+      right: observed,
+    })) {
     return cancellationFailure({
       code: "TRADING_CONSOLE_MERGE_CANCELLATION_UNVERIFIED",
       message: "The broker did not confirm the exact canceled source order. No replacement was submitted.",
@@ -299,7 +332,10 @@ async function verifyCancellation({ port, source, cancelled } = {}) {
       mutationOutcome: "UNKNOWN",
     })
   }
-  return { ok: true, data: observed }
+  return {
+    ok: true,
+    data: observed,
+  }
 }
 
 async function cancelAndVerify({ port, orders } = {}) {
@@ -344,7 +380,10 @@ async function cancelAndVerify({ port, orders } = {}) {
     }
     cancelled.push(verified.data)
   }
-  return { ok: true, data: cancelled }
+  return {
+    ok: true,
+    data: cancelled,
+  }
 }
 
 function matchesReplacementTerms({ order, replacement } = {}) {
@@ -365,7 +404,10 @@ function isVerifiedReplacement({ order, replacement, source } = {}) {
   const hasIdentity = typeof order?.brokerOrderId === "string"
     && order.brokerOrderId.trim() !== ""
   return hasIdentity
-    && matchesReplacementTerms({ order, replacement })
+    && matchesReplacementTerms({
+      order,
+      replacement,
+    })
     && sameAccountScope({
       left: order,
       right: source,
@@ -451,7 +493,11 @@ async function submitReplacement({ port, replacement, cancelled } = {}) {
   }
 }
 
-function hasMergeOrderIdentity({ order, symbol, identities }) {
+function hasMergeOrderIdentity({
+    order,
+    symbol,
+    identities,
+  }) {
   return typeof order?.brokerOrderId === "string"
     && order.brokerOrderId.trim() !== ""
     && !identities.has(order.brokerOrderId)
@@ -479,7 +525,11 @@ function hasMergeOrderAmounts(order) {
 }
 
 function isValidMergeableOrder({ order, symbol, identities }) {
-  const valid = hasMergeOrderIdentity({ order, symbol, identities })
+  const valid = hasMergeOrderIdentity({
+    order,
+    symbol,
+    identities,
+  })
     && hasMergeOrderDetails(order)
     && hasMergeOrderAmounts(order)
   if (valid) {
@@ -521,7 +571,10 @@ function createMergeableOrdersReader({ port }) {
         message: "The broker returned an incomplete or inconsistent normalized mergeable-order snapshot.",
       })
     }
-    return { ok: true, data: result.data }
+    return {
+    ok: true,
+    data: result.data,
+  }
   }
 }
 
@@ -647,7 +700,15 @@ export function createOrderMerger({ port, calculate = calculateMergedLimitOrder 
   const state = { running: false }
   return Object.freeze({
     listMergeableOrders: createMergeableOrdersReader({ port }),
-    previewOrders: createMergePreview({ port, calculate, state }),
-    mergeOrders: createMergeExecutor({ port, calculate, state }),
+    previewOrders: createMergePreview({
+      port,
+      calculate,
+      state,
+    }),
+    mergeOrders: createMergeExecutor({
+      port,
+      calculate,
+      state,
+    }),
   })
 }
