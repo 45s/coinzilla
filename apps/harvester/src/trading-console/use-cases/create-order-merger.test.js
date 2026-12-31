@@ -28,11 +28,48 @@ function source({ id, price } = {}) {
   }
 }
 
+function createSubmitOrder({ orders, calls, submit }) {
+  return async function submitOrder(input) {
+    calls.push(["submit", input])
+    if (submit) {
+      return submit(input)
+    }
+    return {
+      ok: true,
+      mutationOutcome: "CONFIRMED",
+      orderOutcome: "CONFIRMED",
+      data: {
+        brokerOrderId: "replacement",
+        providerInstanceId: orders[0].providerInstanceId,
+        accountId: orders[0].accountId,
+        environment: orders[0].environment,
+        symbol: input.symbol,
+        side: input.side,
+        type: input.orderType,
+        originalQuantity: input.quantity,
+        limitPrice: input.price,
+        timeInForce: input.timeInForce,
+        expiryTime: input.expiryTime,
+        executionPolicy: input.executionPolicy,
+      },
+    }
+  }
+}
+
 function fixture({ cancel, submit, onRead } = {}) {
   const orders = [
-    source({ id: "1", price: "1" }),
-    source({ id: "2", price: "2" }),
-    source({ id: "3", price: "3" }),
+    source({
+      id: "1",
+      price: "1",
+    }),
+    source({
+      id: "2",
+      price: "2",
+    }),
+    source({
+      id: "3",
+      price: "3",
+    }),
   ]
   const calls = []
   const port = {
@@ -46,7 +83,10 @@ function fixture({ cancel, submit, onRead } = {}) {
     },
     async readOrders({ sourceOrderIds }) {
       calls.push(["read", [...sourceOrderIds]])
-      onRead?.({ orders, calls })
+      onRead?.({
+        orders,
+        calls,
+      })
       return {
         ok: true,
         data: orders
@@ -56,54 +96,52 @@ function fixture({ cancel, submit, onRead } = {}) {
     },
     async readMarketRules({ symbol }) {
       calls.push(["rules", symbol])
-      return { ok: true, data: { ...marketRules } }
+      return {
+        ok: true,
+        data: { ...marketRules },
+      }
     },
     async cancelOrder(input) {
       calls.push(["cancel", input.brokerOrderId])
       const result = cancel
-        ? await cancel({ input, orders })
-        : { ok: true, mutationOutcome: "CONFIRMED" }
+        ? await cancel({
+          input,
+          orders,
+        })
+        : {
+          ok: true,
+          mutationOutcome: "CONFIRMED",
+        }
       if (result?.ok === true || result?.mutationOutcome === "CONFIRMED") {
         const order = orders.find(item => item.brokerOrderId === input.brokerOrderId)
-        if (order) order.status = "CANCELED"
+        if (order) {
+          order.status = "CANCELED"
+        }
       }
       return result
     },
-    async submitOrder(input) {
-      calls.push(["submit", input])
-      return submit ? submit(input) : {
-        ok: true,
-        mutationOutcome: "CONFIRMED",
-        orderOutcome: "CONFIRMED",
-        data: {
-          brokerOrderId: "replacement",
-          providerInstanceId: orders[0].providerInstanceId,
-          accountId: orders[0].accountId,
-          environment: orders[0].environment,
-          symbol: input.symbol,
-          side: input.side,
-          type: input.orderType,
-          originalQuantity: input.quantity,
-          limitPrice: input.price,
-          timeInForce: input.timeInForce,
-          expiryTime: input.expiryTime,
-          executionPolicy: input.executionPolicy,
-        },
-      }
-    },
+    submitOrder: createSubmitOrder({
+      orders,
+      calls,
+      submit,
+    }),
   }
-  return { orders, calls, port }
+  return {
+    orders,
+    calls,
+    port,
+  }
 }
 
 function createMerger(state) {
   return createOrderMerger({ port: state.port })
 }
 
-function preview(state, sourceOrderIds = ["1", "2", "3"]) {
+function preview({ state, sourceOrderIds = ["1", "2", "3"] } = {}) {
   return createMerger(state).previewOrders({ sourceOrderIds })
 }
 
-function merge(state, overrides = {}) {
+function merge({ state, overrides = {} } = {}) {
   return createMerger(state).mergeOrders({
     sourceOrderIds: ["1", "2", "3"],
     confirmation: "MERGE SELECTED ORDERS",
@@ -113,7 +151,7 @@ function merge(state, overrides = {}) {
 
 test("previews authoritative broker orders and market rules without trusting browser order data", async () => {
   const state = fixture()
-  const result = await preview(state)
+  const result = await preview({ state })
 
   assert.equal(result.ok, true)
   assert.deepEqual(result.data.sourceOrders.map(order => order.brokerOrderId), ["1", "2", "3"])
@@ -127,7 +165,7 @@ test("previews authoritative broker orders and market rules without trusting bro
 
 test("cancels and verifies every source order before submitting one exact replacement", async () => {
   const state = fixture()
-  const result = await merge(state)
+  const result = await merge({ state })
 
   assert.equal(result.ok, true)
   assert.equal(result.data.replacement.quantity, "30")
@@ -141,8 +179,8 @@ test("cancels and verifies every source order before submitting one exact replac
 
 test("rejects fewer than two or duplicate source IDs before broker access", async () => {
   const state = fixture()
-  const one = await preview(state, ["1"])
-  const duplicate = await preview(state, ["1", "1"])
+  const one = await preview({ state, sourceOrderIds: ["1"] })
+  const duplicate = await preview({ state, sourceOrderIds: ["1", "1"] })
 
   assert.equal(one.error.code, "TRADING_CONSOLE_MERGE_SELECTION_INVALID")
   assert.equal(duplicate.error.code, "TRADING_CONSOLE_MERGE_SELECTION_INVALID")
@@ -151,7 +189,7 @@ test("rejects fewer than two or duplicate source IDs before broker access", asyn
 
 test("requires explicit confirmation and performs no broker operations", async () => {
   const state = fixture()
-  const result = await merge(state, { confirmation: undefined })
+  const result = await merge({ state, overrides: { confirmation: undefined } })
 
   assert.equal(result.error.code, "TRADING_CONSOLE_MERGE_CONFIRMATION_REQUIRED")
   assert.deepEqual(state.calls, [])
