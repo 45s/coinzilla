@@ -28,9 +28,18 @@ function order(overrides = {}) {
 test("calculates a quantity-weighted limit price and combines remaining quantities exactly", () => {
   const result = calculateMergedLimitOrder({
     orders: [
-      order({ brokerOrderId: "1001", limitPrice: "1" }),
-      order({ brokerOrderId: "1002", limitPrice: "2" }),
-      order({ brokerOrderId: "1003", limitPrice: "3" }),
+      order({
+        brokerOrderId: "1001",
+        limitPrice: "1",
+      }),
+      order({
+        brokerOrderId: "1002",
+        limitPrice: "2",
+      }),
+      order({
+        brokerOrderId: "1003",
+        limitPrice: "3",
+      }),
     ],
     marketRules,
   })
@@ -50,8 +59,18 @@ test("calculates a quantity-weighted limit price and combines remaining quantiti
 test("uses only remaining quantity for partially filled source orders", () => {
   const result = calculateMergedLimitOrder({
     orders: [
-      order({ brokerOrderId: "1001", executedQuantity: "5", remainingQuantity: "5", limitPrice: "1" }),
-      order({ brokerOrderId: "1002", executedQuantity: "5", remainingQuantity: "5", limitPrice: "2" }),
+      order({
+        brokerOrderId: "1001",
+        executedQuantity: "5",
+        remainingQuantity: "5",
+        limitPrice: "1",
+      }),
+      order({
+        brokerOrderId: "1002",
+        executedQuantity: "5",
+        remainingQuantity: "5",
+        limitPrice: "2",
+      }),
     ],
     marketRules,
   })
@@ -64,47 +83,91 @@ test("uses only remaining quantity for partially filled source orders", () => {
 test("rejects a weighted average that cannot be represented on the exchange tick size", () => {
   assert.throws(() => calculateMergedLimitOrder({
     orders: [
-      order({ brokerOrderId: "1001", originalQuantity: "1", remainingQuantity: "1", limitPrice: "1" }),
-      order({ brokerOrderId: "1002", originalQuantity: "1", remainingQuantity: "1", limitPrice: "1.005" }),
+      order({
+        brokerOrderId: "1001",
+        originalQuantity: "1",
+        remainingQuantity: "1",
+        limitPrice: "1",
+      }),
+      order({
+        brokerOrderId: "1002",
+        originalQuantity: "1",
+        remainingQuantity: "1",
+        limitPrice: "1.005",
+      }),
     ],
-    marketRules: { ...marketRules, minNotional: "1" },
-  }), { code: "TRADING_CONSOLE_MERGE_PRICE_INCREMENT_INVALID" },
-  "The use case must not silently round a price and change aggregate notional.")
+    marketRules: {
+      ...marketRules,
+      minNotional: "1",
+    },
+  }), {
+    code: "TRADING_CONSOLE_MERGE_PRICE_INCREMENT_INVALID",
+  }, "The use case must not silently round a price and change aggregate notional.")
 })
 
 test("rejects incompatible source orders and duplicate exchange identities", () => {
   assert.throws(() => calculateMergedLimitOrder({
-    orders: [order(), order({ brokerOrderId: "1002", side: "BUY" })],
+    orders: [
+      order(),
+      order({
+        brokerOrderId: "1002",
+        side: "BUY",
+      }),
+    ],
     marketRules,
-  }), { code: "TRADING_CONSOLE_MERGE_SELECTION_INVALID" },
-  "BUY and SELL orders must never be combined.")
+  }), {
+    code: "TRADING_CONSOLE_MERGE_SELECTION_INVALID",
+  }, "BUY and SELL orders must never be combined.")
 
   assert.throws(() => calculateMergedLimitOrder({
-    orders: [order(), order()],
+    orders: [
+      order(),
+      order(),
+    ],
     marketRules,
-  }), { code: "TRADING_CONSOLE_MERGE_SELECTION_INVALID" },
-  "The same exchange order must not be counted twice.")
+  }), {
+    code: "TRADING_CONSOLE_MERGE_SELECTION_INVALID",
+  }, "The same exchange order must not be counted twice.")
 })
 
 test("rejects terminal, non-limit, inconsistent and filter-invalid orders", () => {
   const invalidCases = [
     {
-      orders: [order({ status: "FILLED" }), order({ brokerOrderId: "1002" })],
+      orders: [
+        order({ status: "FILLED" }),
+        order({ brokerOrderId: "1002" }),
+      ],
       code: "TRADING_CONSOLE_MERGE_SELECTION_INVALID",
       message: "Terminal orders cannot be merged.",
     },
     {
-      orders: [order({ type: "MARKET" }), order({ brokerOrderId: "1002" })],
+      orders: [
+        order({ type: "MARKET" }),
+        order({ brokerOrderId: "1002" }),
+      ],
       code: "TRADING_CONSOLE_MERGE_SELECTION_INVALID",
       message: "Only LIMIT orders can be merged.",
     },
     {
-      orders: [order({ originalQuantity: "10", executedQuantity: "2", remainingQuantity: "9" }), order({ brokerOrderId: "1002" })],
+      orders: [
+        order({
+          originalQuantity: "10",
+          executedQuantity: "2",
+          remainingQuantity: "9",
+        }),
+        order({ brokerOrderId: "1002" }),
+      ],
       code: "TRADING_CONSOLE_MERGE_SELECTION_INVALID",
       message: "Remaining quantity must agree with original minus executed quantity.",
     },
     {
-      orders: [order({ originalQuantity: "10.05", remainingQuantity: "10.05" }), order({ brokerOrderId: "1002" })],
+      orders: [
+        order({
+          originalQuantity: "10.05",
+          remainingQuantity: "10.05",
+        }),
+        order({ brokerOrderId: "1002" }),
+      ],
       code: "TRADING_CONSOLE_MERGE_QUANTITY_INCREMENT_INVALID",
       message: "The combined quantity must satisfy the exchange quantity increment.",
     },
@@ -114,33 +177,61 @@ test("rejects terminal, non-limit, inconsistent and filter-invalid orders", () =
     assert.throws(() => calculateMergedLimitOrder({
       orders: scenario.orders,
       marketRules,
-    }), { code: scenario.code }, scenario.message)
+    }), {
+      code: scenario.code,
+    }, scenario.message)
   }
 })
 
 test("rejects a combined order below the exchange minimum notional", () => {
   assert.throws(() => calculateMergedLimitOrder({
     orders: [
-      order({ brokerOrderId: "1001", originalQuantity: "1", remainingQuantity: "1", limitPrice: "1" }),
-      order({ brokerOrderId: "1002", originalQuantity: "1", remainingQuantity: "1", limitPrice: "2" }),
+      order({
+        brokerOrderId: "1001",
+        originalQuantity: "1",
+        remainingQuantity: "1",
+        limitPrice: "1",
+      }),
+      order({
+        brokerOrderId: "1002",
+        originalQuantity: "1",
+        remainingQuantity: "1",
+        limitPrice: "2",
+      }),
     ],
     marketRules,
-  }), { code: "TRADING_CONSOLE_MERGE_MIN_NOTIONAL_INVALID" },
-  "The replacement must satisfy the exchange minimum notional.")
+  }), {
+    code: "TRADING_CONSOLE_MERGE_MIN_NOTIONAL_INVALID",
+  }, "The replacement must satisfy the exchange minimum notional.")
 })
-
 
 test("rejects source orders with different time-in-force or immutable execution policy", () => {
   assert.throws(() => calculateMergedLimitOrder({
-    orders: [order({ brokerOrderId: "1001" }), order({ brokerOrderId: "1002", timeInForce: "IOC" })],
+    orders: [
+      order({ brokerOrderId: "1001" }),
+      order({
+        brokerOrderId: "1002",
+        timeInForce: "IOC",
+      }),
+    ],
     marketRules,
-  }), { code: "TRADING_CONSOLE_MERGE_SELECTION_INVALID" })
+  }), {
+    code: "TRADING_CONSOLE_MERGE_SELECTION_INVALID",
+  })
 
   assert.throws(() => calculateMergedLimitOrder({
     orders: [
-      order({ brokerOrderId: "1001", executionPolicy: { postOnly: true } }),
-      order({ brokerOrderId: "1002", executionPolicy: { postOnly: false } }),
+      order({
+        brokerOrderId: "1001",
+        executionPolicy: { postOnly: true },
+      }),
+      order({
+        brokerOrderId: "1002",
+        executionPolicy: { postOnly: false },
+      }),
     ],
     marketRules,
-  }), { code: "TRADING_CONSOLE_MERGE_SELECTION_INVALID" })
+  }), {
+    code: "TRADING_CONSOLE_MERGE_SELECTION_INVALID",
+  })
 })
