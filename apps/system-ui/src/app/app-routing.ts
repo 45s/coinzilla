@@ -55,6 +55,7 @@ export const SYSTEM_UI_ROUTES: Routes = [
       },
       workspace('markets', 'trading', 'markets'),
       workspace('console', 'trading', 'trading'),
+      workspace('demo', 'trading', 'trading-demo', false),
       {
         path: 'orders',
         component: SystemUiRouteMarkerComponent,

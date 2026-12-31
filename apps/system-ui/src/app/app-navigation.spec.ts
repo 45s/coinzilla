@@ -129,6 +129,7 @@ describe('workspace navigation shell', () => {
       ['/trading/bots/operators', 'trading', 'operator'],
       ['/trading/markets', 'trading', 'markets'],
       ['/trading/console', 'trading', 'trading'],
+      ['/trading/demo', 'trading', 'trading-demo'],
       ['/trading/orders', 'trading', 'orders'],
       ['/trading/orders/open', 'trading', 'open-orders'],
       ['/trading/orders/exchanges', 'trading', 'exchanges'],
@@ -147,6 +148,18 @@ describe('workspace navigation shell', () => {
       expect(fixture.componentInstance.activePage(), `Route ${url} must select its exact subpage.`).toBe(page);
     }
 
+    await router.navigateByUrl('/trading/console');
+    fixture.detectChanges();
+    expect(Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('.context-subnav-item')).map((link) => link.textContent?.trim()))
+      .toEqual(['Live Trading', 'Demo']);
+    const demoLink = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('.context-subnav-item'))
+      .find((link) => link.textContent?.trim() === 'Demo') as HTMLAnchorElement;
+    expect(demoLink.getAttribute('href')).toBe('/trading/demo');
+    demoLink.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(router.url).toBe('/trading/demo');
+    expect((fixture.nativeElement as HTMLElement).querySelector('.context-subnav-item.active')?.textContent?.trim()).toBe('Demo');
     const legacyDestinations = [
       ['/overview', '/trading'],
       ['/bots', '/trading/bots'],

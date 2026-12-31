@@ -23,7 +23,7 @@ describe('SystemUi deep-link routes', () => {
     expect(trading?.canActivate, 'The Trading shell must not block its read-only Overview landing page.').toBeUndefined();
     expect(nestedRouteAt(['trading', 'bots', ''])?.canActivate, 'Bots must remain gated by Harvester availability.').toBeDefined();
     expect(trading?.children?.map((route) => route.path)).toEqual([
-      '', 'bots', 'markets', 'console', 'orders', 'ledger',
+      '', 'bots', 'markets', 'console', 'demo', 'orders', 'ledger',
     ]);
     expect(nestedRouteAt(['trading', ''])?.data).toMatchObject({ section: 'trading', page: 'overview' });
     expect(nestedRouteAt(['trading', 'bots', ''])?.data).toMatchObject({ section: 'trading', page: 'bots' });

@@ -47,6 +47,9 @@
         } @else if (activePage() === 'trading') {
           <span class="demo-pill persisted-pill"><span></span> MANUAL LIVE ORDERS</span>
           <span class="environment-pill">BITUNIX FUTURES</span>
+        } @else if (activePage() === 'trading-demo') {
+          <span class="demo-pill persisted-pill"><span></span> SYNTHETIC DATA ONLY</span>
+          <span class="environment-pill">CHART DEMO</span>
         } @else if (activePage() === 'exchanges') {
           <span class="demo-pill persisted-pill"><span></span> LIVE READ ONLY</span>
           <span class="environment-pill">HARVESTER</span>
@@ -127,7 +130,7 @@
       </nav>
     }
     </div>
-    <section class="page-content" [class.page-content-wide]="activePage() === 'overview' || activePage() === 'bots' || activePage() === 'orders' || activePage() === 'exchanges' || activePage() === 'open-orders' || activePage() === 'scenario-runner' || activePage() === 'github-prs' || activePage() === 'youtube-manager'">
+    <section class="page-content" [class.page-content-wide]="activePage() === 'overview' || activePage() === 'bots' || activePage() === 'orders' || activePage() === 'exchanges' || activePage() === 'open-orders' || activePage() === 'scenario-runner' || activePage() === 'github-prs' || activePage() === 'youtube-manager' || activePage() === 'trading-demo'">
       @if (activePage() === 'overview') {
         <app-overview />
       } @else if (activePage() === 'operator') {
@@ -138,6 +141,8 @@
         <app-market-screener />
       } @else if (activePage() === 'trading') {
         <app-trading />
+      } @else if (activePage() === 'trading-demo') {
+        <app-demo-candlestick-chart />
       } @else if (activePage() === 'exchanges') {
         <app-exchanges />
       } @else if (activePage() === 'open-orders') {
@@ -155,7 +160,7 @@
           <app-trading-history [resource]="resource" />
         }
       }
-      @if (activePage() === 'operator' || activePage() === 'markets' || activePage() === 'exchanges' || activePage() === 'open-orders' || activePage() === 'scenario-runner' || activePage() === 'github-prs') {
+      @if (activePage() === 'operator' || activePage() === 'markets' || activePage() === 'exchanges' || activePage() === 'open-orders' || activePage() === 'scenario-runner' || activePage() === 'github-prs' || activePage() === 'trading-demo') {
         <footer class="page-footer" [class.page-footer-github]="activePage() === 'github-prs'">
           @if (activePage() === 'operator') {
             <span>Local operator controls · Commands require confirmation</span>
@@ -165,6 +170,8 @@
             <span>Live read-only account data · Harvester WebSocket only</span>
           } @else if (activePage() === 'open-orders') {
             <span>Live open orders · Harvester WebSocket only · No order controls</span>
+          } @else if (activePage() === 'trading-demo') {
+            <span>Illustrative synthetic OHLC values · No exchange connection or live orders</span>
           } @else if (activePage() === 'scenario-runner') {
             <span>Isolated simulation only · no live trading</span>
           } @else {
