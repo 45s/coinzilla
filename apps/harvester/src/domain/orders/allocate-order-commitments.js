@@ -73,47 +73,52 @@ function assertAllocationContextBalances({
   })
 }
 
-function createAllocationContext({
-  actions,
-  quoteFreeBalance,
-  baseFreeBalance,
-  quoteCashFlow,
-  activeBaseQuantity,
-  portfolioBaseBalance,
-  portfolioBaseBalanceBaseline = "0",
-  additionalTrackedBaseBalance = "0",
-  additionalTrackedBaseBalanceBaseline = "0",
-  outstandingRecoveryAmount,
-  committedQuote,
-  committedQuoteBalance,
-  committedQuoteBalanceBaseline = "0",
-  committedBase,
-  committedBaseBalance,
-  committedBaseBalanceBaseline = "0",
-  investmentLimit,
-} = {}) {
-  if (!Array.isArray(actions)) {
-    throw new TypeError("actions must be an array")
+function createAllocationContextValues(options) {
+  const accountCommittedQuote = options.committedQuoteBalance ?? options.committedQuote
+  const accountCommittedBase = options.committedBaseBalance ?? options.committedBase
+  return {
+    accountCommittedQuote,
+    accountCommittedBase,
+    values: {
+      quoteFreeBalance: options.quoteFreeBalance,
+      baseFreeBalance: options.baseFreeBalance,
+      activeBaseQuantity: options.activeBaseQuantity,
+      portfolioBaseBalance: options.portfolioBaseBalance,
+      portfolioBaseBalanceBaseline: options.portfolioBaseBalanceBaseline,
+      additionalTrackedBaseBalance: options.additionalTrackedBaseBalance,
+      additionalTrackedBaseBalanceBaseline: options.additionalTrackedBaseBalanceBaseline,
+      outstandingRecoveryAmount: options.outstandingRecoveryAmount,
+      committedQuote: options.committedQuote,
+      committedQuoteBalance: accountCommittedQuote,
+      committedQuoteBalanceBaseline: options.committedQuoteBalanceBaseline,
+      committedBase: options.committedBase,
+      committedBaseBalance: accountCommittedBase,
+      committedBaseBalanceBaseline: options.committedBaseBalanceBaseline,
+      investmentLimit: options.investmentLimit,
+    },
   }
-  const accountCommittedQuote = committedQuoteBalance ?? committedQuote
-  const accountCommittedBase = committedBaseBalance ?? committedBase
-  const values = {
+}
+
+function createAllocationContext(options = {}) {
+  const {
+    actions,
     quoteFreeBalance,
     baseFreeBalance,
+    quoteCashFlow,
     activeBaseQuantity,
     portfolioBaseBalance,
-    portfolioBaseBalanceBaseline,
-    additionalTrackedBaseBalance,
-    additionalTrackedBaseBalanceBaseline,
+    portfolioBaseBalanceBaseline = "0",
+    additionalTrackedBaseBalance = "0",
+    additionalTrackedBaseBalanceBaseline = "0",
     outstandingRecoveryAmount,
     committedQuote,
-    committedQuoteBalance: accountCommittedQuote,
-    committedQuoteBalanceBaseline,
+    committedQuoteBalanceBaseline = "0",
     committedBase,
-    committedBaseBalance: accountCommittedBase,
-    committedBaseBalanceBaseline,
+    committedBaseBalanceBaseline = "0",
     investmentLimit,
-  }
+  } = options
+  if (!Array.isArray(actions)) throw new TypeError("actions must be an array")
+  const { accountCommittedQuote, accountCommittedBase, values } = createAllocationContextValues(options)
   assertAllocationContextBalances({
     values,
     quoteCashFlow,
@@ -125,7 +130,6 @@ function createAllocationContext({
     committedQuote,
     accountCommittedQuote,
   })
-
   return {
     actions,
     quoteFreeBalance,
