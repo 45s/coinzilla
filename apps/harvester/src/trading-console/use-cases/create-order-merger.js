@@ -212,6 +212,7 @@ async function verifyCancellation({ port, source, cancelled } = {}) {
       cancelled,
       source,
       field: "changedOrderId",
+      mutationOutcome: "UNKNOWN",
     })
   }
   if (!observed || !["CANCELED", "CANCELLED"].includes(observed.status)
@@ -223,6 +224,7 @@ async function verifyCancellation({ port, source, cancelled } = {}) {
       cancelled,
       source,
       field: "unresolvedOrderId",
+      mutationOutcome: "UNKNOWN",
     })
   }
   return { ok: true, data: observed }
