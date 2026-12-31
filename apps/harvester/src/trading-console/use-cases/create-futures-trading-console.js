@@ -501,6 +501,13 @@ function createWorkspaceReader({
         observationCount: state.observationCount,
         allowLiveOrderMutations,
         orderMutationState: state.orderMutationState,
+        mergeAvailable: [
+          "listMergeableOrders",
+          "readOrders",
+          "readMarketRules",
+          "cancelOrder",
+          "submitOrder",
+        ].every(method => typeof port[method] === "function"),
         data,
         errors,
         observedAt: new Date().toISOString(),
