@@ -314,5 +314,5 @@ test("does not report success when canonical replacement readback differs from t
 
   assert.equal(result.ok, false)
   assert.equal(result.error.code, "TRADING_CONSOLE_MERGE_REPLACEMENT_OUTCOME_UNKNOWN")
-  assert.equal(result.mutationOutcome, "CONFIRMED")
+  assert.equal(result.mutationOutcome, "UNKNOWN")
 })
