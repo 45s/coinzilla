@@ -188,7 +188,7 @@ test("stops when a source order partially fills during cancellation", async () =
   assert.equal(state.calls.some(call => call[0] === "submit"), false)
 })
 
-test("stops immediately on a definite cancellation rejection", async () => {
+test("stops immediately on a definite cancellation rejection", () => {
   const state = fixture({
     cancel: async () => ({
       ok: false,
