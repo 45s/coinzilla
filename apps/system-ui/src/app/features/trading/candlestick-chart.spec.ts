@@ -120,6 +120,24 @@ describe("Trading Demo chart integration", () => {
     expect(target.releasePointerCapture).toHaveBeenCalledOnce()
   })
 
+  it("maps drag distance to the plot width rather than the full SVG including the price axis", () => {
+    const component = new DemoCandlestickChartComponent()
+    component.zoomIn()
+    const startIndex = component.startIndex
+    const visibleCount = component.visibleCount
+    const dragDistance = component.plotWidth
+    const target = {
+      getBoundingClientRect: () => ({ left: 0, top: 0, width: 920, height: 360 }),
+      setPointerCapture: vi.fn(),
+      hasPointerCapture: vi.fn(() => true),
+      releasePointerCapture: vi.fn(),
+    }
+    component.onPointerDown({ button: 0, clientX: 500, pointerId: 1, currentTarget: target } as unknown as PointerEvent)
+    component.onPointerMove({ clientX: 500 - dragDistance, clientY: 180, pointerId: 1, currentTarget: target } as unknown as PointerEvent)
+
+    expect(component.startIndex).toBe(startIndex + visibleCount)
+  })
+
   it("derives the visible candle count from the available plot width and keeps the latest candle anchored", () => {
     const component = new DemoCandlestickChartComponent()
 
