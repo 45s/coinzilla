@@ -88,8 +88,8 @@ test("sums canonical fill quantities using exact decimal arithmetic", () => {
   }), "0.3")
 })
 
-test("counts only remaining BUY commitments owned by the requested LPR cycle", () => {
-  const activeOrders = [
+function createPendingBuyCommitmentOrders() {
+  return [
     {
       side: "BUY",
       type: "LIMIT",
@@ -143,9 +143,11 @@ test("counts only remaining BUY commitments owned by the requested LPR cycle", (
       limitPrice: { amount: "100" },
     },
   ]
+}
 
+test("counts only remaining BUY commitments owned by the requested LPR cycle", () => {
   assert.equal(calculateLegacyPositionReducerPendingBuyCommitment({
-    activeOrders,
+    activeOrders: createPendingBuyCommitmentOrders(),
     cycleId: "cycle-1",
     pairConfig: {
       fees: {
