@@ -34,7 +34,10 @@ export function normalizeCandles(candles) {
   const normalized = []
   for (let index = 0; index < candles.length; index += 1) {
     const candle = candles[index]
-    requireRecord({ value: candle, label: `Candle at index ${index}` })
+    requireRecord({
+    value: candle,
+    label: `Candle at index ${index}`,
+  })
 
     const { open, high, low, close } = candle
     const values = [open, high, low, close]
@@ -66,7 +69,10 @@ export function normalizeCandles(candles) {
  * @returns {Readonly<ChartViewport>}
  */
 export function createViewport(options) {
-  requireRecord({ value: options, label: "Viewport options" })
+  requireRecord({
+    value: options,
+    label: "Viewport options",
+  })
 
   const {
     totalItems,
@@ -92,7 +98,10 @@ export function createViewport(options) {
 }
 
 function validateZoomOptions(options) {
-  requireRecord({ value: options, label: "Zoom options" })
+  requireRecord({
+    value: options,
+    label: "Zoom options",
+  })
   const {
     viewport,
     totalItems,
@@ -179,7 +188,10 @@ export function zoomViewport(options) {
  * @returns {number}
  */
 export function selectCandleIndex(options) {
-  requireRecord({ value: options, label: "Candle selection options" })
+  requireRecord({
+    value: options,
+    label: "Candle selection options",
+  })
   const { viewport, pointerRatio } = options
   const current = createViewport(viewport)
 
@@ -231,7 +243,10 @@ function getVisiblePriceDomain(options) {
  * @returns {number}
  */
 export function getPriceAtPointer(options) {
-  requireRecord({ value: options, label: "Price mapping options" })
+  requireRecord({
+    value: options,
+    label: "Price mapping options",
+  })
   const {
     candles,
     viewport,
@@ -292,7 +307,10 @@ function hasValidGeometryDimensions(options) {
 }
 
 function validateGeometryOptions(options) {
-  requireRecord({ value: options, label: "Candle geometry options" })
+  requireRecord({
+    value: options,
+    label: "Candle geometry options",
+  })
   const {
     candles,
     startIndex = 0,
@@ -391,8 +409,30 @@ export function buildCandleGeometry(options) {
   return Object.freeze(geometry)
 }
 
+function hasValidPriceDomain(options) {
+  const { minimum, maximum } = options
+  return Number.isFinite(minimum) && Number.isFinite(maximum) && maximum > minimum
+}
+
+function hasValidTickCount(options) {
+  return Number.isInteger(options.count) && options.count >= 2
+}
+
+function hasValidTickCoordinates(options) {
+  const { top, bottom } = options
+  return Number.isFinite(top) && Number.isFinite(bottom) && bottom > top
+}
+
+function hasValidTickPrecision(options) {
+  const { precision } = options
+  return Number.isInteger(precision) && precision >= 0 && precision <= 100
+}
+
 function validatePriceTickOptions(options) {
-  requireRecord({ value: options, label: "Price tick options" })
+  requireRecord({
+    value: options,
+    label: "Price tick options",
+  })
   const {
     minimum,
     maximum,
@@ -401,17 +441,7 @@ function validatePriceTickOptions(options) {
     bottom = 320,
     precision = 2,
   } = options
-
-  const validDomain = Number.isFinite(minimum) && Number.isFinite(maximum) && maximum > minimum
-  const validCount = Number.isInteger(count) && count >= 2
-  const validCoordinates = Number.isFinite(top) && Number.isFinite(bottom) && bottom > top
-  const validPrecision = Number.isInteger(precision) && precision >= 0 && precision <= 100
-
-  if (!validDomain || !validCount || !validCoordinates || !validPrecision) {
-    throw new RangeError("Price tick domain, count, coordinates and precision must be valid")
-  }
-
-  return {
+  const validOptions = {
     minimum,
     maximum,
     count,
@@ -419,6 +449,15 @@ function validatePriceTickOptions(options) {
     bottom,
     precision,
   }
+
+  if (!hasValidPriceDomain(validOptions)
+    || !hasValidTickCount(validOptions)
+    || !hasValidTickCoordinates(validOptions)
+    || !hasValidTickPrecision(validOptions)) {
+    throw new RangeError("Price tick domain, count, coordinates and precision must be valid")
+  }
+
+  return validOptions
 }
 
 /**
@@ -473,7 +512,10 @@ function getInteractionSnapshot(state) {
 
 function createZoomHandler({ state, totalItems, minVisibleCount }) {
   return function zoom(options) {
-    requireRecord({ value: options, label: "Chart zoom options" })
+    requireRecord({
+    value: options,
+    label: "Chart zoom options",
+  })
     const {
       delta,
       anchorRatio = 0.5,
@@ -498,7 +540,10 @@ function createZoomHandler({ state, totalItems, minVisibleCount }) {
 
 function createInspectHandler({ state, candles }) {
   return function inspect(pointer) {
-    requireRecord({ value: pointer, label: "Chart pointer options" })
+    requireRecord({
+    value: pointer,
+    label: "Chart pointer options",
+  })
     const {
       horizontalRatio,
       verticalRatio,
@@ -552,7 +597,10 @@ function createResetHandler({ state, totalItems }) {
  * @returns {ChartInteractionModel}
  */
 export function createChartInteractionModel(options) {
-  requireRecord({ value: options, label: "Chart interaction model options" })
+  requireRecord({
+    value: options,
+    label: "Chart interaction model options",
+  })
   const {
     candles,
     minVisibleCount = 6,
@@ -610,7 +658,10 @@ export function createChartInteractionModel(options) {
  * @returns {ReadonlyArray<Readonly<PriceTick>>}
  */
 export function getPriceTicksForViewport(options) {
-  requireRecord({ value: options, label: "Viewport price tick options" })
+  requireRecord({
+    value: options,
+    label: "Viewport price tick options",
+  })
   const {
     candles,
     viewport,
