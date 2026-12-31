@@ -4,6 +4,7 @@ export {
   createViewport,
   getPriceAtPointer,
   getPriceTicks,
+  getPriceTicksForViewport,
   normalizeCandles,
   selectCandleIndex,
   zoomViewport,
