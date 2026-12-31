@@ -12,7 +12,8 @@ import {
   zoomViewport,
 } from "../src/index.js"
 
-function valuesFor(records, key) {
+function valuesFor(options) {
+  const { records, key } = options
   const values = []
   for (const record of records) {
     values.push(record[key])
@@ -160,7 +161,7 @@ describe("createViewport", () => {
   })
 })
 
-describe("zoomViewport", () => {
+describe("zoomViewport behavior", () => {
   it("zooms in around the pointer anchor without leaving the dataset", () => {
     const viewport = createViewport({
       totalItems: 8,
@@ -209,7 +210,9 @@ describe("zoomViewport", () => {
       minVisibleCount: 3,
     }), next)
   })
+})
 
+describe("zoomViewport validation", () => {
   it("returns the current viewport for a zero delta", () => {
     const viewport = createViewport({
       totalItems: 8,
@@ -296,7 +299,7 @@ describe("selectCandleIndex", () => {
   })
 })
 
-describe("getPriceAtPointer", () => {
+describe("getPriceAtPointer mapping", () => {
   it("maps a vertical pointer ratio to the visible padded price domain", () => {
     const viewport = createViewport({
       totalItems: 8,
@@ -342,7 +345,9 @@ describe("getPriceAtPointer", () => {
       paddingRatio: 0,
     }), 4)
   })
+})
 
+describe("getPriceAtPointer validation", () => {
   it("rejects invalid price mapping options", () => {
     const viewport = createViewport({
       totalItems: 8,
@@ -426,9 +431,9 @@ describe("getPriceTicks", () => {
       bottom: 50,
     })
 
-    assert.deepEqual(valuesFor(ticks, "value"), [20, 15, 10])
-    assert.deepEqual(valuesFor(ticks, "y"), [10, 30, 50])
-    assert.deepEqual(valuesFor(ticks, "label"), ["20.00", "15.00", "10.00"])
+    assert.deepEqual(valuesFor({ records: ticks, key: "value" }), [20, 15, 10])
+    assert.deepEqual(valuesFor({ records: ticks, key: "y" }), [10, 30, 50])
+    assert.deepEqual(valuesFor({ records: ticks, key: "label" }), ["20.00", "15.00", "10.00"])
   })
 
   it("rejects invalid price tick options", () => {
@@ -460,7 +465,7 @@ describe("getPriceTicks", () => {
   })
 })
 
-describe("createChartInteractionModel", () => {
+describe("createChartInteractionModel state", () => {
   it("starts with the full dataset and the latest candle selected", () => {
     const model = createChartInteractionModel({
       candles,
@@ -495,6 +500,26 @@ describe("createChartInteractionModel", () => {
     assert.ok(snapshot.viewport.startIndex + snapshot.viewport.visibleCount <= candles.length)
   })
 
+  it("resets zoom and selection to the full synthetic dataset", () => {
+    const model = createChartInteractionModel({
+      candles,
+      minVisibleCount: 3,
+    })
+    model.zoom({
+      delta: -1,
+      anchorRatio: 0.5,
+    })
+
+    const snapshot = model.reset()
+
+    assert.equal(snapshot.viewport.startIndex, 0)
+    assert.equal(snapshot.viewport.visibleCount, candles.length)
+    assert.equal(snapshot.selectedIndex, candles.length - 1)
+    assert.equal(snapshot.crosshair, null)
+  })
+})
+
+describe("createChartInteractionModel pointer inspection", () => {
   it("updates selection and crosshair price from normalized pointer ratios", () => {
     const model = createChartInteractionModel({
       candles,
@@ -532,25 +557,9 @@ describe("createChartInteractionModel", () => {
     })
     assert.equal(model.clearInspection().crosshair, null)
   })
+})
 
-  it("resets zoom and selection to the full synthetic dataset", () => {
-    const model = createChartInteractionModel({
-      candles,
-      minVisibleCount: 3,
-    })
-    model.zoom({
-      delta: -1,
-      anchorRatio: 0.5,
-    })
-
-    const snapshot = model.reset()
-
-    assert.equal(snapshot.viewport.startIndex, 0)
-    assert.equal(snapshot.viewport.visibleCount, candles.length)
-    assert.equal(snapshot.selectedIndex, candles.length - 1)
-    assert.equal(snapshot.crosshair, null)
-  })
-
+describe("createChartInteractionModel validation", () => {
   it("rejects invalid model and interaction options", () => {
     assert.throws(createChartInteractionModel.bind(null, null), TypeError)
     assert.throws(createChartInteractionModel.bind(null, {
