@@ -5,7 +5,7 @@ export const aggressiveSubmissionOwnershipScenario = defineScenario({
   family: "GC-AGGRESSIVE-RUNTIME",
   name: "Aggressive grid BUY and SELL ownership remain isolated under the shared strategy submission contract",
   priority: "P0",
-  authority: ["apps/harvester/docs/critical-behaviors.json"],
+  authority: ["apps/harvester/docs/testing/critical-behaviors.json"],
   layer: "APPLICATION",
   configFields: [],
   covers: {
