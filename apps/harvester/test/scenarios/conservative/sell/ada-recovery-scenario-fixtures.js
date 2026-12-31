@@ -8,7 +8,6 @@ import {
   Money,
   Quantity,
 } from "@coinzilla/entities"
-import { multiplyDecimal, subtractDecimal } from "@coinzilla/utils"
 import { evaluateConservativeStrategy, recordRecoveryCycleCompleted } from "../../../../src/strategies/coin-grabber/conservative/index.js"
 import { createConservativePortfolioWorkflow } from "../../../../test-support/conservative-portfolio-workflow.js"
 
