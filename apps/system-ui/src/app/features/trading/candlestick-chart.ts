@@ -5,7 +5,6 @@ import {
   buildCandleGeometry,
   createChartInteractionModel,
   getPriceTicksForViewport,
-  normalizeCandles,
   TIMEFRAMES,
   type Candle,
   type CandleGeometry,
@@ -156,7 +155,7 @@ export class DemoCandlestickChartComponent implements AfterViewInit, OnDestroy {
   private dragRemainder = 0
   private userHasZoomed = false
 
-  constructor(private readonly changeDetector: ChangeDetectorRef) {}
+  constructor(private readonly changeDetector?: ChangeDetectorRef) {}
 
   ngAfterViewInit(): void {
     this.resizeObserver = new ResizeObserver(([entry]) => {
@@ -164,7 +163,7 @@ export class DemoCandlestickChartComponent implements AfterViewInit, OnDestroy {
       if (nextWidth === this.chartWidth) return
       this.chartWidth = nextWidth
       this.fitViewportToWidth()
-      this.changeDetector.markForCheck()
+      this.changeDetector?.markForCheck()
     })
     this.resizeObserver.observe(this.chartFrame.nativeElement)
     this.fitViewportToWidth()
