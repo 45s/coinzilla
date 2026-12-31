@@ -1,5 +1,5 @@
 import { StrategyId } from "../../../../shared/domain/strategy-ids.js"
-import { toResult } from "@coinzilla/utils"
+import { percentageToRate, toResult } from "@coinzilla/utils"
 import { createMarketVolatilityProtectionEligibility } from "../../../../domain/market/create-market-volatility-protection-eligibility.js"
 import { EXTERNAL_ORDERS_POLICIES } from "../../../../domain/external-orders-policy.js"
 import { createPauseHandler } from "./create-strategy-safety-pause-workflow.js"
@@ -149,6 +149,38 @@ function createCancellationEligibilityHandler({ context }) {
   }
 }
 
+function normalizeConservativePairFinancialConfiguration(pairConfig = {}) {
+  if (pairConfig.investmentLimit !== undefined || pairConfig.investment === undefined) {
+    return pairConfig
+  }
+  const {
+    investment,
+    makerPercent,
+    takerPercent,
+    ...pairSettings
+  } = pairConfig
+  return {
+    ...pairSettings,
+    investmentLimit: String(investment),
+    orderQuantity: String(pairConfig.orderQuantity),
+    fees: {
+      makerRate: percentageToRate({
+        percent: String(makerPercent ?? 0),
+      }),
+      takerRate: percentageToRate({
+        percent: String(takerPercent ?? 0),
+      }),
+    },
+  }
+}
+
+function normalizeConservativePairConfigurations(pairs = {}) {
+  return Object.fromEntries(Object.entries(pairs).map(([symbol, pairConfig]) => [
+    symbol,
+    normalizeConservativePairFinancialConfiguration(pairConfig),
+  ]))
+}
+
 function createConservativeEngineBaseContext({ dependencies } = {}) {
   const {
     appConfig,
@@ -156,7 +188,8 @@ function createConservativeEngineBaseContext({ dependencies } = {}) {
     initialState,
     sharedAccountState,
   } = dependencies
-  const { settings, pairs } = appConfig.strategies[StrategyId.COIN_GRABBER]
+  const { settings, pairs: configuredPairs } = appConfig.strategies[StrategyId.COIN_GRABBER]
+  const pairs = normalizeConservativePairConfigurations(configuredPairs)
   const gridPairs = dependencies.gridPairs ?? appConfig.strategies[StrategyId.GRID]?.pairs ?? {}
   const volatilityRuntime = createMarketVolatilityRuntime({
     dependencies,
