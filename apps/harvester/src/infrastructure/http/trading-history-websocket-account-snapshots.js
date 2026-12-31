@@ -107,8 +107,11 @@ export function sendInitialExchangeAccountSnapshot({ client, exchangeAccounts, s
   })
 }
 
-function broadcastExchangeAccountUpdate({ clients, exchangeAccounts, sendJson } = {}) {
+function broadcastExchangeAccountUpdate({ clients, exchangeAccounts, sendJson, isCurrent = () => true } = {}) {
   void createExchangeAccountsSnapshot({ exchangeAccounts }).then((accounts) => {
+    if (!isCurrent()) {
+      return
+    }
     const message = createExchangeAccountsMessage({
       accounts,
       type: "exchange-accounts.updated",
@@ -124,13 +127,19 @@ function broadcastExchangeAccountUpdate({ clients, exchangeAccounts, sendJson } 
 
 export function subscribeToExchangeAccountUpdates({ eventBus, clients, exchangeAccounts, subscribeExchangeAccountUpdates, sendJson } = {}) {
   const subscriptions = []
+  let latestSnapshotRequest = 0
+  const broadcastLatestSnapshot = () => {
+    const request = ++latestSnapshotRequest
+    broadcastExchangeAccountUpdate({
+      clients,
+      exchangeAccounts,
+      sendJson,
+      isCurrent: () => request === latestSnapshotRequest,
+    })
+  }
   try {
     if (typeof subscribeExchangeAccountUpdates === "function") {
-      const unsubscribe = subscribeExchangeAccountUpdates(() => broadcastExchangeAccountUpdate({
-        clients,
-        exchangeAccounts,
-        sendJson,
-      }))
+      const unsubscribe = subscribeExchangeAccountUpdates(broadcastLatestSnapshot)
       if (typeof unsubscribe !== "function") {
         throw new TypeError("Trading-history WebSocket requires an exchange-account update unsubscribe function.")
       }
@@ -139,11 +148,7 @@ export function subscribeToExchangeAccountUpdates({ eventBus, clients, exchangeA
     for (const name of ACCOUNT_UPDATE_EVENTS) {
       const result = eventBus.subscribe({
         name,
-        handler: () => broadcastExchangeAccountUpdate({
-          clients,
-          exchangeAccounts,
-          sendJson,
-        }),
+        handler: broadcastLatestSnapshot,
       })
       if (result?.ok !== true || typeof result.subscription?.unsubscribe !== "function") {
         throw new TypeError("Trading-history WebSocket could not subscribe to Harvester account updates.")
