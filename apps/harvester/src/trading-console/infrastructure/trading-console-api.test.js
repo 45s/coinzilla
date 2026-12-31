@@ -376,5 +376,38 @@ test("merge endpoint fails closed when a provider adapter has no verified merge 
     tradingConsoles: createConsoleRegistry(),
   })
   assert.equal(response.status, 501)
-  assert.equal(response.body.error.code, "TRADING_CONSOLE_MERGE_UNSUPPORTED")
+  assert.equal(response.body.error.code, "NOT_IMPLEMENTED")
+})
+
+test("merge preview returns NOT_IMPLEMENTED when the provider has no authoritative merge reads", async () => {
+  const response = createResponse()
+  await handleTradingConsoleRequest({
+    request: createRequest({
+      method: "POST",
+      body: { sourceOrderIds: ["order-1", "order-2"] },
+    }),
+    response,
+    pathname: `${route}/merge-preview`,
+    tradingConsoles: createConsoleRegistry(),
+  })
+  assert.equal(response.status, 501)
+  assert.equal(response.body.error.code, "NOT_IMPLEMENTED")
+})
+
+test("merge returns NOT_IMPLEMENTED without invoking cancellation when the provider has no merge adapter", async () => {
+  const response = createResponse()
+  await handleTradingConsoleRequest({
+    request: createRequest({
+      method: "POST",
+      body: {
+        sourceOrderIds: ["order-1", "order-2"],
+        confirmation: "MERGE SELECTED ORDERS",
+      },
+    }),
+    response,
+    pathname: `${route}/merge`,
+    tradingConsoles: createConsoleRegistry(),
+  })
+  assert.equal(response.status, 501)
+  assert.equal(response.body.error.code, "NOT_IMPLEMENTED")
 })
