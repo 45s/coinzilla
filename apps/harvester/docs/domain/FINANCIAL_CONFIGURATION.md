@@ -14,6 +14,8 @@ financial policy into shared code.
 | `fees.makerRate` | Fractional rate | Estimated maker commission rate; `"0.001"` means 0.1%. |
 | `fees.takerRate` | Fractional rate | Estimated taker commission rate; `"0.001"` means 0.1%. |
 
+Both `fees.makerRate` and `fees.takerRate` are required, including when a
+venue charges zero; use the explicit string `"0"` rather than omitting a rate.
 Financial configuration values use exact decimal strings. Do not store fee
 percentages as human-readable percent numbers or mix percentage and fractional
 rate units. For example, a historical `0.075%` fee setting is represented as
