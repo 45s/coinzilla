@@ -139,7 +139,12 @@ async function dispatchMergePreview({ response, input, tradingConsole }) {
       body: result,
     })
   } catch (error) {
-    sendUnknownOrderOutcome({ response, error })
+    sendError({
+      response,
+      status: 503,
+      code: "TRADING_CONSOLE_MERGE_PREVIEW_FAILED",
+      message: safeError(error).message,
+    })
   }
 }
 
