@@ -336,6 +336,40 @@ function isVerifiedReplacement({ order, replacement, source } = {}) {
     && sameAccountScope({ left: order, right: source })
 }
 
+function replacementSubmissionConfirmed({ submission, replacement, source }) {
+  return submission?.ok === true
+    && submission.mutationOutcome === "CONFIRMED"
+    && submission.orderOutcome === "CONFIRMED"
+    && isVerifiedReplacement({
+      order: submission.data,
+      replacement,
+      source,
+    })
+}
+
+function replacementSubmissionFailure({ submission, replacement, cancelled }) {
+  const knownOutcome = ["NOT_SENT", "REJECTED"]
+  const mutationOutcome = knownOutcome.includes(submission?.mutationOutcome)
+    ? submission.mutationOutcome
+    : "UNKNOWN"
+  const orderOutcome = knownOutcome.includes(submission?.orderOutcome)
+    ? submission.orderOutcome
+    : "UNKNOWN"
+  return {
+    ok: false,
+    mutationOutcome,
+    orderOutcome,
+    error: submission?.error ?? {
+      code: "TRADING_CONSOLE_MERGE_REPLACEMENT_OUTCOME_UNKNOWN",
+      message: "Source orders were canceled but the exact replacement order was not authoritatively confirmed. Reconcile broker orders before retrying.",
+    },
+    data: {
+      replacement,
+      cancelledOrderIds: cancelled.map(order => order.brokerOrderId),
+    },
+  }
+}
+
 async function submitReplacement({ port, replacement, cancelled } = {}) {
   let submission
   try {
@@ -346,39 +380,28 @@ async function submitReplacement({ port, replacement, cancelled } = {}) {
       quantity: replacement.quantity,
       price: replacement.price,
       timeInForce: replacement.timeInForce,
-      ...(replacement.expiryTime === undefined ? {} : { expiryTime: replacement.expiryTime }),
-      ...(replacement.executionPolicy === undefined ? {} : { executionPolicy: replacement.executionPolicy }),
+      ...(replacement.expiryTime === undefined
+        ? {}
+        : { expiryTime: replacement.expiryTime }),
+      ...(replacement.executionPolicy === undefined
+        ? {}
+        : { executionPolicy: replacement.executionPolicy }),
       sourceOrderIds: replacement.sourceOrderIds,
     })
   } catch {
     submission = null
   }
-  const verified = submission?.ok === true
-    && submission.mutationOutcome === "CONFIRMED"
-    && submission.orderOutcome === "CONFIRMED"
-    && isVerifiedReplacement({
-      order: submission.data,
+  const confirmed = replacementSubmissionConfirmed({
+    submission,
+    replacement,
+    source: cancelled[0],
+  })
+  if (!confirmed) {
+    return replacementSubmissionFailure({
+      submission,
       replacement,
-      source: cancelled[0],
+      cancelled,
     })
-  if (!verified) {
-    return {
-      ok: false,
-      mutationOutcome: ["NOT_SENT", "REJECTED"].includes(submission?.mutationOutcome)
-        ? submission.mutationOutcome
-        : "UNKNOWN",
-      orderOutcome: ["NOT_SENT", "REJECTED"].includes(submission?.orderOutcome)
-        ? submission.orderOutcome
-        : "UNKNOWN",
-      error: submission?.error ?? {
-        code: "TRADING_CONSOLE_MERGE_REPLACEMENT_OUTCOME_UNKNOWN",
-        message: "Source orders were canceled but the exact replacement order was not authoritatively confirmed. Reconcile broker orders before retrying.",
-      },
-      data: {
-        replacement,
-        cancelledOrderIds: cancelled.map(order => order.brokerOrderId),
-      },
-    }
   }
   return {
     ok: true,
