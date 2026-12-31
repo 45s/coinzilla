@@ -55,7 +55,8 @@ function sameExecutionDetails({ left, right } = {}) {
 }
 
 function sameReplacementPolicy({ left, right } = {}) {
-  return left?.limitPrice === right?.limitPrice
+  return left?.type === right?.type
+    && left?.limitPrice === right?.limitPrice
     && left?.timeInForce === right?.timeInForce
     && left?.expiryTime === right?.expiryTime
     && JSON.stringify(left?.executionPolicy ?? null)
