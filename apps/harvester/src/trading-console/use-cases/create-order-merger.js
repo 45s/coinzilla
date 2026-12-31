@@ -68,7 +68,7 @@ export function createOrderMerger({ port, calculate = calculateMergedLimitOrder 
         const current = currentById.get(order.brokerOrderId)
         return current && sameOrderIdentity(order, current) && isOpen(current)
           && current.remainingQuantity === order.remainingQuantity
-          && current.limitPrice === order.limitPrice
+          && current.limitPrice === order.limitPrice\n          && current.timeInForce === order.timeInForce\n          && current.expiryTime === order.expiryTime\n          && JSON.stringify(current.executionPolicy ?? null) === JSON.stringify(order.executionPolicy ?? null)
       })
       if (!verified || currentById.size !== orders.length) {
         return failure("TRADING_CONSOLE_MERGE_SOURCE_ORDERS_CHANGED",
