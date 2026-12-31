@@ -85,7 +85,7 @@ function createSequentialStartContext({ wait }) {
     isTradingReady: () => true,
     wait,
   })
-  context.currentPrice = 103
+  context.currentPrice = "103"
   return context
 }
 
