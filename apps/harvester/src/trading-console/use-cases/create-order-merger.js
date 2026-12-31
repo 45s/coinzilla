@@ -64,8 +64,8 @@ async function readSelectedOrders({ port, sourceOrderIds } = {}) {
   }
   if (result?.ok !== true || !Array.isArray(result.data)) {
     return failure({
-      code: "TRADING_CONSOLE_MERGE_PREFLIGHT_FAILED",
-      message: "The broker could not verify the selected orders.",
+      code: result?.errors?.[0]?.code ?? "TRADING_CONSOLE_MERGE_PREFLIGHT_FAILED",
+      message: result?.errors?.[0]?.message ?? "The broker could not verify the selected orders.",
     })
   }
   const byId = new Map()
@@ -373,8 +373,9 @@ export function createOrderMerger({ port, calculate = calculateMergedLimitOrder 
     }
     if (result?.ok !== true || !Array.isArray(result.data)) {
       return failure({
-        code: "TRADING_CONSOLE_MERGE_ORDERS_UNAVAILABLE",
-        message: "The broker cannot provide an authoritative mergeable-order snapshot.",
+        code: result?.errors?.[0]?.code ?? "TRADING_CONSOLE_MERGE_ORDERS_UNAVAILABLE",
+        message: result?.errors?.[0]?.message
+          ?? "The broker cannot provide an authoritative mergeable-order snapshot.",
       })
     }
     const identities = new Set()
