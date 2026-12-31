@@ -60,6 +60,10 @@ test("uses maker rate for LIMIT_MAKER even when taker rate is higher", () => {
   })
 })
 
+test("rejects missing fee configuration", () => {
+  assert.throws(() => calculateSellFeeRate({}))
+})
+
 test("rejects invalid fractional fee rates", () => {
   for (const feeRates of [
     {
