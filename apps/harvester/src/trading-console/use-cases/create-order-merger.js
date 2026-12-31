@@ -1,7 +1,5 @@
 import { calculateMergedLimitOrder } from "../domain/calculate-merged-limit-order.js"
 
-const TERMINAL = new Set(["FILLED", "CANCELED", "CANCELLED", "EXPIRED", "REJECTED"])
-
 function failure(code, message, data = undefined) {
   return {
     ok: false,
