@@ -63,6 +63,33 @@ test("Grid stats report net quote PNL after actual base- and quote-asset commiss
 })
 
 
+
+test("Grid stats account base-asset commission debits on both BUY and SELL fills", () => {
+  const stats = new GridStats({ now: () => 12_000 })
+  stats.update({
+    side: "BUY",
+    price: "14",
+    quantity: "1.10",
+    quoteQuantity: "15.4",
+    interval: "2",
+    baseCommission: "0.0011",
+  })
+  stats.update({
+    side: "SELL",
+    price: "16",
+    quantity: "1.09",
+    quoteQuantity: "17.44",
+    interval: "2",
+    baseCommission: "0.0011",
+  })
+
+  assert.equal(stats.value.assetAmount, "0.0078",
+    "SELL base commission is an additional base debit; the Grid must not overstate remaining inventory.")
+  assert.equal(stats.value.volume.buy, "15.4154")
+  assert.equal(stats.value.volume.sell, "17.4224")
+  assert.equal(stats.value.profit, "2.007")
+})
+
 test("Grid stats use canonical quote notional instead of limit-price estimates", () => {
   const stats = new GridStats({ now: () => 12_000 })
   stats.update({
