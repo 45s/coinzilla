@@ -126,4 +126,39 @@ describe('ExchangesApi infrastructure adapter', () => {
     expect(api.errorMessage()).toBe('Harvester sent an unreadable account snapshot.');
     release();
   });
+
+  it('applies pushed order lifecycle snapshots immediately without reconnecting or polling', () => {
+    const api = new ExchangesApi();
+    const release = api.connect();
+    const socket = MockWebSocket.instances[0];
+    socket?.open();
+    socket?.sendMessage(JSON.stringify({
+      type: 'exchange-accounts.snapshot',
+      observedAt: '2026-11-29T12:00:00.000Z',
+      accounts: [account],
+    }));
+
+    const updatedAccount: ExchangeAccountData = {
+      ...account,
+      openOrders: [{
+        symbol: 'BTCUSDT',
+        side: 'BUY',
+        status: 'PARTIALLY_FILLED',
+        executedQuantity: '0.004',
+        remainingQuantity: '0.006',
+      }],
+    };
+    socket?.sendMessage(JSON.stringify({
+      type: 'exchange-accounts.updated',
+      observedAt: '2026-11-29T12:00:01.000Z',
+      accounts: [updatedAccount],
+    }));
+
+    expect(api.accounts()).toEqual([updatedAccount]);
+    expect(api.lastUpdated()).toBe('2026-11-29T12:00:01.000Z');
+    expect(api.liveStatus()).toBe('live');
+    expect(MockWebSocket.instances).toHaveLength(1);
+    release();
+  });
+
 });
