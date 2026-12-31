@@ -76,26 +76,7 @@ function validateFillQuantity(quantity) {
   validateFillQuantity(quantity)
 }
 
-function accumulateFill({ context,
-orderId,
-fill }) {
-  if (!fill || typeof fill !== "object" || !fill.id) {
-    return
-  }
-  const orderKey = String(orderId)
-  if (fill.commissionStatus !== undefined && fill.commissionStatus !== "COMPLETE") {
-    addPendingCommission({ context,
-    orderKey,
-    fill })
-    return
-  }
-  removePendingCommission({ context,
-  orderKey,
-  fillId: fill.id })
-  const seenFillIds = context.seenFillIds.get(orderKey) ?? new Set()
-  if (seenFillIds.has(fill.id)) {
-    return
-  }
+function resolveCanonicalFillQuantity(fill) {
   const quantity = fill.quantity?.amount ?? fill.quantity ?? "0"
   try {
     assertDecimalString({
@@ -119,6 +100,30 @@ fill }) {
       context: { field: "quantity" },
     })
   }
+  return quantity
+}
+
+function accumulateFill({ context,
+orderId,
+fill }) {
+  if (!fill || typeof fill !== "object" || !fill.id) {
+    return
+  }
+  const orderKey = String(orderId)
+  if (fill.commissionStatus !== undefined && fill.commissionStatus !== "COMPLETE") {
+    addPendingCommission({ context,
+    orderKey,
+    fill })
+    return
+  }
+  removePendingCommission({ context,
+  orderKey,
+  fillId: fill.id })
+  const seenFillIds = context.seenFillIds.get(orderKey) ?? new Set()
+  if (seenFillIds.has(fill.id)) {
+    return
+  }
+  const quantity = resolveCanonicalFillQuantity(fill)
   const accumulated = context.accumulatedFills.get(orderKey) ?? {
     quantity: "0",
     commission: "0",
