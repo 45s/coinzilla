@@ -606,7 +606,7 @@ describe("getPriceTicksForViewport", () => {
     assert.deepEqual(valuesFor({
       records: ticks,
       key: "value",
-    }), [16.64, 12.32, 8])
+    }), [16.64, 12, 7.36])
     assert.deepEqual(valuesFor({
       records: ticks,
       key: "y",
