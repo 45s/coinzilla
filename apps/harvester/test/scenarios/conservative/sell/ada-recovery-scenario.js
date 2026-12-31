@@ -13,7 +13,7 @@ import {
   createSellFill,
   createSellOrder,
   createAssertion,
-} from "./ada-recovery-scenario-fixtures.js"
+} from "../support/ada-recovery-scenario-fixtures.js"
 import { multiplyDecimal, subtractDecimal } from "@coinzilla/utils"
 
 function resolveCompletion({ completionResult }) {
