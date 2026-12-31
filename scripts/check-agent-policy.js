@@ -179,7 +179,8 @@ export function findOwnershipGaps(...args) {
 
 
 /**
- * Find broken relative Markdown links in all discovered repository Markdown/MDX documents.
+ * Find broken relative Markdown links in maintained repository Markdown/MDX documents.
+ * Archived snapshots are excluded because their source-relative paths preserve historical context.
  * Inline links and reference definitions are checked; code examples and HTML comments are ignored.
  * External URLs, mail links, and same-document anchors are intentionally ignored.
  *
