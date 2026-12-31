@@ -197,8 +197,14 @@ test("cancels and verifies every source order before submitting one exact replac
 
 test("rejects fewer than two or duplicate source IDs before broker access", async () => {
   const state = fixture()
-  const one = await preview({ state, sourceOrderIds: ["1"] })
-  const duplicate = await preview({ state, sourceOrderIds: ["1", "1"] })
+  const one = await preview({
+    state,
+    sourceOrderIds: ["1"],
+  })
+  const duplicate = await preview({
+    state,
+    sourceOrderIds: ["1", "1"],
+  })
 
   assert.equal(one.error.code, "TRADING_CONSOLE_MERGE_SELECTION_INVALID")
   assert.equal(duplicate.error.code, "TRADING_CONSOLE_MERGE_SELECTION_INVALID")
@@ -207,7 +213,10 @@ test("rejects fewer than two or duplicate source IDs before broker access", asyn
 
 test("requires explicit confirmation and performs no broker operations", async () => {
   const state = fixture()
-  const result = await merge({ state, overrides: { confirmation: undefined } })
+  const result = await merge({
+    state,
+    overrides: { confirmation: undefined },
+  })
 
   assert.equal(result.error.code, "TRADING_CONSOLE_MERGE_CONFIRMATION_REQUIRED")
   assert.deepEqual(state.calls, [])
@@ -227,7 +236,9 @@ test("stops before cancellation when a source changes after the authoritative se
   const state = fixture({
     onRead: ({ orders }) => {
       reads += 1
-      if (reads === 2) orders[0].remainingQuantity = "9"
+      if (reads === 2) {
+        orders[0].remainingQuantity = "9"
+      }
     },
   })
   const result = await merge({ state })
