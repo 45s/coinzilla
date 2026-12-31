@@ -9,7 +9,7 @@ Initial vendor-neutral OHLC data and viewport primitives are implemented in Java
 ## Active priorities
 
 - Complete native Node.js test and coverage verification for data validation, viewport boundaries, anchored zoom and pointer mapping.
-- Add a separate renderer adapter package with its own lifecycle and integration tests.
+- Keep the native SVG renderer and browser lifecycle in the System UI presentation adapter; ensure it consumes only the public neutral contract so another renderer can replace it without core changes.
 - Integrate the neutral public contract into System UI without moving chart behavior back into Angular components.
 
 ## Boundaries
