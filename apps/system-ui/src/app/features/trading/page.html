@@ -125,6 +125,57 @@
           <div><small>ORDER GATE</small><strong>{{workspace()?.orderMutationState ?? 'UNKNOWN'}}</strong></div>
           <div><small>LAST REFRESH</small><strong>{{workspace()?.observedAt ?? '—'}}</strong></div>
         </section>
+        @if (mergeableOrders().length) {
+          <section class="panel merge-panel" aria-label="Merge open orders">
+            <div class="panel-title">
+              <div><small>ORDER MANAGEMENT</small><h2>Merge compatible open LIMIT orders</h2></div>
+              <button type="button" (click)="clearMergeSelection()" [disabled]="mergeState().busy || !mergeState().selectedOrderIds.length">Clear selection</button>
+            </div>
+            <p class="hint">Select orders from this broker account and market. The server re-reads each order and exchange filter before showing the exact replacement preview.</p>
+            <div class="merge-orders">
+              @for (order of mergeableOrders(); track order.brokerOrderId) {
+                <label class="merge-order">
+                  <input type="checkbox"
+                    [checked]="mergeState().selectedOrderIds.includes(order.brokerOrderId)"
+                    [disabled]="mergeState().busy"
+                    (change)="selectMergeOrder(order.brokerOrderId, $any($event.target).checked)">
+                  <span class="merge-order-id">{{order.brokerOrderId}}</span>
+                  <span>{{order.side}} {{order.symbol}}</span>
+                  <span>{{order.remainingQuantity}}</span>
+                  <span>{{order.limitPrice}}</span>
+                  <span>{{order.timeInForce}}</span>
+                </label>
+              }
+            </div>
+            <div class="merge-actions">
+              <button type="button" class="prepare"
+                [disabled]="mergeState().busy || mergeState().selectedOrderIds.length < 2"
+                (click)="previewMerge()">{{mergeState().busy ? 'Working…' : 'Preview merge'}}</button>
+            </div>
+            @if (mergeState().preview; as preview) {
+              <div class="merge-preview">
+                <h3>Replacement preview</h3>
+                <p>{{preview.sourceOrders.length}} source orders · {{preview.replacement.symbol}} · {{preview.replacement.side}}</p>
+                <div class="merge-summary">
+                  <span>REPLACEMENT QUANTITY<strong>{{preview.replacement.quantity}}</strong></span>
+                  <span>WEIGHTED LIMIT PRICE<strong>{{preview.replacement.price}}</strong></span>
+                  <span>TIME IN FORCE<strong>{{preview.replacement.timeInForce}}</strong></span>
+                </div>
+                <label class="merge-confirmation">Type MERGE SELECTED ORDERS to confirm
+                  <input type="text" autocomplete="off" spellcheck="false"
+                    [value]="mergeState().confirmation"
+                    (input)="setMergeConfirmation($any($event.target).value)"
+                    placeholder="MERGE SELECTED ORDERS">
+                </label>
+                <button type="button" class="merge-submit"
+                  [disabled]="mergeState().busy || mergeState().confirmation !== 'MERGE SELECTED ORDERS'"
+                  (click)="mergeSelectedOrders()">Cancel sources and place replacement</button>
+              </div>
+            }
+            @if (mergeState().error) { <p class="error" role="alert">{{mergeState().error}}</p> }
+            @if (mergeState().result?.ok) { <p class="merge-success" role="status">Replacement order confirmed. Refreshing broker state.</p> }
+          </section>
+        }
         <section class="panel data-panel">
             <div class="panel-title"><div><small>EXCHANGE SNAPSHOTS</small><h2>Actual broker responses</h2></div></div>
             @for (key of ['markets', 'symbolFilters', 'prices', 'balances', 'positions', 'orders', 'tpSlOrders', 'tradingSettings']; track key) {
