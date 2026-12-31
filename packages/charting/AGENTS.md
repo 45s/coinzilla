@@ -9,4 +9,4 @@ This package owns only framework- and renderer-neutral chart data and interactio
 - Use native Node.js tests; no browser or framework test environment is required.
 - Follow the repository JavaScript/JSDoc, ESLint, modularity and test-first standards.
 - Update README and ROADMAP with public contract or behavior changes.
-- Renderer-specific integration belongs in a separate adapter package.
+- Renderer-specific DOM and SVG integration belongs in the consuming application's presentation adapter; do not add framework or renderer dependencies to this package.
