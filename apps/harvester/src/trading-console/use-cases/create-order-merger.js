@@ -217,8 +217,8 @@ async function verifyPreflight({ port, orders } = {}) {
   if (!current.ok) {
     return current
   }
-  const unchanged = orders.entries().every(([index, order]) => {
-    const observed = current.data[index]
+  const unchanged = orders.every(order => {
+    const observed = current.data.find(item => item.brokerOrderId === order.brokerOrderId)
     return sameOrderIdentity({
       left: order,
       right: observed,
