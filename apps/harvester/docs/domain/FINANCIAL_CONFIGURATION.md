@@ -16,7 +16,9 @@ financial policy into shared code.
 
 Financial configuration values use exact decimal strings. Do not store fee
 percentages as human-readable percent numbers or mix percentage and fractional
-rate units. Do not silently convert legacy names/units at runtime.
+rate units. For example, a historical `0.075%` fee setting is represented as
+`"0.00075"`; it is not copied as `"0.075"`. Do not silently convert legacy
+names/units at runtime.
 
 Invalid shared financial configuration is reported as
 `HarvesterFinancialConfigurationError` with a stable
