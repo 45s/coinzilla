@@ -7,6 +7,7 @@ This package is plain JavaScript ESM with JSDoc and a small declaration file for
 ## Public API
 
 - `normalizeCandles(candles)` validates finite OHLC values and returns a frozen copy.
+- `createChartInteractionModel({ candles, minVisibleCount })` owns viewport state, pointer selection, crosshair price mapping, zoom, leave/clear and reset behavior without depending on a framework, DOM or renderer.
 - `createViewport({ totalItems, visibleCount, startIndex })` creates a validated immutable viewport over a non-empty dataset. By default, all items are visible.
 - `zoomViewport({ viewport, totalItems, delta, anchorRatio, minVisibleCount })` changes the visible range while preserving the horizontal pointer anchor as closely as possible. Negative delta zooms in; positive delta zooms out.
 - `selectCandleIndex({ viewport, pointerRatio })` maps a horizontal ratio to an absolute dataset index. Ratios outside 0–1 are clamped.
@@ -45,7 +46,7 @@ const zoomed = zoomViewport({
 // { startIndex: 2, visibleCount: 6, totalItems: 8 }
 ```
 
-The package deliberately does not render charts or access browser APIs. A renderer adapter owns those concerns and translates its own vendor API to/from these stable values. Replacing an adapter must not require changing this package or consumers of its public contract.
+The package deliberately does not render charts or access browser APIs. A consuming application translates native pointer/wheel events into normalized ratios and renders the immutable interaction snapshot. The app-level renderer can be replaced without changing this package or its public contract.
 
 ## Development
 
