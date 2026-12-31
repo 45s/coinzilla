@@ -8,7 +8,6 @@ export type DashboardPage =
   | 'bots'
   | 'markets'
   | 'trading'
-  | 'trading-demo'
   | 'exchanges'
   | 'open-orders'
   | 'github-prs'
@@ -75,9 +74,6 @@ export function getDashboardSecondaryNavigationItems(input: {
   readonly section: DashboardSection; readonly page: DashboardPage; readonly harvesterAvailable?: boolean;
 }): readonly DashboardSecondaryNavigationItem[] {
   if (input.harvesterAvailable === false && isHarvesterDependentPage(input.page)) return [];
-  if (input.section === 'trading' && (input.page === 'trading' || input.page === 'trading-demo')) {
-    return [{ label: 'Live Trading', page: 'trading' }, { label: 'Demo', page: 'trading-demo' }];
-  }
   if (input.section === 'orders'
     && (input.page === 'orders' || input.page === 'open-orders' || input.page === 'exchanges')) {
     return [
@@ -105,7 +101,7 @@ export function getDashboardHistoryResource(page: DashboardPage): TradingHistory
   if (page === 'youtube-manager') return null
   return page === 'overview' || page === 'operator' || page === 'bots' || page === 'markets'
     || page === 'exchanges' || page === 'open-orders' || page === 'github-prs'
-    || page === 'scenario-runner' || page === 'ledger' || page === 'trading' || page === 'trading-demo' ? 'orders' : page;
+    || page === 'scenario-runner' || page === 'ledger' || page === 'trading' ? 'orders' : page;
 }
 
 export function selectDashboardSection(section: DashboardSection): { readonly section: DashboardSection; readonly page: DashboardPage } {
