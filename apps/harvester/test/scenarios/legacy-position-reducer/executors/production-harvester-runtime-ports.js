@@ -7,10 +7,7 @@ import {
   createScenarioMarket,
   createScenarioOperationalConfig,
 } from "./production-harvester-runtime-support.js"
-import {
-  createScenarioBroker,
-  createScenarioProviderIdentity,
-} from "./production-harvester-runtime-broker-runtime.js"
+import { createScenarioBroker } from "./production-harvester-runtime-broker-runtime.js"
 
 function createScenarioProviderIdentity({ definition }) {
   return Object.freeze({
