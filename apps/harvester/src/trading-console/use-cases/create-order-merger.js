@@ -414,7 +414,8 @@ function createPreview({ calculate, orders, marketRules } = {}) {
 export function createOrderMerger({ port, calculate = calculateMergedLimitOrder } = {}) {
   if (!port || typeof port.readOrders !== "function"
     || typeof port.cancelOrder !== "function"
-    || typeof port.submitOrder !== "function") {
+    || typeof port.submitOrder !== "function"
+    || typeof port.isMutationReady !== "boolean") {
     throw new TypeError("Order merger requires readOrders, cancelOrder and submitOrder port operations")
   }
 
@@ -425,6 +426,12 @@ export function createOrderMerger({ port, calculate = calculateMergedLimitOrder 
       return failure({
         code: "TRADING_CONSOLE_MERGE_IN_PROGRESS",
         message: "Another merge operation is already running.",
+      })
+    }
+    if (port.isMutationReady !== true) {
+      return failure({
+        code: "TRADING_CONSOLE_MERGE_MUTATION_NOT_READY",
+        message: "Verified private-session reconciliation and explicit order-mutation authorization are required before merging.",
       })
     }
     if (confirmation !== "MERGE SELECTED ORDERS") {
