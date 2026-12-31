@@ -67,6 +67,7 @@ test("stops before replacement when a cancellation outcome is unknown", async ()
 
 test("stops before replacement when an order remains open after cancellation", async () => {
   const state = fixture({ cancel: async () => ({ ok: true, mutationOutcome: "CONFIRMED" }) })
+  state.port.cancelOrder = async () => ({ ok: true, mutationOutcome: "CONFIRMED" })
   state.port.readOrders = async ({ sourceOrderIds }) => ({ ok: true,
     data: state.orders.filter(order => sourceOrderIds.includes(order.brokerOrderId)) })
   const merge = createOrderMerger({ port: state.port })
