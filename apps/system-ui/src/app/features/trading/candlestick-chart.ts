@@ -188,6 +188,7 @@ export class DemoCandlestickChartComponent {
     minVisibleCount: 8,
   })
   private dragLastX: number | null = null
+  private dragRemainder = 0
 
   get visibleCount(): number {
     return this.chartModel.getSnapshot().viewport.visibleCount
@@ -271,6 +272,7 @@ export class DemoCandlestickChartComponent {
       minVisibleCount: Math.min(8, this.activeCandles.length),
     })
     this.dragLastX = null
+    this.dragRemainder = 0
   }
 
   onWheel(event: WheelEvent): void {
@@ -303,9 +305,11 @@ export class DemoCandlestickChartComponent {
     if (this.dragLastX !== null) {
       const deltaX = event.clientX - this.dragLastX
       this.dragLastX = event.clientX
-      this.chartModel.pan({
-        deltaItems: (deltaX / rect.width) * this.chartModel.getSnapshot().viewport.visibleCount,
-      })
+      const deltaItems = (deltaX / rect.width) * this.chartModel.getSnapshot().viewport.visibleCount
+        + this.dragRemainder
+      const wholeItems = Math.round(deltaItems)
+      this.dragRemainder = deltaItems - wholeItems
+      if (wholeItems !== 0) this.chartModel.pan({ deltaItems: wholeItems })
       return
     }
 
@@ -319,6 +323,7 @@ export class DemoCandlestickChartComponent {
 
   onPointerUp(event: PointerEvent): void {
     this.dragLastX = null
+    this.dragRemainder = 0
     const target = event.currentTarget as SVGSVGElement
     if (target.hasPointerCapture(event.pointerId)) target.releasePointerCapture(event.pointerId)
   }
@@ -337,6 +342,7 @@ export class DemoCandlestickChartComponent {
 
   resetZoom(): void {
     this.dragLastX = null
+    this.dragRemainder = 0
     this.chartModel.reset()
   }
 }
