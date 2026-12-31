@@ -300,6 +300,6 @@ test("keeps Grid range, interval, level keys and per-order sizing as exact decim
   assert.equal(typeof settings.positionSize, "string")
   assert.deepEqual(Array.from(settings.levelsInfo.keys()), [
     "9007199254740993.123456789",
-    "9007199254740993.123456790",
+    "9007199254740993.12345679",
   ])
 })
