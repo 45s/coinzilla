@@ -64,7 +64,6 @@ export function buildCandleGeometry(options: {
   right?: number
   top?: number
   bottom?: number
-  candleWidth?: number
   paddingRatio?: number
 }): ReadonlyArray<Readonly<CandleGeometry>>
 
