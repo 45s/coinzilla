@@ -192,6 +192,34 @@ export function selectCandleIndex(options) {
   return current.startIndex + visibleIndex
 }
 
+function getVisiblePriceDomain(options) {
+  const {
+    candles,
+    viewport,
+    paddingRatio,
+  } = options
+
+  if (candles.length !== viewport.totalItems) {
+    throw new RangeError("Candle count must match viewport totalItems")
+  }
+  if (!Number.isFinite(paddingRatio) || paddingRatio < 0) {
+    throw new RangeError("Price padding ratio must be finite and non-negative")
+  }
+
+  const visibleCandles = candles.slice(
+    viewport.startIndex,
+    viewport.startIndex + viewport.visibleCount,
+  )
+  const minimum = Math.min(...visibleCandles.map((candle) => candle.low))
+  const maximum = Math.max(...visibleCandles.map((candle) => candle.high))
+  const padding = (maximum - minimum) * paddingRatio || 1
+
+  return {
+    minimum: minimum - padding,
+    maximum: maximum + padding,
+  }
+}
+
 /**
  * Map a vertical pointer ratio to a linearly interpolated price in the visible range.
  *
@@ -213,25 +241,18 @@ export function getPriceAtPointer(options) {
   const current = createViewport(viewport)
   const data = normalizeCandles(candles)
 
-  if (data.length !== current.totalItems) {
-    throw new RangeError("Candle count must match viewport totalItems")
-  }
   if (!Number.isFinite(pointerRatio)) {
     throw new RangeError("Pointer ratio must be finite")
   }
-  if (!Number.isFinite(paddingRatio) || paddingRatio < 0) {
-    throw new RangeError("Price padding ratio must be finite and non-negative")
-  }
 
-  const visibleCandles = data.slice(current.startIndex, current.startIndex + current.visibleCount)
-  const minimum = Math.min(...visibleCandles.map((candle) => candle.low))
-  const maximum = Math.max(...visibleCandles.map((candle) => candle.high))
-  const padding = (maximum - minimum) * paddingRatio || 1
-  const domainMinimum = minimum - padding
-  const domainMaximum = maximum + padding
+  const domain = getVisiblePriceDomain({
+    candles: data,
+    viewport: current,
+    paddingRatio,
+  })
   const ratio = Math.max(0, Math.min(1, pointerRatio))
 
-  return domainMaximum - ratio * (domainMaximum - domainMinimum)
+  return domain.maximum - ratio * (domain.maximum - domain.minimum)
 }
 
 /**
@@ -441,6 +462,10 @@ export function getPriceTicks(options) {
 function getInteractionSnapshot(state) {
   return Object.freeze({
     viewport: state.viewport,
+    visibleCandles: Object.freeze(state.candles.slice(
+      state.viewport.startIndex,
+      state.viewport.startIndex + state.viewport.visibleCount,
+    )),
     selectedIndex: state.selectedIndex,
     crosshair: state.crosshair,
   })
@@ -545,6 +570,7 @@ export function createChartInteractionModel(options) {
     viewport: createViewport({ totalItems }),
     selectedIndex: totalItems - 1,
     crosshair: null,
+    candles: data,
   }
 
   return Object.freeze({
@@ -566,5 +592,47 @@ export function createChartInteractionModel(options) {
       state,
       totalItems,
     }),
+  })
+}
+
+/**
+ * Build price ticks for the visible candles in a validated viewport.
+ *
+ * @param {object} options
+ * @param {readonly Candle[]} options.candles
+ * @param {ChartViewport} options.viewport
+ * @param {number} [options.count=6]
+ * @param {number} [options.top=18]
+ * @param {number} [options.bottom=320]
+ * @param {number} [options.precision=2]
+ * @param {number} [options.paddingRatio=0.08]
+ * @returns {ReadonlyArray<Readonly<PriceTick>>}
+ */
+export function getPriceTicksForViewport(options) {
+  requireRecord({ value: options, label: "Viewport price tick options" })
+  const {
+    candles,
+    viewport,
+    count = 6,
+    top = 18,
+    bottom = 320,
+    precision = 2,
+    paddingRatio = 0.08,
+  } = options
+  const current = createViewport(viewport)
+  const data = normalizeCandles(candles)
+  const domain = getVisiblePriceDomain({
+    candles: data,
+    viewport: current,
+    paddingRatio,
+  })
+
+  return getPriceTicks({
+    minimum: domain.minimum,
+    maximum: domain.maximum,
+    count,
+    top,
+    bottom,
+    precision,
   })
 }
