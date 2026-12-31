@@ -85,3 +85,35 @@ test("reports replacement submission uncertainty without retrying", async () => 
   assert.equal(result.error.code, "TRADING_CONSOLE_MERGE_REPLACEMENT_OUTCOME_UNKNOWN")
   assert.equal(state.calls.filter(call => call[0] === "submit").length, 1)
 })
+
+
+test("requires an observed canceled order instead of treating a missing order as proof", async () => {
+  const state = fixture();
+  let reads = 0;
+  state.port.readOrders = async ({ sourceOrderIds }) => {
+    reads += 1;
+    if (reads === 1) return { ok: true, data: state.orders.filter(order => sourceOrderIds.includes(order.brokerOrderId)) };
+    return { ok: true, data: [] };
+  };
+  const merge = createOrderMerger({ port: state.port });
+  const result = await merge({ orders: state.orders.map(order => ({ ...order })), marketRules,
+    confirmation: "MERGE SELECTED ORDERS" });
+  assert.equal(result.error.code, "TRADING_CONSOLE_MERGE_CANCELLATION_UNVERIFIED");
+  assert.equal(state.calls.some(call => call[0] === "submit"), false);
+});
+
+test("stops when a source order partially fills during cancellation", async () => {
+  const state = fixture({
+    cancel: async ({ brokerOrderId }, orders) => {
+      const order = orders.find(item => item.brokerOrderId === brokerOrderId);
+      order.executedQuantity = "1";
+      order.remainingQuantity = "9";
+      return { ok: true, mutationOutcome: "CONFIRMED" };
+    },
+  });
+  const merge = createOrderMerger({ port: state.port });
+  const result = await merge({ orders: state.orders.map(order => ({ ...order })), marketRules,
+    confirmation: "MERGE SELECTED ORDERS" });
+  assert.equal(result.error.code, "TRADING_CONSOLE_MERGE_SOURCE_FILLED_DURING_CANCEL");
+  assert.equal(state.calls.some(call => call[0] === "submit"), false);
+});
