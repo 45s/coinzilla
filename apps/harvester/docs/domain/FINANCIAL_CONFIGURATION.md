@@ -43,12 +43,13 @@ An `investmentLimit` is a real strategy budget cap, not merely a sizing input.
 Do not use this name for a field whose semantics only influence calculated
 order sizes without enforcing a maximum quote allocation.
 
-For LPR, the BUY policy compares outstanding recovery exposure, pending BUY
-commitments, and the proposed BUY notional against the configured
-`investmentLimit`. The field is optional at the pure-policy boundary, matching
-the existing policy contract; when configured, it is enforced before an action
-is authorized. The account-wide allocator independently checks free quote
-balance and existing account reservations. `legacyPosition.invested` remains
+For LPR, the BUY policy compares outstanding recovery exposure, pending
+fee-inclusive BUY commitments, and the proposed fee-inclusive BUY quote
+commitment against the configured `investmentLimit`. The field is optional at
+the pure-policy boundary, matching the existing policy contract; when
+configured, it is enforced before an action is authorized. The account-wide
+allocator independently checks free quote balance and existing account
+reservations, including the estimated fee reserve for each new BUY action. `legacyPosition.invested` remains
 historical cost basis and is never substituted for this recovery budget.
 LPR policy and authorization fixtures must both use `investmentLimit`; a legacy
 `investment` fixture must not silently bypass the pair-budget contract.
