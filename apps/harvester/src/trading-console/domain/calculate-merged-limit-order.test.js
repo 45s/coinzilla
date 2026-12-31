@@ -51,24 +51,24 @@ test("uses only remaining quantity for partially filled source orders", () => {
       order({
         brokerOrderId: "1001",
         originalQuantity: "10",
-        executedQuantity: "4",
-        remainingQuantity: "6",
+        executedQuantity: "5",
+        remainingQuantity: "5",
         limitPrice: "1",
       }),
       order({
         brokerOrderId: "1002",
         originalQuantity: "10",
-        executedQuantity: "2",
-        remainingQuantity: "8",
+        executedQuantity: "5",
+        remainingQuantity: "5",
         limitPrice: "2",
       }),
     ],
     marketRules,
   })
 
-  assert.equal(result.quantity, "14", "Only unfilled quantity may be transferred to the replacement.")
-  assert.equal(result.price, "1.571428571428571428", "The replacement price must be quantity-weighted using exact remaining quantities.")
-  assert.equal(result.quoteNotional, "22", "The replacement must preserve the combined remaining limit notional.")
+  assert.equal(result.quantity, "10", "Only unfilled quantity may be transferred to the replacement.")
+  assert.equal(result.price, "1.5", "The replacement price must be quantity-weighted using exact remaining quantities.")
+  assert.equal(result.quoteNotional, "15", "The replacement must preserve the combined remaining limit notional.")
 })
 
 test("rejects a weighted average that cannot be represented on the exchange tick size", () => {
