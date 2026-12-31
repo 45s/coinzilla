@@ -836,6 +836,10 @@ The server modules and route adapter are hosted in Harvester; the Dashboard call
 
 The YouTube-owned schema migration v5 adds `refresh_token_updated_at`, backfills existing encrypted credentials from `created_at`, updates the timestamp only when a refresh credential is created or replaced, and clears it when credentials are removed. Access-token refreshes and encryption-key rotation must not reset the refresh-token lifetime. The Dashboard uses this safe timestamp for its visual seven-day Google Testing lifetime bar; token values remain server-only.
 
+### Shared selected video URL — Issue #2352 / PR #2354
+
+The YouTube-owned schema migration v6 creates a singleton shared-setting row in the dedicated YouTube Manager SQLite database. A focused repository uses atomic revision-checked updates; the authenticated `GET/PUT /api/v1/youtube-manager/video-url` routes reuse per-browser sessions, exact loopback request-context validation and CSRF. System UI restores the server value on initialization, serializes autosaves, reloads the authoritative revision after HTTP 409 and retries the latest local input. Clear persists an empty string. The setting is shared across local browsers and independent of account credentials, comment history, Trading History and MongoDB Ledger. See [issue #2352](https://github.com/45s/coinzilla/issues/2352) and [PR #2354](https://github.com/45s/coinzilla/pull/2354).
+
 ### CI corrections — PR #2179
 
 - Added a separate `youtube_manager_schema_migrations` history namespace so optional YouTube schema upgrades can share Harvester's database without changing the trading migration history or becoming a prerequisite for trading persistence.

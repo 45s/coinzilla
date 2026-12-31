@@ -76,6 +76,21 @@ describe('TradingComponent', () => {
     expect(text, 'The selected broker must be visible in the operator configuration.').toContain('Bitunix');
   });
 
+  it('does not show empty quantity and limit-price errors before order entry starts', async () => {
+    const fixture = await createFixture();
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(text, 'An untouched empty quantity field must not appear as a validation error on initial load.').not.toContain('Enter a positive contract quantity.');
+    expect(text, 'An untouched empty limit-price field must not appear as a validation error on initial load.').not.toContain('Enter a positive limit price.');
+  });
+
+  it('shows visible feedback when copying diagnostics cannot be completed', async () => {
+    const fixture = await createFixture();
+    await fixture.componentInstance.copyAll();
+    fixture.detectChanges();
+    const feedback = (fixture.nativeElement as HTMLElement).querySelector('.copy-feedback[role="status"]');
+    expect(feedback?.textContent, 'A failed copy action must announce a visible accessible status message.').toContain('Copy failed.');
+  });
+
   it('defaults every new manual order to LIMIT and always exposes market selection', async () => {
     const fixture = await createFixture();
     const root = fixture.nativeElement as HTMLElement;

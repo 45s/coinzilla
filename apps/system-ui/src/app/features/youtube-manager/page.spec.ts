@@ -61,6 +61,8 @@ describe('YouTubeManagerComponent', () => {
   let fixture: ComponentFixture<YouTubeManagerComponent>;
   let api: {
     getSession: ReturnType<typeof vi.fn>;
+    getVideoUrl: ReturnType<typeof vi.fn>;
+    saveVideoUrl: ReturnType<typeof vi.fn>;
     listAccounts: ReturnType<typeof vi.fn>;
     listDrafts: ReturnType<typeof vi.fn>;
     listSubmissions: ReturnType<typeof vi.fn>;
@@ -84,6 +86,8 @@ describe('YouTubeManagerComponent', () => {
   beforeEach(async () => {
     api = {
       getSession: vi.fn().mockResolvedValue({ authenticated: true }),
+      getVideoUrl: vi.fn().mockResolvedValue({ videoUrl: '', revision: 0 }),
+      saveVideoUrl: vi.fn().mockImplementation(async ({ videoUrl, expectedRevision }) => ({ videoUrl, revision: expectedRevision + 1 })),
       listAccounts: vi.fn().mockResolvedValue({ accounts: [account] }),
       listDrafts: vi.fn().mockResolvedValue({ drafts: [internalDraft] }),
       listSubmissions: vi.fn().mockResolvedValue({ submissions: [] }),
@@ -115,6 +119,10 @@ describe('YouTubeManagerComponent', () => {
     await vi.waitFor(() => {
       expect(fixture.componentInstance.sessionState(), 'Local session initializes before page assertions.')
         .toBe('authenticated');
+      expect(api.getVideoUrl, 'The shared video URL must be requested after the session is established.')
+        .toHaveBeenCalledOnce();
+      expect(fixture.componentInstance.videoUrl(), 'The component must finish restoring the server-owned URL before page assertions.')
+        .toBe('');
     });
     fixture.detectChanges();
   });
@@ -535,6 +543,71 @@ describe('YouTubeManagerComponent', () => {
     const edit = root.querySelector<HTMLButtonElement>('.update-comment-button');
     expect(edit?.classList.contains('action-edit'), 'Existing comments must use a distinct edit action color.').toBe(true);
     expect(edit?.classList.contains('action-publish'), 'Edit must not reuse the publish action color.').toBe(false);
+  });
+
+
+
+  it('restores the last URL from Harvester after the browser session is established', async () => {
+    fixture.destroy();
+    api.getVideoUrl.mockResolvedValueOnce({
+      videoUrl: 'https://youtu.be/abcdefghijk',
+      revision: 4,
+    });
+    fixture = TestBed.createComponent(YouTubeManagerComponent);
+    fixture.detectChanges();
+    await vi.waitFor(() => expect(fixture.componentInstance.videoUrl(),
+      'The input must be populated from the shared server setting.').toBe('https://youtu.be/abcdefghijk'));
+    expect(api.getVideoUrl, 'Initialization must restore the database-backed URL after session authentication.')
+      .toHaveBeenCalledTimes(2);
+  });
+
+  it('persists a changed URL and persists clear as an empty shared value', async () => {
+    const component = fixture.componentInstance;
+    component.updateVideoUrl({ target: { value: 'https://youtu.be/zyxwvutsrqp' } } as unknown as Event);
+    await vi.waitFor(() => expect(api.saveVideoUrl, 'A changed URL must be saved to Harvester.')
+      .toHaveBeenCalledWith({ videoUrl: 'https://youtu.be/zyxwvutsrqp', expectedRevision: 0 }));
+    component.clearVideoUrl();
+    await vi.waitFor(() => expect(api.saveVideoUrl, 'Clear must persist an empty URL for every browser.')
+      .toHaveBeenCalledWith({ videoUrl: '', expectedRevision: 1 }));
+  });
+
+  it('reloads the current revision and retries instead of overwriting another browser change', async () => {
+    api.saveVideoUrl
+      .mockRejectedValueOnce(new HttpErrorResponse({ status: 409 }))
+      .mockResolvedValueOnce({ videoUrl: 'https://youtu.be/newestvalue1', revision: 6 });
+    api.getVideoUrl
+      .mockResolvedValueOnce({ videoUrl: 'https://youtu.be/otherbrowser1', revision: 5 });
+    fixture.componentInstance.updateVideoUrl({
+      target: { value: 'https://youtu.be/newestvalue1' },
+    } as unknown as Event);
+    await vi.waitFor(() => expect(api.saveVideoUrl, 'A stale revision must be retried after reading the latest server revision.')
+      .toHaveBeenCalledTimes(2));
+    expect(api.saveVideoUrl.mock.calls[0][0].expectedRevision,
+      'The first write must use the revision loaded during initialization.').toBe(0);
+    expect(api.saveVideoUrl.mock.calls[1][0].expectedRevision,
+      'The retry must use the revision read after the conflict.').toBe(5);
+    expect(fixture.componentInstance.videoUrl(),
+      'A concurrent update must not replace the operator\'s current input.').toBe('https://youtu.be/newestvalue1');
+  });
+
+  it('shows a visible error when the shared URL cannot be saved', async () => {
+    api.saveVideoUrl.mockRejectedValue(new Error('Shared setting write failed.'));
+    fixture.componentInstance.updateVideoUrl({
+      target: { value: 'https://youtu.be/failedwrite1' },
+    } as unknown as Event);
+    await vi.waitFor(() => expect(fixture.componentInstance.errorMessage(),
+      'A failed shared-setting write must be surfaced instead of silently losing the operator\'s selection.')
+      .toContain('Shared setting write failed.'));
+  });
+
+  it('shows a visible error when the shared URL cannot be loaded', async () => {
+    fixture.destroy();
+    api.getVideoUrl.mockRejectedValue(new Error('Shared setting unavailable.'));
+    fixture = TestBed.createComponent(YouTubeManagerComponent);
+    fixture.detectChanges();
+    await vi.waitFor(() => expect(fixture.componentInstance.errorMessage(),
+      'A failed shared-setting read must not silently appear as an empty selection.')
+      .toContain('Shared setting unavailable.'));
   });
 
 });

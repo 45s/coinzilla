@@ -258,7 +258,7 @@ test("answers local Dashboard preflight requests while YouTube initialization is
     })
     assert.equal(response.status, 204)
     assert.equal(response.headers.get("access-control-allow-origin"), "http://127.0.0.1:4200")
-    assert.equal(response.headers.get("access-control-allow-methods"), "GET, POST, PATCH, DELETE, OPTIONS")
+    assert.equal(response.headers.get("access-control-allow-methods"), "GET, POST, PATCH, PUT, DELETE, OPTIONS")
   } finally {
     await api.close()
   }

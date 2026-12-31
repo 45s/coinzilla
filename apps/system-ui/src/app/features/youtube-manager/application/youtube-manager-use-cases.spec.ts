@@ -45,6 +45,8 @@ const succeeded: CommentSubmission = {
 function createApi() {
   const api: YouTubeManagerApiPort = {
     getSession: vi.fn().mockResolvedValue({ authenticated: true }),
+    getVideoUrl: vi.fn().mockResolvedValue({ videoUrl: "", revision: 0 }),
+    saveVideoUrl: vi.fn().mockImplementation(async ({ videoUrl, expectedRevision }) => ({ videoUrl, revision: expectedRevision + 1 })),
     logout: vi.fn().mockResolvedValue({ authenticated: false }),
     listAccounts: vi.fn().mockResolvedValue({ accounts: [account] }),
     beginGoogleAuthorization: vi.fn().mockResolvedValue({
@@ -63,6 +65,86 @@ function createApi() {
 }
 
 describe("YouTube Manager use cases", () => {
+  it("loads and validates the shared selected video URL", async () => {
+    const api = createApi()
+    const useCases = createYouTubeManagerUseCases(api)
+    await expect(useCases.loadSharedVideoUrl(), "The use case must return the persisted URL and current revision.")
+      .resolves.toEqual({ videoUrl: "", revision: 0 })
+    vi.mocked(api.getVideoUrl).mockResolvedValue({
+      videoUrl: "x".repeat(2049),
+      revision: 0,
+    })
+    await expect(useCases.loadSharedVideoUrl(), "Malformed server settings must not enter component state.")
+      .rejects.toThrow(/invalid shared video URL setting/)
+  })
+
+  it("rejects malformed shared URL writes before calling the API", async () => {
+    const api = createApi()
+    const useCases = createYouTubeManagerUseCases(api)
+    expect(() => useCases.persistSharedVideoUrl(" padded "),
+      "Whitespace must not be persisted as part of a selected URL.").toThrow()
+    expect(() => useCases.persistSharedVideoUrl("x".repeat(2049)),
+      "Oversized URLs must be rejected before reaching the Harvester API.").toThrow()
+    expect(api.saveVideoUrl, "Invalid writes must be rejected before the API adapter is invoked.")
+      .not.toHaveBeenCalled()
+  })
+
+  it("saves the selected URL using the revision loaded from Harvester", async () => {
+    const api = createApi()
+    vi.mocked(api.getVideoUrl).mockResolvedValue({
+      videoUrl: "",
+      revision: 3,
+    })
+    const useCases = createYouTubeManagerUseCases(api)
+    await useCases.loadSharedVideoUrl()
+    await expect(useCases.persistSharedVideoUrl("https://youtu.be/abcdefghijk"),
+      "The application use case must persist the selected URL.")
+      .resolves.toBeUndefined()
+    expect(api.saveVideoUrl, "The adapter must receive the URL and current revision unchanged.")
+      .toHaveBeenCalledWith({
+        videoUrl: "https://youtu.be/abcdefghijk",
+        expectedRevision: 3,
+      })
+  })
+
+  it("reloads the server revision and retries a conflicting shared URL write", async () => {
+    const api = createApi()
+    vi.mocked(api.getVideoUrl)
+      .mockResolvedValueOnce({ videoUrl: "", revision: 0 })
+      .mockResolvedValueOnce({ videoUrl: "https://youtu.be/otherbrowser1", revision: 5 })
+    vi.mocked(api.saveVideoUrl)
+      .mockRejectedValueOnce({ status: 409 })
+      .mockResolvedValueOnce({ videoUrl: "https://youtu.be/abcdefghijk", revision: 6 })
+    const useCases = createYouTubeManagerUseCases(api)
+    await useCases.loadSharedVideoUrl()
+    await useCases.persistSharedVideoUrl("https://youtu.be/abcdefghijk")
+    expect(api.saveVideoUrl, "The initial write must use the revision loaded during initialization.")
+      .toHaveBeenNthCalledWith(1, {
+        videoUrl: "https://youtu.be/abcdefghijk",
+        expectedRevision: 0,
+      })
+    expect(api.saveVideoUrl, "A conflict retry must use the latest revision read from Harvester.")
+      .toHaveBeenNthCalledWith(2, {
+        videoUrl: "https://youtu.be/abcdefghijk",
+        expectedRevision: 5,
+      })
+  })
+
+  it("coalesces queued URL edits so an obsolete value is not written after a newer one", async () => {
+    const api = createApi()
+    const useCases = createYouTubeManagerUseCases(api)
+    const obsolete = useCases.persistSharedVideoUrl("https://youtu.be/obsolete0001")
+    const latest = useCases.persistSharedVideoUrl("https://youtu.be/latest00001")
+    await Promise.all([obsolete, latest])
+    expect(api.saveVideoUrl, "Only the newest queued URL should be written when earlier edits have not started.")
+      .toHaveBeenCalledOnce()
+    expect(api.saveVideoUrl, "The obsolete queued URL must never overwrite the latest input.")
+      .toHaveBeenCalledWith({
+        videoUrl: "https://youtu.be/latest00001",
+        expectedRevision: 0,
+      })
+  })
+
   it("loads owner-scoped workspace data through the API port", async () => {
     const api = createApi()
     const useCases = createYouTubeManagerUseCases(api)

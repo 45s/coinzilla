@@ -2,7 +2,7 @@
   <main class="main-panel" id="overview">
     <div class="workspace-header">
     <header class="topbar">
-      <a class="brand" routerLink="/overview" aria-label="Coinzilla System UI home">
+      <a class="brand" routerLink="/trading" aria-label="Coinzilla System UI home">
         <img class="brand-mascot" src="/coinzilla-mark.svg" width="38" height="38" alt="" />
         <span class="brand-copy">
           <strong>coinzilla</strong>
@@ -85,7 +85,7 @@
     </header>
 
     @if (sectionNavigationItems().length > 0) {
-      <nav class="section-nav" [attr.aria-label]="'Bots navigation'">
+      <nav class="section-nav" [attr.aria-label]="activeSection() === 'trading' ? 'Trading navigation' : 'Bots navigation'">
         @for (item of sectionNavigationItems(); track item.label) {
           @if (item.enabled && item.page) {
             <a
@@ -103,11 +103,20 @@
       </nav>
     }
     @if (secondaryNavigationItems().length > 0) {
-      <nav
-        class="context-subnav"
-        [attr.aria-label]="activePage() === 'fills' || activePage() === 'commissions' ? 'History navigation' : 'Orders navigation'"
-      >
+      <nav class="context-subnav" aria-label="Trading workspace navigation">
         @for (item of secondaryNavigationItems(); track item.page) {
+          <a
+            class="context-subnav-item"
+            [routerLink]="pageUrl(item.page)"
+            [class.active]="isSecondaryTabActive(item)"
+            [attr.aria-current]="isSecondaryTabActive(item) ? 'page' : null"
+          >{{ item.label }}</a>
+        }
+      </nav>
+    }
+    @if (tertiaryNavigationItems().length > 0) {
+      <nav class="context-subnav ledger-history-subnav" aria-label="Ledger History record type">
+        @for (item of tertiaryNavigationItems(); track item.page) {
           <a
             class="context-subnav-item"
             [routerLink]="pageUrl(item.page)"
@@ -118,7 +127,7 @@
       </nav>
     }
     </div>
-    <section class="page-content" [class.page-content-wide]="activePage() === 'scenario-runner' || activePage() === 'github-prs' || activePage() === 'youtube-manager'">
+    <section class="page-content" [class.page-content-wide]="activePage() === 'overview' || activePage() === 'bots' || activePage() === 'orders' || activePage() === 'exchanges' || activePage() === 'open-orders' || activePage() === 'scenario-runner' || activePage() === 'github-prs' || activePage() === 'youtube-manager'">
       @if (activePage() === 'overview') {
         <app-overview />
       } @else if (activePage() === 'operator') {
@@ -146,31 +155,21 @@
           <app-trading-history [resource]="resource" />
         }
       }
-      @if (activePage() !== 'youtube-manager') {
+      @if (activePage() === 'operator' || activePage() === 'markets' || activePage() === 'exchanges' || activePage() === 'open-orders' || activePage() === 'scenario-runner' || activePage() === 'github-prs') {
         <footer class="page-footer" [class.page-footer-github]="activePage() === 'github-prs'">
-        @if (activePage() === 'overview') {
-          <span>Live runtime, market and Portfolio snapshots · Read only</span>
-        } @else if (activePage() === 'operator') {
-          <span>Local operator controls · Commands require confirmation</span>
-        } @else if (activePage() === 'bots') {
-          <span>Live Harvester strategy mode and market snapshots · BUY controls require confirmation</span>
-        } @else if (activePage() === 'markets') {
-          <span>Public Bitunix Futures market data · No order functionality</span>
-        } @else if (activePage() === 'trading') {
-          <span>Explicitly confirmed Bitunix Futures orders · LIVE only</span>
-        } @else if (activePage() === 'exchanges') {
-          <span>Live read-only account data · Harvester WebSocket only</span>
-        } @else if (activePage() === 'open-orders') {
-          <span>Live open orders · Harvester WebSocket only · No order controls</span>
-        } @else if (activePage() === 'ledger') {
-          <span>Broker execution history · Harvester-owned accounting · Read only</span>
-        } @else if (activePage() === 'scenario-runner') {
-          <span>Isolated simulation only · no live trading</span>
-        } @else if (activePage() === 'github-prs') {
-          <span>Public GitHub pull requests · Local-only labels · No GitHub mutations</span>
-        } @else {
-          <span>Read-only persisted Harvester records</span>
-        }
+          @if (activePage() === 'operator') {
+            <span>Local operator controls · Commands require confirmation</span>
+          } @else if (activePage() === 'markets') {
+            <span>Public Bitunix Futures market data · No order functionality</span>
+          } @else if (activePage() === 'exchanges') {
+            <span>Live read-only account data · Harvester WebSocket only</span>
+          } @else if (activePage() === 'open-orders') {
+            <span>Live open orders · Harvester WebSocket only · No order controls</span>
+          } @else if (activePage() === 'scenario-runner') {
+            <span>Isolated simulation only · no live trading</span>
+          } @else {
+            <span>Public GitHub pull requests · Local-only labels · No GitHub mutations</span>
+          }
         </footer>
       }
     </section>

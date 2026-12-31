@@ -26,6 +26,10 @@ const EXPECTED_MIGRATIONS = Object.freeze([
     version: 5,
     name: "track-refresh-token-credential-age",
   },
+  {
+    version: 6,
+    name: "persist-shared-selected-video-url",
+  },
 ])
 
 async function createYoutubeDatabase() {
@@ -44,7 +48,7 @@ test("creates the YouTube schema in an independent database without trading-hist
     for (const table of [
       "youtube_accounts", "oauth_transactions", "comment_drafts",
       "comment_submissions", "youtube_manager_identity",
-      "youtube_manager_sessions", "youtube_manager_schema_migrations",
+      "youtube_manager_sessions", "youtube_manager_video_url", "youtube_manager_schema_migrations",
     ]) {
       assert.ok(tables.includes(table), `The dedicated YouTube database must contain ${table}.`)
     }
@@ -70,6 +74,16 @@ test("creates the YouTube schema in an independent database without trading-hist
     await database.close()
   }
 })
+
+function assertInitialSharedVideoUrl({ database }) {
+  const setting = database.prepare(
+    "SELECT video_url AS videoUrl, revision FROM youtube_manager_video_url WHERE singleton = 1",
+  ).get()
+  assert.deepEqual({ ...setting }, {
+    videoUrl: "",
+    revision: 0,
+  }, "An existing YouTube database must gain an empty shared URL without altering owner or account data.")
+}
 
 test("upgrades an existing version-1 YouTube database without recreating its tables", async () => {
   const database = await createYoutubeDatabase()
@@ -112,6 +126,7 @@ test("upgrades an existing version-1 YouTube database without recreating its tab
     ).get("account-without-credential")
     assert.equal(accountWithoutCredential.refreshTokenUpdatedAt, null,
       "The migration must not assign a refresh-token lifetime to accounts without a stored refresh credential.")
+    assertInitialSharedVideoUrl({ database })
     const migrations = database.prepare(
       "SELECT version, name FROM youtube_manager_schema_migrations ORDER BY version",
     ).all().map((row) => ({ ...row }))
@@ -177,6 +192,54 @@ test("stores credentials only as a complete authenticated-encryption envelope", 
     assert.throws(() => database.prepare(
       "INSERT INTO youtube_accounts (id, owner_id, google_subject, status, scopes_json, refresh_token_ciphertext, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
     ).run("a1", "u1", "g1", "reauthorization_required", "[]", "partial", "2026-01-01T00:00:00.000Z", "2026-01-01T00:00:00.000Z"), /CHECK constraint failed/)
+  } finally {
+    await database.close()
+  }
+})
+
+
+test("preserves the shared selected video URL across sessions and rejects stale writes", async () => {
+  const database = await createYoutubeDatabase()
+  try {
+    await initializeYoutubeManagerPersistence({ database })
+    const { createVideoUrlRepository } = await import("./create-video-url-repository.js")
+    const firstBrowser = createVideoUrlRepository({ database })
+    const secondBrowser = createVideoUrlRepository({ database })
+    assert.deepEqual(firstBrowser.get(), {
+      videoUrl: "",
+      revision: 0,
+    },
+      "A fresh YouTube database must expose an empty shared URL at revision zero.")
+    const saved = firstBrowser.set({
+      ownerId: "local-owner",
+      videoUrl: "https://youtu.be/abcdefghijk",
+      expectedRevision: 0,
+    })
+    assert.deepEqual(secondBrowser.get(), saved,
+      "A different browser session must observe the same persisted URL.")
+    assert.throws(
+      () => secondBrowser.set({
+        ownerId: "local-owner",
+        videoUrl: "https://youtu.be/stale000001",
+        expectedRevision: 0,
+      }),
+      (error) => error.code === "VIDEO_URL_REVISION_CONFLICT",
+      "A stale browser revision must not overwrite a newer shared URL.",
+    )
+    const replaced = secondBrowser.set({
+      ownerId: "local-owner",
+      videoUrl: "https://youtu.be/zyxwvutsrqp",
+      expectedRevision: 1,
+    })
+    assert.equal(firstBrowser.get().videoUrl, replaced.videoUrl,
+      "Every browser must observe the latest replacement.")
+    const cleared = firstBrowser.set({
+      ownerId: "local-owner",
+      videoUrl: "",
+      expectedRevision: 2,
+    })
+    assert.deepEqual(secondBrowser.get(), cleared,
+      "Clearing in one browser must persist an empty value for every browser.")
   } finally {
     await database.close()
   }

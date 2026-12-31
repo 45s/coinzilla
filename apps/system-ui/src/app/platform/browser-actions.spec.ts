@@ -21,7 +21,16 @@ function createDocument(clipboard?: Clipboard) {
   } as unknown as Window;
   const document = {
     defaultView: view,
-    createElement: vi.fn(() => anchor),
+    createElement: vi.fn((tagName: string) => tagName === 'a' ? anchor : ({
+      style: {},
+      setAttribute: vi.fn(),
+      select: vi.fn(),
+      setSelectionRange: vi.fn(),
+      remove: vi.fn(),
+      value: '',
+    })),
+    body: { appendChild: vi.fn() },
+    execCommand: vi.fn(() => true),
   } as unknown as Document;
   return { document, anchor, createObjectURL, revokeObjectURL, clipboard, crypto, confirm, getCreatedBlob: () => createObjectURL.mock.calls[0]?.[0] ?? null };
 }
@@ -42,6 +51,15 @@ describe('browser actions infrastructure adapter', () => {
 
     await actions.copyText('scenario evidence');
     expect(clipboard.writeText, 'Copy must delegate the exact text to the browser clipboard.').toHaveBeenCalledWith('scenario evidence');
+  });
+
+  it('falls back to document copy when the Clipboard API is unavailable', async () => {
+    const { document } = createDocument();
+    const actions = createBrowserActions(document);
+
+    await actions.copyText('diagnostic evidence');
+    expect(document.execCommand).toHaveBeenCalledWith('copy');
+    expect(document.body.appendChild).toHaveBeenCalledOnce();
   });
 
   it('requires explicit user confirmation through the browser adapter', () => {
@@ -71,9 +89,10 @@ describe('browser actions infrastructure adapter', () => {
 
   it('reports unavailable clipboard and download environments explicitly', async () => {
     const noClipboard = createDocument(undefined);
+    vi.mocked(noClipboard.document.execCommand).mockReturnValue(false);
     const actions = createBrowserActions(noClipboard.document);
-    await expect(actions.copyText('text'), 'Clipboard failure must be explicit when the browser API is unavailable.').rejects.toThrow(
-      'Clipboard API unavailable.',
+    await expect(actions.copyText('text'), 'Clipboard failure must be explicit when both browser clipboard paths reject the copy.').rejects.toThrow(
+      'Clipboard copy was rejected by the browser.',
     );
 
     const noWindow = createBrowserActions({ defaultView: null } as unknown as Document);

@@ -1,5 +1,5 @@
 import { provideHttpClient } from '@angular/common/http';
-import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { HttpTestingController, provideHttpClientTesting, type TestRequest } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { signal } from '@angular/core';
@@ -96,6 +96,106 @@ describe('AppComponent', () => {
     BotsTestWebSocket.instances = [];
   });
 
+  it('uses the full-width page container for Overview, Bots and Orders', async () => {
+    await TestBed.configureTestingModule({
+      imports: [AppComponent],
+      providers: [
+        { provide: HarvesterAvailabilityService, useValue: { state: signal<'available'>('available') } },
+        provideHttpClient(), provideRouter(SYSTEM_UI_ROUTES),
+      ],
+    }).compileComponents();
+
+    const fixture = TestBed.createComponent(AppComponent);
+    const router = TestBed.inject(Router);
+    fixture.detectChanges();
+
+    const pageContent = (): HTMLElement => {
+      const element = (fixture.nativeElement as HTMLElement).querySelector('.page-content');
+      if (!(element instanceof HTMLElement)) {
+        throw new Error('The active workspace must render its shared page-content container.');
+      }
+      return element;
+    };
+
+    await router.navigateByUrl('/trading');
+    fixture.detectChanges();
+    expect(pageContent().classList.contains('page-content-wide'),
+      'Overview must use the full-width layout instead of the centered 1440px content cap.').toBe(true);
+
+    await router.navigateByUrl('/trading/bots');
+    fixture.detectChanges();
+    expect(pageContent().classList.contains('page-content-wide'),
+      'Bots must use the same full-width layout as the other data workspaces.').toBe(true);
+
+    await router.navigateByUrl('/trading/orders');
+    fixture.detectChanges();
+    expect(pageContent().classList.contains('page-content-wide'),
+      'Orders must use the full-width layout so its history table can use the available workspace.').toBe(true);
+
+    await router.navigateByUrl('/trading/console');
+    fixture.detectChanges();
+    expect(pageContent().classList.contains('page-content-wide'),
+      'The targeted full-width class must not be applied indiscriminately to unrelated workspaces.').toBe(false);
+
+    fixture.destroy();
+  });
+
+  it('uses full width for Orders subpages and removes the specified explanatory footers', async () => {
+    vi.stubGlobal('WebSocket', BotsTestWebSocket as unknown as typeof WebSocket);
+    await TestBed.configureTestingModule({
+      imports: [AppComponent],
+      providers: [
+        { provide: HarvesterAvailabilityService, useValue: { state: signal<'available'>('available') } },
+        provideHttpClient(), provideRouter(SYSTEM_UI_ROUTES),
+      ],
+    }).compileComponents();
+
+    const fixture = TestBed.createComponent(AppComponent);
+    const router = TestBed.inject(Router);
+    fixture.detectChanges();
+
+    const root = fixture.nativeElement as HTMLElement;
+    const pageContent = (): HTMLElement => {
+      const element = root.querySelector('.page-content');
+      if (!(element instanceof HTMLElement)) {
+        throw new Error('The active workspace must render its shared page-content container.');
+      }
+      return element;
+    };
+    const removedFooterCopy = [
+      'Live runtime, market and Portfolio snapshots · Read only',
+      'Live Harvester strategy mode and market snapshots · BUY controls require confirmation',
+      'Explicitly confirmed Bitunix Futures orders · LIVE only',
+      'Read-only persisted Harvester records',
+      'Read-only Ledger · Harvester owns broker synchronization, persistence and accounting.',
+      'Broker execution history · Harvester-owned accounting · Read only',
+    ];
+
+    for (const route of ['/trading/orders/exchanges', '/trading/orders/open']) {
+      await router.navigateByUrl(route);
+      fixture.detectChanges();
+
+      expect(pageContent().classList.contains('page-content-wide'),
+        `${route} must use the full available workspace width.`).toBe(true);
+      for (const footerCopy of removedFooterCopy) {
+        expect(root.textContent).not.toContain(footerCopy);
+      }
+    }
+
+    for (const route of ['/trading', '/trading/bots', '/trading/console', '/trading/orders', '/trading/ledger']) {
+      await router.navigateByUrl(route);
+      fixture.detectChanges();
+
+      expect(root.querySelector('.page-footer'),
+        `${route} must not render the removed explanatory footer.`).toBeNull();
+      for (const footerCopy of removedFooterCopy) {
+        expect(root.textContent).not.toContain(footerCopy);
+      }
+    }
+
+    fixture.destroy();
+  });
+
   it('preserves a deep link while Harvester availability is still being checked', async () => {
     const state = signal<'checking' | 'available' | 'unavailable'>('checking');
     await TestBed.configureTestingModule({
@@ -113,13 +213,13 @@ describe('AppComponent', () => {
     await fixture.whenStable();
     fixture.detectChanges();
 
-    expect(router.url, 'the startup checking state must not replace a directly requested URL').toBe('/markets');
+    expect(router.url, 'the startup checking state must preserve the requested Market Screener after its legacy URL redirects').toBe('/trading/markets');
     expect(fixture.componentInstance.activePage()).toBe('markets');
 
     state.set('unavailable');
     await fixture.whenStable();
     fixture.detectChanges();
-    expect(router.url, 'a confirmed Harvester outage must retain the fail-closed Overview redirect').toBe('/overview');
+    expect(router.url, 'a confirmed Harvester outage must retain the fail-closed Overview redirect').toBe('/trading');
 
     fixture.destroy();
   });
@@ -179,9 +279,12 @@ describe('AppComponent', () => {
     http.expectOne('http://127.0.0.1:4201/api/v1/trading/operator/status')
       .flush({ ok: true, data: createBotsSnapshot().data.status.data });
     await fixture.whenStable();
-    const botsButton = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('a.nav-item'))
+    await TestBed.inject(Router).navigateByUrl('/trading');
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const botsButton = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('a.section-nav-item'))
       .find((button) => button.textContent?.includes('Bots')) as HTMLAnchorElement | undefined;
-    expect(botsButton, 'The primary navigation must expose Bots as a separate workspace.').toBeDefined();
+    expect(botsButton, 'The Trading workspace navigation must expose Bots as a contextual destination.').toBeDefined();
     if (!botsButton) return;
 
     botsButton.click();
@@ -220,9 +323,12 @@ describe('AppComponent', () => {
 
     const fixture = TestBed.createComponent(AppComponent);
     fixture.detectChanges();
+    await TestBed.inject(Router).navigateByUrl('/trading');
+    await fixture.whenStable();
+    fixture.detectChanges();
 
     const root = fixture.nativeElement as HTMLElement;
-    const ordersButton = Array.from(root.querySelectorAll('a.nav-item'))
+    const ordersButton = Array.from(root.querySelectorAll('a.section-nav-item'))
       .find((button) => button.textContent?.includes('Orders')) as HTMLAnchorElement;
     ordersButton.click();
     await fixture.whenStable();
@@ -230,7 +336,12 @@ describe('AppComponent', () => {
     expect(fixture.nativeElement.textContent).toContain('Persisted history unavailable');
     expect(fixture.nativeElement.textContent).toContain('Orders');
 
-    const historyButton = Array.from(root.querySelectorAll('a.nav-item'))
+    const ledgerButton = Array.from(root.querySelectorAll('a.section-nav-item'))
+      .find((button) => button.textContent?.includes('Ledger')) as HTMLAnchorElement;
+    ledgerButton.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const historyButton = Array.from(root.querySelectorAll('a.context-subnav-item'))
       .find((button) => button.textContent?.includes('History')) as HTMLAnchorElement;
     historyButton.click();
     await fixture.whenStable();
@@ -267,8 +378,11 @@ describe('AppComponent', () => {
 
     const fixture = TestBed.createComponent(AppComponent);
     fixture.detectChanges();
+    await TestBed.inject(Router).navigateByUrl('/trading');
+    await fixture.whenStable();
+    fixture.detectChanges();
     const root = fixture.nativeElement as HTMLElement;
-    const ordersTab = Array.from(root.querySelectorAll('a.nav-item'))
+    const ordersTab = Array.from(root.querySelectorAll('a.section-nav-item'))
       .find((button) => button.textContent?.includes('Orders')) as HTMLAnchorElement;
     ordersTab.click();
     await fixture.whenStable();
@@ -288,7 +402,7 @@ describe('AppComponent', () => {
     vi.unstubAllGlobals();
   });
 
-  it('navigates to the read-only GitHub PRs page and loads public GitHub data', async () => {
+  it('automatically refreshes GitHub PRs on every page visit and retains manual Refresh as a backup', async () => {
     await TestBed.configureTestingModule({
       imports: [AppComponent],
       providers: [
@@ -300,35 +414,68 @@ describe('AppComponent', () => {
     const fixture = TestBed.createComponent(AppComponent);
     fixture.detectChanges();
     const root = fixture.nativeElement as HTMLElement;
+    const router = TestBed.inject(Router);
+    const http = TestBed.inject(HttpTestingController);
+    const openPullRequestsUrl = 'https://api.github.com/repos/45s/coinzilla/pulls?state=open&per_page=100&page=1';
+    const mergedPullRequestsUrl = 'https://api.github.com/repos/45s/coinzilla/pulls?state=closed&per_page=100&page=1';
+    const flushMergedRefresh = async (message: string): Promise<void> => {
+      const pending: { value?: TestRequest } = {};
+      await vi.waitFor(() => {
+        pending.value = http.expectOne(mergedPullRequestsUrl, message);
+      });
+      if (!pending.value) throw new Error('The GitHub merged-PR refresh request did not arrive.');
+      pending.value.flush([]);
+    };
+
     const githubButton = Array.from(root.querySelectorAll('a.nav-item'))
       .find((button) => button.textContent?.includes('GitHub')) as HTMLAnchorElement;
-    expect(githubButton).toBeDefined();
+    expect(githubButton, 'GitHub must remain an independent top-level destination.').toBeDefined();
     githubButton.click();
     await fixture.whenStable();
     fixture.detectChanges();
 
-    const request = TestBed.inject(HttpTestingController)
-      .expectOne('https://api.github.com/repos/45s/coinzilla/pulls?state=open&per_page=100&page=1');
-    expect(root.querySelector('.topbar .breadcrumb'), 'the GitHub page must also omit the global Workspace/page breadcrumb.').toBeNull();
-    expect(root.textContent).toContain('PUBLIC READ ONLY');
-    expect(
-      root.querySelector('.page-content')?.classList.contains('page-content-wide'),
-      'The GitHub PR workspace must use the available page width.',
-    ).toBe(true);
-    expect(
-      root.querySelector('.page-footer')?.textContent,
-      'The redundant SystemUi brand footer must be hidden on the GitHub page.',
-    ).not.toContain('Coinzilla SystemUi');
-    expect(
-      root.querySelector('.page-footer')?.classList.contains('page-footer-github'),
-      'The remaining GitHub status note must stay aligned to the right.',
-    ).toBe(true);
-    request.flush([]);
+    const initialOpenRequest = http.expectOne(openPullRequestsUrl, 'Entering GitHub must automatically fetch the latest open PRs.');
+    expect(initialOpenRequest.request.method, 'The automatic open-PR refresh must remain a read-only GET.').toBe('GET');
+    initialOpenRequest.flush([]);
+    await fixture.whenStable();
+    await flushMergedRefresh('Entering GitHub must also refresh its merged-PR summary.');
+    expect(root.querySelector('.topbar .breadcrumb'), 'The GitHub page must omit the redundant global breadcrumb.').toBeNull();
+    expect(root.textContent, 'The GitHub page must identify its public read-only data source.').toContain('PUBLIC READ ONLY');
+    expect(root.querySelector('.page-content')?.classList.contains('page-content-wide'),
+      'The GitHub PR workspace must use the available page width.').toBe(true);
+    expect(root.querySelector('.page-footer')?.textContent,
+      'The redundant System UI brand footer must be hidden on the GitHub page.').not.toContain('Coinzilla SystemUi');
+    expect(root.querySelector('.page-footer')?.classList.contains('page-footer-github'),
+      'The remaining GitHub status note must stay aligned to the right.').toBe(true);
+
+    await router.navigateByUrl('/trading');
+    await fixture.whenStable();
+    fixture.detectChanges();
+    await router.navigateByUrl('/github');
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const revisitOpenRequest = http.expectOne(openPullRequestsUrl, 'Revisiting GitHub must trigger a fresh open-PR request without pressing Refresh.');
+    expect(revisitOpenRequest.request.method, 'A revisit refresh must remain a read-only GET.').toBe('GET');
+    revisitOpenRequest.flush([]);
+    await fixture.whenStable();
+    await flushMergedRefresh('Revisiting GitHub must refresh the merged-PR summary as well.');
+
+    const manualRefresh = root.querySelector<HTMLButtonElement>('.floating-refresh-button');
+    expect(manualRefresh, 'The manual Refresh button must remain available as a backup.').not.toBeNull();
+    await vi.waitFor(() => expect(manualRefresh?.disabled, 'The automatic revisit refresh must finish before exercising the manual backup.').toBe(false));
+    manualRefresh?.click();
+    const manualOpenRequest = http.expectOne(openPullRequestsUrl, 'The manual backup button must still request current open PR data.');
+    expect(manualOpenRequest.request.method, 'Manual refresh must remain a read-only GET.').toBe('GET');
+    manualOpenRequest.flush([]);
+    await fixture.whenStable();
+    fixture.detectChanges();
+    await flushMergedRefresh('Manual refresh must also update the merged-PR summary.');
 
     fixture.destroy();
   });
 
-  it('exposes Markets, Orders, History and Ledger as primary destinations', async () => {
+  it('exposes independent tools and groups all trading destinations', async () => {
     await TestBed.configureTestingModule({
       imports: [AppComponent],
       providers: [
@@ -339,6 +486,9 @@ describe('AppComponent', () => {
 
     const fixture = TestBed.createComponent(AppComponent);
     fixture.detectChanges();
+    await TestBed.inject(Router).navigateByUrl('/trading');
+    await fixture.whenStable();
+    fixture.detectChanges();
     const root = fixture.nativeElement as HTMLElement;
     const labels = Array.from(root.querySelectorAll('a.nav-item')).map((button) => button.textContent?.replace(/\\s+/g, ' ').trim());
     const githubButton = Array.from(root.querySelectorAll('a.nav-item'))
@@ -348,19 +498,18 @@ describe('AppComponent', () => {
       githubButton?.querySelector('svg.nav-icon-github'),
       'The GitHub destination must render a recognizable GitHub mark instead of a Unicode branch glyph.',
     ).not.toBeNull();
-    expect(labels).toEqual(['◫Overview', '◉Bots', '◈Markets', '⇧Trading', '⇄Orders', '◷History', '▤Ledger', 'GitHub', '▶Scenario Runner', 'YTYouTube Manager']);
+    expect(labels).toEqual(['⇧Trading', 'GitHub', '▶Scenario Runner', 'YTYouTube Manager']);
     expect(labels.some((label) => label?.includes('Brokers'))).toBe(false);
 
-    const botsButton = Array.from(root.querySelectorAll('a.nav-item'))
+    const botsButton = Array.from(root.querySelectorAll('a.section-nav-item'))
       .find((button) => button.textContent?.includes('Bots')) as HTMLAnchorElement;
     botsButton.click();
     await fixture.whenStable();
     fixture.detectChanges();
     const botTabs = Array.from(root.querySelectorAll('.section-nav-item'));
     expect(botTabs.map((tab) => tab.textContent?.trim())).toEqual([
-      'Operators', 'Orders', 'Positions SOON', 'Portfolio',
+      'Overview', 'Bots', 'Markets', 'Trading Console', 'Orders', 'Ledger',
     ]);
-    expect(botTabs[2]?.getAttribute('aria-disabled')).toBe('true');
     fixture.destroy();
   });
 
@@ -431,8 +580,8 @@ describe('AppComponent', () => {
 
     const root = fixture.nativeElement as HTMLElement;
     const labels = Array.from(root.querySelectorAll('a.nav-item')).map((button) => button.textContent?.replace(/\s+/g, ' ').trim());
-    expect(labels, 'offline navigation must retain only workspaces independent of Harvester').toEqual([
-      '◫Overview', 'GitHub',
+    expect(labels, 'offline navigation must retain Trading Overview and independent GitHub access').toEqual([
+      '⇧Trading', 'GitHub',
     ]);
 
     fixture.componentInstance.selectSubPage('orders');
@@ -461,8 +610,11 @@ describe('AppComponent', () => {
     TestBed.inject(HttpTestingController)
       .expectOne('http://127.0.0.1:4201/api/v1/trading/operator/status')
       .flush({ ok: true, data: createBotsSnapshot().data.status.data });
+    await TestBed.inject(Router).navigateByUrl('/trading');
+    await fixture.whenStable();
+    fixture.detectChanges();
 
-    const bots = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('a.nav-item'))
+    const bots = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('a.section-nav-item'))
       .find((button) => button.textContent?.includes('Bots')) as HTMLAnchorElement;
     bots.click();
     await fixture.whenStable();
@@ -477,12 +629,12 @@ describe('AppComponent', () => {
       Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('a.nav-item'))
         .map((button) => button.textContent?.replace(/\s+/g, ' ').trim()),
       'offline primary navigation must hide all Harvester-dependent workspaces',
-    ).toEqual(['◫Overview', 'GitHub']);
+    ).toEqual(['⇧Trading', 'GitHub']);
 
     state.set('available');
     fixture.detectChanges();
     expect(
-      Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('a.nav-item'))
+      Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('a.section-nav-item'))
         .some((button) => button.textContent?.includes('Bots')),
       'a successful recovery must restore the Bots navigation entry',
     ).toBe(true);
