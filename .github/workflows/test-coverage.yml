@@ -23,6 +23,7 @@ jobs:
       max-parallel: 5
       matrix:
         include:
+          - package: "@coinzilla/charting"
           - package: "@coinzilla/system-ui"
           - package: "@coinzilla/harvester"
           - package: "@coinzilla/brokers"

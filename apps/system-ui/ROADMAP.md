@@ -6,6 +6,8 @@
 
 ## Active priorities
 
+- **Framework-neutral Trading Demo charting:** [issue #2366](https://github.com/45s/coinzilla/issues/2366) / [PR #2365](https://github.com/45s/coinzilla/pull/2365) introduces `@coinzilla/charting`, a vanilla JavaScript package for OHLC validation, candle geometry, viewport zoom and pointer mapping. System UI consumes its public contract; native SVG rendering remains in the app-level presentation adapter, with no third-party charting dependency.
+
 - **Overview, Bots and Orders full-width layout:** [#2346](https://github.com/45s/coinzilla/issues/2346) / [PR #2347](https://github.com/45s/coinzilla/pull/2347) removes the shared centered 1440px content cap from these three workspaces by reusing the existing responsive full-width page container. Unrelated workspace layouts remain unchanged; presentation only, with no API, Harvester, broker or trading behavior changes.
 
 - **Orders subpage full-width layout and footer cleanup:** [System UI master #2328](https://github.com/45s/coinzilla/issues/2328) / [PR #2351](https://github.com/45s/coinzilla/pull/2351) extends the responsive full-width shell to Exchanges and Open Orders and removes redundant explanatory footer copy from Overview, Bots, Trading, Orders and Ledger. Functional pagination and the remaining page-specific status notes are retained; no API, Harvester, broker or trading behavior changes.

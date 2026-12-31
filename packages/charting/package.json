@@ -1,0 +1,16 @@
+{
+  "name": "@coinzilla/charting",
+  "version": "1.0.0",
+  "description": "Framework- and renderer-neutral chart data and viewport primitives",
+  "license": "ISC",
+  "type": "module",
+  "main": "src/index.js",
+  "exports": {
+    ".": "./src/index.js"
+  },
+  "scripts": {
+    "test": "node --test",
+    "test:coverage": "node --test --experimental-test-coverage --test-coverage-include=src/**/*.js --test-coverage-exclude=src/**/*.test.js --test-coverage-lines=90 --test-coverage-branches=85"
+  },
+  "types": "src/index.d.ts"
+}

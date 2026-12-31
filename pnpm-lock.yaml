@@ -184,6 +184,9 @@ importers:
 
   apps/system-ui:
     dependencies:
+      '@coinzilla/charting':
+        specifier: workspace:*
+        version: link:../../packages/charting
       '@angular/common':
         specifier: 22.3.4
         version: 22.3.4(@angular/core@22.3.4(@angular/compiler@22.3.4)(rxjs@7.8.2))(rxjs@7.8.2)
