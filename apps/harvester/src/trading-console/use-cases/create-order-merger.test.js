@@ -5,7 +5,7 @@ import { createOrderMerger } from "./create-order-merger.js"
 const marketRules = { tickSize: "0.01", stepSize: "0.1", minQuantity: "0.1", minNotional: "1" }
 function source(id, price) {
   return { brokerOrderId: id, providerInstanceId: "provider-a", accountId: "account-a",
-    environment: "testnet", symbol: "ADAUSDT", side: "SELL", type: "LIMIT", status: "OPEN",
+    environment: "testnet", symbol: "ADAUSDT", side: "SELL", type: "LIMIT", timeInForce: "GTC", status: "OPEN",
     originalQuantity: "10", executedQuantity: "0", remainingQuantity: "10", limitPrice: price }
 }
 function fixture({ cancel, submit } = {}) {
