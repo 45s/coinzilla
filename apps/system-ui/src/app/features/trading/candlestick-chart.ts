@@ -158,7 +158,11 @@ export class DemoCandlestickChartComponent implements AfterViewInit, OnDestroy {
   constructor(private readonly changeDetector?: ChangeDetectorRef) {}
 
   ngAfterViewInit(): void {
-    if (typeof ResizeObserver === "undefined") return
+    const initialWidth = this.chartFrame.nativeElement.getBoundingClientRect().width
+    if (typeof ResizeObserver === "undefined") {
+      if (initialWidth > 0) this.resizeChart(initialWidth)
+      return
+    }
     this.resizeObserver = new ResizeObserver(([entry]) => {
       const nextWidth = Math.max(280, Math.floor(entry.contentRect.width))
       if (nextWidth === this.chartWidth) return
@@ -166,7 +170,8 @@ export class DemoCandlestickChartComponent implements AfterViewInit, OnDestroy {
       this.changeDetector?.markForCheck()
     })
     this.resizeObserver.observe(this.chartFrame.nativeElement)
-    this.fitViewportToWidth()
+    if (initialWidth > 0) this.resizeChart(initialWidth)
+    else this.fitViewportToWidth()
   }
 
   ngOnDestroy(): void { this.resizeObserver?.disconnect() }
@@ -224,9 +229,27 @@ export class DemoCandlestickChartComponent implements AfterViewInit, OnDestroy {
   private fitViewportToWidth(): void {
     if (!this.activeCandles.length) return
     const target = Math.max(1, Math.min(this.activeCandles.length, Math.floor(this.plotWidth / PLOT.minSlot)))
-    let guard = 0
-    while (this.visibleCount > target && guard++ < 80) this.chartModel.zoom({ delta: -1, anchorRatio: 1 })
-    while (!this.userHasZoomed && this.visibleCount < target && guard++ < 160) this.chartModel.zoom({ delta: 1, anchorRatio: 1 })
+
+    // A pristine chart should fit the available width exactly. Give the interaction
+    // model the responsive lower bound so its final zoom step clamps to the target
+    // instead of stopping one discrete 18% zoom step above the candle-density limit.
+    if (!this.userHasZoomed) {
+      this.chartModel = createChartInteractionModel({
+        candles: this.selectedCandles,
+        minVisibleCount: target,
+      })
+      while (this.visibleCount > target) this.chartModel.zoom({ delta: -1, anchorRatio: 1 })
+      return
+    }
+
+    // Preserve a user-controlled viewport. Only reduce its range when the container
+    // becomes too narrow; keep the newest visible candle anchored at the right edge.
+    let previousCount = this.visibleCount
+    while (this.visibleCount > target) {
+      this.chartModel.zoom({ delta: -1, anchorRatio: 1 })
+      if (this.visibleCount >= previousCount) break
+      previousCount = this.visibleCount
+    }
   }
 
   setTimeframe(timeframeId: string): void {
