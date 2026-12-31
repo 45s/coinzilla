@@ -104,3 +104,20 @@ test("translates provider-specific failures into a stable neutral port error", a
   assert.equal(result.errors[0].message, "Position read failed.",
     "The adapter must preserve actionable safe failure context while translating its code.")
 })
+
+test("reports merge adapter operations as NOT_IMPLEMENTED without attempting provider mutations", async () => {
+  const calls = []
+  const broker = createSuccessfulBroker(calls)
+  const port = createBitunixFuturesPort({ broker })
+
+  for (const operation of [
+    () => port.listMergeableOrders({ symbol: "BTCUSDT" }),
+    () => port.readOrders({ sourceOrderIds: ["1", "2"] }),
+    () => port.cancelOrder({ brokerOrderId: "1", symbol: "BTCUSDT" }),
+  ]) {
+    const result = await operation()
+    assert.equal(result.ok, false)
+    assert.equal(result.errors[0].code, "NOT_IMPLEMENTED")
+  }
+  assert.deepEqual(calls, [])
+})
