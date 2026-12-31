@@ -802,7 +802,7 @@ test("keeps recovery SELL eligible without evaluating a new BUY below MIN_NOTION
   const decision = evaluateConservativeStrategy({
     marketPrice,
     pairConfig: { ...pairConfig,
-orderQuantity: 1 },
+orderQuantity: "1" },
     settings,
     portfolio,
     recoveryLedger,
@@ -823,7 +823,7 @@ test("defers a BUY below MIN_QUANTITY without emitting an invalid order", () => 
   const decision = evaluateConservativeStrategy({
     marketPrice,
     pairConfig: { ...pairConfig,
-orderQuantity: 0.5 },
+orderQuantity: "0.5" },
     settings,
     portfolio: new Portfolio(),
     marketMetadata: {
@@ -1013,7 +1013,7 @@ test("keeps recovery SELL eligible without evaluating a new BUY above MAX_QUANTI
   const decision = evaluateConservativeStrategy({
     marketPrice,
     pairConfig: { ...pairConfig,
-orderQuantity: 100 },
+orderQuantity: "100" },
     settings,
     portfolio,
     recoveryLedger,
