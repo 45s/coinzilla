@@ -104,15 +104,21 @@ export function createOrderMerger({ port, calculate = calculateMergedLimitOrder 
             { cancelledOrderIds: cancelled.map(order => order.brokerOrderId), unresolvedOrderId: source.brokerOrderId })
         }
         const observed = afterCancel.data.find(order => order.brokerOrderId === source.brokerOrderId)
-        if (observed && !TERMINAL.has(observed.status)) {
-          return failure("TRADING_CONSOLE_MERGE_CANCELLATION_UNVERIFIED",
-            "The source order remains active. No replacement was submitted.",
-            { cancelledOrderIds: cancelled.map(order => order.brokerOrderId), unresolvedOrderId: source.brokerOrderId })
-        }
         if (observed?.status === "FILLED") {
           return failure("TRADING_CONSOLE_MERGE_SOURCE_FILLED_DURING_CANCEL",
             "A source order filled during cancellation. Reconcile balances and orders before merging.",
             { cancelledOrderIds: cancelled.map(order => order.brokerOrderId), filledOrderId: source.brokerOrderId })
+        }
+        if (!observed || !["CANCELED", "CANCELLED"].includes(observed.status)) {
+          return failure("TRADING_CONSOLE_MERGE_CANCELLATION_UNVERIFIED",
+            "The broker did not provide an authoritative canceled source-order snapshot. No replacement was submitted.",
+            { cancelledOrderIds: cancelled.map(order => order.brokerOrderId), unresolvedOrderId: source.brokerOrderId })
+        }
+        if (observed.remainingQuantity !== source.remainingQuantity
+          || observed.executedQuantity !== source.executedQuantity) {
+          return failure("TRADING_CONSOLE_MERGE_SOURCE_FILLED_DURING_CANCEL",
+            "A source order partially filled while cancellation was in flight. Reconcile and select again.",
+            { cancelledOrderIds: cancelled.map(order => order.brokerOrderId), changedOrderId: source.brokerOrderId })
         }
         if (cancellation?.ok !== true && cancellation?.mutationOutcome !== "CONFIRMED") {
           return failure("TRADING_CONSOLE_MERGE_CANCELLATION_REJECTED",
