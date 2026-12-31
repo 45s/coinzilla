@@ -137,7 +137,7 @@ function hasValidOrderIdentity({ order, first, seenIds } = {}) {
 function hasCompatibleOrderPolicy({ order, first, executionPolicy } = {}) {
   return typeof order.timeInForce === "string"
     && order.timeInForce.trim().length > 0
-    && order.timeInForce === first.timeInForce
+    && order.timeInForce === "GTC"
     && JSON.stringify(order.executionPolicy ?? null) === executionPolicy
     && order.expiryTime === first.expiryTime
 }
@@ -427,7 +427,7 @@ export function calculateMergedLimitOrder({ orders, marketRules } = {}) {
     quantity: formatDecimal(totals.quantity),
     price: formatDecimal(price),
     quoteNotional: formatDecimal(totals.quoteNotional),
-    timeInForce: orders[0].timeInForce,
+    timeInForce: "GTC",
     ...(orders[0].expiryTime === undefined ? {} : { expiryTime: orders[0].expiryTime }),
     ...(orders[0].executionPolicy === undefined ? {} : { executionPolicy: orders[0].executionPolicy }),
     sourceOrderIds: Object.freeze(totals.sourceOrderIds),
