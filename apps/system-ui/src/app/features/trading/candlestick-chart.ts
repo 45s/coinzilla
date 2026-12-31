@@ -262,7 +262,7 @@ export class DemoCandlestickChartComponent implements AfterViewInit, OnDestroy {
     if (this.dragLastX !== null) {
       const deltaX = event.clientX - this.dragLastX
       this.dragLastX = event.clientX
-      const deltaItems = deltaX / rect.width * this.visibleCount + this.dragRemainder
+      const deltaItems = deltaX / this.plotWidth * this.visibleCount + this.dragRemainder
       const wholeItems = Math.round(deltaItems)
       this.dragRemainder = deltaItems - wholeItems
       if (wholeItems) this.chartModel.pan({ deltaItems: wholeItems })
