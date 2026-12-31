@@ -52,6 +52,7 @@ function createConsole({
     },
   }),
   mergeOrders,
+  previewMergeOrders,
 } = {}) {
   return {
     available: true,
@@ -59,6 +60,7 @@ function createConsole({
     reconcile,
     placeOrder,
     ...(typeof mergeOrders === "function" ? { mergeOrders } : {}),
+    ...(typeof previewMergeOrders === "function" ? { previewMergeOrders } : {}),
   }
 }
 
@@ -307,18 +309,17 @@ test("merge endpoint requires explicit confirmation before invoking the broker-n
   assert.equal(invoked, false)
 })
 
-test("merge endpoint delegates to the generic merger only after explicit confirmation", async () => {
+test("merge endpoint sends only broker order IDs after explicit confirmation", async () => {
   let received
   const response = createResponse()
-  const command = {
-    orders: [{ brokerOrderId: "1" }],
-    marketRules: { tickSize: "0.01" },
-  }
+  const sourceOrderIds = ["order-1", "order-2"]
   await handleTradingConsoleRequest({
     request: createRequest({
       method: "POST",
       body: {
-        ...command,
+        sourceOrderIds,
+        orders: [{ brokerOrderId: "forged" }],
+        marketRules: { tickSize: "0.00000001" },
         confirmation: "MERGE SELECTED ORDERS",
       },
     }),
@@ -327,16 +328,40 @@ test("merge endpoint delegates to the generic merger only after explicit confirm
     tradingConsoles: createConsoleRegistry({
       mergeOrders: async input => {
         received = input
-        return {
-          ok: true,
-          data: { merged: true },
-        }
+        return { ok: true, data: { merged: true } }
       },
     }),
   })
   assert.equal(response.status, 200)
-  assert.deepEqual(received, command)
+  assert.deepEqual(received, { sourceOrderIds })
   assert.deepEqual(response.body.data, { merged: true })
+})
+
+test("merge preview delegates only selected IDs to broker-authoritative reads", async () => {
+  let received
+  const response = createResponse()
+  const sourceOrderIds = ["order-1", "order-2"]
+  await handleTradingConsoleRequest({
+    request: createRequest({
+      method: "POST",
+      body: {
+        sourceOrderIds,
+        orders: [{ brokerOrderId: "forged" }],
+        marketRules: { tickSize: "0.00000001" },
+      },
+    }),
+    response,
+    pathname: `${route}/merge-preview`,
+    tradingConsoles: createConsoleRegistry({
+      previewMergeOrders: async input => {
+        received = input
+        return { ok: true, data: { replacement: { quantity: "2", price: "1" } } }
+      },
+    }),
+  })
+  assert.equal(response.status, 200)
+  assert.deepEqual(received, { sourceOrderIds })
+  assert.deepEqual(response.body.data.replacement, { quantity: "2", price: "1" })
 })
 
 test("merge endpoint fails closed when a provider adapter has no verified merge capability", async () => {
