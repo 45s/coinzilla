@@ -124,3 +124,20 @@ export function getPriceTicksForViewport(options: {
   precision?: number
   paddingRatio?: number
 }): ReadonlyArray<Readonly<PriceTick>>
+
+export interface ChartTimeframe {
+  readonly id: string
+  readonly label: string
+  readonly seconds: number
+}
+
+export const TIMEFRAMES: ReadonlyArray<Readonly<ChartTimeframe>>
+
+export interface TimedCandle extends Candle {
+  readonly time: number
+}
+
+export function aggregateCandles(
+  candles: readonly TimedCandle[],
+  intervalSeconds: number,
+): ReadonlyArray<Readonly<TimedCandle>>
