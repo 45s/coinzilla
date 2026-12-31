@@ -12,7 +12,10 @@ export class TradingConsoleMergeError extends SystemCustomError {
 }
 
 function fail({ code, message }) {
-  throw new TradingConsoleMergeError({ code, message })
+  throw new TradingConsoleMergeError({
+    code,
+    message,
+  })
 }
 
 function parseDecimal({ value, field, allowZero = false } = {}) {
@@ -120,8 +123,8 @@ function resolveQuantity({ order, field } = {}) {
   })
 }
 
-function validateOrderShape({ order, first, seenIds, executionPolicy } = {}) {
-  const valid = order && typeof order === "object"
+function hasValidOrderIdentity({ order, first, seenIds } = {}) {
+  return order && typeof order === "object"
     && typeof order.brokerOrderId === "string"
     && order.brokerOrderId.trim().length > 0
     && !seenIds.has(order.brokerOrderId)
@@ -129,20 +132,31 @@ function validateOrderShape({ order, first, seenIds, executionPolicy } = {}) {
     && order.side === first.side
     && order.type === "LIMIT"
     && ["OPEN", "PARTIALLY_FILLED"].includes(order.status)
-    && typeof order.timeInForce === "string"
+}
+
+function hasCompatibleOrderPolicy({ order, first, executionPolicy } = {}) {
+  return typeof order.timeInForce === "string"
     && order.timeInForce.trim().length > 0
     && order.timeInForce === first.timeInForce
     && JSON.stringify(order.executionPolicy ?? null) === executionPolicy
     && order.expiryTime === first.expiryTime
-  if (!valid) {
+}
+
+function hasSameAccountScope({ order, first } = {}) {
+  return order.providerInstanceId === first.providerInstanceId
+    && order.accountId === first.accountId
+    && order.environment === first.environment
+}
+
+function validateOrderShape({ order, first, seenIds, executionPolicy } = {}) {
+  if (!hasValidOrderIdentity({ order, first, seenIds })
+    || !hasCompatibleOrderPolicy({ order, first, executionPolicy })) {
     fail({
       code: "TRADING_CONSOLE_MERGE_SELECTION_INVALID",
       message: "Orders must be distinct, open LIMIT orders from the same market and side.",
     })
   }
-  if (order.providerInstanceId !== first.providerInstanceId
-    || order.accountId !== first.accountId
-    || order.environment !== first.environment) {
+  if (!hasSameAccountScope({ order, first })) {
     fail({
       code: "TRADING_CONSOLE_MERGE_SELECTION_INVALID",
       message: "Orders from different provider accounts or environments cannot be merged.",
@@ -198,18 +212,46 @@ function resolveMarketRule({ marketRules, name, required = true } = {}) {
 
 function resolveMarketRules(marketRules) {
   return {
-    tickSize: resolveMarketRule({ marketRules, name: "tickSize" }),
-    stepSize: resolveMarketRule({ marketRules, name: "stepSize" }),
-    minQuantity: resolveMarketRule({ marketRules, name: "minQuantity", required: false }),
-    maxQuantity: resolveMarketRule({ marketRules, name: "maxQuantity", required: false }),
-    minNotional: resolveMarketRule({ marketRules, name: "minNotional", required: false }),
-    maxNotional: resolveMarketRule({ marketRules, name: "maxNotional", required: false }),
+    tickSize: resolveMarketRule({
+      marketRules,
+      name: "tickSize",
+    }),
+    stepSize: resolveMarketRule({
+      marketRules,
+      name: "stepSize",
+    }),
+    minQuantity: resolveMarketRule({
+      marketRules,
+      name: "minQuantity",
+      required: false,
+    }),
+    maxQuantity: resolveMarketRule({
+      marketRules,
+      name: "maxQuantity",
+      required: false,
+    }),
+    minNotional: resolveMarketRule({
+      marketRules,
+      name: "minNotional",
+      required: false,
+    }),
+    maxNotional: resolveMarketRule({
+      marketRules,
+      name: "maxNotional",
+      required: false,
+    }),
   }
 }
 
 function calculateTotals(orders) {
-  let quantity = { coefficient: 0n, scale: 0 }
-  let quoteNotional = { coefficient: 0n, scale: 0 }
+  let quantity = {
+    coefficient: 0n,
+    scale: 0,
+  }
+  let quoteNotional = {
+    coefficient: 0n,
+    scale: 0,
+  }
   const sourceOrderIds = []
   for (const order of orders) {
     const original = resolveQuantity({ order, field: "originalQuantity" })
@@ -219,16 +261,28 @@ function calculateTotals(orders) {
       allowZero: true,
     })
     const remaining = resolveQuantity({ order, field: "remainingQuantity" })
-    if (compareDecimals({ left: addDecimals({ left: executed, right: remaining }), right: original }) !== 0) {
+    if (compareDecimals({
+      left: addDecimals({
+        left: executed,
+        right: remaining,
+      }),
+      right: original,
+    }) !== 0) {
       fail({
         code: "TRADING_CONSOLE_MERGE_SELECTION_INVALID",
         message: "A source order has inconsistent original, executed and remaining quantities.",
       })
     }
-    quantity = addDecimals({ left: quantity, right: remaining })
+    quantity = addDecimals({
+      left: quantity,
+      right: remaining,
+    })
     quoteNotional = addDecimals({
       left: quoteNotional,
-      right: multiplyDecimals({ left: remaining, right: resolveLimitPrice(order) }),
+      right: multiplyDecimals({
+        left: remaining,
+        right: resolveLimitPrice(order),
+      }),
     })
     sourceOrderIds.push(order.brokerOrderId)
   }
@@ -307,7 +361,10 @@ function resolveExactPrice({ quantity, quoteNotional, tickSize } = {}) {
     tickSize,
   })
   if (compareDecimals({
-    left: multiplyDecimals({ left: quantity, right: price }),
+    left: multiplyDecimals({
+      left: quantity,
+      right: price,
+    }),
     right: quoteNotional,
   }) !== 0) {
     fail({
