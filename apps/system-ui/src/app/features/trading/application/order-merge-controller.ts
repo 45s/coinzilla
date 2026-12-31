@@ -80,7 +80,8 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 function readMergeableOrders(workspace: MergeWorkspace | null): readonly MergeableOrder[] {
-  const result = workspace?.data["mergeableOrders"]
+  if (workspace?.mergeAvailable !== true) return []
+  const result = workspace.data["mergeableOrders"]
   if (!isRecord(result) || result["ok"] !== true || !Array.isArray(result["data"])) {
     return []
   }
