@@ -29,6 +29,7 @@ function setup() {
     connected: true,
     userDataReady: true,
     allowLiveOrderMutations: true,
+    mergeAvailable: true,
     orderMutationState: "READY",
     data: { mergeableOrders: { ok: true, data: orders } },
   }
