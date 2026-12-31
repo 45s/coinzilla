@@ -20,6 +20,9 @@
  * @property {() => FuturesPortOperation} readPositions
  * @property {() => FuturesPortOperation} readPendingOrders
  * @property {() => FuturesPortOperation} readPendingConditionalOrders
+ * @property {(input: { symbol: string }) => FuturesPortOperation} [listMergeableOrders]
+ * @property {(input: { sourceOrderIds: string[] }) => FuturesPortOperation} [readOrders]
+ * @property {(input: { brokerOrderId: string, symbol: string }) => FuturesPortOperation} [cancelOrder]
  * @property {(input: { symbol: string }) => FuturesPortOperation} readMarketRules
  * @property {(input: { symbol: string }) => FuturesPortOperation} readMarketPrices
  * @property {(input: { symbols: string[] }) => FuturesPortOperation} readTradingSettings
