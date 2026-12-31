@@ -96,28 +96,10 @@ const buyPolicyMarketMetadata = {
 }
 
 
-function evaluateBuyPolicyCase({ overrides = {} }) {
-  const defaultPairConfig = {
-    orderQuantity: "5",
-    priceStepPercent: "0.05",
-    investmentLimit: "100",
-    fees: {
-      makerRate: "0",
-      takerRate: "0.001",
-    },
-  }
+function createBuyPolicyOverrides({ overrides, defaultPairConfig }) {
   const hasOverride = (key) => Object.hasOwn(overrides, key)
   const pairConfigOverrides = overrides.pairConfig ?? {}
-  const result = evaluateLegacyPositionReducerBuyDecision({
-    stopState: createLegacyPositionReducerStopState(),
-    activeOrders: [],
-    cycleState: createLegacyPositionReducerCycleState({
-      cycleId: "rs-policy-cycle",
-      positionId: "rs-policy-position",
-    }),
-    cumulativeNetSellProceeds: "0",
-    pendingBuyCommitment: "0",
-    ...overrides,
+  return {
     marketPrice: hasOverride("marketPrice") ? overrides.marketPrice : {
       symbol: "ZROUSDT",
       price: "2",
@@ -136,6 +118,30 @@ function evaluateBuyPolicyCase({ overrides = {} }) {
           ...pairConfigOverrides.fees,
         },
       },
+  }
+}
+
+function evaluateBuyPolicyCase({ overrides = {} }) {
+  const defaultPairConfig = {
+    orderQuantity: "5",
+    priceStepPercent: "0.05",
+    investmentLimit: "100",
+    fees: {
+      makerRate: "0",
+      takerRate: "0.001",
+    },
+  }
+  const result = evaluateLegacyPositionReducerBuyDecision({
+    stopState: createLegacyPositionReducerStopState(),
+    activeOrders: [],
+    cycleState: createLegacyPositionReducerCycleState({
+      cycleId: "rs-policy-cycle",
+      positionId: "rs-policy-position",
+    }),
+    cumulativeNetSellProceeds: "0",
+    pendingBuyCommitment: "0",
+    ...overrides,
+    ...createBuyPolicyOverrides({ overrides, defaultPairConfig }),
   })
   const { action } = result
   const { orderIdentity } = result.decision
