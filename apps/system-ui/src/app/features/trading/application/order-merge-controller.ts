@@ -38,6 +38,7 @@ export interface MergeWorkspace {
   readonly userDataReady: boolean
   readonly allowLiveOrderMutations: boolean
   readonly orderMutationState: string
+  readonly mergeAvailable?: boolean
   readonly data: Record<string, unknown>
 }
 
