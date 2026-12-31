@@ -262,3 +262,13 @@ test("rejects a second merge while the first merge is in flight", async () => {
   assert.equal(second.error.code, "TRADING_CONSOLE_MERGE_IN_PROGRESS")
   assert.equal(firstResult.ok, true)
 })
+
+test("treats a thrown cancellation transport failure as an unknown outcome", async () => {
+  const state = fixture({
+    cancel: async () => { throw new Error("connection lost") },
+  })
+  const result = await merge(state)
+
+  assert.equal(result.error.code, "TRADING_CONSOLE_MERGE_CANCELLATION_OUTCOME_UNKNOWN")
+  assert.equal(state.calls.some(call => call[0] === "submit"), false)
+})
