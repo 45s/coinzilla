@@ -1,14 +1,11 @@
 import { calculateMergedLimitOrder } from "../domain/calculate-merged-limit-order.js"
 
-function failure({ code, message, data = undefined } = {}) {
+function failure({ code, message, data } = {}) {
   return {
     ok: false,
     mutationOutcome: "NOT_SENT",
     orderOutcome: "NOT_SENT",
-    error: {
-      code,
-      message,
-    },
+    error: { code, message },
     ...(data === undefined ? {} : { data }),
   }
 }
@@ -17,42 +14,19 @@ function isOpen(order) {
   return order?.status === "OPEN" || order?.status === "PARTIALLY_FILLED"
 }
 
-function sameOrderKey({ left, right } = {}) {
+function sameOrderIdentity({ left, right } = {}) {
   return left?.brokerOrderId === right?.brokerOrderId
     && left?.symbol === right?.symbol
     && left?.side === right?.side
-}
-
-function sameAccountScope({ left, right } = {}) {
-  return left?.providerInstanceId === right?.providerInstanceId
+    && left?.providerInstanceId === right?.providerInstanceId
     && left?.accountId === right?.accountId
     && left?.environment === right?.environment
-}
-
-function sameOrderIdentity({ left, right } = {}) {
-  return sameOrderKey({
-    left,
-    right,
-  }) && sameAccountScope({
-    left,
-    right,
-  })
 }
 
 function sameQuantities({ left, right } = {}) {
   return left?.originalQuantity === right?.originalQuantity
     && left?.remainingQuantity === right?.remainingQuantity
     && left?.executedQuantity === right?.executedQuantity
-}
-
-function sameExecutionDetails({ left, right } = {}) {
-  return sameQuantities({
-    left,
-    right,
-  }) && sameReplacementPolicy({
-    left,
-    right,
-  })
 }
 
 function sameReplacementPolicy({ left, right } = {}) {
@@ -64,60 +38,141 @@ function sameReplacementPolicy({ left, right } = {}) {
       === JSON.stringify(right?.executionPolicy ?? null)
 }
 
-async function readOrders({ port, sourceOrderIds } = {}) {
+function sameExecutionDetails({ left, right } = {}) {
+  return sameQuantities({ left, right })
+    && sameReplacementPolicy({ left, right })
+}
+
+function normalizeSourceOrderIds(sourceOrderIds) {
+  if (!Array.isArray(sourceOrderIds) || sourceOrderIds.length < 2
+    || sourceOrderIds.some(id => typeof id !== "string" || id.trim() === "")) {
+    return null
+  }
+  const ids = sourceOrderIds.map(id => id.trim())
+  return new Set(ids).size === ids.length ? ids : null
+}
+
+async function readSelectedOrders({ port, sourceOrderIds } = {}) {
+  let result
   try {
-    const result = await port.readOrders({ sourceOrderIds })
-    if (result?.ok === true && Array.isArray(result.data)) {
-      return result
-    }
+    result = await port.readOrders({ sourceOrderIds })
   } catch {
-    // A failed authoritative read must never be treated as an empty snapshot.
-  }
-  return failure({
-    code: "TRADING_CONSOLE_MERGE_PREFLIGHT_FAILED",
-    message: "The broker could not verify the selected orders before cancellation.",
-  })
-}
-
-function verifySelectedOrders({ orders, currentOrders } = {}) {
-  const currentById = new Map(currentOrders.map(order => [order.brokerOrderId, order]))
-  const verified = orders.every(order => {
-    const current = currentById.get(order.brokerOrderId)
-    return current
-      && sameOrderIdentity({
-        left: order,
-        right: current,
-      })
-      && isOpen(current)
-      && sameExecutionDetails({
-        left: order,
-        right: current,
-      })
-  })
-  return verified && currentById.size === orders.length
-}
-
-async function preflightOrders({ port, orders, sourceOrderIds } = {}) {
-  const initial = await readOrders({
-      port,
-      sourceOrderIds,
+    return failure({
+      code: "TRADING_CONSOLE_MERGE_PREFLIGHT_FAILED",
+      message: "The broker could not verify the selected orders.",
     })
-  if (initial?.ok !== true) {
-    return initial
   }
-  if (!verifySelectedOrders({
-    orders,
-    currentOrders: initial.data,
-  })) {
+  if (result?.ok !== true || !Array.isArray(result.data)) {
+    return failure({
+      code: "TRADING_CONSOLE_MERGE_PREFLIGHT_FAILED",
+      message: "The broker could not verify the selected orders.",
+    })
+  }
+  const byId = new Map()
+  for (const order of result.data) {
+    if (typeof order?.brokerOrderId !== "string" || byId.has(order.brokerOrderId)) {
+      return failure({
+        code: "TRADING_CONSOLE_MERGE_PREFLIGHT_INVALID",
+        message: "The broker returned missing or duplicate order identities.",
+      })
+    }
+    byId.set(order.brokerOrderId, order)
+  }
+  if (byId.size !== sourceOrderIds.length || sourceOrderIds.some(id => !byId.has(id))) {
     return failure({
       code: "TRADING_CONSOLE_MERGE_SOURCE_ORDERS_CHANGED",
-      message: "At least one selected order changed or is no longer open. Refresh and select again.",
+      message: "At least one selected order is no longer available. Refresh and select again.",
     })
   }
-  return {
-    ok: true,
-    data: initial.data,
+  const orders = sourceOrderIds.map(id => byId.get(id))
+  if (!orders.every(isOpen)) {
+    return failure({
+      code: "TRADING_CONSOLE_MERGE_SOURCE_ORDERS_CHANGED",
+      message: "Only currently open source orders can be merged.",
+    })
   }
+  return { ok: true, data: orders }
+}
+
+async function readMarketRules({ port, symbol } = {}) {
+  let result
+  try {
+    result = await port.readMarketRules({ symbol })
+  } catch {
+    return failure({
+      code: "TRADING_CONSOLE_MERGE_MARKET_RULES_UNAVAILABLE",
+      message: "Current exchange market rules could not be verified.",
+    })
+  }
+  if (result?.ok !== true || !result.data || typeof result.data !== "object") {
+    return failure({
+      code: "TRADING_CONSOLE_MERGE_MARKET_RULES_UNAVAILABLE",
+      message: "Current exchange market rules could not be verified.",
+    })
+  }
+  return { ok: true, data: result.data }
+}
+
+async function prepareMerge({ port, calculate, sourceOrderIds } = {}) {
+  const ids = normalizeSourceOrderIds(sourceOrderIds)
+  if (!ids) {
+    return failure({
+      code: "TRADING_CONSOLE_MERGE_SELECTION_INVALID",
+      message: "Select at least two distinct broker order IDs.",
+    })
+  }
+  const selected = await readSelectedOrders({ port, sourceOrderIds: ids })
+  if (!selected.ok) return selected
+  const symbol = selected.data[0]?.symbol
+  if (typeof symbol !== "string" || selected.data.some(order => order.symbol !== symbol)) {
+    return failure({
+      code: "TRADING_CONSOLE_MERGE_SELECTION_INVALID",
+      message: "All selected orders must belong to the same market.",
+    })
+  }
+  const rules = await readMarketRules({ port, symbol })
+  if (!rules.ok) return rules
+  try {
+    const calculation = calculate({
+      orders: selected.data,
+      marketRules: rules.data,
+    })
+    return {
+      ok: true,
+      data: {
+        sourceOrders: selected.data,
+        marketRules: rules.data,
+        calculation,
+      },
+    }
+  } catch (error) {
+    return failure({
+      code: error?.code ?? "TRADING_CONSOLE_MERGE_SELECTION_INVALID",
+      message: error?.message ?? "The selected orders cannot be merged.",
+    })
+  }
+}
+
+async function verifyPreflight({ port, orders } = {}) {
+  const current = await readSelectedOrders({
+    port,
+    sourceOrderIds: orders.map(order => order.brokerOrderId),
+  })
+  if (!current.ok) return current
+  const unchanged = orders.every((order, index) => sameOrderIdentity({
+    left: order,
+    right: current.data[index],
+  }) && isOpen(current.data[index]) && sameExecutionDetails({
+    left: order,
+    right: current.data[index],
+  }))
+  if (!unchanged) {
+    return failure({
+      code: "TRADING_CONSOLE_MERGE_SOURCE_ORDERS_CHANGED",
+      message: "A selected order changed after preview. Refresh and preview again.",
+    })
+  }
+  return { ok: true, data: current.data }
 }
 
 function cancellationFailure({ code, message, cancelled, source, field } = {}) {
@@ -131,178 +186,74 @@ function cancellationFailure({ code, message, cancelled, source, field } = {}) {
   })
 }
 
-async function readCancellationSnapshot({ port, source, cancelled } = {}) {
+async function verifyCancellation({ port, source, cancelled } = {}) {
   let result
   try {
-    result = await port.readOrders({
-      sourceOrderIds: [source.brokerOrderId],
-    })
+    result = await port.readOrders({ sourceOrderIds: [source.brokerOrderId] })
   } catch {
-    return cancellationFailure({
-      code: "TRADING_CONSOLE_MERGE_CANCELLATION_UNVERIFIED",
-      message: "Cancellation could not be verified. No replacement was submitted.",
-      cancelled,
-      source,
-      field: "unresolvedOrderId",
-    })
+    result = null
   }
-  if (result?.ok !== true || !Array.isArray(result.data)) {
-    return cancellationFailure({
-      code: "TRADING_CONSOLE_MERGE_CANCELLATION_UNVERIFIED",
-      message: "Cancellation could not be verified. No replacement was submitted.",
-      cancelled,
-      source,
-      field: "unresolvedOrderId",
-    })
-  }
-  return {
-    ok: true,
-    data: result.data,
-  }
-}
-
-function verifyCanceledOrder({ source, observed, cancelled } = {}) {
-  if (observed?.status === "FILLED") {
+  const observed = result?.ok === true && Array.isArray(result.data)
+    ? result.data.find(order => order?.brokerOrderId === source.brokerOrderId)
+    : null
+  if (observed?.status === "FILLED" || observed?.status === "PARTIALLY_FILLED") {
     return cancellationFailure({
       code: "TRADING_CONSOLE_MERGE_SOURCE_FILLED_DURING_CANCEL",
       message: "A source order filled during cancellation. Reconcile balances and orders before merging.",
       cancelled,
       source,
-      field: "filledOrderId",
-    })
-  }
-  if (!observed || !["CANCELED", "CANCELLED"].includes(observed.status)) {
-    return cancellationFailure({
-      code: "TRADING_CONSOLE_MERGE_CANCELLATION_UNVERIFIED",
-      message: "The broker did not provide an authoritative canceled source-order snapshot. No replacement was submitted.",
-      cancelled,
-      source,
-      field: "unresolvedOrderId",
-    })
-  }
-  if (!sameOrderIdentity({
-    left: source,
-    right: observed,
-  })) {
-    return cancellationFailure({
-      code: "TRADING_CONSOLE_MERGE_CANCELLATION_UNVERIFIED",
-      message: "The canceled order identity does not match the selected source order. No replacement was submitted.",
-      cancelled,
-      source,
-      field: "unresolvedOrderId",
-    })
-  }
-  if (!sameQuantities({
-    left: source,
-    right: observed,
-  })) {
-    return cancellationFailure({
-      code: "TRADING_CONSOLE_MERGE_SOURCE_FILLED_DURING_CANCEL",
-      message: "A source order partially filled while cancellation was in flight. Reconcile and select again.",
-      cancelled,
-      source,
       field: "changedOrderId",
     })
   }
-  if (!sameReplacementPolicy({
-    left: source,
-    right: observed,
-  })) {
+  if (!observed || !["CANCELED", "CANCELLED"].includes(observed.status)
+    || !sameOrderIdentity({ left: source, right: observed })
+    || !sameExecutionDetails({ left: source, right: observed })) {
     return cancellationFailure({
       code: "TRADING_CONSOLE_MERGE_CANCELLATION_UNVERIFIED",
-      message: "The canceled order's immutable replacement attributes changed during cancellation.",
+      message: "The broker did not confirm the exact canceled source order. No replacement was submitted.",
       cancelled,
       source,
       field: "unresolvedOrderId",
     })
   }
-  return {
-    ok: true,
-    data: observed,
-  }
+  return { ok: true, data: observed }
 }
 
-async function verifyCancellation({ port, source, cancelled } = {}) {
-  const snapshot = await readCancellationSnapshot({
-    port,
-    source,
-    cancelled,
-  })
-  if (snapshot?.ok !== true) {
-    return snapshot
-  }
-  const observed = snapshot.data.find(order => order.brokerOrderId === source.brokerOrderId)
-  return verifyCanceledOrder({
-    source,
-    observed,
-    cancelled,
-  })
-}
-
-async function cancelOne({ port, source, cancelled } = {}) {
-  let cancellation
-  try {
-    cancellation = await port.cancelOrder({
-      brokerOrderId: source.brokerOrderId,
-      symbol: source.symbol,
-    })
-  } catch {
-    return cancellationFailure({
-      code: "TRADING_CONSOLE_MERGE_CANCELLATION_OUTCOME_UNKNOWN",
-      message: "A cancellation outcome is unknown. Reconcile open orders before any replacement is submitted.",
-      cancelled,
-      source,
-      field: "unresolvedOrderId",
-    })
-  }
-  if (["OUTCOME_UNKNOWN", "UNKNOWN"].includes(cancellation?.mutationOutcome)) {
-    return cancellationFailure({
-      code: "TRADING_CONSOLE_MERGE_CANCELLATION_OUTCOME_UNKNOWN",
-      message: "A cancellation outcome is unknown. Reconcile open orders before any replacement is submitted.",
-      cancelled,
-      source,
-      field: "unresolvedOrderId",
-    })
-  }
-  if (cancellation?.ok !== true && cancellation?.mutationOutcome !== "CONFIRMED") {
-    return cancellationFailure({
-      code: "TRADING_CONSOLE_MERGE_CANCELLATION_REJECTED",
-      message: "The broker rejected a cancellation. No replacement was submitted.",
-      cancelled,
-      source,
-      field: "rejectedOrderId",
-    })
-  }
-  const verification = await verifyCancellation({
-    port,
-    source,
-    cancelled,
-  })
-  if (verification?.ok !== true) {
-    return verification
-  }
-  return {
-    ok: true,
-  }
-}
-
-async function cancelAndVerifyOrders({ port, orders } = {}) {
+async function cancelAndVerify({ port, orders } = {}) {
   const cancelled = []
   for (const source of orders) {
-    const result = await cancelOne({
-      port,
-      source,
-      cancelled,
-    })
-    if (result?.ok !== true) {
-      return result
+    let outcome
+    try {
+      outcome = await port.cancelOrder({
+        brokerOrderId: source.brokerOrderId,
+        symbol: source.symbol,
+      })
+    } catch {
+      outcome = null
     }
-    cancelled.push(source)
+    if (["UNKNOWN", "OUTCOME_UNKNOWN"].includes(outcome?.mutationOutcome)) {
+      return cancellationFailure({
+        code: "TRADING_CONSOLE_MERGE_CANCELLATION_OUTCOME_UNKNOWN",
+        message: "A cancellation outcome is unknown. Reconcile open orders before any replacement is submitted.",
+        cancelled,
+        source,
+        field: "unresolvedOrderId",
+      })
+    }
+    if (outcome?.ok !== true && outcome?.mutationOutcome !== "CONFIRMED") {
+      return cancellationFailure({
+        code: "TRADING_CONSOLE_MERGE_CANCELLATION_REJECTED",
+        message: "The broker rejected a cancellation. No replacement was submitted.",
+        cancelled,
+        source,
+        field: "rejectedOrderId",
+      })
+    }
+    const verified = await verifyCancellation({ port, source, cancelled })
+    if (!verified.ok) return verified
+    cancelled.push(verified.data)
   }
-  return {
-    ok: true,
-    data: cancelled,
-  }
+  return { ok: true, data: cancelled }
 }
 
 async function submitReplacement({ port, replacement, cancelled } = {}) {
@@ -320,19 +271,7 @@ async function submitReplacement({ port, replacement, cancelled } = {}) {
       sourceOrderIds: replacement.sourceOrderIds,
     })
   } catch {
-    return {
-      ok: false,
-      mutationOutcome: "UNKNOWN",
-      orderOutcome: "UNKNOWN",
-      error: {
-        code: "TRADING_CONSOLE_MERGE_REPLACEMENT_OUTCOME_UNKNOWN",
-        message: "The replacement submission outcome is unknown. Reconcile broker orders before retrying.",
-      },
-      data: {
-        replacement,
-        cancelledOrderIds: cancelled.map(order => order.brokerOrderId),
-      },
-    }
+    submission = null
   }
   if (submission?.ok !== true) {
     return {
@@ -340,8 +279,8 @@ async function submitReplacement({ port, replacement, cancelled } = {}) {
       mutationOutcome: submission?.mutationOutcome ?? "UNKNOWN",
       orderOutcome: submission?.orderOutcome ?? "UNKNOWN",
       error: submission?.error ?? {
-        code: "TRADING_CONSOLE_MERGE_REPLACEMENT_FAILED",
-        message: "Source orders were cancelled but the replacement was not confirmed. Reconcile immediately.",
+        code: "TRADING_CONSOLE_MERGE_REPLACEMENT_OUTCOME_UNKNOWN",
+        message: "Source orders were canceled but the replacement outcome is unknown. Reconcile broker orders before retrying.",
       },
       data: {
         replacement,
@@ -361,74 +300,55 @@ async function submitReplacement({ port, replacement, cancelled } = {}) {
   }
 }
 
-async function executeMerge({ port, calculate, orders, marketRules, preview } = {}) {
-  const preflight = await preflightOrders({
-    port,
-    orders,
-    sourceOrderIds: preview.sourceOrderIds,
-  })
-  if (preflight?.ok !== true) {
-    return preflight
-  }
-  const cancellation = await cancelAndVerifyOrders({
-    port,
-    orders,
-  })
-  if (cancellation?.ok !== true) {
-    return cancellation
-  }
-  const replacement = calculate({
-    orders: cancellation.data,
-    marketRules,
-  })
-  return submitReplacement({
-    port,
-    replacement,
-    cancelled: cancellation.data,
-  })
-}
-
-function createPreview({ calculate, orders, marketRules } = {}) {
-  try {
-    return {
-      ok: true,
-      data: calculate({
-        orders,
-        marketRules,
-      }),
-    }
-  } catch (error) {
-    return failure({
-      code: error?.code ?? "TRADING_CONSOLE_MERGE_SELECTION_INVALID",
-      message: error?.message ?? "The selected orders cannot be merged.",
-    })
-  }
-}
-
 /**
- * Exchange-neutral cancel-and-replace orchestration.
- *
- * The injected port owns provider protocols and returns normalized snapshots
- * with exact decimal strings and explicit mutation outcomes.
+ * Server-authoritative, exchange-neutral merge workflow.
+ * The browser supplies only selected IDs; the broker port owns snapshots and filters.
  */
 export function createOrderMerger({ port, calculate = calculateMergedLimitOrder } = {}) {
   if (!port || typeof port.readOrders !== "function"
+    || typeof port.readMarketRules !== "function"
     || typeof port.cancelOrder !== "function"
     || typeof port.submitOrder !== "function"
-    || typeof port.isMutationReady !== "boolean") {
-    throw new TypeError("Order merger requires readOrders, cancelOrder and submitOrder port operations")
+    || typeof port.isMutationReady !== "function") {
+    throw new TypeError("Order merger requires authoritative reads, market rules, mutation readiness, cancel and submit operations")
   }
 
   let running = false
 
-  return async function mergeOrders({ orders, marketRules, confirmation } = {}) {
+  async function previewOrders({ sourceOrderIds } = {}) {
     if (running) {
       return failure({
         code: "TRADING_CONSOLE_MERGE_IN_PROGRESS",
         message: "Another merge operation is already running.",
       })
     }
-    if (port.isMutationReady !== true) {
+    const prepared = await prepareMerge({ port, calculate, sourceOrderIds })
+    if (!prepared.ok) return prepared
+    const { sourceOrders, calculation } = prepared.data
+    return {
+      ok: true,
+      data: {
+        sourceOrders: sourceOrders.map(order => ({
+          brokerOrderId: order.brokerOrderId,
+          symbol: order.symbol,
+          side: order.side,
+          remainingQuantity: order.remainingQuantity,
+          limitPrice: order.limitPrice,
+          timeInForce: order.timeInForce,
+        })),
+        replacement: calculation,
+      },
+    }
+  }
+
+  async function mergeOrders({ sourceOrderIds, confirmation } = {}) {
+    if (running) {
+      return failure({
+        code: "TRADING_CONSOLE_MERGE_IN_PROGRESS",
+        message: "Another merge operation is already running.",
+      })
+    }
+    if (port.isMutationReady() !== true) {
       return failure({
         code: "TRADING_CONSOLE_MERGE_MUTATION_NOT_READY",
         message: "Verified private-session reconciliation and explicit order-mutation authorization are required before merging.",
@@ -440,26 +360,30 @@ export function createOrderMerger({ port, calculate = calculateMergedLimitOrder 
         message: "Explicitly confirm the order merge.",
       })
     }
-    const preview = createPreview({
-      calculate,
-      orders,
-      marketRules,
-    })
-    if (preview?.ok !== true) {
-      return preview
-    }
-
     running = true
     try {
-      return await executeMerge({
+      const prepared = await prepareMerge({ port, calculate, sourceOrderIds })
+      if (!prepared.ok) return prepared
+      const { sourceOrders, marketRules, calculation } = prepared.data
+      const preflight = await verifyPreflight({ port, orders: sourceOrders })
+      if (!preflight.ok) return preflight
+      const cancellation = await cancelAndVerify({ port, orders: preflight.data })
+      if (!cancellation.ok) return cancellation
+      return await submitReplacement({
         port,
-        calculate,
-        orders,
-        marketRules,
-        preview: preview.data,
+        replacement: calculate({
+          orders: cancellation.data,
+          marketRules,
+        }),
+        cancelled: cancellation.data,
       })
     } finally {
       running = false
     }
   }
+
+  return Object.freeze({
+    previewOrders,
+    mergeOrders,
+  })
 }
