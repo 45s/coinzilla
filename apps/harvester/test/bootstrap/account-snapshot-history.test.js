@@ -207,7 +207,7 @@ function createConfiguredMarketPairConfig({
     quantityPrecision,
     fees: {
       makerRate: "0",
-      takerRate: "0.1",
+      takerRate: "0.001",
     },
   }
 }

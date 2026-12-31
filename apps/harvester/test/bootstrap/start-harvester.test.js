@@ -732,8 +732,8 @@ function createVolatilityTestConfig() {
             pricePrecision: 3,
             quantityPrecision: 2,
             fees: {
-              makerRate: "0.1",
-              takerRate: "0.1",
+              makerRate: "0.001",
+              takerRate: "0.001",
             },
           },
           ZROUSDT: {
@@ -748,8 +748,8 @@ function createVolatilityTestConfig() {
             pricePrecision: 3,
             quantityPrecision: 2,
             fees: {
-              makerRate: "0.1",
-              takerRate: "0.1",
+              makerRate: "0.001",
+              takerRate: "0.001",
             },
           },
         },

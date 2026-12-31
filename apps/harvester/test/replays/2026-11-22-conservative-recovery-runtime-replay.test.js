@@ -47,8 +47,8 @@ function createAppConfig({ symbol, orderQuantity, keepQuantity, minProfit, price
             minProfit,
             priceStepPercent,
             fees: {
-              makerRate: "0.1",
-              takerRate: "0.1",
+              makerRate: "0.001",
+              takerRate: "0.001",
             },
           },
         },

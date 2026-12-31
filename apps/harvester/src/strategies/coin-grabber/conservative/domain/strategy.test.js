@@ -848,7 +848,7 @@ test("defers a BUY that rounds to zero at the exchange quantity step", () => {
   const decision = evaluateConservativeStrategy({
     marketPrice,
     pairConfig: { ...pairConfig,
-orderQuantity: 0.5 },
+orderQuantity: "0.5" },
     settings,
     portfolio: new Portfolio(),
     marketMetadata,
@@ -1529,6 +1529,7 @@ function evaluateIncidentResidual({
       timestamp: 100,
     },
     pairConfig: {
+      investmentLimit: "100",
       priceStepPercent: 0.05,
       orderQuantity,
       keepQuantity,

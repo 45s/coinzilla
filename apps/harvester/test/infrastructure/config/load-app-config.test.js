@@ -360,7 +360,7 @@ test("resolves Legacy Position Reducer pair precision from the same token regist
         priceStepPercent: 0.05,
         fees: {
         makerRate: "0",
-        takerRate: "0.1",
+        takerRate: "0.001",
         },
         legacyPosition: {
           invested: 100,
