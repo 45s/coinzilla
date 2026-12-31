@@ -102,6 +102,7 @@ function validateOrders(orders) {
   }
   const first = orders[0]
   const seenIds = new Set()
+  const executionPolicy = JSON.stringify(first.executionPolicy ?? null)
   for (const order of orders) {
     if (!order || typeof order !== "object"
       || typeof order.brokerOrderId !== "string" || !order.brokerOrderId.trim()
@@ -109,7 +110,11 @@ function validateOrders(orders) {
       || order.symbol !== first.symbol
       || order.side !== first.side
       || order.type !== "LIMIT"
-      || order.status !== "OPEN" && order.status !== "PARTIALLY_FILLED"\n      || typeof order.timeInForce !== "string" || !order.timeInForce.trim()\n      || JSON.stringify(order.executionPolicy ?? null) !== executionPolicy\n      || order.expiryTime !== first.expiryTime) {
+      || order.status !== "OPEN" && order.status !== "PARTIALLY_FILLED"
+      || typeof order.timeInForce !== "string" || !order.timeInForce.trim()
+      || order.timeInForce !== first.timeInForce
+      || JSON.stringify(order.executionPolicy ?? null) !== executionPolicy
+      || order.expiryTime !== first.expiryTime) {
       fail("TRADING_CONSOLE_MERGE_SELECTION_INVALID", "Orders must be distinct, open LIMIT orders from the same market and side.")
     }
     seenIds.add(order.brokerOrderId)
@@ -207,6 +212,9 @@ export function calculateMergedLimitOrder({ orders, marketRules } = {}) {
     quantity: formatDecimal(quantity),
     price: formatDecimal(price),
     quoteNotional: formatDecimal(quoteNotional),
-    timeInForce: orders[0].timeInForce,\n    ...(orders[0].expiryTime === undefined ? {} : { expiryTime: orders[0].expiryTime }),\n    ...(orders[0].executionPolicy === undefined ? {} : { executionPolicy: orders[0].executionPolicy }),\n    sourceOrderIds: Object.freeze(sourceOrderIds),
+    timeInForce: orders[0].timeInForce,
+    ...(orders[0].expiryTime === undefined ? {} : { expiryTime: orders[0].expiryTime }),
+    ...(orders[0].executionPolicy === undefined ? {} : { executionPolicy: orders[0].executionPolicy }),
+    sourceOrderIds: Object.freeze(sourceOrderIds),
   })
 }
