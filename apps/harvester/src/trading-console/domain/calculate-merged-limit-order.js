@@ -15,7 +15,7 @@ function fail(code, message) {
   throw new TradingConsoleMergeError({ code, message })
 }
 
-function parseDecimal(value, field) {
+function parseDecimal(value, field, { allowZero = false } = {}) {
   if (typeof value !== "string" && typeof value !== "number") {
     fail("TRADING_CONSOLE_MERGE_SELECTION_INVALID", `${field} must be an exact decimal value.`)
   }
@@ -25,7 +25,7 @@ function parseDecimal(value, field) {
   }
   const [whole, fraction = ""] = text.split(".")
   const coefficient = BigInt(`${whole}${fraction}`)
-  if (coefficient <= 0n) {
+  if (coefficient < 0n || coefficient === 0n && !allowZero) {
     fail("TRADING_CONSOLE_MERGE_SELECTION_INVALID", `${field} must be greater than zero.`)
   }
   return { coefficient, scale: fraction.length }
@@ -177,7 +177,7 @@ export function calculateMergedLimitOrder({ orders, marketRules } = {}) {
   const sourceOrderIds = []
   for (const order of orders) {
     const original = resolveQuantity(order, "originalQuantity")
-    const executed = resolveQuantity(order, "executedQuantity")
+    const executed = parseDecimal(order.executedQuantity?.amount ?? order.executedQuantity, "Source order executedQuantity", { allowZero: true })
     const remaining = resolveQuantity(order, "remainingQuantity")
     if (compareDecimals(addDecimals(executed, remaining), original) !== 0) {
       fail("TRADING_CONSOLE_MERGE_SELECTION_INVALID", "A source order has inconsistent original, executed and remaining quantities.")
