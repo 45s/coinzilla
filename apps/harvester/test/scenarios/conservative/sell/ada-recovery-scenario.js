@@ -1,9 +1,7 @@
 import {
-  BASE_ASSET,
   QUOTE_ASSET,
   MARKET,
   PAIR_CONFIG,
-  MARKET_METADATA,
   createRunLocalStore,
   createWorkflow,
   createFill,
@@ -16,8 +14,7 @@ import {
   createSellOrder,
   createAssertion,
 } from "./ada-recovery-scenario-fixtures.js"
-
-}
+import { multiplyDecimal, subtractDecimal } from "@coinzilla/utils"
 
 function resolveCompletion({ completionResult }) {
   if (completionResult.ok === true) {
