@@ -2,7 +2,7 @@
 
 ## Purpose
 
-The Trading Demo subpage is an isolated visual proof of concept for static candlestick rendering in System UI. It uses hard-coded synthetic OHLC values and a price scale.
+The Trading Demo subpage is an isolated visual proof of concept for interactive candlestick rendering in System UI. It uses hard-coded synthetic OHLC values and a price scale. Chart data validation, geometry, viewport zoom and pointer-to-price calculations are provided by the framework- and renderer-neutral vanilla JavaScript package `@coinzilla/charting`.
 
 ## Location and safety boundary
 
@@ -14,4 +14,5 @@ Open **Trading → Demo** at `/trading/demo`. The chart is not rendered in the L
 - Hovering a candle updates the open, high, low, and close readout; the horizontal crosshair includes the interpolated price.
 - Synthetic values only; no symbol, timeframe, or market selector.
 - No API requests, order controls, drawing tools, or live trading behavior.
-- Candle geometry and price-scale validation are covered by unit tests.
+- Candle geometry, price ticks, OHLC validation, viewport bounds, anchored zoom and pointer mapping are tested with native Node.js tests in `packages/charting/`.
+- The Angular component owns presentation and browser-event adaptation only; chart calculations are not implemented in Angular.
