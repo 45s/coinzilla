@@ -128,15 +128,20 @@ export async function reconcileRecoveryRaceSell({ portfolio,
 export function evaluateReplacementRecoverySell({ portfolio,
   ledger }) {
   const decision = evaluateConservativeStrategy({
-    marketPrice: { symbol: MARKET.symbol,
+    marketPrice: {
+      symbol: MARKET.symbol,
       price: "2.5",
-      timestamp: 1_800_000_000_000 },
+      timestamp: 1_800_000_000_000,
+    },
     pairConfig: {
       investmentLimit: "100",
       orderQuantity: "5",
       keepQuantity: 0,
       minProfit: 0.01,
-      fees: { makerRate: "0", takerRate: "0" },
+      fees: {
+        makerRate: "0",
+        takerRate: "0",
+      },
       priceStepPercent: 0.05,
     },
     settings: {},
