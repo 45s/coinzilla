@@ -138,6 +138,25 @@ describe("Trading Demo chart integration", () => {
     expect(component.startIndex).toBe(startIndex + visibleCount)
   })
 
+  it("preserves a manually panned historical viewport when the container grows", () => {
+    const component = new DemoCandlestickChartComponent()
+    component.setTimeframe("1m")
+    const target = {
+      getBoundingClientRect: () => ({ left: 0, top: 0, width: 920, height: 360 }),
+      setPointerCapture: vi.fn(),
+      hasPointerCapture: vi.fn(() => true),
+      releasePointerCapture: vi.fn(),
+    }
+    component.onPointerDown({ button: 0, clientX: 500, pointerId: 1, currentTarget: target } as unknown as PointerEvent)
+    component.onPointerMove({ clientX: 300, clientY: 180, pointerId: 1, currentTarget: target } as unknown as PointerEvent)
+    const pannedStartIndex = component.startIndex
+    expect(pannedStartIndex).toBeGreaterThan(0)
+
+    component.resizeChart(1200)
+
+    expect(component.startIndex).toBe(pannedStartIndex)
+  })
+
   it("derives the visible candle count from the available plot width and keeps the latest candle anchored", () => {
     const component = new DemoCandlestickChartComponent()
 
