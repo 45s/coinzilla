@@ -275,7 +275,6 @@ Review documentation when the owning implementation changes, during PR review, a
 
 Do not create scheduled maintenance overhead without a defined owner and useful deliverable. Prefer review during normal code/PR work; periodic audits can be added where a domain has demonstrated drift.
 
-
 ## 14. Source-aligned, task-scoped documentation
 
 Application and package documentation MUST follow the ownership boundaries visible in the owning source tree. The nearest domain/application owns its specifications, contracts, runbooks and test guidance; do not force unrelated bounded contexts into one central document hierarchy.
