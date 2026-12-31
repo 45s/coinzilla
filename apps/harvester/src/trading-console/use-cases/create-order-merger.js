@@ -199,10 +199,6 @@ async function cancelOne({ port, source, cancelled } = {}) {
       field: "unresolvedOrderId",
     })
   }
-  const verification = await verifyCancellation({ port, source, cancelled })
-  if (verification?.ok !== true) {
-    return verification
-  }
   if (cancellation?.ok !== true && cancellation?.mutationOutcome !== "CONFIRMED") {
     return cancellationFailure({
       code: "TRADING_CONSOLE_MERGE_CANCELLATION_REJECTED",
@@ -211,6 +207,10 @@ async function cancelOne({ port, source, cancelled } = {}) {
       source,
       field: "rejectedOrderId",
     })
+  }
+  const verification = await verifyCancellation({ port, source, cancelled })
+  if (verification?.ok !== true) {
+    return verification
   }
   return {
     ok: true,
