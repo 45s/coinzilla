@@ -58,7 +58,7 @@ An AI agent must read these sources before designing or editing an LPR scenario.
 
 | Order | Source | What it controls | What it does not control |
 | --- | --- | --- | --- |
-| 1 | Root [AGENTS.md](../../../../../../AGENTS.md) and [Harvester AGENTS.md](../../../AGENTS.md) | Mandatory agent, branch, safety, docs and delivery rules | LPR business rules |
+| 1 | Root [AGENTS.md](../../../../../AGENTS.md) and [Harvester AGENTS.md](../../../AGENTS.md) | Mandatory agent, branch, safety, docs and delivery rules | LPR business rules |
 | 2 | [ENGINEERING_STANDARDS.md](../../../../../ENGINEERING_STANDARDS.md), [AI_AGENT_WORKFLOW.md](../../../../../AI_AGENT_WORKFLOW.md), [Task Workflows](../../../../../docs/engineering/TASK_WORKFLOWS.md) | Repository engineering, TDD, branch freshness, issue/PR and documentation workflow | LPR business rules |
 | 3 | [TRADING_FIRST.md](../../operations/trading-first.md) | Harvester trading safety and product priority | Detailed LPR accounting formulas |
 | 4 | [Legacy Position Reducer Domain Specification](./legacy-position-reducer-domain-specification.md) | LPR behavior contract, accounting, lifecycle and safety invariants | Scenario coverage status |
