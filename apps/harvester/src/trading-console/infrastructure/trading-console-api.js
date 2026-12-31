@@ -177,7 +177,11 @@ async function dispatchOperation({ request, response, operation, input, tradingC
     return
   }
   if (operation === "merge" && request.method === "POST") {
-    await dispatchMerge({ response, input, tradingConsole })
+    await dispatchMerge({
+      response,
+      input,
+      tradingConsole,
+    })
     return
   }
   if (operation === "orders" && request.method === "POST") {
