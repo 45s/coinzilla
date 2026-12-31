@@ -182,7 +182,7 @@ export class DemoCandlestickChartComponent {
   readonly timeframeOptions = TIMEFRAMES
   readonly candleWidth = CHART.candleWidth
   activeTimeframe = "15m"
-  private selectedCandles = aggregateCandles(DEMO_CANDLES, 900)
+  private selectedCandles = aggregateCandles({ candles: DEMO_CANDLES, intervalSeconds: 900 })
   private chartModel = createChartInteractionModel({
     candles: this.selectedCandles,
     minVisibleCount: 8,
@@ -266,7 +266,7 @@ export class DemoCandlestickChartComponent {
     const timeframe = this.timeframeOptions.find((item) => item.id === timeframeId)
     if (!timeframe) return
     this.activeTimeframe = timeframe.id
-    this.selectedCandles = aggregateCandles(DEMO_CANDLES, timeframe.seconds)
+    this.selectedCandles = aggregateCandles({ candles: DEMO_CANDLES, intervalSeconds: timeframe.seconds })
     this.chartModel = createChartInteractionModel({
       candles: this.activeCandles,
       minVisibleCount: Math.min(8, this.activeCandles.length),
