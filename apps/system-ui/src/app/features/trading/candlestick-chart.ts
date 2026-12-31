@@ -1,4 +1,4 @@
-import { AfterViewInit, ChangeDetectionStrategy, Component, ElementRef, OnDestroy, ViewChild } from "@angular/core"
+import { AfterViewInit, ChangeDetectionStrategy, ChangeDetectorRef, Component, ElementRef, OnDestroy, ViewChild } from "@angular/core"
 import {
   CandlestickSeries,
   ColorType,
@@ -89,8 +89,9 @@ export class DemoCandlestickChartComponent implements AfterViewInit, OnDestroy {
   private selectedCandles = aggregateCandles({ candles: DEMO_CANDLES, intervalSeconds: 900 })
   private chart: IChartApi | null = null
   private candleSeries: ISeriesApi<"Candlestick"> | null = null
-  private resizeObserver: ResizeObserver | null = null
   private selectedIndex = this.selectedCandles.length - 1
+
+  constructor(private readonly changeDetector: ChangeDetectorRef) {}
 
   ngAfterViewInit(): void {
     const element = this.chartCanvas.nativeElement
@@ -115,15 +116,11 @@ export class DemoCandlestickChartComponent implements AfterViewInit, OnDestroy {
       const candle = param.seriesData.get(this.candleSeries) as CandlestickData<Time> | undefined
       if (!candle) return
       const index = this.selectedCandles.findIndex((item) => item.time === Number(param.time))
-      if (index >= 0) { this.selectedIndex = index }
+      if (index >= 0) { this.selectedIndex = index; this.changeDetector.markForCheck() }
     })
-    if (typeof ResizeObserver !== "undefined") {
-      this.resizeObserver = new ResizeObserver(() => this.chart?.timeScale().getVisibleLogicalRange())
-      this.resizeObserver.observe(element)
-    }
   }
 
-  ngOnDestroy(): void { this.resizeObserver?.disconnect(); this.chart?.remove(); this.chart = null; this.candleSeries = null }
+  ngOnDestroy(): void { this.chart?.remove(); this.chart = null; this.candleSeries = null }
 
   get activeCandles(): readonly DemoCandle[] { return this.selectedCandles }
   get activeCandleIndex(): number { return Math.max(0, Math.min(this.selectedIndex, this.selectedCandles.length - 1)) }
