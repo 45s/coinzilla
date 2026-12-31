@@ -14,7 +14,7 @@ export const RUNTIME_FIXTURE = Object.freeze({
       "marketPrice", "symbol", "baseAssetCode", "quoteAssetCode", "venue",
       "initialBuyPrice", "quoteBalanceFree", "baseBalanceFree", "priceIncrement", "quantityIncrement",
       "minQuantity", "minNotional", "investmentLimit", "orderQuantity", "sellQuantity",
-      "keepQuantity", "minProfit", "priceStepPercent", "makerRate", "takerRate", "buyCommissionRate", "buyCommissionAsset",
+      "keepQuantity", "minProfit", "priceStepPercent", "makerRate", "takerRate", "buyCommissionRate", "buyCommissionPercent", "buyCommissionAsset",
       "pricePrecision", "quantityPrecision",
       "legacyInvested", "legacyQuantity", "enableVolatilityProtection", "externalOrdersPolicy",
       "conservativeBuyEnabled", "conservativeInvestment", "conservativeOrderQuantity",
@@ -112,6 +112,10 @@ properties: Object.freeze({
         type: "string",
         pattern: "^(?:0|[1-9][0-9]*)(?:[.][0-9]+)?$",
       }),
+      buyCommissionPercent: Object.freeze({
+        type: "string",
+        pattern: "^(?:0|[1-9][0-9]*)(?:[.][0-9]+)?$",
+      }),
       buyCommissionAsset: Object.freeze({
         type: "string",
         enum: ["BASE", "QUOTE"],
@@ -196,6 +200,7 @@ properties: Object.freeze({
     makerRate: "0",
     takerRate: "0",
     buyCommissionRate: "0",
+    buyCommissionPercent: "0",
     buyCommissionAsset: "BASE",
     pricePrecision: 3,
     quantityPrecision: 2,
@@ -318,6 +323,15 @@ function createRuntimeFixtureInput({ symbol, baseAssetCode, priceIncrement, quan
   if (!marketSpecification || marketSpecification.quoteAsset !== "USDT") {
     throw new Error(`Missing authoritative token precision specification for ${symbol}`)
   }
+  const buyCommissionRate = compareDecimal({
+    left: pair.fees.makerRate,
+    right: "0",
+  }) === 0
+    ? pair.fees.makerRate
+    : maxDecimal({
+      left: pair.fees.makerRate,
+      right: pair.fees.takerRate,
+    })
   return Object.freeze({
     ...RUNTIME_FIXTURE.input,
     marketPrice,
@@ -343,15 +357,11 @@ function createRuntimeFixtureInput({ symbol, baseAssetCode, priceIncrement, quan
     priceStepPercent: pair.priceStepPercent,
     makerRate: pair.fees.makerRate,
     takerRate: pair.fees.takerRate,
-    buyCommissionRate: compareDecimal({
-      left: pair.fees.makerRate,
-      right: "0",
-    }) === 0
-      ? pair.fees.makerRate
-      : maxDecimal({
-        left: pair.fees.makerRate,
-        right: pair.fees.takerRate,
-      }),
+    buyCommissionRate,
+    buyCommissionPercent: multiplyDecimal({
+      left: buyCommissionRate,
+      right: "100",
+    }),
     buyCommissionAsset,
     pricePrecision: marketSpecification.pricePrecision,
     quantityPrecision: marketSpecification.quantityPrecision,
