@@ -377,6 +377,32 @@ export function createOrderMerger({ port, calculate = calculateMergedLimitOrder 
         message: "The broker cannot provide an authoritative mergeable-order snapshot.",
       })
     }
+    const identities = new Set()
+    const valid = result.data.every(order => {
+      const validOrder = typeof order?.brokerOrderId === "string"
+        && order.brokerOrderId.trim() !== ""
+        && !identities.has(order.brokerOrderId)
+        && order.symbol === symbol
+        && order.type === "LIMIT"
+        && isOpen(order)
+        && typeof order.providerInstanceId === "string"
+        && typeof order.accountId === "string"
+        && typeof order.environment === "string"
+        && typeof order.originalQuantity === "string"
+        && typeof order.executedQuantity === "string"
+        && typeof order.remainingQuantity === "string"
+        && typeof order.limitPrice === "string"
+        && typeof order.timeInForce === "string"
+        && order.timeInForce.trim() !== ""
+      if (validOrder) identities.add(order.brokerOrderId)
+      return validOrder
+    })
+    if (!valid) {
+      return failure({
+        code: "TRADING_CONSOLE_MERGE_ORDERS_INVALID",
+        message: "The broker returned an incomplete or inconsistent normalized mergeable-order snapshot.",
+      })
+    }
     return { ok: true, data: result.data }
   }
 
