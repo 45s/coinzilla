@@ -90,7 +90,7 @@ function handleOptions({ response }) {
 
 function resolveRoute(pathname) {
   const match = pathname.match(
-    /^\/api\/v1\/trading\/console\/([a-z0-9-]+)\/([a-z0-9-]+)\/(workspace|orders|reconcile)$/,
+    /^\/api\/v1\/trading\/console\/([a-z0-9-]+)\/([a-z0-9-]+)\/(workspace|orders|reconcile|merge)$/,
   )
   if (!match) {
     return null
@@ -126,6 +126,37 @@ async function dispatchOperation({ request, response, operation, input, tradingC
       status: result?.ok === true ? 200 : 409,
       body: result,
     })
+    return
+  }
+  if (operation === "merge" && request.method === "POST") {
+    if (input?.confirmation !== "MERGE SELECTED ORDERS") {
+      sendError({
+        response,
+        status: 400,
+        code: "TRADING_CONSOLE_MERGE_CONFIRMATION_REQUIRED",
+        message: "Explicitly confirm the order merge before cancellation begins.",
+      })
+      return
+    }
+    if (typeof tradingConsole.mergeOrders !== "function") {
+      sendError({
+        response,
+        status: 501,
+        code: "TRADING_CONSOLE_MERGE_UNSUPPORTED",
+        message: "This broker and market adapter does not expose the required verified merge capability.",
+      })
+      return
+    }
+    try {
+      const result = await tradingConsole.mergeOrders(removeConfirmation(input))
+      send({
+        response,
+        status: result?.ok === true ? 200 : result?.mutationOutcome === "NOT_SENT" ? 409 : 502,
+        body: result,
+      })
+    } catch (error) {
+      sendUnknownOrderOutcome({ response, error })
+    }
     return
   }
   if (operation === "orders" && request.method === "POST") {
