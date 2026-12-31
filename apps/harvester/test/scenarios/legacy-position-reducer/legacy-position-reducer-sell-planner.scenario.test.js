@@ -53,8 +53,7 @@ const pairConfig = Object.freeze({
   sellQuantity: "0.01",
   thirdAssetFeeQuoteValue: "0",
   minProfit: 0.01,
-  makerPercent: 0,
-  takerPercent: 0.075,
+  fees: { makerRate: "0", takerRate: "0.00075" },
 })
 
 function createTradingRules({ quantityStepSize = "0.01", minimumNotional = "5" } = {}) {
