@@ -17,23 +17,29 @@ function isOpen(order) {
   return order?.status === "OPEN" || order?.status === "PARTIALLY_FILLED"
 }
 
-function sameOrderIdentity({ left, right } = {}) {
+function sameOrderKey({ left, right } = {}) {
   return left?.brokerOrderId === right?.brokerOrderId
     && left?.symbol === right?.symbol
     && left?.side === right?.side
-    && left?.providerInstanceId === right?.providerInstanceId
+}
+
+function sameAccountScope({ left, right } = {}) {
+  return left?.providerInstanceId === right?.providerInstanceId
     && left?.accountId === right?.accountId
     && left?.environment === right?.environment
 }
 
-function sameExecutionDetails({ left, right } = {}) {
+function sameOrderIdentity({ left, right } = {}) {
+  return sameOrderKey({ left, right }) && sameAccountScope({ left, right })
+}
+
+function sameQuantities({ left, right } = {}) {
   return left?.remainingQuantity === right?.remainingQuantity
-    && left?.limitPrice === right?.limitPrice
-    && left?.timeInForce === right?.timeInForce
-    && left?.expiryTime === right?.expiryTime
     && left?.executedQuantity === right?.executedQuantity
-    && JSON.stringify(left?.executionPolicy ?? null)
-      === JSON.stringify(right?.executionPolicy ?? null)
+}
+
+function sameExecutionDetails({ left, right } = {}) {
+  return sameQuantities({ left, right }) && sameReplacementPolicy({ left, right })
 }
 
 function sameReplacementPolicy({ left, right } = {}) {
@@ -64,19 +70,31 @@ function verifySelectedOrders({ orders, currentOrders } = {}) {
   const verified = orders.every(order => {
     const current = currentById.get(order.brokerOrderId)
     return current
-      && sameOrderIdentity({ left: order, right: current })
+      && sameOrderIdentity({
+        left: order,
+        right: current,
+      })
       && isOpen(current)
-      && sameExecutionDetails({ left: order, right: current })
+      && sameExecutionDetails({
+        left: order,
+        right: current,
+      })
   })
   return verified && currentById.size === orders.length
 }
 
 async function preflightOrders({ port, orders, sourceOrderIds } = {}) {
-  const initial = await readOrders({ port, sourceOrderIds })
+  const initial = await readOrders({
+      port,
+      sourceOrderIds,
+    })
   if (initial?.ok !== true) {
     return initial
   }
-  if (!verifySelectedOrders({ orders, currentOrders: initial.data })) {
+  if (!verifySelectedOrders({
+    orders,
+    currentOrders: initial.data,
+  })) {
     return failure({
       code: "TRADING_CONSOLE_MERGE_SOURCE_ORDERS_CHANGED",
       message: "At least one selected order changed or is no longer open. Refresh and select again.",
@@ -99,10 +117,12 @@ function cancellationFailure({ code, message, cancelled, source, field } = {}) {
   })
 }
 
-async function verifyCancellation({ port, source, cancelled } = {}) {
-  let afterCancel
+async function readCancellationSnapshot({ port, source, cancelled } = {}) {
+  let result
   try {
-    afterCancel = await port.readOrders({ sourceOrderIds: [source.brokerOrderId] })
+    result = await port.readOrders({
+      sourceOrderIds: [source.brokerOrderId],
+    })
   } catch {
     return cancellationFailure({
       code: "TRADING_CONSOLE_MERGE_CANCELLATION_UNVERIFIED",
@@ -112,7 +132,7 @@ async function verifyCancellation({ port, source, cancelled } = {}) {
       field: "unresolvedOrderId",
     })
   }
-  if (afterCancel?.ok !== true || !Array.isArray(afterCancel.data)) {
+  if (result?.ok !== true || !Array.isArray(result.data)) {
     return cancellationFailure({
       code: "TRADING_CONSOLE_MERGE_CANCELLATION_UNVERIFIED",
       message: "Cancellation could not be verified. No replacement was submitted.",
@@ -121,7 +141,13 @@ async function verifyCancellation({ port, source, cancelled } = {}) {
       field: "unresolvedOrderId",
     })
   }
-  const observed = afterCancel.data.find(order => order.brokerOrderId === source.brokerOrderId)
+  return {
+    ok: true,
+    data: result.data,
+  }
+}
+
+function verifyCanceledOrder({ source, observed, cancelled } = {}) {
   if (observed?.status === "FILLED") {
     return cancellationFailure({
       code: "TRADING_CONSOLE_MERGE_SOURCE_FILLED_DURING_CANCEL",
@@ -140,7 +166,10 @@ async function verifyCancellation({ port, source, cancelled } = {}) {
       field: "unresolvedOrderId",
     })
   }
-  if (!sameOrderIdentity({ left: source, right: observed })) {
+  if (!sameOrderIdentity({
+    left: source,
+    right: observed,
+  })) {
     return cancellationFailure({
       code: "TRADING_CONSOLE_MERGE_CANCELLATION_UNVERIFIED",
       message: "The canceled order identity does not match the selected source order. No replacement was submitted.",
@@ -149,8 +178,10 @@ async function verifyCancellation({ port, source, cancelled } = {}) {
       field: "unresolvedOrderId",
     })
   }
-  if (observed.remainingQuantity !== source.remainingQuantity
-    || observed.executedQuantity !== source.executedQuantity) {
+  if (!sameQuantities({
+    left: source,
+    right: observed,
+  })) {
     return cancellationFailure({
       code: "TRADING_CONSOLE_MERGE_SOURCE_FILLED_DURING_CANCEL",
       message: "A source order partially filled while cancellation was in flight. Reconcile and select again.",
@@ -159,7 +190,10 @@ async function verifyCancellation({ port, source, cancelled } = {}) {
       field: "changedOrderId",
     })
   }
-  if (!sameReplacementPolicy({ left: source, right: observed })) {
+  if (!sameReplacementPolicy({
+    left: source,
+    right: observed,
+  })) {
     return cancellationFailure({
       code: "TRADING_CONSOLE_MERGE_CANCELLATION_UNVERIFIED",
       message: "The canceled order's immutable replacement attributes changed during cancellation.",
@@ -172,6 +206,23 @@ async function verifyCancellation({ port, source, cancelled } = {}) {
     ok: true,
     data: observed,
   }
+}
+
+async function verifyCancellation({ port, source, cancelled } = {}) {
+  const snapshot = await readCancellationSnapshot({
+    port,
+    source,
+    cancelled,
+  })
+  if (snapshot?.ok !== true) {
+    return snapshot
+  }
+  const observed = snapshot.data.find(order => order.brokerOrderId === source.brokerOrderId)
+  return verifyCanceledOrder({
+    source,
+    observed,
+    cancelled,
+  })
 }
 
 async function cancelOne({ port, source, cancelled } = {}) {
@@ -208,7 +259,11 @@ async function cancelOne({ port, source, cancelled } = {}) {
       field: "rejectedOrderId",
     })
   }
-  const verification = await verifyCancellation({ port, source, cancelled })
+  const verification = await verifyCancellation({
+    port,
+    source,
+    cancelled,
+  })
   if (verification?.ok !== true) {
     return verification
   }
@@ -220,7 +275,11 @@ async function cancelOne({ port, source, cancelled } = {}) {
 async function cancelAndVerifyOrders({ port, orders } = {}) {
   const cancelled = []
   for (const source of orders) {
-    const result = await cancelOne({ port, source, cancelled })
+    const result = await cancelOne({
+      port,
+      source,
+      cancelled,
+    })
     if (result?.ok !== true) {
       return result
     }
@@ -318,7 +377,10 @@ export function createOrderMerger({ port, calculate = calculateMergedLimitOrder 
     }
     let preview
     try {
-      preview = calculate({ orders, marketRules })
+      preview = calculate({
+        orders,
+        marketRules,
+      })
     } catch (error) {
       return failure({
         code: error?.code ?? "TRADING_CONSOLE_MERGE_SELECTION_INVALID",
