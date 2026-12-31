@@ -32,6 +32,21 @@ function createDurableEventPublisherStub() {
   return eventPublisher
 }
 
+function createTransitionTestPairConfig() {
+  return {
+    enabled: true,
+    investmentLimit: "100",
+    orderQuantity: "1",
+    keepQuantity: 0,
+    minProfit: 0.01,
+    priceStepPercent: 0.05,
+    fees: {
+      makerRate: "0",
+      takerRate: "0",
+    },
+  }
+}
+
 function createDependencies({ hardPause = false } = {}) {
   const symbol = "DOGEUSDT"
   const state = {
@@ -77,20 +92,7 @@ function createDependencies({ hardPause = false } = {}) {
     getRecoveryLedger: () => ({
       value: {},
     }),
-    pairs: {
-      [symbol]: {
-        enabled: true,
-        investmentLimit: "100",
-        orderQuantity: "1",
-        keepQuantity: 0,
-        minProfit: 0.01,
-        priceStepPercent: 0.05,
-        fees: {
-          makerRate: "0",
-          takerRate: "0",
-        },
-      },
-    },
+    pairs: { [symbol]: createTransitionTestPairConfig() },
     settings: {},
     logger: { debug: () => {} },
     eventPublisher: createDurableEventPublisherStub(),
