@@ -1,9 +1,9 @@
 import { calculateMergedLimitOrder } from "../domain/calculate-merged-limit-order.js"
 
-function failure({ code, message, data } = {}) {
+function failure({ code, message, data, mutationOutcome = "NOT_SENT" } = {}) {
   return {
     ok: false,
-    mutationOutcome: "NOT_SENT",
+    mutationOutcome,
     orderOutcome: "NOT_SENT",
     error: { code, message },
     ...(data === undefined ? {} : { data }),
@@ -175,10 +175,18 @@ async function verifyPreflight({ port, orders } = {}) {
   return { ok: true, data: current.data }
 }
 
-function cancellationFailure({ code, message, cancelled, source, field } = {}) {
+function cancellationFailure({
+  code,
+  message,
+  cancelled,
+  source,
+  field,
+  mutationOutcome = cancelled.length > 0 ? "UNKNOWN" : "NOT_SENT",
+} = {}) {
   return failure({
     code,
     message,
+    mutationOutcome,
     data: {
       cancelledOrderIds: cancelled.map(order => order.brokerOrderId),
       [field]: source.brokerOrderId,
@@ -239,6 +247,7 @@ async function cancelAndVerify({ port, orders } = {}) {
         cancelled,
         source,
         field: "unresolvedOrderId",
+        mutationOutcome: "UNKNOWN",
       })
     }
     if (outcome?.ok !== true && outcome?.mutationOutcome !== "CONFIRMED") {
