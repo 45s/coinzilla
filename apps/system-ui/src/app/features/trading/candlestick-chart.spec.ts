@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest"
 
-import { DEMO_CANDLES, DemoCandlestickChartComponent } from "./candlestick-chart"
+import { DemoCandlestickChartComponent } from "./candlestick-chart"
 
 function createPointerEvent(clientX: number, clientY: number): MouseEvent {
   return {
