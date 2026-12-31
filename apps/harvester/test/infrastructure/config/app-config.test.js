@@ -127,7 +127,7 @@ test('rejects invalid pair enabled flags, amounts, fees, and precision', () => {
   const invalidInvestment = structuredClone(validConfig); strategy(invalidInvestment).pairs.DOGEUSDT.investmentLimit = "0";
   assert.throws(() => validateConfig(invalidInvestment), /investmentLimit.*greater than zero/);
   const invalidOrderQuantity = structuredClone(validConfig); strategy(invalidOrderQuantity).pairs.DOGEUSDT.orderQuantity = "0";
-  assert.throws(() => validateConfig(invalidOrderQuantity), /orderQuantity.*greater than 0/);
+  assert.throws(() => validateConfig(invalidOrderQuantity), /orderQuantity.*greater than zero/);
   const negativeFee = structuredClone(validConfig); strategy(negativeFee).pairs.DOGEUSDT.fees.makerRate = "-0.01";
   assert.throws(() => validateConfig(negativeFee), /makerRate/);
   const makerFeeAtUpperBound = structuredClone(validConfig); strategy(makerFeeAtUpperBound).pairs.DOGEUSDT.fees.makerRate = "1";
