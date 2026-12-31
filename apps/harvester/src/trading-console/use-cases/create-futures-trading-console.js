@@ -405,7 +405,7 @@ async function readWorkspaceResource({ name, read, data, errors }) {
   }
 }
 
-async function readWorkspaceData({ port, selectedSymbol, markets }) {
+async function readWorkspaceData({ port, selectedSymbol, markets, listMergeableOrders }) {
   const reads = [
     ["markets", async () => markets],
     ["symbolFilters", () => port.readMarketRules({ symbol: selectedSymbol })],
@@ -414,8 +414,8 @@ async function readWorkspaceData({ port, selectedSymbol, markets }) {
       name,
       () => read(port),
     ]),
-    ...(typeof port.listMergeableOrders === "function"
-      ? [["mergeableOrders", () => port.listMergeableOrders({ symbol: selectedSymbol })]]
+    ...(typeof listMergeableOrders === "function"
+      ? [["mergeableOrders", () => listMergeableOrders({ symbol: selectedSymbol })]]
       : []),
     ["tradingSettings", () => port.readTradingSettings({ symbols: [selectedSymbol] })],
   ]
@@ -467,6 +467,7 @@ function createWorkspaceReader({
   state,
   getStatus,
   allowLiveOrderMutations,
+  listMergeableOrders,
 }) {
   async function getWorkspace({ symbol } = {}) {
     if (!state.connected) {
@@ -488,6 +489,7 @@ function createWorkspaceReader({
       port,
       selectedSymbol: selection.selectedSymbol,
       markets: selection.markets,
+      listMergeableOrders,
     })
     if (errors.length > 0) {
       state.orderMutationState = "RECONCILIATION_REQUIRED"
@@ -504,13 +506,7 @@ function createWorkspaceReader({
         observationCount: state.observationCount,
         allowLiveOrderMutations,
         orderMutationState: state.orderMutationState,
-        mergeAvailable: [
-          "listMergeableOrders",
-          "readOrders",
-          "readMarketRules",
-          "cancelOrder",
-          "submitOrder",
-        ].every(method => typeof port[method] === "function"),
+        mergeAvailable: typeof listMergeableOrders === "function",
         data,
         errors,
         observedAt: new Date().toISOString(),
@@ -594,23 +590,6 @@ export function createFuturesTradingConsole({
     state,
     allowLiveOrderMutations,
   })
-  const getWorkspace = createWorkspaceReader({
-    port,
-    state,
-    getStatus,
-    allowLiveOrderMutations,
-  })
-  const placeOrder = createOrderSubmitter({
-    port,
-    state,
-    allowLiveOrderMutations,
-  })
-  const lifecycle = createLifecycle({
-    port,
-    state,
-    ensurePrivateSession,
-    reconcile: reconciliation.reconcile,
-  })
   const mergeCapabilityAvailable = [
     "readOrders",
     "listMergeableOrders",
@@ -633,6 +612,24 @@ export function createFuturesTradingConsole({
       },
     })
     : null
+  const getWorkspace = createWorkspaceReader({
+    port,
+    state,
+    getStatus,
+    allowLiveOrderMutations,
+    listMergeableOrders: merger?.listMergeableOrders,
+  })
+  const placeOrder = createOrderSubmitter({
+    port,
+    state,
+    allowLiveOrderMutations,
+  })
+  const lifecycle = createLifecycle({
+    port,
+    state,
+    ensurePrivateSession,
+    reconcile: reconciliation.reconcile,
+  })
   return Object.freeze({
     available: true,
     start: lifecycle.start,
