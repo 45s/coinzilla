@@ -39,6 +39,34 @@ right: accountCommittedBase }) > 0) {
   }
 }
 
+function assertAllocationContextBalances({
+  values,
+  quoteCashFlow,
+  activeBaseQuantity,
+  portfolioBaseBalance,
+  additionalTrackedBaseBalance,
+  accountCommittedBase,
+  committedBase,
+  committedQuote,
+  accountCommittedQuote,
+}) {
+  for (const [field, value] of Object.entries(values)) {
+    assertNonNegativeDecimal({ value, field })
+  }
+  assertDecimalString({ value: quoteCashFlow, field: "quoteCashFlow" })
+  assertAllocationInventoryConsistency({
+    activeBaseQuantity,
+    accountTrackedBaseBalance: addDecimal({
+      left: portfolioBaseBalance,
+      right: additionalTrackedBaseBalance,
+    }),
+    accountCommittedBase,
+    committedBase,
+    committedQuote,
+    accountCommittedQuote,
+  })
+}
+
 function createAllocationContext({
   actions,
   quoteFreeBalance,
@@ -80,20 +108,12 @@ function createAllocationContext({
     committedBaseBalanceBaseline,
     investmentLimit,
   }
-  for (const [field, value] of Object.entries(values)) {
-    assertNonNegativeDecimal({ value,
-field })
-  }
-  assertDecimalString({ value: quoteCashFlow,
-field: "quoteCashFlow" })
-
-  const accountTrackedBaseBalance = addDecimal({
-    left: portfolioBaseBalance,
-    right: additionalTrackedBaseBalance,
-  })
-  assertAllocationInventoryConsistency({
+  assertAllocationContextBalances({
+    values,
+    quoteCashFlow,
     activeBaseQuantity,
-    accountTrackedBaseBalance,
+    portfolioBaseBalance,
+    additionalTrackedBaseBalance,
     accountCommittedBase,
     committedBase,
     committedQuote,
