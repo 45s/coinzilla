@@ -141,7 +141,10 @@ function evaluateBuyPolicyCase({ overrides = {} }) {
     cumulativeNetSellProceeds: "0",
     pendingBuyCommitment: "0",
     ...overrides,
-    ...createBuyPolicyOverrides({ overrides, defaultPairConfig }),
+    ...createBuyPolicyOverrides({
+      overrides,
+      defaultPairConfig,
+    }),
   })
   const { action } = result
   const { orderIdentity } = result.decision
