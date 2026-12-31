@@ -58,7 +58,10 @@ const pairConfig = {
   orderQuantity: "100",
   keepQuantity: 0.1,
   minProfit: 0.01,
-  fees: { makerRate: "0", takerRate: "0.00075" },
+  fees: {
+    makerRate: "0",
+    takerRate: "0.00075",
+  },
 }
 const settings = {}
 const marketPrice = {
