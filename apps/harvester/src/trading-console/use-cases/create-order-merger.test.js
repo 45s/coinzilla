@@ -70,7 +70,7 @@ function fixture({ cancel, submit } = {}) {
   }
 }
 
-function merge(state, overrides = {}) {
+function merge({ state, ...overrides } = {}) {
   const merger = createOrderMerger({ port: state.port })
   return merger({
     orders: state.orders.map(order => ({ ...order })),
@@ -82,7 +82,7 @@ function merge(state, overrides = {}) {
 
 test("cancels and verifies every source order before submitting one exact replacement", async () => {
   const state = fixture()
-  const result = await merge(state)
+  const result = await merge({ state })
 
   assert.equal(result.ok, true)
   assert.equal(result.data.replacement.quantity, "30")
@@ -96,7 +96,7 @@ test("cancels and verifies every source order before submitting one exact replac
 
 test("requires explicit confirmation and performs no broker operations", async () => {
   const state = fixture()
-  const result = await merge(state, { confirmation: undefined })
+  const result = await merge({ state, confirmation: undefined })
 
   assert.equal(result.error.code, "TRADING_CONSOLE_MERGE_CONFIRMATION_REQUIRED")
   assert.deepEqual(state.calls, [])
