@@ -941,7 +941,8 @@ test("wires server-authoritative merge only when the provider supplies exact man
       data: { tickSize: "0.01", stepSize: "0.1", minQuantity: "0.1", minNotional: "1" },
     }),
     cancelOrder: async ({ brokerOrderId }) => {
-      orders.find(order => order.brokerOrderId === brokerOrderId)!.status = "CANCELED"
+      const order = orders.find(item => item.brokerOrderId === brokerOrderId)
+      if (order) order.status = "CANCELED"
       return { ok: true, mutationOutcome: "CONFIRMED" }
     },
     submitOrder: async input => {
