@@ -498,4 +498,73 @@ describe('TradingComponent', () => {
     expect(Array.from(marketSelect.options).map((option) => option.value), 'Favorites must intersect with the verified catalog and exclude stale favorites.').toEqual(['BTCUSDT']);
     localStorage.removeItem('coinzilla.trading.favorite-markets.v1');
   });
+  it('previews selected broker orders and requires typed confirmation before merge', async () => {
+    const mergeableOrders = [
+      {
+        brokerOrderId: 'order-1', symbol: 'XAGUSDT', side: 'BUY', type: 'LIMIT',
+        status: 'OPEN', remainingQuantity: '1', limitPrice: '100', timeInForce: 'GTC',
+      },
+      {
+        brokerOrderId: 'order-2', symbol: 'XAGUSDT', side: 'BUY', type: 'LIMIT',
+        status: 'OPEN', remainingQuantity: '2', limitPrice: '110', timeInForce: 'GTC',
+      },
+    ];
+    const fixture = await createFixture({
+      ...workspace,
+      data: { ...workspace.data, mergeableOrders: { ok: true, data: mergeableOrders } },
+    });
+    const root = fixture.nativeElement as HTMLElement;
+    const checkboxes = Array.from(root.querySelectorAll<HTMLInputElement>('.merge-order input[type="checkbox"]'));
+    expect(checkboxes).toHaveLength(2);
+    checkboxes.forEach((checkbox) => {
+      checkbox.checked = true;
+      checkbox.dispatchEvent(new Event('change'));
+    });
+    fixture.detectChanges();
+
+    findButton(root, 'Preview merge').click();
+    fixture.detectChanges();
+    const previewRequest = http.expectOne(BASE + '/merge-preview');
+    expect(previewRequest.request.method).toBe('POST');
+    expect(previewRequest.request.body).toEqual({ sourceOrderIds: ['order-1', 'order-2'] });
+    previewRequest.flush({
+      ok: true,
+      data: {
+        sourceOrders: mergeableOrders,
+        replacement: {
+          symbol: 'XAGUSDT', side: 'BUY', quantity: '3', price: '106.66',
+          timeInForce: 'GTC', sourceOrderIds: ['order-1', 'order-2'],
+        },
+      },
+    });
+    await flushApplicationWorkflows();
+    fixture.detectChanges();
+    expect(root.querySelector('.merge-preview')?.textContent).toContain('106.66');
+
+    findButton(root, 'Cancel sources and place replacement').click();
+    fixture.detectChanges();
+    expect(http.match(BASE + '/merge'), 'A merge must not be submitted before the explicit phrase is entered.').toHaveLength(0);
+
+    const confirmation = root.querySelector('.merge-confirmation input') as HTMLInputElement;
+    confirmation.value = 'MERGE SELECTED ORDERS';
+    confirmation.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    findButton(root, 'Cancel sources and place replacement').click();
+    fixture.detectChanges();
+    const mergeRequest = http.expectOne(BASE + '/merge');
+    expect(mergeRequest.request.method).toBe('POST');
+    expect(mergeRequest.request.body).toEqual({
+      sourceOrderIds: ['order-1', 'order-2'],
+      confirmation: 'MERGE SELECTED ORDERS',
+    });
+    mergeRequest.flush({ ok: true, data: { replacementOrder: { brokerOrderId: 'replacement-1' } } });
+    http.expectOne(BASE + '/workspace').flush({ ok: true, data: {
+      ...workspace,
+      data: { ...workspace.data, mergeableOrders: { ok: true, data: [] } },
+    } });
+    await flushApplicationWorkflows();
+    fixture.detectChanges();
+    expect(root.querySelector('.merge-success')?.textContent).toContain('Replacement order confirmed');
+  });
+
 });
