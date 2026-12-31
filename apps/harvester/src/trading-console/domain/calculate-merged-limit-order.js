@@ -66,15 +66,6 @@ function addDecimals(left, right) {
   })
 }
 
-function subtractDecimals(left, right) {
-  const scale = Math.max(left.scale, right.scale)
-  return normalizeDecimal({
-    coefficient: left.coefficient * powerOfTen(scale - left.scale)
-      - right.coefficient * powerOfTen(scale - right.scale),
-    scale,
-  })
-}
-
 function multiplyDecimals(left, right) {
   return normalizeDecimal({
     coefficient: left.coefficient * right.coefficient,
