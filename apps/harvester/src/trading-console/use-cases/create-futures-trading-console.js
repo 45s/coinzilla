@@ -411,6 +411,9 @@ async function readWorkspaceData({ port, selectedSymbol, markets }) {
       name,
       () => read(port),
     ]),
+    ...(typeof port.listMergeableOrders === "function"
+      ? [["mergeableOrders", () => port.listMergeableOrders({ symbol: selectedSymbol })]]
+      : []),
     ["tradingSettings", () => port.readTradingSettings({ symbols: [selectedSymbol] })],
   ]
   const data = {}
@@ -600,6 +603,7 @@ export function createFuturesTradingConsole({
   })
   const mergeCapabilityAvailable = [
     "readOrders",
+    "listMergeableOrders",
     "readMarketRules",
     "cancelOrder",
     "submitOrder",
@@ -608,6 +612,7 @@ export function createFuturesTradingConsole({
     ? createOrderMerger({
       port: {
         readOrders: input => port.readOrders(input),
+        listMergeableOrders: input => port.listMergeableOrders(input),
         readMarketRules: input => port.readMarketRules(input),
         cancelOrder: input => port.cancelOrder(input),
         submitOrder: input => port.submitOrder(input),
