@@ -40,7 +40,8 @@ function sameOrderIdentity({ left, right } = {}) {
 }
 
 function sameQuantities({ left, right } = {}) {
-  return left?.remainingQuantity === right?.remainingQuantity
+  return left?.originalQuantity === right?.originalQuantity
+    && left?.remainingQuantity === right?.remainingQuantity
     && left?.executedQuantity === right?.executedQuantity
 }
 
