@@ -34,7 +34,7 @@ export function normalizeCandles(candles) {
   const normalized = []
   for (let index = 0; index < candles.length; index += 1) {
     const candle = candles[index]
-    requireRecord(candle, `Candle at index ${index}`)
+    requireRecord({ value: candle, label: `Candle at index ${index}` })
 
     const { open, high, low, close } = candle
     const values = [open, high, low, close]
