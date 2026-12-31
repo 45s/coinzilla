@@ -6,7 +6,7 @@ export const legacyPositionReducerGraphBuyLifecycle005Scenario = defineScenario(
   family: "LPR-RUNTIME",
   name: "LPR BUY receives a second partial fill and reprices its single recovery SELL",
   priority: "P0",
-  authority: ["apps/harvester/docs/domain/legacy-position-reducer-domain-specification.md"],
+  authority: ["apps/harvester/docs/strategies/lpr/legacy-position-reducer-domain-specification.md"],
   layer: "APPLICATION",
   configFields: [],
   covers: {

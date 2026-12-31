@@ -113,7 +113,7 @@ function createBuyCaseDefinition({
     name,
     priority: "P0",
     authority: [
-      "apps/harvester/docs/domain/legacy-position-reducer-domain-specification.md#6-buy-tranche-accumulation-and-eligibility",
+      "apps/harvester/docs/strategies/lpr/legacy-position-reducer-domain-specification.md#6-buy-tranche-accumulation-and-eligibility",
       "issue-1780: RS-002 BUY accounting",
     ],
     layer,

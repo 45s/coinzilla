@@ -32,7 +32,7 @@ export const scenario = defineScenario({
   name: "mixed SELL uses the maximum allocation net-proceeds target and exact quote-fee gross-up",
   priority: "P0",
   authority: [
-    "apps/harvester/docs/domain/legacy-position-reducer-domain-specification.md",
+    "apps/harvester/docs/strategies/lpr/legacy-position-reducer-domain-specification.md",
     "issue-1780: D.13",
   ],
   layer: "DOMAIN",

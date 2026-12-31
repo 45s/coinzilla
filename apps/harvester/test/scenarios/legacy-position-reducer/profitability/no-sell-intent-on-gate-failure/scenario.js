@@ -74,7 +74,7 @@ export const scenario = defineScenario({
   name: "cycle, profitability and exchange-readiness failures produce STOP without a SELL intent",
   priority: "P0",
   authority: [
-    "apps/harvester/docs/domain/legacy-position-reducer-domain-specification.md",
+    "apps/harvester/docs/strategies/lpr/legacy-position-reducer-domain-specification.md",
     "issue-1780: D.19",
   ],
   layer: "DOMAIN",

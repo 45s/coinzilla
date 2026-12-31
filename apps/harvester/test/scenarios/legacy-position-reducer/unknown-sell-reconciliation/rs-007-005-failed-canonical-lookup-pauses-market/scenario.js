@@ -9,7 +9,7 @@ export const scenario = defineScenario({
   name: "a failed canonical lookup for an UNKNOWN SELL pauses the affected market and preserves the reconciliation failure",
   priority: "P0",
   authority: [
-    "apps/harvester/docs/domain/legacy-position-reducer-domain-specification.md",
+    "apps/harvester/docs/strategies/lpr/legacy-position-reducer-domain-specification.md",
     "issue-1780: RS-007 UNKNOWN SELL reconciliation failure must fail closed",
   ],
   layer: "APPLICATION",

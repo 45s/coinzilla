@@ -47,7 +47,7 @@ export const scenario = defineScenario({
   name: "legacy profit cannot subsidize a recovery loss even when the combined cycle is profitable",
   priority: "P0",
   authority: [
-    "apps/harvester/docs/domain/legacy-position-reducer-domain-specification.md",
+    "apps/harvester/docs/strategies/lpr/legacy-position-reducer-domain-specification.md",
     "issue-1780: scenario matrix D",
   ],
   layer: "DOMAIN",

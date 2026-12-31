@@ -35,8 +35,8 @@ function createSharedMarketVolatilityMustNot({ mustNot }) {
 
 function createSharedMarketVolatilityAuthority({ matrixRowId, subcaseId }) {
   return [
-    "apps/harvester/docs/volatility-protection.md",
-    "apps/harvester/docs/domain/legacy-position-reducer-scenario-testing.md#rs-008--cg-rs-shared-account-resources-and-concurrency-p0",
+    "apps/harvester/docs/strategies/conservative/volatility-protection.md",
+    "apps/harvester/docs/strategies/lpr/legacy-position-reducer-scenario-testing.md#rs-008--cg-rs-shared-account-resources-and-concurrency-p0",
     `issue-1780: ${matrixRowId ?? subcaseId}`,
   ]
 }
