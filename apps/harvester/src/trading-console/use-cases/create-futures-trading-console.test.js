@@ -939,7 +939,7 @@ test("wires server-authoritative merge only when the provider supplies exact man
     }),
     readMarketRules: async () => ({
       ok: true,
-      data: { tickSize: "0.01", stepSize: "0.1", minQuantity: "0.1", minNotional: "1" },
+      data: { symbol: "XAGUSDT", tickSize: "0.01", stepSize: "0.1", minQuantity: "0.1", minNotional: "1" },
     }),
     cancelOrder: async ({ brokerOrderId }) => {
       const order = orders.find(item => item.brokerOrderId === brokerOrderId)
