@@ -41,6 +41,38 @@ function isValidMergeableOrder({ order, symbol, identities }) {
   return valid
 }
 
+async function readMergeableOrderSnapshot({ port, symbol }) {
+  try {
+    return await port.listMergeableOrders({ symbol })
+  } catch {
+    return null
+  }
+}
+
+function unavailableSnapshotFailure(result) {
+  return failure({
+    code: result?.errors?.[0]?.code ?? "TRADING_CONSOLE_MERGE_ORDERS_UNAVAILABLE",
+    message: result?.errors?.[0]?.message
+      ?? "The broker cannot provide an authoritative mergeable-order snapshot.",
+  })
+}
+
+function invalidSnapshotFailure() {
+  return failure({
+    code: "TRADING_CONSOLE_MERGE_ORDERS_INVALID",
+    message: "The broker returned an incomplete or inconsistent normalized mergeable-order snapshot.",
+  })
+}
+
+function hasValidMergeableSnapshot({ orders, symbol }) {
+  const identities = new Set()
+  return orders.every(order => isValidMergeableOrder({
+    order,
+    symbol,
+    identities,
+  }))
+}
+
 export function createMergeableOrdersReader({ port }) {
   return async function listMergeableOrders({ symbol } = {}) {
     if (typeof symbol !== "string" || symbol.trim() === "") {
@@ -49,30 +81,18 @@ export function createMergeableOrdersReader({ port }) {
         message: "Select a market before loading mergeable orders.",
       })
     }
-    let result
-    try {
-      result = await port.listMergeableOrders({ symbol })
-    } catch {
-      result = null
-    }
-    if (result?.ok !== true || !Array.isArray(result.data)) {
-      return failure({
-        code: result?.errors?.[0]?.code ?? "TRADING_CONSOLE_MERGE_ORDERS_UNAVAILABLE",
-        message: result?.errors?.[0]?.message
-          ?? "The broker cannot provide an authoritative mergeable-order snapshot.",
-      })
-    }
-    const identities = new Set()
-    const valid = result.data.every(order => isValidMergeableOrder({
-      order,
+    const result = await readMergeableOrderSnapshot({
+      port,
       symbol,
-      identities,
-    }))
-    if (!valid) {
-      return failure({
-        code: "TRADING_CONSOLE_MERGE_ORDERS_INVALID",
-        message: "The broker returned an incomplete or inconsistent normalized mergeable-order snapshot.",
-      })
+    })
+    if (result?.ok !== true || !Array.isArray(result.data)) {
+      return unavailableSnapshotFailure(result)
+    }
+    if (!hasValidMergeableSnapshot({
+      orders: result.data,
+      symbol,
+    })) {
+      return invalidSnapshotFailure()
     }
     return {
       ok: true,
