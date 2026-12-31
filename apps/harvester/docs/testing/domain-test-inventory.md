@@ -438,7 +438,7 @@ The scenario-definition and reporting workstream is tracked in [#1797](https://g
 
 - Definitions: `test/scenarios/conservative/` (22 stable `CON-*` scenarios across 16 categories).
 - Shared tooling: `test/scenarios/shared/` (schema, loader, mapped-test runner, assertions and reporter).
-- Critical behavior ownership: `docs/critical-behaviors.json` (reused, not duplicated).
+- Critical behavior ownership: `docs/testing/critical-behaviors.json` (reused, not duplicated).
 - Runner: `pnpm --filter @coinzilla/harvester scenarios:conservative`.
 - Reports: `reports/conservative-scenarios/` (inventory, results and coverage JSON).
 - CI: the existing Harvester Targeted Tests workflow conditionally runs the scenario suite when related paths change and uploads the generated reports.
