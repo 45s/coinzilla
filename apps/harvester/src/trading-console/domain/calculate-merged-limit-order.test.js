@@ -235,3 +235,15 @@ test("rejects source orders with different time-in-force or immutable execution 
     code: "TRADING_CONSOLE_MERGE_SELECTION_INVALID",
   })
 })
+
+test("rejects null or malformed source order records", () => {
+  assert.throws(() => calculateMergedLimitOrder({
+    orders: [
+      null,
+      order({ brokerOrderId: "1002" }),
+    ],
+    marketRules,
+  }), {
+    code: "TRADING_CONSOLE_MERGE_SELECTION_INVALID",
+  })
+})
