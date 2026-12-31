@@ -196,7 +196,7 @@ async function verifyCancellation({ port, source, cancelled } = {}) {
   const observed = result?.ok === true && Array.isArray(result.data)
     ? result.data.find(order => order?.brokerOrderId === source.brokerOrderId)
     : null
-  if (observed?.status === "FILLED" || observed?.status === "PARTIALLY_FILLED") {
+  if (observed && !sameQuantities({ left: source, right: observed })) {
     return cancellationFailure({
       code: "TRADING_CONSOLE_MERGE_SOURCE_FILLED_DURING_CANCEL",
       message: "A source order filled during cancellation. Reconcile balances and orders before merging.",
