@@ -432,9 +432,18 @@ describe("getPriceTicks", () => {
       bottom: 50,
     })
 
-    assert.deepEqual(valuesFor({ records: ticks, key: "value" }), [20, 15, 10])
-    assert.deepEqual(valuesFor({ records: ticks, key: "y" }), [10, 30, 50])
-    assert.deepEqual(valuesFor({ records: ticks, key: "label" }), ["20.00", "15.00", "10.00"])
+    assert.deepEqual(valuesFor({
+      records: ticks,
+      key: "value",
+    }), [20, 15, 10])
+    assert.deepEqual(valuesFor({
+      records: ticks,
+      key: "y",
+    }), [10, 30, 50])
+    assert.deepEqual(valuesFor({
+      records: ticks,
+      key: "label",
+    }), ["20.00", "15.00", "10.00"])
   })
 
   it("rejects invalid price tick options", () => {
