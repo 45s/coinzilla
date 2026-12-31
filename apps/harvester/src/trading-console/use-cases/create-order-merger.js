@@ -5,7 +5,10 @@ function failure({ code, message, data, mutationOutcome = "NOT_SENT" } = {}) {
     ok: false,
     mutationOutcome,
     orderOutcome: "NOT_SENT",
-    error: { code, message },
+    error: {
+      code,
+      message,
+    },
     ...(data === undefined ? {} : { data }),
   }
 }
@@ -14,13 +17,20 @@ function isOpen(order) {
   return order?.status === "OPEN" || order?.status === "PARTIALLY_FILLED"
 }
 
-function sameOrderIdentity({ left, right } = {}) {
+function sameExchangeOrder({ left, right } = {}) {
   return left?.brokerOrderId === right?.brokerOrderId
     && left?.symbol === right?.symbol
     && left?.side === right?.side
-    && left?.providerInstanceId === right?.providerInstanceId
+}
+
+function sameAccountScope({ left, right } = {}) {
+  return left?.providerInstanceId === right?.providerInstanceId
     && left?.accountId === right?.accountId
     && left?.environment === right?.environment
+}
+
+function sameOrderIdentity({ left, right } = {}) {
+  return sameExchangeOrder({ left, right }) && sameAccountScope({ left, right })
 }
 
 function sameQuantities({ left, right } = {}) {
@@ -29,13 +39,20 @@ function sameQuantities({ left, right } = {}) {
     && left?.executedQuantity === right?.executedQuantity
 }
 
-function sameReplacementPolicy({ left, right } = {}) {
+function sameOrderTerms({ left, right } = {}) {
   return left?.type === right?.type
     && left?.limitPrice === right?.limitPrice
     && left?.timeInForce === right?.timeInForce
     && left?.expiryTime === right?.expiryTime
-    && JSON.stringify(left?.executionPolicy ?? null)
-      === JSON.stringify(right?.executionPolicy ?? null)
+}
+
+function sameExecutionPolicy({ left, right } = {}) {
+  return JSON.stringify(left?.executionPolicy ?? null)
+    === JSON.stringify(right?.executionPolicy ?? null)
+}
+
+function sameReplacementPolicy({ left, right } = {}) {
+  return sameOrderTerms({ left, right }) && sameExecutionPolicy({ left, right })
 }
 
 function sameExecutionDetails({ left, right } = {}) {
@@ -123,7 +140,9 @@ async function prepareMerge({ port, calculate, sourceOrderIds } = {}) {
     })
   }
   const selected = await readSelectedOrders({ port, sourceOrderIds: ids })
-  if (!selected.ok) return selected
+  if (!selected.ok) {
+    return selected
+  }
   const symbol = selected.data[0]?.symbol
   if (typeof symbol !== "string" || selected.data.some(order => order.symbol !== symbol)) {
     return failure({
@@ -132,7 +151,9 @@ async function prepareMerge({ port, calculate, sourceOrderIds } = {}) {
     })
   }
   const rules = await readMarketRules({ port, symbol })
-  if (!rules.ok) return rules
+  if (!rules.ok) {
+    return rules
+  }
   try {
     const calculation = calculate({
       orders: selected.data,
@@ -159,14 +180,19 @@ async function verifyPreflight({ port, orders } = {}) {
     port,
     sourceOrderIds: orders.map(order => order.brokerOrderId),
   })
-  if (!current.ok) return current
-  const unchanged = orders.every((order, index) => sameOrderIdentity({
-    left: order,
-    right: current.data[index],
-  }) && isOpen(current.data[index]) && sameExecutionDetails({
-    left: order,
-    right: current.data[index],
-  }))
+  if (!current.ok) {
+    return current
+  }
+  const unchanged = orders.entries().every(([index, order]) => {
+    const observed = current.data[index]
+    return sameOrderIdentity({
+      left: order,
+      right: observed,
+    }) && isOpen(observed) && sameExecutionDetails({
+      left: order,
+      right: observed,
+    })
+  })
   if (!unchanged) {
     return failure({
       code: "TRADING_CONSOLE_MERGE_SOURCE_ORDERS_CHANGED",
@@ -415,7 +441,9 @@ export function createOrderMerger({ port, calculate = calculateMergedLimitOrder 
       })
     }
     const prepared = await prepareMerge({ port, calculate, sourceOrderIds })
-    if (!prepared.ok) return prepared
+    if (!prepared.ok) {
+      return prepared
+    }
     const { sourceOrders, calculation } = prepared.data
     return {
       ok: true,
@@ -469,9 +497,13 @@ export function createOrderMerger({ port, calculate = calculateMergedLimitOrder 
       if (!prepared.ok) return prepared
       const { sourceOrders, calculation } = prepared.data
       const preflight = await verifyPreflight({ port, orders: sourceOrders })
-      if (!preflight.ok) return preflight
+      if (!preflight.ok) {
+        return preflight
+      }
       const cancellation = await cancelAndVerify({ port, orders: preflight.data })
-      if (!cancellation.ok) return cancellation
+      if (!cancellation.ok) {
+        return cancellation
+      }
       return await submitReplacement({
         port,
         replacement: calculation,
