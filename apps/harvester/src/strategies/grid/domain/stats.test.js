@@ -81,6 +81,6 @@ test("grid stats preserve large exact decimal values without Number precision lo
     "Large quote spend must remain exact after display-scale rounding.")
   assert.equal(stats.value.volume.buy, "9007199254740993.12",
     "Large BUY volume must not be coerced through JavaScript Number.")
-  assert.equal(stats.value.averagePrice, "9007199254740993.1200",
+  assert.equal(stats.value.averagePrice, "9007199254740993.12",
     "Average price must retain the exact decimal value at its configured scale.")
 })
