@@ -414,9 +414,6 @@ async function readWorkspaceData({ port, selectedSymbol, markets, listMergeableO
       name,
       () => read(port),
     ]),
-    ...(typeof listMergeableOrders === "function"
-      ? [["mergeableOrders", () => listMergeableOrders({ symbol: selectedSymbol })]]
-      : []),
     ["tradingSettings", () => port.readTradingSettings({ symbols: [selectedSymbol] })],
   ]
   const data = {}
@@ -427,6 +424,14 @@ async function readWorkspaceData({ port, selectedSymbol, markets, listMergeableO
       read,
       data,
       errors,
+    })
+  }
+  if (typeof listMergeableOrders === "function") {
+    await readWorkspaceResource({
+      name: "mergeableOrders",
+      read: () => listMergeableOrders({ symbol: selectedSymbol }),
+      data,
+      errors: [],
     })
   }
   return {
