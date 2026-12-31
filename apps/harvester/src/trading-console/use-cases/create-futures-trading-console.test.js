@@ -921,7 +921,7 @@ test("wires server-authoritative merge only when the provider supplies exact man
       originalQuantity: "2",
       executedQuantity: "0",
       remainingQuantity: "2",
-      limitPrice: "110",
+      limitPrice: "100.03",
       timeInForce: "GTC",
     },
   ]
