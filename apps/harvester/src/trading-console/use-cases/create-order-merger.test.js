@@ -73,7 +73,22 @@ function fixture({ cancel, submit, onRead } = {}) {
       calls.push(["submit", input])
       return submit ? submit(input) : {
         ok: true,
-        data: { brokerOrderId: "replacement" },
+        mutationOutcome: "CONFIRMED",
+        orderOutcome: "CONFIRMED",
+        data: {
+          brokerOrderId: "replacement",
+          providerInstanceId: orders[0].providerInstanceId,
+          accountId: orders[0].accountId,
+          environment: orders[0].environment,
+          symbol: input.symbol,
+          side: input.side,
+          type: input.orderType,
+          originalQuantity: input.quantity,
+          limitPrice: input.price,
+          timeInForce: input.timeInForce,
+          expiryTime: input.expiryTime,
+          executionPolicy: input.executionPolicy,
+        },
       }
     },
   }
