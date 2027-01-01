@@ -335,6 +335,10 @@ test("preserves detailed market safety evidence in the process-wide failed-marke
       marketSafetyDiagnostics,
       shutdownSafetyRevision: 42,
       marketRevision: 17,
+      failure: {
+        failureCode: "MARKET_PRICE_REFRESH_TIMEOUT",
+        failureReason: "FRESH_PRICE_NOT_RECEIVED",
+      },
     },
   })
 
@@ -344,6 +348,10 @@ test("preserves detailed market safety evidence in the process-wide failed-marke
     marketSafetyDiagnostics,
     shutdownSafetyRevision: 42,
     marketRevision: 17,
+    failure: {
+      failureCode: "MARKET_PRICE_REFRESH_TIMEOUT",
+      failureReason: "FRESH_PRICE_NOT_RECEIVED",
+    },
   }, "The final process-wide safety error must retain the exact market-level blocker evidence and revisions.")
 })
 
