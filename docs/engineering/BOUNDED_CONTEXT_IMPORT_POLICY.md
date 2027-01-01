@@ -43,6 +43,14 @@ one of that context's source roots before using it as an allow-list.
    undeclared package subpaths are rejected.
 8. Only the two explicitly listed scenario-runner test-support imports are exempt
    from production relative-import resolution; other unresolved imports fail closed.
+
+The exact scenario-runner exceptions are:
+- `../../../test/scenarios/shared/scenario-runner-strategy-registrations.js`
+- `../../../test/scenarios/shared/worker-adapters.js`
+
+These are test-only adapters loaded by the Harvester scenario runner. This
+allowlist is exact-specifier based; it is not a blanket exemption for imports
+under test directories.
 8. A composition root may import public contracts but not private internals.
 
 ## Completion evidence
