@@ -10,6 +10,7 @@ const validateConfig = (config) => validateAppConfig({
   strategyConfigValidators,
 });
 const validConfig = structuredClone(appConfig);
+delete validConfig.strategies.grid; // Grid market selection is covered by isolated fixtures, not operator config.
 const strategy = (config) => config.strategies.CG_coinGrabber;
 const marketPrecision = {
   LINKUSDT: { pricePrecision: 3,
@@ -38,7 +39,7 @@ quantityPrecision: 0 },
 quantityPrecision: 1 },
 };
 for (const [symbol, pair] of Object.entries(strategy(validConfig).pairs)) {
-  Object.assign(pair, marketPrecision[symbol]);
+  Object.assign(pair, marketPrecision[symbol] ?? { pricePrecision: 3, quantityPrecision: 2 });
 }
 for (const [symbol, pair] of Object.entries(validConfig.strategies["legacy-position-reducer"].pairs)) {
   Object.assign(pair, marketPrecision[symbol]);
