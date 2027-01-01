@@ -121,9 +121,8 @@ test("submits initial BUY orders sequentially and waits before order 100", async
 
 
 test("stops the initial BUY batch before order 100 when shutdown begins during the batch delay", async () => {
-  let context
   const submitted = []
-  context = createSequentialStartContext({
+  const context = createSequentialStartContext({
     wait: async (milliseconds) => {
       assert.equal(milliseconds, 10_000)
       assert.equal(submitted.length, 99)
