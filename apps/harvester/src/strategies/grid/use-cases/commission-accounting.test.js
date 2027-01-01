@@ -17,9 +17,24 @@ function createFill({ commissions = [], quoteQuantity = "123.45" } = {}) {
 test("aggregates exact base- and quote-asset commissions from canonical fills", () => {
   const accounting = resolveGridFillCommissionAccounting(createFill({
     commissions: [
-      { amount: { asset: { id: "HYPE" }, amount: "0.01" } },
-      { amount: { asset: { id: "USDT" }, amount: "0.02" } },
-      { amount: { asset: { id: "HYPE" }, amount: "0.005" } },
+      {
+        amount: {
+          asset: { id: "HYPE" },
+          amount: "0.01",
+        },
+      },
+      {
+        amount: {
+          asset: { id: "USDT" },
+          amount: "0.02",
+        },
+      },
+      {
+        amount: {
+          asset: { id: "HYPE" },
+          amount: "0.005",
+        },
+      },
     ],
   }))
 
