@@ -279,6 +279,47 @@ nodeTest("blocks a Grid market until an initial or WebSocket price is accepted",
   assert.equal(market.decision.reasonCode, "MARKET_PRICE_NOT_FRESH")
 })
 
+nodeTest("blocks an initial Grid price seed after the freshness window expires", () => {
+  const resources = createHarvesterRuntimeResources()
+  resources.tradingEngine = {}
+  resources.userDataState.ready = true
+  resources.marketPriceIntake.set("HYPEUSDT", {
+    marketPriceSubscriptionReady: true,
+    initialPriceSeeded: true,
+    lastPriceTimestamp: 1_700_000_000_000,
+    lastPriceSource: "INITIAL_SEED",
+  })
+
+  const [strategy] = createHarvesterStrategyReadinessInputs({
+    startup: {
+      now: () => 1_700_000_006_000,
+      executionRoutes: [{
+        symbol: "HYPEUSDT",
+        strategyId: StrategyId.GRID,
+      }],
+      gridPairs: {
+        HYPEUSDT: {
+          externalOrdersPolicy: "ignore",
+        },
+      },
+    },
+    resources,
+    marketReadinessInputs: {
+      HYPEUSDT: {
+        externalOrdersPolicy: "ignore",
+        unownedOrderObserved: false,
+      },
+    },
+  })
+
+  const [market] = strategy.markets
+  assert.equal(market.status, "BLOCKED")
+  assert.equal(market.inputSummary.priceFresh, false)
+  assert.equal(market.inputSummary.priceAgeMs, 6_000)
+  assert.equal(market.inputSummary.priceSource, "INITIAL_SEED")
+  assert.equal(market.decision.reasonCode, "MARKET_PRICE_NOT_FRESH")
+})
+
 nodeTest("uses explicit LPR external-order policies ahead of shared Conservative policies", () => {
   const resources = createHarvesterRuntimeResources()
   resources.tradingEngine = {}
