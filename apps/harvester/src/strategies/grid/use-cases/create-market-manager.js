@@ -36,6 +36,38 @@ function isMarketReady(context) {
   })
 }
 
+function isGridRuntimeStopping(context) {
+  return context.stopped || context.stopping
+}
+
+function createGridRuntimeStoppingStartResult(submittedOrders) {
+  return {
+    started: false,
+    deferred: true,
+    reason: "runtime-stopping",
+    initialBuyLevels: submittedOrders,
+  }
+}
+
+function createGridInitialOrderSubmissionFailure({ submission, submittedOrders } = {}) {
+  const rejected = submission?.rejected === true
+  return {
+    started: false,
+    deferred: !rejected,
+    rejected,
+    reason: rejected
+      ? "initial-order-submission-rejected"
+      : submission?.reason ?? "initial-order-submission-not-acknowledged",
+    brokerReasonCode: submission?.error?.code ?? null,
+    brokerReason: submission?.error?.message ?? null,
+    initialBuyLevels: submittedOrders,
+  }
+}
+
+function isGridOrderSubmissionUnavailable(submission) {
+  return !submission || submission.deferred === true || submission.rejected === true
+}
+
 async function startInitialOrders({ context,
 placeOrder }) {
   const candidates = findGridBuyPriceLevels({
@@ -44,42 +76,24 @@ placeOrder }) {
   })
   let submittedOrders = 0
   for (let index = 0; index < candidates.length; index += 1) {
-    if (context.stopped || context.stopping) {
-      return {
-        started: false,
-        deferred: true,
-        reason: "runtime-stopping",
-        initialBuyLevels: submittedOrders,
-      }
+    if (isGridRuntimeStopping(context)) {
+      return createGridRuntimeStoppingStartResult(submittedOrders)
     }
     if (index === RATE_LIMIT_ORDER_INDEX) {
       await context.wait(BATCH_DELAY_MS)
-      if (context.stopped || context.stopping) {
-        return {
-          started: false,
-          deferred: true,
-          reason: "runtime-stopping",
-          initialBuyLevels: submittedOrders,
-        }
+      if (isGridRuntimeStopping(context)) {
+        return createGridRuntimeStoppingStartResult(submittedOrders)
       }
     }
     const submission = await placeOrder({
       side: "BUY",
       price: candidates[index],
     })
-    if (!submission || submission.deferred === true || submission.rejected === true) {
-      const rejected = submission?.rejected === true
-      return {
-        started: false,
-        deferred: !rejected,
-        rejected,
-        reason: rejected
-          ? "initial-order-submission-rejected"
-          : submission?.reason ?? "initial-order-submission-not-acknowledged",
-        brokerReasonCode: submission?.error?.code ?? null,
-        brokerReason: submission?.error?.message ?? null,
-        initialBuyLevels: submittedOrders,
-      }
+    if (isGridOrderSubmissionUnavailable(submission)) {
+      return createGridInitialOrderSubmissionFailure({
+        submission,
+        submittedOrders,
+      })
     }
     submittedOrders += 1
   }
@@ -220,6 +234,56 @@ function resolveTransitionBuyPrice({
   return previousLevel.buyPrice
 }
 
+function resolveGridStartFailureReasonCode({ startResult } = {}) {
+  if (startResult.rejected === true) {
+    return "GRID_INITIAL_ORDER_SUBMISSION_REJECTED"
+  }
+  const waitingReasonCodes = {
+    "grid-startup-delay": "GRID_STARTUP_DELAY",
+    "trading-not-ready": "GRID_TRADING_NOT_READY",
+    "market-price-unavailable": "GRID_MARKET_PRICE_UNAVAILABLE",
+  }
+  return waitingReasonCodes[startResult.reason] ??
+    "GRID_INITIAL_ORDER_SUBMISSION_NOT_ACKNOWLEDGED"
+}
+
+function resolveGridStartFailureOutcome({ startResult, reasonCode } = {}) {
+  if (startResult.reason === "runtime-stopping") {
+    return "SKIPPED"
+  }
+  if (startResult.rejected === true) {
+    return "BLOCKED"
+  }
+  if (startResult.deferred === true ||
+      reasonCode !== "GRID_INITIAL_ORDER_SUBMISSION_NOT_ACKNOWLEDGED") {
+    return "WAIT"
+  }
+  return "BLOCKED"
+}
+
+function resolveGridStartFailureExplanation({ startResult, outcome } = {}) {
+  if (outcome === "SKIPPED") {
+    return "Grid stopped the initial BUY batch because runtime shutdown was requested."
+  }
+  if (startResult.rejected === true) {
+    const brokerReason = startResult.brokerReason ?? "the broker rejected the initial BUY order"
+    const brokerReasonCode = startResult.brokerReasonCode
+      ? ` (${startResult.brokerReasonCode})`
+      : ""
+    return `Grid initial BUY submission was rejected${brokerReasonCode}: ${brokerReason}.`
+  }
+  if (startResult.reason === "grid-startup-delay") {
+    return "Grid has a valid price and is waiting for its configured startup delay before submitting initial BUY levels."
+  }
+  if (startResult.reason === "trading-not-ready") {
+    return "Grid has a valid price but its strategy-specific trading readiness gate is closed."
+  }
+  if (startResult.reason === "market-price-unavailable") {
+    return "Grid cannot start initial BUY placement because no valid current market price is available."
+  }
+  return "Grid initial BUY placement is deferred because the submission gate has not acknowledged the next order."
+}
+
 function createGridStartDecision({ startResult } = {}) {
   if (!startResult) {
     return null
@@ -241,49 +305,22 @@ function createGridStartDecision({ startResult } = {}) {
       initialBuyLevels: startResult.initialBuyLevels,
     })
   }
-  const waitingReasonCodes = {
-    "grid-startup-delay": "GRID_STARTUP_DELAY",
-    "trading-not-ready": "GRID_TRADING_NOT_READY",
-    "market-price-unavailable": "GRID_MARKET_PRICE_UNAVAILABLE",
-  }
-  const rejected = startResult.rejected === true
-  const reasonCode = rejected
-    ? "GRID_INITIAL_ORDER_SUBMISSION_REJECTED"
-    : waitingReasonCodes[startResult.reason] ??
-      "GRID_INITIAL_ORDER_SUBMISSION_NOT_ACKNOWLEDGED"
-  const stopping = startResult.reason === "runtime-stopping"
-  const waiting = !rejected && (startResult.deferred === true ||
-    reasonCode !== "GRID_INITIAL_ORDER_SUBMISSION_NOT_ACKNOWLEDGED")
-  let outcome = "BLOCKED"
-  let resolvedReasonCode = reasonCode
-  let explanation = "Grid stopped initial level placement because the broker did not acknowledge the next BUY order."
-  if (stopping) {
-    outcome = "SKIPPED"
-    resolvedReasonCode = "GRID_RUNTIME_STOPPING"
-    explanation = "Grid stopped the initial BUY batch because runtime shutdown was requested."
-  } else if (rejected) {
-    const brokerReason = startResult.brokerReason ?? "the broker rejected the initial BUY order"
-    const brokerReasonCode = startResult.brokerReasonCode
-      ? ` (${startResult.brokerReasonCode})`
-      : ""
-    explanation = `Grid initial BUY submission was rejected${brokerReasonCode}: ${brokerReason}.`
-  } else if (waiting) {
-    outcome = "WAIT"
-    if (startResult.reason === "grid-startup-delay") {
-      explanation = "Grid has a valid price and is waiting for its configured startup delay before submitting initial BUY levels."
-    } else if (startResult.reason === "trading-not-ready") {
-      explanation = "Grid has a valid price but its strategy-specific trading readiness gate is closed."
-    } else if (startResult.reason === "market-price-unavailable") {
-      explanation = "Grid cannot start initial BUY placement because no valid current market price is available."
-    } else {
-      explanation = "Grid initial BUY placement is deferred because the submission gate has not acknowledged the next order."
-    }
-  }
+  const reasonCode = resolveGridStartFailureReasonCode({ startResult })
+  const outcome = resolveGridStartFailureOutcome({
+    startResult,
+    reasonCode,
+  })
+  const resolvedReasonCode = outcome === "SKIPPED"
+    ? "GRID_RUNTIME_STOPPING"
+    : reasonCode
   return createPriceObservationResult({
     outcome,
     action: "NO_ACTION",
     reasonCode: resolvedReasonCode,
-    explanation,
+    explanation: resolveGridStartFailureExplanation({
+      startResult,
+      outcome,
+    }),
     initialBuyLevels: startResult.initialBuyLevels ?? 0,
   })
 }
