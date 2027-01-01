@@ -10,6 +10,7 @@ const MARKET_PRICE_SEED_ERROR_CODES = Object.freeze({
   INTAKE_STATE_MISSING: "HARVESTER_MARKET_PRICE_INTAKE_STATE_MISSING",
   INITIAL_PRICE_UNAVAILABLE: "HARVESTER_INITIAL_MARKET_PRICE_UNAVAILABLE",
   INITIAL_PRICE_SYMBOL_MISMATCH: "HARVESTER_INITIAL_MARKET_PRICE_SYMBOL_MISMATCH",
+  INITIAL_PRICE_PROCESSING_NOT_ACCEPTED: "HARVESTER_INITIAL_MARKET_PRICE_PROCESSING_NOT_ACCEPTED",
 })
 
 class MarketPriceSeedError extends SystemCustomError {
@@ -90,9 +91,19 @@ async function processInitialMarketPrice({ context,
     durationMs,
     priceFresh: true,
   })
-  if (!processed.ok) {
+  if (processed?.ok !== true || processed.data?.skipped === true) {
+    const skipped = processed?.ok === true && processed.data?.skipped === true
+    const errors = processed?.errors?.length
+      ? processed.errors
+      : [new MarketPriceSeedError({
+        message: skipped
+          ? `Initial market-price processing was skipped for ${symbol}: ${processed.data.reason ?? "the engine did not accept the event"}`
+          : `Initial market-price processing did not confirm acceptance for ${symbol}`,
+        code: MARKET_PRICE_SEED_ERROR_CODES.INITIAL_PRICE_PROCESSING_NOT_ACCEPTED,
+        symbol,
+      })]
     reportPriceError({ symbol,
-      errors: processed.errors })
+      errors })
     return false
   }
   intakeState.initialPriceSeeded = true
