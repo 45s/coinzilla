@@ -42,6 +42,7 @@ nodeTest("publishes runtime status with the enabled market list and trading read
   assert.equal(published[0].name, HARVESTER_EVENT_NAMES.STARTED, "The runtime-start event must use the canonical event name.")
   assert.deepEqual(published[0].data.enabledMarkets, ["ADAUSDT"], "Only configured enabled markets belong in runtime-start evidence.")
   assert.equal(published[0].data.tradingEnabled, true, "The event must preserve the actual trading readiness state.")
+  assert.equal(published[0].data.tradingMode, "testnet", "The event must carry the effective exchange environment.")
   assert.equal(logged.length, 1, "Runtime status should be reported exactly once.")
 })
 
