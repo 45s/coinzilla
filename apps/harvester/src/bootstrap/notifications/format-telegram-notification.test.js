@@ -80,9 +80,16 @@ const CANONICAL_STRATEGY_NOTIFICATION_EXAMPLES = Object.freeze([
   ])
 
 const ACTIVE_OPERATIONAL_NOTIFICATION_EXAMPLES = Object.freeze([
-    { event: { name: "bot.started",
-data: { broker: "binance", tradingMode: "testnet" } },
-expectedMessage: "🚀 BOT STARTED · BINANCE · TESTNET" },
+    {
+      event: {
+        name: "bot.started",
+        data: {
+          broker: "binance",
+          tradingMode: "testnet",
+        },
+      },
+      expectedMessage: "🚀 BOT STARTED · BINANCE · TESTNET",
+    },
     { event: { name: "bot.stopped",
 data: {} },
 expectedMessage: "🔒 BOT STOPPED" },
@@ -255,8 +262,13 @@ tradingMode: "testnet" } }, "🟩 BROKER CONNECTED · BINANCE · TESTNET"],
     [{ name: "broker.disconnected",
 data: { broker: "binance",
 outcome: "success" } }, "💤 BINANCE DISCONNECTED · success"],
-    [{ name: "bot.started",
-data: { broker: "binance", tradingMode: "live" } }, "🚀 BOT STARTED · BINANCE · LIVE"],
+    [{
+      name: "bot.started",
+      data: {
+        broker: "binance",
+        tradingMode: "live",
+      },
+    }, "🚀 BOT STARTED · BINANCE · LIVE"],
     [{ name: "bot.stopped",
 data: { reason: "SIGINT" } }, "🔒 BOT STOPPED · SIGINT"],
     [{ name: "bot.stopped",
