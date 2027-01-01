@@ -10,10 +10,15 @@ import { TRADING_ENVIRONMENTS } from "../../domain/trading-environment.js"
 test("HARVESTER_SU_API_ENABLED=false prevents the shared UI API and its persistence preparation", async () => {
   const env = {
     TRADING_MODE: TRADING_ENVIRONMENTS.TESTNET,
+    TELEGRAM_ENABLED: "false",
     HARVESTER_SU_API_ENABLED: "false",
   }
   const appConfig = await loadAppConfig({
     env,
+    transformConfig: (config) => applyHarvesterComponentEnvironmentOverrides({
+      config,
+      env,
+    }),
     strategyConfigValidators: createHarvesterStrategyConfigValidators(),
   })
   let apiStartCount = 0
