@@ -37,7 +37,10 @@ function createMongoLedgerProvider({
     provider: providerFactory({
       profileName: "ledger",
       factories: {
-        mongodb: () => createMongoProviderFactory({ uri, databaseName }),
+        mongodb: () => createMongoProviderFactory({
+          uri,
+          databaseName,
+        }),
       },
     }),
     databaseName,
@@ -56,12 +59,18 @@ async function createSqliteLedgerProvider({
       { code: "LEDGER_SQLITE_TRADING_MODE_INVALID" },
     )
   }
-  const filename = await resolveLedgerSqliteFilename({ tradingMode, env })
+  const filename = await resolveLedgerSqliteFilename({
+    tradingMode,
+    env,
+  })
   return {
     provider: providerFactory({
       profileName: "ledger",
       factories: {
-        sqlite: () => createSqliteProviderFactory({ filename, timeout: 5_000 }),
+        sqlite: () => createSqliteProviderFactory({
+          filename,
+          timeout: 5_000,
+        }),
       },
     }),
     databaseName: basename(filename),
