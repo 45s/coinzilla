@@ -6376,6 +6376,16 @@
           "path": "src/strategies/legacy-position-reducer/use-cases/submit-authorized-transition-action.test.js",
           "name": "submits only after final authorization succeeds",
           "kind": "normal"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/use-cases/evaluate-sell-transition.test.js",
+          "name": "creates and submits a profitable SELL action through final authorization",
+          "kind": "normal"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/use-cases/evaluate-sell-transition.test.js",
+          "name": "returns a decision without an outcome and logs the missing SELL policy result",
+          "kind": "failure"
         }
       ],
       "runtimeStatus": "active",
