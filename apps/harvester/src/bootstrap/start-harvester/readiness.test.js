@@ -39,8 +39,8 @@ nodeTest("requires market snapshots only when a Conservative execution route is 
     startup: {
       enabledSymbols: ["ADAUSDT", "DOGEUSDT"],
       executionRoutes: [
-        { symbol: "ADAUSDT", strategyId: "CG_coinGrabber" },
-        { symbol: "DOGEUSDT", strategyId: "legacy-position-reducer" },
+        {\n          symbol: "ADAUSDT",\n          strategyId: "CG_coinGrabber",\n        },
+        {\n          symbol: "DOGEUSDT",\n          strategyId: "legacy-position-reducer",\n        },
       ],
       marketPriceStrategyIds: {
         ADAUSDT: "CG_coinGrabber",
@@ -56,7 +56,7 @@ nodeTest("requires market snapshots only when a Conservative execution route is 
     startup: {
       enabledSymbols: ["DOGEUSDT"],
       executionRoutes: [
-        { strategyId: "legacy-position-reducer" },
+        {\n          symbol: "DOGEUSDT",\n          strategyId: "legacy-position-reducer",\n        },
       ],
       marketPriceStrategyIds: {
         DOGEUSDT: "legacy-position-reducer",
@@ -70,7 +70,7 @@ nodeTest("requires market snapshots only when a Conservative execution route is 
   const historicalRecoveryOnly = createHarvesterReadinessConfiguration({
     startup: {
       enabledSymbols: ["DOGEUSDT"],
-      executionRoutes: [{ symbol: "DOGEUSDT", strategyId: "RS_recoverySeller" }],
+      executionRoutes: [{\n          symbol: "DOGEUSDT",\n          strategyId: "RS_recoverySeller",\n        }],
       marketPriceStrategyIds: { DOGEUSDT: "RS" },
       configurationFingerprint: "fingerprint",
       pairs: {},
@@ -86,11 +86,11 @@ nodeTest("requires Conservative market snapshots only for symbols with a Conserv
     startup: {
       enabledSymbols: ["ADAUSDT", "LINEAUSDT", "ARBUSDT", "HYPEUSDT"],
       executionRoutes: [
-        { symbol: "ADAUSDT", strategyId: StrategyId.COIN_GRABBER },
-        { symbol: "ADAUSDT", strategyId: StrategyId.LEGACY_POSITION_REDUCER },
-        { symbol: "LINEAUSDT", strategyId: StrategyId.LEGACY_POSITION_REDUCER },
-        { symbol: "ARBUSDT", strategyId: StrategyId.LEGACY_POSITION_REDUCER },
-        { symbol: "HYPEUSDT", strategyId: StrategyId.GRID },
+        {\n          symbol: "ADAUSDT",\n          strategyId: StrategyId.COIN_GRABBER,\n        },
+        {\n          symbol: "ADAUSDT",\n          strategyId: StrategyId.LEGACY_POSITION_REDUCER,\n        },
+        {\n          symbol: "LINEAUSDT",\n          strategyId: StrategyId.LEGACY_POSITION_REDUCER,\n        },
+        {\n          symbol: "ARBUSDT",\n          strategyId: StrategyId.LEGACY_POSITION_REDUCER,\n        },
+        {\n          symbol: "HYPEUSDT",\n          strategyId: StrategyId.GRID,\n        },
       ],
       configurationFingerprint: "fingerprint",
       pairs: {},
