@@ -7863,6 +7863,26 @@
         },
         {
           "path": "src/bootstrap/start-harvester/readiness.test.js",
+          "name": "blocks a Grid market until an initial or WebSocket price is accepted",
+          "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/start-harvester/readiness.test.js",
+          "name": "blocks an initial Grid price seed after the freshness window expires",
+          "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/subscriptions/market-price-intake.test.js",
+          "name": "price handler records fresh events, reports rejected results and catches thrown processors",
+          "kind": "integration"
+        },
+        {
+          "path": "src/bootstrap/subscriptions/market-price-initial-seeding.test.js",
+          "name": "seeds an enabled subscribed market and marks its initial price",
+          "kind": "integration"
+        },
+        {
+          "path": "src/bootstrap/start-harvester/readiness.test.js",
           "name": "reports every strategy route and preserves market-scoped external-order blockers",
           "kind": "integration"
         },
