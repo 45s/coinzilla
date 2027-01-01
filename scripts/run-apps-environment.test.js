@@ -117,3 +117,21 @@ test("invalid System UI configuration does not block a Harvester-only launch", (
   assert.match(result.stdout, /fake-pnpm --filter @coinzilla\/harvester dev/)
   assert.doesNotMatch(result.stderr, /SYSTEM_UI_ENABLED/)
 })
+
+test("an explicitly empty System UI setting fails before spawning children", (t) => {
+  const directory = mkdtempSync(join(tmpdir(), "coinzilla-app-launcher-"))
+  t.after(() => rmSync(directory, {
+    recursive: true,
+    force: true,
+  }))
+  const env = createFakePackageManagerEnvironment({ directory })
+  env.SYSTEM_UI_ENABLED = ""
+  const result = runLauncher({
+    requested: "app",
+    env,
+  })
+
+  assert.equal(result.status, 1, "An explicitly empty boolean setting is invalid.")
+  assert.match(result.stderr, /SYSTEM_UI_ENABLED.*true.*false/i)
+  assert.doesNotMatch(result.stdout, /fake-pnpm/)
+})
