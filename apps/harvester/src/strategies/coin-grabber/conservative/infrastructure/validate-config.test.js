@@ -20,3 +20,16 @@ test("accepts known broker selectors and rejects unknown selectors on Conservati
     /\.broker.*binance/i,
   )
 })
+
+test("allows Harvester startup without Conservative Coin Grabber", () => {
+  const config = structuredClone(appConfig)
+  config.strategies.CG_coinGrabber = {
+    enabled: false,
+    pairs: {
+      FUTUREUSDT: {
+        enabled: true,
+      },
+    },
+  }
+  assert.doesNotThrow(() => validateConservativeConfiguration(config))
+})
