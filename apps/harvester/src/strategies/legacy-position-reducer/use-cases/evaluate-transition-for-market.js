@@ -1,4 +1,5 @@
 import { toResult } from "@coinzilla/utils"
+import { MARKET_DATA_MAX_AGE_MS, MARKET_DATA_MAX_FUTURE_SKEW_MS } from "../../../domain/market/is-market-data-fresh.js"
 import { createSubmissionDiagnostic } from "./transition-policy-diagnostic-data.js"
 
 function getLegacyPositionReducerEvaluationSkipReason({
@@ -276,6 +277,44 @@ async function runLegacyPositionReducerTransition({
   })
 }
 
+function logLegacyPositionReducerMarketPriceFreshness({
+  dependencies,
+  logger,
+  symbol,
+  marketEventId,
+} = {}) {
+  const marketPrice = dependencies.state?.prices?.get(symbol)
+  const observedAt = (dependencies.now ?? Date.now)()
+  const marketPriceTimestamp = Number.isSafeInteger(marketPrice?.timestamp)
+    ? marketPrice.timestamp
+    : null
+  const marketPriceAgeMs = marketPriceTimestamp === null
+    ? null
+    : observedAt - marketPriceTimestamp
+  const freshnessReason = !marketPrice
+    ? "PRICE_MISSING"
+    : marketPriceTimestamp === null
+      ? "TIMESTAMP_MISSING_OR_INVALID"
+      : marketPriceAgeMs > MARKET_DATA_MAX_AGE_MS
+        ? "PRICE_STALE"
+        : marketPriceAgeMs < -MARKET_DATA_MAX_FUTURE_SKEW_MS
+          ? "TIMESTAMP_TOO_FAR_IN_FUTURE"
+          : "FRESHNESS_PREDICATE_REJECTED"
+  logger?.debug?.({
+    message: "LPR_ORDER_TRACE market_price.freshness",
+    strategyId: "legacy-position-reducer",
+    symbol,
+    marketEventId,
+    freshnessReason,
+    marketPrice: marketPrice?.price ?? null,
+    marketPriceTimestamp,
+    observedAt,
+    marketPriceAgeMs,
+    freshnessThresholdMs: MARKET_DATA_MAX_AGE_MS,
+    maximumFutureSkewMs: MARKET_DATA_MAX_FUTURE_SKEW_MS,
+  })
+}
+
 function handleLegacyPositionReducerTransitionResult({
   conservativeResult,
   legacyPositionReducerResult,
@@ -343,6 +382,14 @@ export async function evaluateLegacyPositionReducerTransitionForMarket({
       options,
       logger,
     })
+    if (legacyPositionReducerResult?.data?.reasonCode === "MARKET_PRICE_NOT_FRESH") {
+      logLegacyPositionReducerMarketPriceFreshness({
+        dependencies,
+        logger,
+        symbol,
+        marketEventId,
+      })
+    }
     return handleLegacyPositionReducerTransitionResult({
       conservativeResult,
       legacyPositionReducerResult,
