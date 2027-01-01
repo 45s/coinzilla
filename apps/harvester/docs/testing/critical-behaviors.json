@@ -8675,6 +8675,21 @@
         },
         {
           "path": "src/strategies/grid/use-cases/create-market-manager.test.js",
+          "name": "stops the initial BUY batch before order 100 when shutdown begins during the batch delay",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/grid/use-cases/create-market-manager.test.js",
+          "name": "skips non-string, malformed, and unchanged Grid market prices with explicit reasons",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/grid/use-cases/create-market-manager.test.js",
+          "name": "waits without changing Grid levels when the market price is outside the configured range",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/grid/use-cases/create-market-manager.test.js",
           "name": "preserves the submission gate reason when a Grid transition BUY is deferred",
           "kind": "failure"
         },
