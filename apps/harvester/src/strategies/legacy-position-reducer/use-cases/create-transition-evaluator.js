@@ -1,32 +1,17 @@
+import { evaluateLegacyPositionReducerBuyTransition } from "./evaluate-buy-transition.js"
+import { evaluateLegacyPositionReducerSellTransition } from "./evaluate-sell-transition.js"
 import {
   assertDecimalString,
   compareDecimal,
   toResult,
 } from "@coinzilla/utils"
 import { emitSafeOrderDiagnostic } from "../../../application/logging/emit-safe-order-diagnostic.js"
-import { StrategyId } from "../../../shared/domain/strategy-ids.js"
 import { resolveSellEligibility } from "./transition-sell-eligibility.js"
-import { createSellAction } from "./transition-sell-action.js"
-import { evaluateLegacyPositionReducerBuyDecision } from "../domain/evaluate-buy-decision.js"
-import { evaluateLegacyPositionReducerSellDecision } from "../domain/evaluate-sell-decision.js"
-import { LegacyPositionReducerSellPolicyEvaluationError } from "../domain/transition-error.js"
 import {
   createRawTransitionSnapshotDiagnostic,
   createValidatedTransitionSnapshotDiagnostic,
 } from "./transition-snapshot-diagnostic-data.js"
 import {
-  createOrderActionDiagnostic,
-  getAuthorizationFailure,
-} from "./transition-policy-diagnostic-data.js"
-import {
-  traceAuthorizationInput,
-  traceAuthorizationOutput,
-  traceBuyPolicyInput,
-  traceBuyPolicyOutput,
-  traceSellPolicyInput,
-  traceSellPolicyOutput,
-  traceSubmissionInvoke,
-  traceSubmissionResult,
   traceTransitionError,
   traceTransitionInput,
   traceTransitionStart,
@@ -73,39 +58,6 @@ function validateSnapshot(snapshot) {
   return snapshot
 }
 
-function createBuyAction({ buyDecision }) {
-  if (buyDecision.decision?.outcome !== "SUBMIT") {
-    return undefined
-  }
-  if (!buyDecision.action || buyDecision.action.side !== "BUY") {
-    throw new TypeError("Legacy Position Reducer BUY policy returned an incomplete order action")
-  }
-  return Object.freeze({
-    ...buyDecision.action,
-    strategyId: StrategyId.LEGACY_POSITION_REDUCER,
-  })
-}
-
-function evaluateBuy({ evaluateBuyDecision, snapshot, input }) {
-  return evaluateBuyDecision({
-    ...snapshot,
-    strategyStopped: snapshot.strategyStopped === true || snapshot.buyAdmissionBlocked === true,
-    marketPrice: input.marketPrice,
-    marketMetadata: input.marketMetadata,
-    pairConfig: input.pairConfig,
-  })
-}
-
-function evaluateSell({ evaluateSellDecision, snapshot, input }) {
-  return evaluateSellDecision({
-    pairConfig: input.pairConfig,
-    marketMetadata: input.marketMetadata,
-    cycleState: snapshot.cycleState,
-    stopState: snapshot.stopState,
-    planInput: snapshot.planInput,
-  })
-}
-
 /**
  * Compose the pure Legacy Position Reducer BUY/SELL policies with the durable order
  * submitter. The SELL policy's planned minimum price is a LIMIT floor,
@@ -126,228 +78,6 @@ function evaluateSell({ evaluateSellDecision, snapshot, input }) {
  * @param {Function} [input.evaluateSellDecision] Pure LPR SELL policy override for testing.
  * @returns {Function} Async transition evaluator for createLatestTransitionEvaluator.
  */
-
-async function submitAuthorizedAction({
-  logger,
-  authorizeAction,
-  submitOrder,
-  action,
-  lifecycleDecision,
-  snapshot,
-  input,
-} = {}) {
-  traceAuthorizationInput({
-    logger,
-    input,
-    action,
-    lifecycleDecision,
-  })
-  const authorization = await authorizeAction({
-    action,
-    lifecycleDecision,
-    snapshot,
-    input,
-  })
-  traceAuthorizationOutput({
-    logger,
-    input,
-    authorization,
-    lifecycleDecision,
-  })
-  const authorizationFailure = getAuthorizationFailure({ authorization })
-  if (authorizationFailure) {
-    return authorizationFailure
-  }
-  traceSubmissionInvoke({
-    logger,
-    input,
-    action,
-    lifecycleDecision,
-  })
-  const submission = await submitOrder({
-    lifecycleDecision,
-    action,
-    marketMetadata: input.marketMetadata,
-  })
-  traceSubmissionResult({
-    logger,
-    input,
-    action,
-    submission,
-    lifecycleDecision,
-  })
-  return submission
-}
-
-function createSellActionFromDecision({ sellDecision, snapshot, input }) {
-  if (sellDecision.decision?.outcome !== "SUBMIT") {
-    return null
-  }
-  return createSellAction({
-    sellDecision,
-    snapshot,
-    marketPrice: input.marketPrice,
-    marketMetadata: input.marketMetadata,
-    minProfit: String(input.pairConfig.minProfit),
-  })
-}
-
-function handleBlockedSellDecision({ logger, input, sellDecision }) {
-  logger?.debug?.({
-    message: "LPR_ORDER_TRACE sell_decision.blocked",
-    symbol: input.symbol,
-    outcome: sellDecision.decision?.outcome ?? "NO_DECISION",
-    reasonCode: sellDecision.decision?.reasonCode ?? "NO_SUBMIT_DECISION",
-    reason: sellDecision.decision?.explanation ?? sellDecision.decision?.reason ??
-      "The SELL policy returned no executable SELL action.",
-    explanation: sellDecision.decision?.explanation ?? null,
-  })
-  return sellDecision.decision?.outcome === "SUBMIT" ? undefined : sellDecision
-}
-
-function evaluateSellWithErrorContext({ evaluateSellDecision, snapshot, input }) {
-  try {
-    return evaluateSell({
-      evaluateSellDecision,
-      snapshot,
-      input,
-    })
-  } catch (cause) {
-    throw new LegacyPositionReducerSellPolicyEvaluationError({
-      symbol: input.symbol,
-      cause,
-    })
-  }
-}
-
-
-async function evaluateLegacyPositionReducerSellTransition({
-  logger,
-  input,
-  snapshot,
-  submitOrder,
-  authorizeAction,
-  evaluateSellDecision,
-}) {
-  traceSellPolicyInput({
-    logger,
-    input,
-    snapshot,
-  })
-  const sellDecision = evaluateSellWithErrorContext({
-    evaluateSellDecision,
-    snapshot,
-    input,
-  })
-  traceSellPolicyOutput({
-    logger,
-    input,
-    sellDecision,
-  })
-  const action = createSellActionFromDecision({
-    sellDecision,
-    snapshot,
-    input,
-  })
-  if (!action) {
-    return handleBlockedSellDecision({
-      logger,
-      input,
-      sellDecision,
-    })
-  }
-  logger?.debug?.({
-    message: "LPR_ORDER_TRACE sell_action.created",
-    symbol: input.symbol,
-    action: createOrderActionDiagnostic({ action }),
-    reasonCode: sellDecision.decision?.reasonCode ?? null,
-    reason: sellDecision.decision?.explanation ?? sellDecision.decision?.reason ?? null,
-  })
-  return submitAuthorizedAction({
-    logger,
-    authorizeAction,
-    submitOrder,
-    action,
-    lifecycleDecision: sellDecision.decision,
-    snapshot,
-    input,
-  })
-}
-
-function traceBlockedBuyDecision({ logger, input, buyDecision, branch }) {
-  const decision = buyDecision.decision ?? {}
-  logger?.debug?.({
-    message: "LPR_ORDER_TRACE buy_decision.blocked",
-    symbol: input.symbol,
-    outcome: decision.outcome ?? "NO_DECISION",
-    reasonCode: decision.reasonCode ?? "NO_BUY_ACTION",
-    reason: decision.explanation ?? decision.reason ??
-      "The BUY policy returned no executable BUY action.",
-    explanation: decision.explanation ?? null,
-    branch,
-  })
-}
-
-function traceCreatedBuyAction({ logger, input, buyDecision, action }) {
-  const decision = buyDecision.decision ?? {}
-  logger?.debug?.({
-    message: "LPR_ORDER_TRACE buy_action.created",
-    symbol: input.symbol,
-    action: createOrderActionDiagnostic({ action }),
-    reasonCode: decision.reasonCode ?? null,
-    reason: decision.explanation ?? decision.reason ?? null,
-  })
-}
-
-async function evaluateLegacyPositionReducerBuyTransition({
-  logger,
-  input,
-  snapshot,
-  submitOrder,
-  authorizeAction,
-  evaluateBuyDecision,
-}) {
-  traceBuyPolicyInput({
-    logger,
-    input,
-    snapshot,
-  })
-  const buyDecision = evaluateBuy({
-    evaluateBuyDecision,
-    snapshot,
-    input,
-  })
-  const branch = traceBuyPolicyOutput({
-    logger,
-    input,
-    buyDecision,
-  })
-  const action = createBuyAction({ buyDecision })
-  if (!action) {
-    traceBlockedBuyDecision({
-      logger,
-      input,
-      buyDecision,
-      branch,
-    })
-    return buyDecision
-  }
-  traceCreatedBuyAction({
-    logger,
-    input,
-    buyDecision,
-    action,
-  })
-  return submitAuthorizedAction({
-    logger,
-    authorizeAction,
-    submitOrder,
-    action,
-    lifecycleDecision: buyDecision.decision,
-    snapshot,
-    input,
-  })
-}
 
 async function getAndTraceTransitionSnapshot({ logger, input, getSnapshot }) {
   logger?.debug?.({
