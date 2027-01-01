@@ -33,6 +33,7 @@
     "src/bootstrap/subscriptions/subscribe-to-market-data.js",
     "src/bootstrap/user-data/",
     "src/bootstrap/user-data/subscribe-to-user-data.js",
+    "src/domain/configuration/create-effective-strategy-configuration-fingerprint.js",
     "src/domain/fills/",
     "src/domain/orders/",
     "src/domain/orders/order-ownership.js",
@@ -117,7 +118,8 @@
     "src/use-cases/resolve-offline-user-data-account-blockers.js",
     "src/use-cases/resolve-user-data-account-blockers.helpers.js",
     "src/use-cases/resolve-user-data-account-blockers.js",
-    "src/use-cases/synchronize-account-history/"
+    "src/use-cases/synchronize-account-history/",
+    "src/youtube-manager/bootstrap/initialize-optional-youtube-manager.js"
   ],
   "behaviors": [
     {
@@ -9075,6 +9077,17 @@
           "name": "retains LPR durable state verification when the environment disables its runtime",
           "kind": "normal"
         }
+      ],
+      "runtimeStatus": "active",
+      "limitation": "Deployment switches select which strategy and optional UI-facing modules initialize at process startup; they do not authorize exchange mutations, bypass reconciliation or safety barriers, or permit startup with no enabled strategy routes.",
+      "invariants": [
+        "Unset or blank environment switches preserve the owning configuration; exact false disables a component and exact true never force-enables a component disabled by its owning configuration.",
+        "Malformed Harvester switches fail during app-config loading before broker-capable runtime resources are acquired; malformed root System UI switches fail before frontend child processes start.",
+        "Disabled strategy markets and routes are excluded before provider execution composition and subscriptions; another enabled strategy continues independently.",
+        "Disabling LPR evaluations does not bypass Operational State Store verification while configured LPR markets remain enabled, preserving durable STOP and process-boundary facts.",
+        "Disabling the shared System UI API listener does not disable trading, broker sessions, accounting, reconciliation, Journal, Operational State or safety barriers; Telegram operator control remains independent.",
+        "Disabling YouTube Manager skips its database/feature initialization and route registration without removing other shared API routes.",
+        "Disabling every strategy or leaving a provider with no enabled strategy route remains fail-closed under the existing no-enabled-market startup contract."
       ]
     }
   ],
@@ -10377,6 +10390,15 @@
       }
     },
     {
+      "path": "src/bootstrap/trading-history/start-optional-trading-history-api.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
       "path": "src/bootstrap/trading-history/start-trading-history-api.js",
       "baselineStatus": "new",
       "minimum": {
@@ -10509,6 +10531,15 @@
         "lines": 95.82,
         "branches": 89.9,
         "functions": 100
+      }
+    },
+    {
+      "path": "src/domain/configuration/create-effective-strategy-configuration-fingerprint.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
       }
     },
     {
@@ -15392,6 +15423,15 @@
         "lines": 100,
         "branches": 100,
         "functions": 100
+      }
+    },
+    {
+      "path": "src/youtube-manager/bootstrap/initialize-optional-youtube-manager.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
       }
     }
   ],
