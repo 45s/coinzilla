@@ -10,6 +10,7 @@ import { resolveLedgerSqliteFilename } from "./resolve-ledger-sqlite-filename.js
 import { resolveHarvesterPersistenceConfig } from "../../persistence/infrastructure/architecture/persistence-config.js"
 import { createHarvesterPersistenceProvider } from "../../persistence/infrastructure/architecture/persistence-registry.js"
 import { createPersistenceLifecycle } from "../../persistence/infrastructure/architecture/persistence-lifecycle.js"
+import { createPersistenceHealthStatus } from "../../persistence/infrastructure/architecture/persistence-health.js"
 import { createStorageStatusReader, describeProcessError, unavailable } from "./ledger-storage-health.js"
 
 function createLedgerProviderFactory({ persistenceComposition, profile }) {
