@@ -42,3 +42,42 @@ test("SELL eligibility reports independent runtime and inventory blockers", () =
     "RECOVERY_INVENTORY_PRESENT",
   ])
 })
+
+
+test("SELL eligibility preserves every independent order and runtime blocker", () => {
+  const result = resolveSellEligibility({
+    snapshot: {
+      ...eligibleSnapshot,
+      activeOrders: [
+        {
+          side: "BUY",
+          ownership: { strategyId: "legacy-position-reducer" },
+          status: "PARTIALLY_FILLED",
+        },
+        {
+          side: "BUY",
+          ownership: { strategyId: "legacy-position-reducer" },
+          status: "PARTIALLY_FILLED",
+        },
+        {
+          side: "SELL",
+          ownership: { strategyId: "legacy-position-reducer" },
+          status: "NEW",
+        },
+      ],
+      cycleState: { status: "CLOSED" },
+      sellAdmissionBlocked: true,
+      marketPaused: true,
+      reconciliationComplete: false,
+    },
+  })
+
+  assert.deepEqual(result.failedGates, [
+    "BLOCKING_ACTIVE_ORDERS_ABSENT",
+    "AT_MOST_ONE_PARTIALLY_FILLED_RECOVERY_BUY",
+    "CYCLE_ACCUMULATING",
+    "SELL_ADMISSION_OPEN",
+    "MARKET_UNPAUSED",
+    "RECONCILIATION_COMPLETE",
+  ])
+})
