@@ -669,3 +669,64 @@ nodeTest("reports generic non-final LPR outcomes without inventing final-gate pr
     assert.equal(completed.reason, expectedReason)
   }
 })
+
+
+nodeTest("classifies missing, invalid, future and predicate-rejected LPR price timestamps", async () => {
+  const cases = [
+    {
+      price: undefined,
+      now: 10_000,
+      expected: "PRICE_MISSING",
+    },
+    {
+      price: { price: "0.12", timestamp: "9000" },
+      now: 10_000,
+      expected: "TIMESTAMP_MISSING_OR_INVALID",
+    },
+    {
+      price: { price: "0.12", timestamp: 12_001 },
+      now: 10_000,
+      expected: "TIMESTAMP_TOO_FAR_IN_FUTURE",
+    },
+    {
+      price: { price: "0.12", timestamp: 9_500 },
+      now: 10_000,
+      expected: "FRESHNESS_PREDICATE_REJECTED",
+    },
+  ]
+
+  for (const [index, scenario] of cases.entries()) {
+    const loggerCalls = []
+    await evaluateLegacyPositionReducerTransitionForMarket({
+      dependencies: {
+        legacyPositionReducerPairs: { ADAUSDT: { enabled: true } },
+        state: {
+          prices: scenario.price
+            ? new Map([["ADAUSDT", scenario.price]])
+            : new Map(),
+        },
+        now: () => scenario.now,
+        legacyPositionReducerLogger: {
+          debug: (event) => loggerCalls.push(event),
+        },
+        evaluateLegacyPositionReducerTransition: async () => ({
+          ok: true,
+          data: {
+            skipped: true,
+            reasonCode: "MARKET_PRICE_NOT_FRESH",
+          },
+        }),
+      },
+      options: { symbol: "ADAUSDT" },
+      conservativeResult: { ok: true, data: {} },
+    })
+
+    const diagnostic = loggerCalls.find((event) =>
+      event.message === "LPR_ORDER_TRACE market_price.freshness")
+    assert.equal(diagnostic.freshnessReason, scenario.expected, `case ${index}`)
+    assert.equal(diagnostic.marketPriceAgeMs,
+      scenario.price && Number.isSafeInteger(scenario.price.timestamp)
+        ? scenario.now - scenario.price.timestamp
+        : null)
+  }
+})
