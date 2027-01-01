@@ -211,3 +211,36 @@ nodeTest("skips stale books and does not resume paused markets", async () => {
   assert.equal(stale.data.reason, "STALE_MARKET_BOOK")
   assert.equal(evaluations, 0, "Stale data must never trigger strategy evaluation.")
 })
+
+
+nodeTest("keeps a valid fresh book accepted when its deferred CG-C evaluation fails", async () => {
+  const state = {
+    books: new Map(),
+    deferredEvaluations: new Set(["DOGEFDUSD"]),
+    paused: new Set(),
+  }
+  const evaluationError = new Error("CG-C evaluation is temporarily blocked by account readiness")
+  const processBookTicker = createMarketBookTransitionHandler({
+    state,
+    isMarketBookFresh: () => true,
+    evaluateLatestTransition: async () => ({
+      ok: false,
+      errors: [evaluationError],
+    }),
+  })
+
+  const result = await processBookTicker({
+    symbol: "DOGEFDUSD",
+    bookTicker: createBookTicker({
+      symbol: "DOGEFDUSD",
+      bestBidPrice: "0.099",
+      bestAskPrice: "0.100",
+    }),
+  })
+
+  assert.equal(result.ok, true, "A valid fresh exchange book must be accepted independently of CG-C evaluation success.")
+  assert.equal(result.data.updated, true, "The accepted book must remain the successful market-data result.")
+  assert.equal(result.data.evaluation.ok, false, "A failed deferred CG-C evaluation must remain observable to its caller.")
+  assert.equal(result.data.evaluation.errors[0], evaluationError, "The original evaluation failure must be preserved.")
+  assert.equal(state.books.get("DOGEFDUSD").bestAskPrice, "0.100", "The valid DOGEFDUSD book must remain available for freshness and post-only checks.")
+})
