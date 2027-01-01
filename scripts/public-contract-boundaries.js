@@ -1,5 +1,6 @@
 import { extractModuleImports } from "./module-import-analysis.js"
 import { createModuleDependencyGraph } from "./module-dependency-graph.js"
+import { resolveRelativeModuleImport } from "./module-import-resolution.js"
 
 const normalizePath = (value) => value.replaceAll("\\", "/").replace(/\/$/, "")
 
@@ -49,6 +50,7 @@ export function findPrivateBoundedContextImportViolations({ modules, contexts, w
   const workspaceByPackage = new Map(
     workspaces.map((workspace) => [workspace.package, workspace]),
   )
+  const sourceFiles = graph.nodes
   for (const module of modules) {
     const file = normalizePath(module.file)
     const sourceContext = findOwner(file, contexts)
@@ -56,6 +58,23 @@ export function findPrivateBoundedContextImportViolations({ modules, contexts, w
       continue
     }
     for (const { specifier } of extractModuleImports({ file, source: module.source })) {
+      if (specifier.startsWith(".") &&
+          (!specifier.match(/\.[a-z0-9]+$/i) || specifier.endsWith(".js")) &&
+          !resolveRelativeModuleImport({
+            importerPath: file,
+            specifier,
+            sourceFiles,
+          })) {
+        violations.push({
+          file,
+          import: specifier,
+          target: "<unresolved relative import>",
+          sourceContext: sourceContext.id,
+          targetContext: "unknown",
+          rule: `context ${sourceContext.id} contains an unresolved relative import that cannot be verified against ownership or public contracts`,
+        })
+        continue
+      }
       const workspace = [...workspaceByPackage.values()]
         .find((candidate) => specifier === candidate.package ||
           specifier.startsWith(`${candidate.package}/`))
