@@ -136,6 +136,61 @@ test("classic grid stats expose valid zero-valued snapshots before the first fil
   })
 })
 
+test("Grid stats reject negative commissions, zero quote notional and excessive SELL fees", () => {
+  const invalidUpdates = [
+    {
+      side: "BUY",
+      baseCommission: "-0.01",
+    },
+    {
+      side: "BUY",
+      quoteCommission: "-0.01",
+    },
+    {
+      side: "BUY",
+      quoteQuantity: "0",
+    },
+    {
+      side: "SELL",
+      quoteQuantity: "1",
+      quoteCommission: "1.01",
+    },
+  ]
+  const stats = new GridStats({ now: () => 12_000 })
+  for (const update of invalidUpdates) {
+    assert.throws(
+      () => stats.update({
+        side: update.side,
+        price: "10",
+        quantity: "1",
+        interval: "1",
+        baseCommission: update.baseCommission ?? "0",
+        quoteCommission: update.quoteCommission ?? "0",
+        quoteQuantity: update.quoteQuantity,
+      }),
+      (error) => error instanceof GridCalculationError
+        && error.code === GRID_CALCULATION_ERROR_CODES.INVALID_ORDER_COMMISSION,
+    )
+  }
+})
+
+test("Grid stats reject base commission that consumes the entire fill quantity", () => {
+  const stats = new GridStats({ now: () => 12_000 })
+  for (const side of ["BUY", "SELL"]) {
+    assert.throws(
+      () => stats.update({
+        side,
+        price: "10",
+        quantity: "1",
+        interval: "1",
+        baseCommission: "1",
+      }),
+      (error) => error instanceof GridCalculationError
+        && error.code === GRID_CALCULATION_ERROR_CODES.INVALID_ORDER_COMMISSION,
+    )
+  }
+})
+
 test("classic grid stats reject unknown execution sides", () => {
   const stats = new GridStats()
   assert.throws(() => stats.update({ side: "CANCEL",

@@ -77,6 +77,9 @@ test("applies a canonical owned fill and submits its paired Grid order", async (
       quantity: {
         amount: "1",
       },
+      quoteQuantity: {
+        amount: "11",
+      },
       commissions: [],
       commissionStatus: "COMPLETE",
     },
@@ -237,6 +240,68 @@ test("ignores non-owned, stopped, mismatched-symbol and incomplete execution eve
   }), undefined)
 })
 
+
+test("does not let a stale pending commission replay re-block a completed Grid fill", async () => {
+  let ready = false
+  const context = createContext({
+    isTradingReady: () => ready,
+  })
+  const ownedOrder = {
+    id: "buy-stale-pending-replay",
+    side: "BUY",
+    price: "11",
+  }
+  context.levelsInfo.get("11").orders.push(ownedOrder)
+  const submitted = []
+  const manager = createGridFillManager({
+    context,
+    placeOrder: async (order) => {
+      submitted.push(order)
+      return { id: "sell-after-stale-pending-replay" }
+    },
+  })
+  const executedOrder = {
+    symbol: "TESTUSDT",
+    status: "FILLED",
+    side: "BUY",
+    orderId: ownedOrder.id,
+    executedQuantity: { amount: "1" },
+  }
+  const completedFill = {
+    id: "fill-stale-pending-replay",
+    market: { baseAsset: { id: "BASE" } },
+    quantity: { amount: "1" },
+    quoteQuantity: { amount: "11" },
+    commissions: [],
+    commissionStatus: "COMPLETE",
+  }
+
+  const first = await manager.observeOrder({
+    executedOrder,
+    fill: completedFill,
+  })
+  assert.equal(first.deferred, true)
+  assert.equal(context.pendingFillReconciliation.has(ownedOrder.id), false)
+
+  await manager.observeOrder({
+    executedOrder,
+    fill: {
+      ...completedFill,
+      commissionStatus: "PENDING",
+    },
+  })
+  assert.equal(context.pendingFillReconciliation.has(ownedOrder.id), false,
+    "A stale non-authoritative status must not override already completed canonical commission evidence.")
+
+  ready = true
+  await manager.processPendingFilledOrders()
+  assert.equal(submitted.length, 1)
+  assert.deepEqual(submitted[0], {
+    side: "SELL",
+    price: "12",
+    quantity: "1",
+  })
+})
 
 test("does not submit duplicate paired orders when the same canonical fill is delivered concurrently", async () => {
   const context = createContext()
@@ -493,6 +558,171 @@ test("fails closed when a Grid fill commission is charged in an unpriced third a
 
   assert.equal(context.levelsInfo.get("11").orders[0], ownedOrder,
     "the source fill must remain owned while its commission cannot be valued")
+})
+
+test("rejects negative Grid commissions and invalid canonical quote notionals", async () => {
+  const invalidFills = [
+    {
+      id: "fill-negative-commission",
+      market: {
+        baseAsset: { id: "BASE" },
+      },
+      quantity: { amount: "1" },
+      quoteQuantity: { amount: "11" },
+      commissions: [{
+        amount: {
+          asset: { id: "BASE" },
+          amount: "-0.001",
+        },
+      }],
+      commissionStatus: "COMPLETE",
+    },
+    {
+      id: "fill-invalid-quote-notional",
+      market: {
+        baseAsset: { id: "BASE" },
+      },
+      quantity: { amount: "1" },
+      quoteQuantity: { amount: "not-a-number" },
+      commissions: [],
+      commissionStatus: "COMPLETE",
+    },
+    {
+      id: "fill-zero-quote-notional",
+      market: {
+        baseAsset: { id: "BASE" },
+      },
+      quantity: { amount: "1" },
+      quoteQuantity: { amount: "0" },
+      commissions: [],
+      commissionStatus: "COMPLETE",
+    },
+  ]
+
+  for (const fill of invalidFills) {
+    const context = createContext()
+    const ownedOrder = {
+      id: `buy-${fill.id}`,
+      side: "BUY",
+      price: "11",
+    }
+    context.levelsInfo.get("11").orders.push(ownedOrder)
+    const manager = createGridFillManager({
+      context,
+      placeOrder: async () => {
+        throw new Error("A replacement must not be submitted with invalid fill accounting evidence")
+      },
+    })
+
+    await assert.rejects(
+      manager.observeOrder({
+        executedOrder: {
+          symbol: "TESTUSDT",
+          status: "FILLED",
+          side: "BUY",
+          orderId: ownedOrder.id,
+          executedQuantity: { amount: "1" },
+        },
+        fill,
+      }),
+      (error) => error instanceof GridCalculationError
+        && (error.code === GRID_CALCULATION_ERROR_CODES.INVALID_ORDER_COMMISSION ||
+          error.code === GRID_CALCULATION_ERROR_CODES.INVALID_ORDER_QUANTITY),
+    )
+    assert.equal(context.levelsInfo.get("11").orders[0], ownedOrder,
+      "The source order must remain owned when fill accounting evidence is invalid.")
+  }
+})
+
+test("retains a filled Grid order when SELL commissions exceed gross proceeds", async () => {
+  const context = createContext()
+  const ownedOrder = {
+    id: "sell-invalid-net-proceeds",
+    side: "SELL",
+    price: "12",
+  }
+  context.levelsInfo.get("12").orders.push(ownedOrder)
+  let replacementCount = 0
+  const manager = createGridFillManager({
+    context,
+    placeOrder: async () => {
+      replacementCount += 1
+      return { id: "unexpected-replacement" }
+    },
+  })
+
+  await assert.rejects(
+    manager.observeOrder({
+      executedOrder: {
+        symbol: "TESTUSDT",
+        status: "FILLED",
+        side: "SELL",
+        orderId: ownedOrder.id,
+        executedQuantity: { amount: "1" },
+      },
+      fill: {
+        id: "fill-sell-invalid-net-proceeds",
+        market: {
+          baseAsset: { id: "BASE" },
+          quoteAsset: { id: "QUOTE" },
+        },
+        quantity: { amount: "1" },
+        quoteQuantity: { amount: "12" },
+        commissions: [{
+          amount: {
+            asset: { id: "QUOTE" },
+            amount: "12.01",
+          },
+        }],
+        commissionStatus: "COMPLETE",
+      },
+    }),
+    (error) => error instanceof GridCalculationError
+      && error.code === GRID_CALCULATION_ERROR_CODES.INVALID_ORDER_COMMISSION,
+  )
+  assert.equal(replacementCount, 0)
+  assert.equal(context.levelsInfo.get("12").orders[0], ownedOrder,
+    "An invalid terminal fill must not clear the source order or submit its replacement.")
+})
+
+test("rejects a malformed canonical commission collection with a typed Grid error", async () => {
+  const context = createContext()
+  const ownedOrder = {
+    id: "buy-invalid-commission-collection",
+    side: "BUY",
+    price: "11",
+  }
+  context.levelsInfo.get("11").orders.push(ownedOrder)
+  const manager = createGridFillManager({
+    context,
+    placeOrder: async () => {
+      throw new Error("A replacement must not be submitted with malformed commission evidence")
+    },
+  })
+
+  await assert.rejects(
+    manager.observeOrder({
+      executedOrder: {
+        symbol: "TESTUSDT",
+        status: "FILLED",
+        side: "BUY",
+        orderId: ownedOrder.id,
+        executedQuantity: { amount: "1" },
+      },
+      fill: {
+        id: "fill-invalid-commission-collection",
+        market: { baseAsset: { id: "BASE" } },
+        quantity: { amount: "1" },
+        quoteQuantity: { amount: "11" },
+        commissions: { amount: "0.001" },
+        commissionStatus: "COMPLETE",
+      },
+    }),
+    (error) => error instanceof GridCalculationError
+      && error.code === GRID_CALCULATION_ERROR_CODES.INVALID_ORDER_COMMISSION,
+  )
+  assert.equal(context.levelsInfo.get("11").orders[0], ownedOrder,
+    "The source order must remain owned when commission evidence is malformed.")
 })
 
 test("rejects malformed base-asset commission evidence with a typed Grid error", async () => {

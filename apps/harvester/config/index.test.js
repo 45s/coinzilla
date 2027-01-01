@@ -27,7 +27,7 @@ test("defaults every configured strategy pair to the Binance broker", () => {
 })
 
 
-test("provides the explicitly enabled HYPE Grid market with the approved maker/taker fee shape", () => {
+test("provides disabled Grid presets with approved maker/taker fees and preserved sizing", () => {
   const { grid } = appConfig.strategies
   assert.equal(grid.enabled, false, "Grid stays inactive until an enabled pair has authoritative market metadata")
   assert.deepEqual(Object.keys(grid.pairs).sort(), ["BTCUSDT", "ETHUSDT", "HYPEUSDT"])
@@ -46,5 +46,7 @@ test("provides the explicitly enabled HYPE Grid market with the approved maker/t
   assert.equal(grid.pairs.HYPEUSDT.enabled, false, "HYPE cannot be enabled until its market precision metadata is registered")
   assert.equal(grid.pairs.HYPEUSDT.minRangePrice, "63")
   assert.equal(grid.pairs.HYPEUSDT.maxRangePrice, "73")
+  assert.equal(grid.pairs.BTCUSDT.gridQuoteSizingAmount, "500")
+  assert.equal(grid.pairs.ETHUSDT.gridQuoteSizingAmount, "700")
   assert.equal(grid.pairs.HYPEUSDT.gridQuoteSizingAmount, "500")
 })

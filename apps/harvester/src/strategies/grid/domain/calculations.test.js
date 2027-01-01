@@ -108,6 +108,36 @@ test("classic grid rejects execution prices absent from configured levels", () =
 })
 
 
+test("classic grid rejects SELL commissions exceeding gross quote proceeds before replacement", () => {
+  const invalidSellCommissions = [
+    {
+      quoteQuantity: "12",
+      quoteCommission: "12.01",
+      commission: "0",
+    },
+    {
+      quoteQuantity: "1",
+      quoteCommission: "0.2",
+      commission: "0.9",
+    },
+  ]
+  for (const commissionEvidence of invalidSellCommissions) {
+    assert.throws(
+      () => calculateGridReplacementOrder({
+        executedOrder: {
+          side: "SELL",
+          price: "12",
+          quantity: "1",
+          ...commissionEvidence,
+        },
+        settings: createSettings(),
+      }),
+      (error) => error instanceof GridCalculationError
+        && error.code === GRID_CALCULATION_ERROR_CODES.INVALID_ORDER_COMMISSION,
+    )
+  }
+})
+
 test("classic grid rejects a fill whose commission consumes the full base quantity", () => {
   assert.throws(() => calculateGridReplacementOrder({
     executedOrder: { side: "BUY",
@@ -116,7 +146,15 @@ test("classic grid rejects a fill whose commission consumes the full base quanti
     commission: "1" },
     settings: createSettings(),
   }),
-  /BUY commission must be smaller than acquired base quantity/)
+  /Base commission must be smaller than executed base quantity/)
+  assert.throws(() => calculateGridReplacementOrder({
+    executedOrder: { side: "SELL",
+    price: "12",
+    quantity: "1",
+    commission: "1" },
+    settings: createSettings(),
+  }),
+  /Base commission must be smaller than executed base quantity/)
 })
 
 

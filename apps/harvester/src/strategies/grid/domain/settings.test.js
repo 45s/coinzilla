@@ -43,14 +43,24 @@ test("classic grid constructs Farmzilla-compatible levels and exchange-precision
 
 
 test("reserves the larger configured maker/taker fee in every Grid BUY size", () => {
-  const settings = createGridSettings({
+  const base = {
     minRangePrice: "10",
     maxRangePrice: "14",
     levels: 4,
-    gridQuoteSizingAmount: "80",
+    gridQuoteSizingAmount: "52.03",
     symbol: "TESTUSDT",
     pricePrecision: 4,
     quantityPrecision: 2,
+  }
+  const unreserved = createGridSettings({
+    ...base,
+    fees: {
+      makerRate: "0",
+      takerRate: "0",
+    },
+  })
+  const settings = createGridSettings({
+    ...base,
     fees: {
       makerRate: "0.0005",
       takerRate: "0.001",
@@ -62,7 +72,8 @@ test("reserves the larger configured maker/taker fee in every Grid BUY size", ()
     takerRate: "0.001",
     reservedRate: "0.001",
   })
-  assert.equal(settings.positionSize, "1.53",
+  assert.equal(unreserved.positionSize, "1.00")
+  assert.equal(settings.positionSize, "0.99",
     "BUY quantity must reserve the worst-case configured commission before rounding to market precision.")
 })
 

@@ -157,10 +157,23 @@ test("requires exact approved maker/taker fee rates for every enabled Grid marke
   for (const fees of [
     undefined,
     { makerRate: "0.001" },
-    { makerRate: "0.001", takerRate: "not-a-rate" },
-    { makerRate: "-0.001", takerRate: "0.001" },
-    { makerRate: "0.001", takerRate: "1" },
-    { makerRate: "0.001", takerRate: "0.001", thirdAssetRate: "0.0001" },
+    {
+      makerRate: "0.001",
+      takerRate: "not-a-rate",
+    },
+    {
+      makerRate: "-0.001",
+      takerRate: "0.001",
+    },
+    {
+      makerRate: "0.001",
+      takerRate: "1",
+    },
+    {
+      makerRate: "0.001",
+      takerRate: "0.001",
+      thirdAssetRate: "0.0001",
+    },
   ]) {
     assert.throws(() => validateGridConfiguration(createConfig({
       pair: createPair({ fees }),

@@ -171,9 +171,9 @@ tokenSpecificationsPath }),
 
 
 
-test("preserves disabled Grid presets without requiring market metadata", async () => {
+test("preserves disabled unknown Grid presets while resolving known disabled markets", async () => {
   const config = await loadConfig()
-  const grid = config.strategies.grid
+  const { grid } = config.strategies
 
   assert.equal(grid.enabled, false)
   assert.equal(grid.pairs.HYPEUSDT.enabled, false)
@@ -181,6 +181,32 @@ test("preserves disabled Grid presets without requiring market metadata", async 
   assert.equal(Object.hasOwn(grid.pairs.HYPEUSDT, "quantityPrecision"), false)
   assert.equal(grid.pairs.HYPEUSDT.fees.makerRate, "0.001")
   assert.equal(grid.pairs.HYPEUSDT.fees.takerRate, "0.001")
+  assert.equal(grid.pairs.BTCUSDT.pricePrecision, 2)
+  assert.equal(grid.pairs.BTCUSDT.quantityPrecision, 5)
+  assert.equal(grid.pairs.ETHUSDT.pricePrecision, 2)
+  assert.equal(grid.pairs.ETHUSDT.quantityPrecision, 3)
+})
+
+test("does not relax unknown disabled markets for non-Grid strategies", async (t) => {
+  const directory = await mkdtemp(join(tmpdir(), "app-config-disabled-market-"))
+  t.after(() => rm(directory, { recursive: true, force: true }))
+  const configPath = join(directory, "config.mjs")
+  const config = createValidConfig()
+  config.strategies.CG_coinGrabber.pairs.LINKFDUSD.enabled = false
+  await writeFile(configPath, createConfigModule(config), "utf8")
+  const tokenSpecificationsPath = await writeTokenSpecifications({
+    directory,
+    specifications: {},
+  })
+
+  await assert.rejects(
+    loadConfig({
+      source: configPath,
+      tokenSpecificationsPath,
+    }),
+    /missing token specification.*LINKFDUSD/i,
+    "Only unknown disabled Grid presets may omit token metadata.",
+  )
 })
 
 test("resolves enabled Grid market precision from the shared token registry", async (t) => {

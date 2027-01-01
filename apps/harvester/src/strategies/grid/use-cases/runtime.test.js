@@ -1,15 +1,21 @@
 import test from "node:test"
 import assert from "node:assert/strict"
+import { multiplyDecimal } from "@coinzilla/utils"
 import { createGridSettings } from "../domain/settings.js"
 import { createGridRuntime } from "./runtime.js"
 
 
-function createCanonicalGridFill({ id, quantity = "1" }) {
+function createCanonicalGridFill({ id, quantity = "1", price = "11" }) {
   return {
     id,
     market: { baseAsset: { id: "BASE" } },
     quantity: { amount: quantity },
-    quoteQuantity: { amount: quantity },
+    quoteQuantity: {
+      amount: multiplyDecimal({
+        left: price,
+        right: quantity,
+      }),
+    },
     commissions: [],
     commissionStatus: "COMPLETE",
   }
@@ -96,7 +102,7 @@ test("matches owned fills and submits the paired opposite order", async () => {
       id: "grid-fill-1",
       market: { baseAsset: { id: "BASE" } },
       quantity: { amount: "1" },
-      quoteQuantity: { amount: "1" },
+      quoteQuantity: { amount: "11" },
       commissions: [],
       commissionStatus: "COMPLETE",
     },
@@ -143,7 +149,7 @@ test("retains a filled Grid order and retries its paired replacement after defer
       id: "fill-1",
       market: { baseAsset: { id: "BASE" } },
       quantity: { amount: "1" },
-      quoteQuantity: { amount: "1" },
+      quoteQuantity: { amount: "11" },
       commissions: [],
       commissionStatus: "COMPLETE",
     },
@@ -316,7 +322,7 @@ test("aggregates unique partial fills and base commissions before paired replace
     id,
     market: { baseAsset: { id: "BASE" } },
     quantity: { amount: String(quantity) },
-    quoteQuantity: { amount: String(quantity) },
+    quoteQuantity: { amount: multiplyDecimal({ left: "11", right: String(quantity) }) },
     price: { amount: "11" },
     commissions: [{ amount: { asset: { id: "BASE" },
     amount: String(commission) } }],
@@ -339,7 +345,7 @@ test("aggregates unique partial fills and base commissions before paired replace
   })
   await runtime.observeOrder({
     executedOrder: partial,
-    fill: fill("trade-1", 0.4, 0.004),
+    fill: fill({ id: "trade-1", quantity: "0.4", commission: "0.004" }),
   })
   const result = await runtime.observeOrder({
     executedOrder: { ...partial,
@@ -419,7 +425,7 @@ test("incomplete base commission defers a filled order until reconciliation", as
       id: "trade-pending",
       market: { baseAsset: { id: "BASE" } },
       quantity: { amount: "1" },
-      quoteQuantity: { amount: "1" },
+      quoteQuantity: { amount: "11" },
       commissions: [],
       commissionStatus: "PENDING",
     },
@@ -557,7 +563,7 @@ async function createPendingCommissionFixture() {
     id: "trade-partial",
     market: { baseAsset: { id: "BASE" } },
     quantity: { amount: "0.4" },
-      quoteQuantity: { amount: "0.4" },
+      quoteQuantity: { amount: "4.4" },
     commissions: [],
     commissionStatus: "PENDING",
   }
@@ -565,7 +571,7 @@ async function createPendingCommissionFixture() {
     id: "trade-final",
     market: { baseAsset: { id: "BASE" } },
     quantity: { amount: "0.6" },
-      quoteQuantity: { amount: "0.6" },
+      quoteQuantity: { amount: "6.6" },
     commissions: [{
       amount: {
         asset: { id: "BASE" },
@@ -637,7 +643,7 @@ test("defers a terminal Grid fill until canonical quantity evidence is available
       id: "grid-quantity-evidence",
       market: { baseAsset: { id: "BASE" } },
       quantity: { amount: "1" },
-      quoteQuantity: { amount: "1" },
+      quoteQuantity: { amount: "11" },
       commissions: [],
       commissionStatus: "COMPLETE",
     },
@@ -685,7 +691,6 @@ test("restores broker-owned orders into their exact Grid price levels", () => {
     side: "BUY",
     price: { amount: "11" },
     quantity: { amount: "2" },
-      quoteQuantity: { amount: "2" },
   }])
   assert.equal(result.restoredOrders, 1)
   assert.equal(runtime.getSnapshot().levels.get("11").orders[0].id, "broker-order-1")
@@ -733,7 +738,7 @@ test("does not submit a new BUY below a level that already has an active SELL", 
       id: "grid-fill-2",
       market: { baseAsset: { id: "BASE" } },
       quantity: { amount: "1" },
-      quoteQuantity: { amount: "1" },
+      quoteQuantity: { amount: "11" },
       commissions: [],
       commissionStatus: "COMPLETE",
     },
@@ -762,7 +767,7 @@ test("tracks the upper-boundary paired SELL and returns to the preceding BUY lev
       price: "13",
       executedQuantity: { amount: "1" },
     },
-    fill: createCanonicalGridFill({ id: "grid-upper-buy-fill" }),
+    fill: createCanonicalGridFill({ id: "grid-upper-buy-fill", price: "13" }),
   })
 
   assert.equal(buyResult.matched, true,
@@ -782,7 +787,7 @@ test("tracks the upper-boundary paired SELL and returns to the preceding BUY lev
       price: "14",
       executedQuantity: { amount: "1" },
     },
-    fill: createCanonicalGridFill({ id: "grid-upper-sell-fill" }),
+    fill: createCanonicalGridFill({ id: "grid-upper-sell-fill", price: "14" }),
   })
 
   assert.equal(sellResult.matched, true,
@@ -819,7 +824,7 @@ test("completes a bottom-boundary SELL without submitting a BUY below the grid",
       price: "10",
       executedQuantity: { amount: "1" },
     },
-    fill: createCanonicalGridFill({ id: "grid-bottom-sell-fill" }),
+    fill: createCanonicalGridFill({ id: "grid-bottom-sell-fill", price: "10" }),
   })
 
   assert.equal(result.matched, true)
