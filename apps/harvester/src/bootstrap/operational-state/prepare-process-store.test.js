@@ -8,6 +8,7 @@ import { createFileOperationalStateStore } from "../../operational-state/infrast
 import { StrategyId } from "../../shared/domain/strategy-ids.js"
 import { DEFAULT_OPERATIONAL_STATE_DIRECTORY } from "../../operational-state/infrastructure/resolve-directory.js"
 import { prepareProcessOperationalStateStore } from "./prepare-process-store.js"
+import { applyHarvesterComponentEnvironmentOverrides } from "../../infrastructure/config/apply-component-environment-overrides.js"
 
 const config = ({
   recovery = false,
@@ -600,4 +601,27 @@ test("skips operational-state access when process recovery and LPR are disabled"
 
   assert.equal(result, undefined, "Neither process recovery nor RS requires an Operational State Store.")
   assert.equal(calls, 0, "No recovery store may be created when both independent features are disabled.")
+})
+
+test("retains LPR durable state verification when the environment disables its runtime", async () => {
+  const env = { HARVESTER_LPR_ENABLED: "false" }
+  const appConfig = applyHarvesterComponentEnvironmentOverrides({
+    config: config({ lpr: true }),
+    env,
+  })
+  const expected = store()
+  let calls = 0
+  const actual = await prepareProcessOperationalStateStore({
+    appConfig,
+    env,
+    runtimeSessionId: "environment-disabled-lpr-safety-store",
+    createOperationalStateStore: () => {
+      calls += 1
+      return expected
+    },
+  })
+
+  assert.strictEqual(actual, expected,
+    "Disabling LPR evaluations must not bypass verification of its configured durable STOP/process-boundary facts.")
+  assert.equal(calls, 1, "The LPR safety store must still be constructed exactly once.")
 })
