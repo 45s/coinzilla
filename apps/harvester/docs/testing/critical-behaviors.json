@@ -7835,7 +7835,11 @@
         "src/strategies/coin-grabber/conservative/domain/evaluate-buy-decision.js",
         "src/strategies/coin-grabber/conservative/domain/strategy-decision-reasons.js",
         "src/bootstrap/subscriptions/market-data-logging.js",
-        "src/bootstrap/subscriptions/market-data-routing-error.js"
+        "src/bootstrap/subscriptions/market-data-routing-error.js",
+        "src/bootstrap/market/load-market-metadata.js",
+        "src/bootstrap/start-harvester-runtime-contexts.js",
+        "src/domain/market/read-market-trading-rules.js",
+        "src/domain/market/validate-market-trading-readiness.js"
       ],
       "runtimeStatus": "active",
       "integrationRequired": true,
@@ -8395,7 +8399,8 @@
         "src/bootstrap/strategy-metadata.js",
         "src/bootstrap/notifications/format-telegram-notification.js",
         "src/bootstrap/notifications/subscribe-harvester-telegram-notifications.js",
-        "src/strategies/grid/use-cases/commission-accounting.js"
+        "src/strategies/grid/use-cases/commission-accounting.js",
+        "src/strategies/grid/domain/market-readiness.js"
       ],
       "integrationRequired": true,
       "tests": [
