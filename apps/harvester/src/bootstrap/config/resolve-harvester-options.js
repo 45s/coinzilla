@@ -351,11 +351,13 @@ function resolveConservativeRuntimePairs({
     legacyPositionReducerStrategyConfig,
     gridStrategyConfig,
   })
-  const conservativePairs = resolveEffectivePairs({
-    strategyConfig,
-    tradingMode,
-    executionSymbols: routes.conservativeExecutionSymbols,
-  })
+  const conservativePairs = strategyConfig?.enabled === true
+    ? resolveEffectivePairs({
+      strategyConfig,
+      tradingMode,
+      executionSymbols: routes.conservativeExecutionSymbols,
+    })
+    : {}
   const legacyPositionReducerPairs = resolveLegacyPositionReducerPairs({
     strategyConfig: legacyPositionReducerStrategyConfig,
     tradingMode,
