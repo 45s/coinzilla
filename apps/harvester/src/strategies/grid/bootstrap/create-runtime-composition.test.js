@@ -188,6 +188,25 @@ test("changes the Grid settings identity when maker or taker fee policy changes"
   assert.notEqual(baseline, changedTakerRate)
 })
 
+test("changes Grid settings identity when the total investment limit changes", () => {
+  const baseline = createRuntimeGridSettingsId({
+    pair: GRID_PAIR,
+    tradingMode: TRADING_ENVIRONMENTS.TESTNET,
+  })
+  const changedInvestmentLimit = createRuntimeGridSettingsId({
+    pair: {
+      ...GRID_PAIR,
+      investmentLimit: "81",
+    },
+    tradingMode: TRADING_ENVIRONMENTS.TESTNET,
+  })
+  assert.notEqual(
+    baseline,
+    changedInvestmentLimit,
+    "Changing the total Grid budget must create a distinct settings identity.",
+  )
+})
+
 test("fails startup when Grid fee policy is missing", () => {
   const startup = createScenarioStartup()
   startup.gridPairs.BTCUSDT = {
