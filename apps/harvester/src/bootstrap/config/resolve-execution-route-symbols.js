@@ -104,7 +104,10 @@ function collectEnabledExecutionRoutes({ suppliedRoutes, strategyConfigs } = {})
     if (strategyConfigs.get(route.strategyId)?.enabled !== true) {
       continue
     }
-    appendExecutionRoute({ route, state })
+    appendExecutionRoute({
+      route,
+      state,
+    })
   }
   return state
 }
@@ -153,16 +156,25 @@ export function resolveExecutionRouteSymbols({
   })
   const inferredRoutes = executionRoutes === undefined
   const suppliedRoutes = inferredRoutes
-    ? inferExecutionRoutes({ executionSymbols, strategyConfigs })
+    ? inferExecutionRoutes({
+      executionSymbols,
+      strategyConfigs,
+    })
     : executionRoutes
   if (!Array.isArray(suppliedRoutes)) {
     throw new TypeError("executionRoutes must be an array when supplied")
   }
   const rawRouteSymbols = [...new Set(suppliedRoutes.map((route) => route?.symbol))]
   if (!inferredRoutes) {
-    validateExecutionSymbolList({ executionSymbols, routeSymbols: rawRouteSymbols })
+    validateExecutionSymbolList({
+      executionSymbols,
+      routeSymbols: rawRouteSymbols,
+    })
   }
   return createExecutionRouteResult({
-    state: collectEnabledExecutionRoutes({ suppliedRoutes, strategyConfigs }),
+    state: collectEnabledExecutionRoutes({
+      suppliedRoutes,
+      strategyConfigs,
+    }),
   })
 }
