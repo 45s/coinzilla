@@ -11,12 +11,23 @@ const compareContextSpecificity = (...args) => {
   return rightLength - leftLength
 }
 
-const findOwner = ({ file, contexts }) => contexts
-  .filter((context) => context.sourceRoots.some((root) => {
-    const normalizedRoot = normalizePath(root)
-    return file === normalizedRoot || file.startsWith(`${normalizedRoot}/`)
-  }))
-  .sort(compareContextSpecificity)[0]
+const findOwner = ({ file, contexts }) => {
+  let owner
+  let ownerRootLength = -1
+  for (const context of contexts) {
+    for (const root of context.sourceRoots) {
+      const normalizedRoot = normalizePath(root)
+      const matches = file === normalizedRoot ||
+        file.startsWith(`${normalizedRoot}/`)
+      if (!matches || normalizedRoot.length <= ownerRootLength) {
+        continue
+      }
+      owner = context
+      ownerRootLength = normalizedRoot.length
+    }
+  }
+  return owner
+}
 
 const createViolation = ({
   file,
