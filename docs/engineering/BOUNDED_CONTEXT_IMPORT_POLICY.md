@@ -9,8 +9,9 @@ verification.
 
 The ownership registry is the source of truth. Each context must declare
 repository-relative public entrypoint paths (not descriptive prose). The
-architecture checker must validate that each entrypoint exists and belongs to
-one of that context's source roots before using it as an allow-list.
+architecture checker must validate that each entrypoint exists, belongs to one
+of that context's source roots, and is claimed by only one context before using
+it as an allow-list.
 
 ## Enforcement requirements
 
@@ -43,6 +44,7 @@ one of that context's source roots before using it as an allow-list.
    undeclared package subpaths are rejected.
 8. Only the two explicitly listed scenario-runner test-support imports are exempt
    from production relative-import resolution; other unresolved imports fail closed.
+9. Duplicate public entrypoint ownership across bounded contexts is rejected.
 
 The exact scenario-runner exceptions are:
 - `../../../test/scenarios/shared/scenario-runner-strategy-registrations.js`
@@ -51,7 +53,7 @@ The exact scenario-runner exceptions are:
 These are test-only adapters loaded by the Harvester scenario runner. This
 allowlist is exact-specifier based; it is not a blanket exemption for imports
 under test directories.
-8. A composition root may import public contracts but not private internals.
+10. A composition root may import public contracts but not private internals.
 
 ## Completion evidence
 
