@@ -6,8 +6,9 @@ import { StrategyId } from "../shared/domain/strategy-ids.js"
 
 export function createHarvesterStrategyConfigValidators() {
   return Object.freeze({
-    shouldResolveMarketSpecification({ strategyId, pair, symbol, knownSymbols } = {}) {
-      return strategyId !== StrategyId.GRID || pair?.enabled === true || knownSymbols?.has(symbol) === true
+    shouldResolveMarketSpecification({ strategyId, strategyEnabled, pair, symbol, knownSymbols } = {}) {
+      return strategyId !== StrategyId.GRID ||
+        (strategyEnabled !== false && (pair?.enabled === true || knownSymbols?.has(symbol) === true))
     },
     validate({ config } = {}) {
       validateConservativeConfiguration(config)
