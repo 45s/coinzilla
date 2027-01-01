@@ -80,7 +80,6 @@ function createRuntimeEvaluatorFactory({ dependencies, getMarketPriceFreshness }
       })
     }
     return createLegacyPositionReducerRuntimeEvaluator({
-      now: input.now ?? dependencies.now ?? Date.now,
       legacyPositionReducerWorkflow,
       legacyPositionReducerStopWorkflow,
       legacyPositionReducerPairs,
