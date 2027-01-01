@@ -295,7 +295,6 @@ test("does not resolve or validate Aggressive Coin Grabber markets when it is gl
   }))
   const configPath = join(directory, "config.mjs")
   const config = createValidConfig()
-  config.strategies.CG_coinGrabber.enabled = false
   config.strategies["GC-aggressive"] = {
     enabled: false,
     pairs: {
