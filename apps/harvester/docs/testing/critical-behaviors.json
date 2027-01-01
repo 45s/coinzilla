@@ -8579,6 +8579,16 @@
           "kind": "failure"
         },
         {
+          "path": "src/strategies/grid/bootstrap/create-runtime-composition.test.js",
+          "name": "keeps an explicitly classified definite Grid rejection recoverable",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/grid/bootstrap/create-runtime-composition.test.js",
+          "name": "retains an unclassified Grid submission failure as UNKNOWN until reconciliation",
+          "kind": "failure"
+        },
+        {
           "path": "src/strategies/grid/use-cases/runtime.test.js",
           "name": "retains a filled Grid order and retries its paired replacement after deferred submission",
           "kind": "failure"
