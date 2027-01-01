@@ -93,11 +93,12 @@ async function processInitialMarketPrice({ context,
   if (!processed.ok) {
     reportPriceError({ symbol,
       errors: processed.errors })
-    return
+    return false
   }
   intakeState.initialPriceSeeded = true
   intakeState.lastPriceTimestamp = priceEvent.timestamp
   intakeState.lastPriceSource = "INITIAL_SEED"
+  return true
 }
 
 function reportMissingMarketIntakeState({ context,
@@ -141,13 +142,12 @@ async function seedMarketPair({ context,
       sourceIdentity,
       symbol,
       now })
-    await processInitialMarketPrice({ context,
+    return await processInitialMarketPrice({ context,
       reportPriceError,
       symbol,
       pairConfig,
       priceEvent,
       intakeState })
-    return true
   } catch (error) {
     context.logger.error?.({
       message: "Initial market-price seed failed; execution route remains blocked",
