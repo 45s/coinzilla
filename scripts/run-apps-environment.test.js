@@ -51,13 +51,13 @@ test("SYSTEM_UI_ENABLED=false excludes System UI from composite app startup comm
       env,
     })
 
-    assert.equal(result.status, 0, requested + " must still start Harvester when System UI is disabled.")
+    assert.equal(result.status, 0, `${requested} must still start Harvester when System UI is disabled.`)
     assert.match(result.stdout, /System UI startup\/build skipped: SYSTEM_UI_ENABLED=false/,
-      requested + " must explain why System UI was excluded.")
+      `${requested} must explain why System UI was excluded.`)
     assert.match(result.stdout, new RegExp("fake-pnpm --filter @coinzilla/harvester " + harvesterCommand),
-      requested + " must keep the matching Harvester process selected.")
+      `${requested} must keep the matching Harvester process selected.`)
     assert.doesNotMatch(result.stdout, /@coinzilla\/system-ui/,
-      requested + " must not spawn the disabled System UI process/build.")
+      `${requested} must not spawn the disabled System UI process/build.`)
   }
 })
 test("SYSTEM_UI_ENABLED=false makes every explicit System UI alias a no-op", (t) => {
@@ -73,10 +73,10 @@ test("SYSTEM_UI_ENABLED=false makes every explicit System UI alias a no-op", (t)
       env,
     })
 
-    assert.equal(result.status, 0, requested + " must exit successfully when System UI is disabled.")
+    assert.equal(result.status, 0, `${requested} must exit successfully when System UI is disabled.`)
     assert.match(result.stdout, /System UI startup\/build skipped: SYSTEM_UI_ENABLED=false/)
     assert.doesNotMatch(result.stdout, /fake-pnpm/,
-      requested + " must not invoke the package manager for a disabled frontend.")
+      `${requested} must not invoke the package manager for a disabled frontend.`)
   }
 })
 
