@@ -92,8 +92,14 @@ test("removes an explicitly disabled Grid route while preserving an enabled CG r
     strategyConfigValidators: createHarvesterStrategyConfigValidators(),
   })
   const executionRoutes = [
-    { strategyId: StrategyId.GRID, symbol: "HYPEUSDT" },
-    { strategyId: StrategyId.COIN_GRABBER, symbol: "DOGEUSDT" },
+    {
+      strategyId: StrategyId.GRID,
+      symbol: "HYPEUSDT",
+    },
+    {
+      strategyId: StrategyId.COIN_GRABBER,
+      symbol: "DOGEUSDT",
+    },
   ]
   const resolved = await resolveHarvesterOptions({
     appConfig,
@@ -105,7 +111,10 @@ test("removes an explicitly disabled Grid route while preserving an enabled CG r
   })
 
   assert.deepEqual(resolved.executionRoutes, [
-    { strategyId: StrategyId.COIN_GRABBER, symbol: "DOGEUSDT" },
+    {
+      strategyId: StrategyId.COIN_GRABBER,
+      symbol: "DOGEUSDT",
+    },
   ], "Only the enabled CG route may be passed to the provider runtime.")
   assert.deepEqual(resolved.gridPairs, {},
     "Disabled Grid must not resolve an execution pair.")
