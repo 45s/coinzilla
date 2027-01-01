@@ -40,7 +40,7 @@ errors: [new Error("notification event publish rejected")] }
 }
 
 const SOURCE_EVENTS = [
-  [HARVESTER_EVENT_NAMES.STARTED, {}],
+  [HARVESTER_EVENT_NAMES.STARTED, { broker: "binance", tradingMode: "testnet" }],
   [HARVESTER_EVENT_NAMES.STOPPED, { reason: "NORMAL",
 outcome: "clean" }],
   [HARVESTER_EVENT_NAMES.STARTUP_FAILED, { stage: "BROKER",
@@ -262,10 +262,10 @@ test("delivers BOT STARTED before order-submitted notifications emitted during p
   assert.deepEqual(delivered, [], "Order notifications must wait until startup has been announced")
   await startedHandler({
     name: "bot.started",
-    data: {},
+    data: { broker: "binance", tradingMode: "testnet" },
   })
 
-  assert.equal(delivered[0], "🚀 BOT STARTED", "BOT STARTED must be delivered before startup-time order submissions")
+  assert.equal(delivered[0], "🚀 BOT STARTED · BINANCE · TESTNET", "BOT STARTED must identify the exchange environment and precede startup-time order submissions")
   assert.equal(delivered.length, 2, "The deferred order notification must be delivered exactly once")
   assert.match(delivered[1], /\[GRID\] BUY DOGE\/USDT ORDER SUBMITTED/)
   await bridge.close()
