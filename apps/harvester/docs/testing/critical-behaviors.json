@@ -7882,6 +7882,11 @@
           "kind": "integration"
         },
         {
+          "path": "src/bootstrap/subscriptions/market-price-initial-seeding.test.js",
+          "name": "rejects mismatched ticker symbols and preserves process-market failures",
+          "kind": "failure"
+        },
+        {
           "path": "src/bootstrap/start-harvester/readiness.test.js",
           "name": "reports every strategy route and preserves market-scoped external-order blockers",
           "kind": "integration"
