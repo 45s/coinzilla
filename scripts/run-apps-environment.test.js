@@ -118,7 +118,7 @@ test("invalid System UI configuration does not block a Harvester-only launch", (
   assert.doesNotMatch(result.stderr, /SYSTEM_UI_ENABLED/)
 })
 
-test("an explicitly empty System UI setting fails before spawning children", (t) => {
+test("a blank SYSTEM_UI_ENABLED value preserves default frontend startup", (t) => {
   const directory = mkdtempSync(join(tmpdir(), "coinzilla-app-launcher-"))
   t.after(() => rmSync(directory, {
     recursive: true,
@@ -127,15 +127,14 @@ test("an explicitly empty System UI setting fails before spawning children", (t)
   const env = createFakePackageManagerEnvironment({ directory })
   env.SYSTEM_UI_ENABLED = ""
   const result = runLauncher({
-    requested: "app",
+    requested: "system-ui:prod",
     env,
   })
 
-  assert.equal(result.status, 1, "An explicitly empty boolean setting is invalid.")
-  assert.match(result.stderr, /SYSTEM_UI_ENABLED.*true.*false/i)
-  assert.doesNotMatch(result.stdout, /fake-pnpm/)
+  assert.equal(result.status, 0, "A blank optional setting must preserve the configured default.")
+  assert.match(result.stdout, /fake-pnpm --filter @coinzilla\\/system-ui build/)
+  assert.doesNotMatch(result.stdout, /System UI startup\\/build skipped/)
 })
-
 test("root launcher loads SYSTEM_UI_ENABLED from the root .env file", (t) => {
   const directory = mkdtempSync(join(tmpdir(), "coinzilla-app-launcher-"))
   t.after(() => rmSync(directory, {
