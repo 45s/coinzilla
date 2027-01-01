@@ -13,30 +13,42 @@ function createUnknownGridSubmissionError(error) {
   return unknownError
 }
 
-export function resolveGridSubmissionResult(result) {
-  if (result?.ok !== true) {
-    const error = result?.errors?.[0] ?? new Error("Grid order submission was not acknowledged")
-    if (isUnknownGridSubmissionOutcome(error)) {
-      throw createUnknownGridSubmissionError(error)
-    }
-    return {
-      rejected: true,
-      error,
-    }
+function resolveFailedGridSubmission(result) {
+  const error = result?.errors?.[0] ?? new Error("Grid order submission was not acknowledged")
+  if (isUnknownGridSubmissionOutcome(error)) {
+    throw createUnknownGridSubmissionError(error)
   }
-  if (result.data?.deferred === true) {
-    return {
-      deferred: true,
-      reasonCode: result.data.reasonCode ?? result.data.reason ?? null,
-      reason: result.data.explanation ?? result.data.reason ?? null,
-    }
+  return {
+    rejected: true,
+    error,
   }
-  const submittedOrder = result.data?.submittedOrders?.[0]
+}
+
+function resolveDeferredGridSubmission(data) {
+  return {
+    deferred: true,
+    reasonCode: data.reasonCode ?? data.reason ?? null,
+    reason: data.explanation ?? data.reason ?? null,
+  }
+}
+
+function resolveAcknowledgedGridSubmission(data) {
+  const submittedOrder = data?.submittedOrders?.[0]
   if (submittedOrder) {
     return submittedOrder
   }
-  const error = new Error(result.data?.explanation ??
+  const error = new Error(data?.explanation ??
     "Grid order submission returned no acknowledged order")
   error.outcomeUnknown = true
   throw error
+}
+
+export function resolveGridSubmissionResult(result) {
+  if (result?.ok !== true) {
+    return resolveFailedGridSubmission(result)
+  }
+  if (result.data?.deferred === true) {
+    return resolveDeferredGridSubmission(result.data)
+  }
+  return resolveAcknowledgedGridSubmission(result.data)
 }
