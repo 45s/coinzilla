@@ -9,13 +9,6 @@ const SCENARIO_RUNNER_TEST_SUPPORT_IMPORTS = new Set([
 
 const normalizePath = (value) => value.replaceAll("\\", "/").replace(/\/$/, "")
 
-const compareContextSpecificity = (...args) => {
-  const [left, right] = args
-  const leftLength = Math.max(...left.sourceRoots.map((root) => normalizePath(root).length))
-  const rightLength = Math.max(...right.sourceRoots.map((root) => normalizePath(root).length))
-  return rightLength - leftLength
-}
-
 const findOwner = ({ file, contexts }) => {
   let owner
   let ownerRootLength = -1
