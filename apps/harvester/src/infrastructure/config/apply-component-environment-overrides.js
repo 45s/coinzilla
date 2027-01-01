@@ -30,7 +30,7 @@ export class HarvesterComponentConfigurationError extends SystemCustomError {
       context: {
         setting,
         expected: 'exactly "true" or "false"',
-        actual: typeof actual === "string" ? actual : String(actual),
+        actualType: typeof actual,
       },
     })
   }
