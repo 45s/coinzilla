@@ -12,7 +12,7 @@ import {
   GRID_SETTINGS_ERROR_CODES,
 } from "../domain/settings-error.js"
 import { createGridRuntime } from "../use-cases/runtime.js"
-import { resolveGridSubmissionResult } from "../use-cases/resolve-grid-submission-result.js"
+import { resolveGridSubmissionResult } from "../use-cases/resolve-submission-result.js"
 
 function isGridTerminalOrder(order) {
   return [
