@@ -261,3 +261,61 @@ test("rejects unresolved relative imports from owned contexts", () => {
   assert.equal(violations[0].target, "<unresolved relative import>")
   assert.equal(violations[0].sourceContext, "orders")
 })
+
+
+test("allows the two explicit scenario-runner test support imports", () => {
+  const violations = findPrivateBoundedContextImportViolations({
+    contexts,
+    modules: [
+      {
+        file: "apps/example/src/orders/index.js",
+        source: 'import "../../../test/scenarios/shared/worker-adapters.js"',
+      },
+    ],
+  })
+
+  assert.deepEqual(violations, [])
+})
+
+test("selects the most specific matching root, not an unrelated longer root", () => {
+  const nestedContexts = [
+    {
+      id: "host",
+      sourceRoots: [
+        "apps/example/src",
+        "apps/example/src/infrastructure/a/very/deep/root",
+      ],
+      publicEntrypoints: ["apps/example/src/index.js"],
+    },
+    {
+      id: "shared",
+      sourceRoots: ["apps/example/src/shared"],
+      publicEntrypoints: ["apps/example/src/shared/index.js"],
+    },
+    {
+      id: "feature",
+      sourceRoots: ["apps/example/src/feature"],
+      publicEntrypoints: ["apps/example/src/feature/index.js"],
+    },
+  ]
+  const violations = findPrivateBoundedContextImportViolations({
+    contexts: nestedContexts,
+    modules: [
+      {
+        file: "apps/example/src/feature/index.js",
+        source: 'import "../shared/private-policy.js"',
+      },
+      {
+        file: "apps/example/src/shared/index.js",
+        source: "export const api = true",
+      },
+      {
+        file: "apps/example/src/shared/private-policy.js",
+        source: "export const policy = true",
+      },
+    ],
+  })
+
+  assert.equal(violations.length, 1)
+  assert.equal(violations[0].targetContext, "shared")
+})
