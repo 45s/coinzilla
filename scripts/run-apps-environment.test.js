@@ -61,7 +61,10 @@ test("SYSTEM_UI_ENABLED=false excludes System UI from composite production start
 
 test("SYSTEM_UI_ENABLED=false makes explicit System UI production commands a no-op", (t) => {
   const directory = mkdtempSync(join(tmpdir(), "coinzilla-app-launcher-"))
-  t.after(() => rmSync(directory, { recursive: true, force: true }))
+  t.after(() => rmSync(directory, {
+    recursive: true,
+    force: true,
+  }))
   const env = createFakePackageManagerEnvironment({ directory })
   const result = runLauncher({
     requested: "system-ui:prod",
@@ -76,10 +79,16 @@ test("SYSTEM_UI_ENABLED=false makes explicit System UI production commands a no-
 
 test("invalid SYSTEM_UI_ENABLED fails before any child process is spawned", (t) => {
   const directory = mkdtempSync(join(tmpdir(), "coinzilla-app-launcher-"))
-  t.after(() => rmSync(directory, { recursive: true, force: true }))
+  t.after(() => rmSync(directory, {
+    recursive: true,
+    force: true,
+  }))
   const env = createFakePackageManagerEnvironment({ directory })
   env.SYSTEM_UI_ENABLED = "yes"
-  const result = runLauncher({ requested: "app:prod", env })
+  const result = runLauncher({
+    requested: "app:prod",
+    env,
+  })
 
   assert.equal(result.status, 1, "Malformed component configuration must fail before startup.")
   assert.match(result.stderr, /SYSTEM_UI_ENABLED.*true.*false/i,
