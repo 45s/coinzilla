@@ -35,14 +35,17 @@ export function validateAggressiveConfiguration(config) {
   }
   requireBoolean({ value: strategy.enabled,
     path: `${path}.enabled` })
+  requireRecord({ value: strategy.pairs,
+    path: `${path}.pairs` })
+  if (!strategy.enabled) {
+    return
+  }
   if (strategy.enabled) {
     fail({
       path: `${path}.enabled`,
       expectation: "GC-aggressive remains disabled until its independent order lifecycle and recovery runtime are accepted",
     })
   }
-  requireRecord({ value: strategy.pairs,
-    path: `${path}.pairs` })
   if (Object.keys(strategy.pairs).length !== 0) {
     fail({
       path: `${path}.pairs`,
