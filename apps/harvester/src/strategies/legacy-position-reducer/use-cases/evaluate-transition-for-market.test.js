@@ -679,17 +679,26 @@ nodeTest("classifies missing, invalid, future and predicate-rejected LPR price t
       expected: "PRICE_MISSING",
     },
     {
-      price: { price: "0.12", timestamp: "9000" },
+      price: {
+        price: "0.12",
+        timestamp: "9000",
+      },
       now: 10_000,
       expected: "TIMESTAMP_MISSING_OR_INVALID",
     },
     {
-      price: { price: "0.12", timestamp: 12_001 },
+      price: {
+        price: "0.12",
+        timestamp: 12_001,
+      },
       now: 10_000,
       expected: "TIMESTAMP_TOO_FAR_IN_FUTURE",
     },
     {
-      price: { price: "0.12", timestamp: 9_500 },
+      price: {
+        price: "0.12",
+        timestamp: 9_500,
+      },
       now: 10_000,
       expected: "FRESHNESS_PREDICATE_REJECTED",
     },
@@ -718,7 +727,10 @@ nodeTest("classifies missing, invalid, future and predicate-rejected LPR price t
         }),
       },
       options: { symbol: "ADAUSDT" },
-      conservativeResult: { ok: true, data: {} },
+      conservativeResult: {
+        ok: true,
+        data: {},
+      },
     })
 
     const diagnostic = loggerCalls.find((event) =>
