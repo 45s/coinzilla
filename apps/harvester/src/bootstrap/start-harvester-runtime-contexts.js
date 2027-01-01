@@ -326,17 +326,23 @@ function createHarvesterTradingEngineActivator({ startup,
 }
 
 function validateConfiguredMarketReadiness({ startup, symbol, pairConfig, marketMetadata } = {}) {
-  const gridPair = startup.gridPairs?.[symbol]
-  const conservativePair = startup.appConfig?.strategies?.[StrategyId.COIN_GRABBER]?.pairs?.[symbol]
+  const gridStrategy = startup.appConfig?.strategies?.[StrategyId.GRID]
+  const conservativeStrategy = startup.appConfig?.strategies?.[StrategyId.COIN_GRABBER]
+  const gridPair = gridStrategy?.enabled === false
+    ? undefined
+    : startup.gridPairs?.[symbol]
+  const conservativePair = conservativeStrategy?.enabled === false
+    ? undefined
+    : conservativeStrategy?.pairs?.[symbol]
   let validatedGridMetadata
-  if (gridPair) {
+  if (gridPair?.enabled === true) {
     validatedGridMetadata = validateGridMarketTradingReadiness({
       symbol,
       pairConfig: gridPair,
       marketMetadata,
     })
   }
-  if (conservativePair) {
+  if (conservativePair?.enabled === true) {
     return validateMarketTradingReadiness({
       symbol,
       pairConfig: conservativePair,
