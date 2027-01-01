@@ -78,6 +78,8 @@ test("price handler records fresh events, reports rejected results and catches t
     timestamp: 100 })).ok, true)
   assert.equal(intakeState.hasFreshWebSocketPrice, true)
   assert.equal(intakeState.initialPriceSeeded, false)
+  assert.equal(intakeState.lastPriceTimestamp, 100)
+  assert.equal(intakeState.lastPriceSource, "WEBSOCKET")
   const reports = []
   const rejected = createMarketPriceHandler({ ...options,
     intakeState: state(),
