@@ -496,7 +496,11 @@ const validateContextEntries = ({ registry, root, workspaceIds, workspaceById, e
       sourceRootOwners,
       errors,
     })
-    validateContextDocumentationAndTests({ context, root, errors })
+    validateContextDocumentationAndTests({
+      context,
+      root,
+      errors,
+    })
     for (const field of ["publicContracts", "verification"]) {
       if (!isStringArray(context[field])) {
         errors.push(`Context ${context.id} must declare a non-empty ${field} array`)
