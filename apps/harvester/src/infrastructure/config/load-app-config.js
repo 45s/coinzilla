@@ -20,6 +20,16 @@ function resolveConfigUrl(source) {
   return pathToFileURL(resolve(source))
 }
 
+function resolveConfigTransform(transformConfig) {
+  if (transformConfig === undefined) {
+    return identityConfigTransform
+  }
+  if (typeof transformConfig !== "function") {
+    throw new TypeError("transformConfig must be a function when supplied")
+  }
+  return transformConfig
+}
+
 function resolveLoadOptions(sourceOrOptions) {
   const options = sourceOrOptions instanceof URL || typeof sourceOrOptions === "string"
     ? { source: sourceOrOptions }
@@ -34,13 +44,10 @@ function resolveLoadOptions(sourceOrOptions) {
   if (typeof options.strategyConfigValidators?.validate !== "function") {
     throw new TypeError("strategyConfigValidators.validate must be supplied by the application composition root")
   }
-  if (options.transformConfig !== undefined && typeof options.transformConfig !== "function") {
-    throw new TypeError("transformConfig must be a function when supplied")
-  }
   return {
     source: options.source ?? DEFAULT_CONFIG_URL,
     env: options.env ?? process.env,
-    transformConfig: options.transformConfig ?? identityConfigTransform,
+    transformConfig: resolveConfigTransform(options.transformConfig),
     tokenSpecificationsPath,
     strategyConfigValidators: options.strategyConfigValidators,
     shouldResolveMarketSpecification: options.strategyConfigValidators.shouldResolveMarketSpecification ?? (() => true),
