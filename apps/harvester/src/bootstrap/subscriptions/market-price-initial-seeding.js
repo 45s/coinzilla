@@ -97,6 +97,7 @@ async function processInitialMarketPrice({ context,
   }
   intakeState.initialPriceSeeded = true
   intakeState.lastPriceTimestamp = priceEvent.timestamp
+  intakeState.lastPriceSource = "INITIAL_SEED"
 }
 
 function reportMissingMarketIntakeState({ context,
