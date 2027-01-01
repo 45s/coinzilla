@@ -179,11 +179,13 @@ function createHarvesterReadinessConfiguration({ startup } = {}) {
   ])
   const enabledMarkets = startup.enabledSymbols ?? [...configuredMarkets]
   const executionRoutes = Array.isArray(startup.executionRoutes) ? startup.executionRoutes : []
-  const conservativeRouteSymbols = new Set(executionRoutes
-    .filter((route) =>
-      normalizeStrategyId({ strategyId: route.strategyId }) === StrategyId.COIN_GRABBER)
-    .map((route) => route.symbol)
-    .filter((symbol) => typeof symbol === "string"))
+  const conservativeRouteSymbols = new Set(executionRoutes.length === 0
+    ? Object.keys(startup.pairs ?? {})
+    : executionRoutes
+      .filter((route) =>
+        normalizeStrategyId({ strategyId: route.strategyId }) === StrategyId.COIN_GRABBER)
+      .map((route) => route.symbol)
+      .filter((symbol) => typeof symbol === "string"))
   const conservativeMarkets = enabledMarkets.filter((symbol) =>
     conservativeRouteSymbols.has(symbol))
   const marketSnapshotRequired = conservativeMarkets.length > 0
