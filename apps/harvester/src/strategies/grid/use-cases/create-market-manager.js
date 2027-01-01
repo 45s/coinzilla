@@ -51,13 +51,17 @@ function createGridRuntimeStoppingStartResult(submittedOrders) {
 
 function createGridInitialOrderSubmissionFailure({ submission, submittedOrders } = {}) {
   const rejected = submission?.rejected === true
+  let reason = "initial-order-submission-not-acknowledged"
+  if (rejected) {
+    reason = "initial-order-submission-rejected"
+  } else if (submission?.reason) {
+    reason = submission.reason
+  }
   return {
     started: false,
     deferred: !rejected,
     rejected,
-    reason: rejected
-      ? "initial-order-submission-rejected"
-      : submission?.reason ?? "initial-order-submission-not-acknowledged",
+    reason,
     reasonCode: submission?.reasonCode ?? null,
     submissionExplanation: submission?.reason ?? null,
     brokerReasonCode: submission?.error?.code ?? null,
@@ -70,32 +74,54 @@ function isGridOrderSubmissionUnavailable(submission) {
   return !submission || submission.deferred === true || submission.rejected === true
 }
 
-async function startInitialOrders({ context,
-placeOrder }) {
+async function submitGridInitialOrderCandidate({
+  context,
+  placeOrder,
+  candidate,
+  index,
+  submittedOrders,
+} = {}) {
+  if (isGridRuntimeStopping(context)) {
+    return createGridRuntimeStoppingStartResult(submittedOrders)
+  }
+  if (index === RATE_LIMIT_ORDER_INDEX) {
+    await context.wait(BATCH_DELAY_MS)
+    if (isGridRuntimeStopping(context)) {
+      return createGridRuntimeStoppingStartResult(submittedOrders)
+    }
+  }
+  const submission = await placeOrder({
+    side: "BUY",
+    price: candidate,
+  })
+  if (isGridOrderSubmissionUnavailable(submission)) {
+    return createGridInitialOrderSubmissionFailure({
+      submission,
+      submittedOrders,
+    })
+  }
+  return null
+}
+
+async function startInitialOrders({
+  context,
+  placeOrder,
+}) {
   const candidates = findGridBuyPriceLevels({
     currentPrice: context.currentPrice,
     levelsInfo: context.levelsInfo,
   })
   let submittedOrders = 0
   for (let index = 0; index < candidates.length; index += 1) {
-    if (isGridRuntimeStopping(context)) {
-      return createGridRuntimeStoppingStartResult(submittedOrders)
-    }
-    if (index === RATE_LIMIT_ORDER_INDEX) {
-      await context.wait(BATCH_DELAY_MS)
-      if (isGridRuntimeStopping(context)) {
-        return createGridRuntimeStoppingStartResult(submittedOrders)
-      }
-    }
-    const submission = await placeOrder({
-      side: "BUY",
-      price: candidates[index],
+    const result = await submitGridInitialOrderCandidate({
+      context,
+      placeOrder,
+      candidate: candidates[index],
+      index,
+      submittedOrders,
     })
-    if (isGridOrderSubmissionUnavailable(submission)) {
-      return createGridInitialOrderSubmissionFailure({
-        submission,
-        submittedOrders,
-      })
+    if (result) {
+      return result
     }
     submittedOrders += 1
   }
@@ -345,38 +371,51 @@ function createGridStartDecision({ startResult } = {}) {
   })
 }
 
+function createGridTransitionRejectedDecision({ submission, buyPrice } = {}) {
+  const brokerReasonCode = submission.error?.code
+    ? ` (${submission.error.code})`
+    : ""
+  const brokerReason = submission.error?.message ??
+    "the broker rejected the replacement BUY order"
+  return createPriceObservationResult({
+    outcome: "BLOCKED",
+    action: "NO_ACTION",
+    reasonCode: "GRID_TRANSITION_BUY_REJECTED",
+    explanation: `Grid replacement BUY at ${buyPrice} was rejected${brokerReasonCode}: ${brokerReason}.`,
+  })
+}
+
+function createGridTransitionDeferredDecision({ submission, buyPrice } = {}) {
+  let reasonCode = "GRID_TRANSITION_BUY_NOT_ACKNOWLEDGED"
+  const submissionReasonCode = submission?.reasonCode
+  if (typeof submissionReasonCode === "string" && submissionReasonCode.length > 0) {
+    reasonCode = submissionReasonCode.startsWith("GRID_")
+      ? submissionReasonCode
+      : `GRID_SUBMISSION_${submissionReasonCode}`
+  }
+  let explanation = "Grid identified an eligible level transition, but the replacement BUY was not acknowledged; the level remains eligible for safe retry."
+  if (typeof submission?.reason === "string" && submission.reason.length > 0) {
+    explanation = `Grid replacement BUY at ${buyPrice} was deferred by the submission gate: ${submission.reason}`
+  }
+  return createPriceObservationResult({
+    outcome: "WAIT",
+    action: "NO_ACTION",
+    reasonCode,
+    explanation,
+  })
+}
+
 function createGridTransitionSubmissionDecision({ submission, buyPrice } = {}) {
   if (submission?.rejected === true) {
-    const brokerReasonCode = submission.error?.code
-      ? ` (${submission.error.code})`
-      : ""
-    const brokerReason = submission.error?.message ??
-      "the broker rejected the replacement BUY order"
-    return createPriceObservationResult({
-      outcome: "BLOCKED",
-      action: "NO_ACTION",
-      reasonCode: "GRID_TRANSITION_BUY_REJECTED",
-      explanation: `Grid replacement BUY at ${buyPrice} was rejected${brokerReasonCode}: ${brokerReason}.`,
+    return createGridTransitionRejectedDecision({
+      submission,
+      buyPrice,
     })
   }
   if (!submission || submission.deferred === true) {
-    const submissionReasonCode = submission?.reasonCode
-    const reasonCode = typeof submissionReasonCode === "string" &&
-      submissionReasonCode.length > 0
-      ? submissionReasonCode.startsWith("GRID_")
-        ? submissionReasonCode
-        : `GRID_SUBMISSION_${submissionReasonCode}`
-      : "GRID_TRANSITION_BUY_NOT_ACKNOWLEDGED"
-    const submissionReason = submission?.reason
-    const explanation = typeof submissionReason === "string" &&
-      submissionReason.length > 0
-      ? `Grid replacement BUY at ${buyPrice} was deferred by the submission gate: ${submissionReason}`
-      : "Grid identified an eligible level transition, but the replacement BUY was not acknowledged; the level remains eligible for safe retry."
-    return createPriceObservationResult({
-      outcome: "WAIT",
-      action: "NO_ACTION",
-      reasonCode,
-      explanation,
+    return createGridTransitionDeferredDecision({
+      submission,
+      buyPrice,
     })
   }
   return createPriceObservationResult({
