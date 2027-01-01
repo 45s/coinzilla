@@ -216,7 +216,6 @@ test("keeps named Telegram notification profile identifiers immutable", () => {
 
 test("allows globally disabled Aggressive Coin Grabber presets without activating the deferred runtime", () => {
   const config = structuredClone(validConfig);
-  strategy(config).enabled = false;
   config.strategies["GC-aggressive"] = {
     enabled: false,
     pairs: {
