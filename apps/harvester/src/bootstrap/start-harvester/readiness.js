@@ -329,11 +329,15 @@ function createStrategyMarketReadiness({ route, strategyId, resources, marketRea
   const blockedByExternalOrders = externalOrdersPolicy === EXTERNAL_ORDERS_POLICIES.BLOCK &&
     marketInput.unownedOrderObserved === true
   const blockedByMarketData = intake.marketPriceSubscriptionReady !== true
+  const blockedByFreshPrice = market.inputSummary.priceFresh !== true
+  market.blockedByFreshPrice = blockedByFreshPrice
 
-  if (blockedByExternalOrders || blockedByMarketData) {
+  if (blockedByExternalOrders || blockedByMarketData || blockedByFreshPrice) {
     const reasonCode = blockedByExternalOrders
       ? "EXTERNAL_ORDERS_POLICY_BLOCK"
-      : "MARKET_DATA_SUBSCRIPTION_NOT_READY"
+      : blockedByMarketData
+        ? "MARKET_DATA_SUBSCRIPTION_NOT_READY"
+        : "MARKET_PRICE_NOT_FRESH"
     applyStrategyMarketReadinessBlock({
       market,
       reasonCode,
