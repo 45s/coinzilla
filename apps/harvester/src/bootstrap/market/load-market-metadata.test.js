@@ -8,7 +8,7 @@ import { validateMarketTradingReadiness } from "../../domain/market/validate-mar
 const test = (...args) => nodeTest(`[load-market-metadata.test.js] ${args[0]}`, ...args.slice(1))
 
 function loadConservativeMarketMetadata(options) {
-  return loadConservativeMarketMetadata({
+  return loadMarketMetadata({
     ...options,
     validateMarketReadiness: validateMarketTradingReadiness,
   })
