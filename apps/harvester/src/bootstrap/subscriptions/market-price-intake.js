@@ -116,6 +116,7 @@ function updateMarketPriceIntakeAfterProcessing({
     intakeState.hasFreshWebSocketPrice = true
     intakeState.initialPriceSeeded = false
     intakeState.lastPriceTimestamp = sourcedPriceEvent.timestamp
+    intakeState.lastPriceSource = "WEBSOCKET"
   }
 }
 
