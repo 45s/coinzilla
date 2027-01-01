@@ -265,7 +265,46 @@ function readGridMarketMetadata({ symbol, marketMetadata }) {
   return metadata
 }
 
-function createGridMarketMetadataSnapshot({ metadata } = {}) {
+function readDecimalPrecision({ symbol, field, increment }) {
+  if (typeof increment !== "string" || !/^\\d+(?:\\.\\d+)?$/.test(increment)) {
+    return fail({
+      code: GRID_MARKET_READINESS_ERROR_CODES.INVALID_METADATA,
+      symbol,
+      field,
+      message: `Grid exchange ${field} increment must be an exact decimal string`,
+    })
+  }
+  const fraction = increment.split(".")[1] ?? ""
+  return fraction.replace(/0+$/, "").length
+}
+
+function resolveGridPrecisionFromMetadata({ symbol, metadata }) {
+  return Object.freeze({
+    pricePrecision: readDecimalPrecision({
+      symbol,
+      field: "price",
+      increment: metadata.constraints.get("PRICE_INCREMENT").value.amount,
+    }),
+    quantityPrecision: readDecimalPrecision({
+      symbol,
+      field: "quantity",
+      increment: metadata.constraints.get("QUANTITY_INCREMENT").value.amount,
+    }),
+  })
+}
+
+export function resolveGridMarketPrecision({ symbol, marketMetadata } = {}) {
+  const metadata = readGridMarketMetadata({
+    symbol,
+    marketMetadata,
+  })
+  return resolveGridPrecisionFromMetadata({
+    symbol,
+    metadata,
+  })
+}
+
+function createGridMarketMetadataSnapshot({ metadata, precision } = {}) {
   return Object.freeze({
     market: metadata.market,
     tradingRules: metadata.tradingRules,
@@ -274,6 +313,7 @@ function createGridMarketMetadataSnapshot({ metadata } = {}) {
       metadata.unvalidatedConstraints.map((item) => Object.freeze({ ...item })),
     ),
     orderType: "LIMIT",
+    ...precision,
   })
 }
 
@@ -293,9 +333,16 @@ export function validateGridMarketTradingReadiness({
     symbol,
     marketMetadata,
   })
+  const precision = resolveGridPrecisionFromMetadata({
+    symbol,
+    metadata,
+  })
   const settings = validateGridSettings({
     symbol,
-    pairConfig,
+    pairConfig: {
+      ...pairConfig,
+      ...precision,
+    },
   })
   validateGridLevels({
     symbol,
@@ -304,5 +351,6 @@ export function validateGridMarketTradingReadiness({
   })
   return createGridMarketMetadataSnapshot({
     metadata,
+    precision,
   })
 }

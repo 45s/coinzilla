@@ -6,6 +6,7 @@ import {
   GRID_RUNTIME_ERROR_CODES,
 } from "../domain/runtime-error.js"
 import { createGridSettings } from "../domain/settings.js"
+import { resolveGridMarketPrecision } from "../domain/market-readiness.js"
 import {
   createGridSettingsError,
   GRID_SETTINGS_ERROR_CODES,
@@ -369,13 +370,23 @@ function createGridRuntimeForMarket({ startup, resources, engine, symbol, pair }
       },
     })
   }
-  const settings = createGridSettings({
+  const marketMetadata = engine.getCurrentMarketMetadata({
+    symbol,
+  })
+  const marketPrecision = resolveGridMarketPrecision({
+    symbol,
+    marketMetadata,
+  })
+  const effectivePair = {
     ...pair,
-    quantityPrecision: pair.quantityPrecision,
+    ...marketPrecision,
+  }
+  const settings = createGridSettings({
+    ...effectivePair,
     symbol,
     settingsId: createGridSettingsId({
       symbol,
-      pair,
+      pair: effectivePair,
       tradingMode: startup.tradingMode,
     }),
   })

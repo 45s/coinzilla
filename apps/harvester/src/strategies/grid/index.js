@@ -12,4 +12,7 @@ export { createGridOrderEventAdapter } from "./use-cases/create-order-event-adap
 
 export { createGridRuntimeComposition } from "./bootstrap/create-runtime-composition.js"
 
-export { validateGridMarketTradingReadiness } from "./domain/market-readiness.js"
+export {
+  resolveGridMarketPrecision,
+  validateGridMarketTradingReadiness,
+} from "./domain/market-readiness.js"
