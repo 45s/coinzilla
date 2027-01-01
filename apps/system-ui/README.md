@@ -2,7 +2,7 @@
 
 ## Deployment availability
 
-The root launcher supports `SYSTEM_UI_ENABLED=false` to skip System UI startup and production builds while leaving Harvester selected in composite `app` / `app:prod` commands. The Harvester API is independently controlled by `HARVESTER_SU_API_ENABLED=false`; when disabled, API-dependent System UI workspaces are unavailable and must not substitute demo data. Disabling the UI or its API does not disable Harvester trading. See the [Harvester component configuration matrix](../harvester/docs/architecture/COMPONENT_CONFIGURATION_MATRIX.md).
+The root launcher supports `SYSTEM_UI_ENABLED=false` in the root `.env` file or process environment to skip System UI startup and production builds while leaving Harvester selected in composite `app` / `app:prod` commands. The Harvester API is independently controlled by `HARVESTER_SU_API_ENABLED=false`; when disabled, API-dependent System UI workspaces are unavailable and must not substitute demo data. Disabling the UI or its API does not disable Harvester trading. See the [Harvester component configuration matrix](../harvester/docs/architecture/COMPONENT_CONFIGURATION_MATRIX.md).
 
 Angular + TypeScript System UI for Coinzilla operations.
 
