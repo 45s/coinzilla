@@ -165,6 +165,7 @@ export const mapHarvesterStartedData = (input = {}) =>
       strategyMode,
       enabledMarkets,
       tradingEnabled,
+      tradingMode,
     }) => ({
       broker: requireString({ value: broker,
         field: "broker" }),
@@ -172,6 +173,7 @@ export const mapHarvesterStartedData = (input = {}) =>
       enabledMarkets: requireMarkets({ value: enabledMarkets }),
       tradingEnabled: requireBoolean({ value: tradingEnabled,
         field: "tradingEnabled" }),
+      tradingMode: requireTradingMode({ value: tradingMode }),
     }),
   })
 
