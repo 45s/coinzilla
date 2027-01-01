@@ -175,7 +175,10 @@ const findWorkspacePackageImportViolations = ({
       const target = expectedEntrypoints.find((entrypoint) =>
         availableFiles.has(entrypoint))
       const targetContext = target
-        ? findOwner({ file: target, contexts })
+        ? findOwner({
+            file: target,
+            contexts,
+          })
         : undefined
       if (target && targetContext?.id === sourceContext.id) {
         continue
