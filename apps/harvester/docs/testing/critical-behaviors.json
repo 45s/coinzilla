@@ -8640,7 +8640,7 @@
         },
         {
           "path": "src/strategies/grid/use-cases/resolve-submission-result.test.js",
-          "name": "returns a definite rejection when the engine supplies no error details",
+          "name": "retains an unknown outcome when the engine supplies no rejection evidence",
           "kind": "failure"
         },
         {
