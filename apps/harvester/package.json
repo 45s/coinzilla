@@ -22,6 +22,7 @@
     "targetedTestFiles": [
       "src/infrastructure/config/app-config.test.js",
       "src/domain/configuration/create-effective-strategy-configuration-fingerprint.test.js",
+      "src/bootstrap/config/resolve-execution-route-symbols.test.js",
       "src/infrastructure/config/apply-component-environment-overrides.test.js",
       "src/shared/domain/strategy-ids.test.js",
       "src/bootstrap/strategy-metadata.test.js",
