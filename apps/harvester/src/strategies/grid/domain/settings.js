@@ -211,6 +211,83 @@ function resolveSettingsId(settingsId) {
   return resolvedSettingsId
 }
 
+function calculateGridPriceAtIndex({
+  minRangePrice,
+  interval,
+  index,
+  pricePrecision,
+}) {
+  return addMultiplyToMarketPrecision({
+    base: minRangePrice,
+    increment: interval,
+    multiplier: String(index),
+    precision: pricePrecision,
+  })
+}
+
+function calculateGridPositionSize({
+  perLevelInvestmentLimit,
+  price,
+  feeAdjustedPriceMultiplier,
+  quantityPrecision,
+}) {
+  const feeAdjustedPrice = multiplyDecimal({
+    left: price,
+    right: feeAdjustedPriceMultiplier,
+  })
+  const positionSize = divideDecimal({
+    left: perLevelInvestmentLimit,
+    right: feeAdjustedPrice,
+    scale: quantityPrecision,
+    rounding: DECIMAL_ROUNDING_MODES.TOWARD_ZERO,
+  })
+  if (compareDecimal({
+    left: positionSize,
+    right: "0",
+  }) <= 0) {
+    throw createGridSettingsError({
+      code: GRID_SETTINGS_ERROR_CODES.INVALID_POSITION_SIZE,
+      message: `Grid investmentLimit / levels cannot fund a positive order at price ${price} and configured quantity precision`,
+      context: {
+        field: "investmentLimit",
+        price,
+      },
+    })
+  }
+  return positionSize
+}
+
+function calculateGridPositionSizes({
+  minRangePrice,
+  interval,
+  levels,
+  pricePrecision,
+  quantityPrecision,
+  perLevelInvestmentLimit,
+  fees,
+}) {
+  const feeAdjustedPriceMultiplier = addDecimal({
+    left: "1",
+    right: fees.reservedRate,
+  })
+  const positionSizes = new Map()
+  for (let index = 0; index < levels; index += 1) {
+    const price = calculateGridPriceAtIndex({
+      minRangePrice,
+      interval,
+      index,
+      pricePrecision,
+    })
+    positionSizes.set(price, calculateGridPositionSize({
+      perLevelInvestmentLimit,
+      price,
+      feeAdjustedPriceMultiplier,
+      quantityPrecision,
+    }))
+  }
+  return positionSizes
+}
+
 function calculateGridDimensions({
   minRangePrice,
   maxRangePrice,
@@ -241,43 +318,15 @@ function calculateGridDimensions({
     scale: 36,
     rounding: DECIMAL_ROUNDING_MODES.TOWARD_ZERO,
   })
-  const feeAdjustedPriceMultiplier = addDecimal({
-    left: "1",
-    right: fees.reservedRate,
+  const positionSizes = calculateGridPositionSizes({
+    minRangePrice,
+    interval,
+    levels,
+    pricePrecision,
+    quantityPrecision,
+    perLevelInvestmentLimit,
+    fees,
   })
-  const positionSizes = new Map()
-  for (let index = 0; index < levels; index += 1) {
-    const price = addMultiplyToMarketPrecision({
-      base: minRangePrice,
-      increment: interval,
-      multiplier: String(index),
-      precision: pricePrecision,
-    })
-    const feeAdjustedPrice = multiplyDecimal({
-      left: price,
-      right: feeAdjustedPriceMultiplier,
-    })
-    const positionSize = divideDecimal({
-      left: perLevelInvestmentLimit,
-      right: feeAdjustedPrice,
-      scale: quantityPrecision,
-      rounding: DECIMAL_ROUNDING_MODES.TOWARD_ZERO,
-    })
-    if (compareDecimal({
-      left: positionSize,
-      right: "0",
-    }) <= 0) {
-      throw createGridSettingsError({
-        code: GRID_SETTINGS_ERROR_CODES.INVALID_POSITION_SIZE,
-        message: `Grid investmentLimit / levels cannot fund a positive order at price ${price} and configured quantity precision`,
-        context: {
-          field: "investmentLimit",
-          price,
-        },
-      })
-    }
-    positionSizes.set(price, positionSize)
-  }
   return {
     interval,
     perLevelInvestmentLimit,
@@ -291,11 +340,11 @@ levels,
 pricePrecision,
 positionSizes }) {
   const levelsInfo = new Map()
-  const getPrice = (index) => addMultiplyToMarketPrecision({
-    base: minRangePrice,
-    increment: interval,
-    multiplier: String(index),
-    precision: pricePrecision,
+  const getPrice = (index) => calculateGridPriceAtIndex({
+    minRangePrice,
+    interval,
+    index,
+    pricePrecision,
   })
   for (let index = 0; index < levels; index += 1) {
     const price = getPrice(index)
