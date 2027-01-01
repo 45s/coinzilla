@@ -12,6 +12,7 @@ const violations = [
   ...findPrivateBoundedContextImportViolations({
     modules: collectRepositoryJavaScriptModules({ repositoryRoot }),
     contexts: registry.contexts,
+    workspaces: registry.workspaces,
   }).map(({ file, import: specifier, target, rule }) =>
     `Bounded-context import violation: ${file} imports ${specifier} -> ${target}; ${rule}`),
 ]
