@@ -20,8 +20,14 @@ test("allows cross-context imports through declared public entrypoints", () => {
   assert.deepEqual(findPrivateBoundedContextImportViolations({
     contexts,
     modules: [
-      { file: "apps/example/src/orders/index.js", source: "export const api = true" },
-      { file: "apps/example/src/inventory/index.js", source: 'export { api } from "../orders/index.js"' },
+      {
+        file: "apps/example/src/orders/index.js",
+        source: "export const api = true",
+      },
+      {
+        file: "apps/example/src/inventory/index.js",
+        source: 'export { api } from "../orders/index.js"',
+      },
     ],
   }), [])
 })
@@ -30,9 +36,18 @@ test("rejects cross-context imports into private implementation files", () => {
   assert.deepEqual(findPrivateBoundedContextImportViolations({
     contexts,
     modules: [
-      { file: "apps/example/src/orders/index.js", source: "export const api = true" },
-      { file: "apps/example/src/orders/domain/policy.js", source: "export const policy = true" },
-      { file: "apps/example/src/inventory/index.js", source: 'import "../orders/domain/policy.js"' },
+      {
+        file: "apps/example/src/orders/index.js",
+        source: "export const api = true",
+      },
+      {
+        file: "apps/example/src/orders/domain/policy.js",
+        source: "export const policy = true",
+      },
+      {
+        file: "apps/example/src/inventory/index.js",
+        source: 'import "../orders/domain/policy.js"',
+      },
     ],
   }), [{
     file: "apps/example/src/inventory/index.js",
@@ -48,8 +63,14 @@ test("allows private imports within the same bounded context", () => {
   assert.deepEqual(findPrivateBoundedContextImportViolations({
     contexts,
     modules: [
-      { file: "apps/example/src/orders/domain/policy.js", source: "export const policy = true" },
-      { file: "apps/example/src/orders/application/use-case.js", source: 'import "../domain/policy.js"' },
+      {
+        file: "apps/example/src/orders/domain/policy.js",
+        source: "export const policy = true",
+      },
+      {
+        file: "apps/example/src/orders/application/use-case.js",
+        source: 'import "../domain/policy.js"',
+      },
     ],
   }), [])
 })
@@ -76,9 +97,18 @@ test("uses the most specific owner for nested context source roots", () => {
   const violations = findPrivateBoundedContextImportViolations({
     contexts: nestedContexts,
     modules: [
-      { file: "apps/example/src/catalog/index.js", source: 'import "../billing/domain/policy.js"' },
-      { file: "apps/example/src/billing/index.js", source: "export const api = true" },
-      { file: "apps/example/src/billing/domain/policy.js", source: "export const policy = true" },
+      {
+        file: "apps/example/src/catalog/index.js",
+        source: 'import "../billing/domain/policy.js"',
+      },
+      {
+        file: "apps/example/src/billing/index.js",
+        source: "export const api = true",
+      },
+      {
+        file: "apps/example/src/billing/domain/policy.js",
+        source: "export const policy = true",
+      },
     ],
   })
 
@@ -99,9 +129,18 @@ test("rejects composition imports that bypass another context's public entrypoin
   const violations = findPrivateBoundedContextImportViolations({
     contexts: compositionContexts,
     modules: [
-      { file: "apps/example/src/composition/index.js", source: 'import "../orders/domain/policy.js"' },
-      { file: "apps/example/src/orders/domain/policy.js", source: "export const policy = true" },
-      { file: "apps/example/src/orders/index.js", source: "export const api = true" },
+      {
+        file: "apps/example/src/composition/index.js",
+        source: 'import "../orders/domain/policy.js"',
+      },
+      {
+        file: "apps/example/src/orders/domain/policy.js",
+        source: "export const policy = true",
+      },
+      {
+        file: "apps/example/src/orders/index.js",
+        source: "export const api = true",
+      },
     ],
   })
 
@@ -129,12 +168,26 @@ test("allows workspace package imports through their declared root entrypoints",
   const violations = findPrivateBoundedContextImportViolations({
     contexts: packageContexts,
     workspaces: [
-      { id: "orders", path: "apps/example", package: "@example/orders" },
-      { id: "inventory", path: "packages/inventory", package: "@example/inventory" },
+      {
+        id: "orders",
+        path: "apps/example",
+        package: "@example/orders",
+      },
+      {
+        id: "inventory",
+        path: "packages/inventory",
+        package: "@example/inventory",
+      },
     ],
     modules: [
-      { file: "apps/example/src/orders/index.js", source: 'import "@example/inventory"' },
-      { file: "packages/inventory/src/index.js", source: "export const api = true" },
+      {
+        file: "apps/example/src/orders/index.js",
+        source: 'import "@example/inventory"',
+      },
+      {
+        file: "packages/inventory/src/index.js",
+        source: "export const api = true",
+      },
     ],
   })
 
@@ -159,13 +212,30 @@ test("rejects workspace package subpath imports that are not declared public", (
   const violations = findPrivateBoundedContextImportViolations({
     contexts: packageContexts,
     workspaces: [
-      { id: "orders", path: "apps/example", package: "@example/orders" },
-      { id: "inventory", path: "packages/inventory", package: "@example/inventory" },
+      {
+        id: "orders",
+        path: "apps/example",
+        package: "@example/orders",
+      },
+      {
+        id: "inventory",
+        path: "packages/inventory",
+        package: "@example/inventory",
+      },
     ],
     modules: [
-      { file: "apps/example/src/orders/index.js", source: 'import "@example/inventory/domain/policy"' },
-      { file: "packages/inventory/src/index.js", source: "export const api = true" },
-      { file: "packages/inventory/src/domain/policy.js", source: "export const policy = true" },
+      {
+        file: "apps/example/src/orders/index.js",
+        source: 'import "@example/inventory/domain/policy"',
+      },
+      {
+        file: "packages/inventory/src/index.js",
+        source: "export const api = true",
+      },
+      {
+        file: "packages/inventory/src/domain/policy.js",
+        source: "export const policy = true",
+      },
     ],
   })
 
@@ -180,7 +250,10 @@ test("rejects unresolved relative imports from owned contexts", () => {
   const violations = findPrivateBoundedContextImportViolations({
     contexts,
     modules: [
-      { file: "apps/example/src/orders/index.js", source: 'import "./missing.js"' },
+      {
+        file: "apps/example/src/orders/index.js",
+        source: 'import "./missing.js"',
+      },
     ],
   })
 
