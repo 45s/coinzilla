@@ -401,3 +401,64 @@ test("only root composition may import strategy public entrypoints; shared boots
     rule: "only root composition and root bootstrap may import strategy public entrypoints",
   }], "Strategy contracts may be composed only by the application root and root bootstrap; shared bootstrap must remain neutral.")
 })
+
+
+test("allows an exact documented and unexpired DDD boundary exception", () => {
+  const modules = [
+    {
+      file: "apps/example/src/domain/policy.js",
+      source: 'import "../infrastructure/client.js"\n',
+    },
+    {
+      file: "apps/example/src/infrastructure/client.js",
+      source: "export const client = true\n",
+    },
+  ]
+  assert.deepEqual(findDddLayerDependencyViolations({
+    layerRoots,
+    forbiddenDependencies,
+    modules,
+    exceptions: [{
+      file: "apps/example/src/domain/policy.js",
+      import: "../infrastructure/client.js",
+      target: "apps/example/src/infrastructure/client.js",
+      sourceLayer: "domain",
+      targetLayer: "infrastructure",
+      owner: "example-domain",
+      reason: "Temporary adapter bridge while a stable application port is introduced.",
+      trackingIssue: "https://github.com/45s/coinzilla/issues/2332",
+      expiresOn: "2099-12-31",
+    }],
+  }), [])
+})
+
+test("does not suppress a forbidden edge with an expired DDD exception", () => {
+  const modules = [
+    {
+      file: "apps/example/src/domain/policy.js",
+      source: 'import "../infrastructure/client.js"\n',
+    },
+    {
+      file: "apps/example/src/infrastructure/client.js",
+      source: "export const client = true\n",
+    },
+  ]
+  const violations = findDddLayerDependencyViolations({
+    layerRoots,
+    forbiddenDependencies,
+    modules,
+    exceptions: [{
+      file: "apps/example/src/domain/policy.js",
+      import: "../infrastructure/client.js",
+      target: "apps/example/src/infrastructure/client.js",
+      sourceLayer: "domain",
+      targetLayer: "infrastructure",
+      owner: "example-domain",
+      reason: "Expired bridge.",
+      trackingIssue: "https://github.com/45s/coinzilla/issues/2332",
+      expiresOn: "2000-01-01",
+    }],
+  })
+  assert.equal(violations.length, 1)
+  assert.equal(violations[0].rule, "domain must not depend on infrastructure")
+})

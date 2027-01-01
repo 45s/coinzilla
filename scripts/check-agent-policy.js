@@ -173,8 +173,11 @@ function comparePathMaps(...args) {
 }
 
 export function findOwnershipGaps(...args) {
-  const [directories, ownershipDocument] = args;
-  return comparePathMaps(directories, extractMappedPaths(ownershipDocument, '/'), 'DOMAIN_OWNERSHIP.md');
+  const [directories, ownershipRegistry] = args;
+  const mappedDirectories = Array.isArray(ownershipRegistry?.workspaces)
+    ? ownershipRegistry.workspaces.map((workspace) => workspace?.path).filter((value) => typeof value === 'string')
+    : [];
+  return comparePathMaps(directories, mappedDirectories, 'architecture/ownership-registry.json');
 }
 
 
@@ -578,6 +581,7 @@ export function findDirectConsoleUsages(root) {
 function main() {
   const directories = findInstructionDirectories(repositoryRoot);
   const ownershipDocument = readFileSync(join(repositoryRoot, 'docs/engineering/DOMAIN_OWNERSHIP.md'), 'utf8');
+  const ownershipRegistry = JSON.parse(readFileSync(join(repositoryRoot, 'architecture/ownership-registry.json'), 'utf8'));
   const requiredDocumentationPaths = [
     'AGENTS.md',
     'AI_AGENT_WORKFLOW.md',
@@ -599,7 +603,7 @@ function main() {
   }
 
   const gaps = [...new Set([
-    ...findOwnershipGaps(directories, ownershipDocument),
+    ...findOwnershipGaps(directories, ownershipRegistry),
     ...findMissingRoadmaps(repositoryRoot, ownershipDocument),
     ...findMissingRequiredDocuments(repositoryRoot, requiredDocumentationPaths),
     ...findUnbalancedMarkdownFences(markdownDocuments),

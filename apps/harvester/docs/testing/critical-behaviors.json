@@ -6961,7 +6961,11 @@
         "src/bootstrap/trading-history/start-trading-history-api.js",
         "src/infrastructure/http/trading-history-api-server.js",
         "src/ledger/infrastructure/ledger-projection-convergence.js",
-        "src/ledger/infrastructure/ledger-store-write-operations.js"
+        "src/ledger/infrastructure/ledger-store-write-operations.js",
+        "src/ledger/infrastructure/ledger-history-identity.js",
+        "src/ledger/infrastructure/ledger-order-history-repository.js",
+        "src/ledger/infrastructure/ledger-history-cursor-repository.js",
+        "src/ledger/infrastructure/ledger-history-cursor-values.js"
       ],
       "tests": [
         {
@@ -7659,7 +7663,9 @@
         "src/strategies/legacy-position-reducer/use-cases/create-stop-workflow.js",
         "src/strategies/legacy-position-reducer/use-cases/transition-snapshot.js",
         "src/strategies/legacy-position-reducer/use-cases/submission-reservation.js",
-        "src/strategies/legacy-position-reducer/use-cases/submission-execution.js"
+        "src/strategies/legacy-position-reducer/use-cases/submission-execution.js",
+        "src/strategies/legacy-position-reducer/use-cases/runtime-diagnostics.js",
+        "src/strategies/legacy-position-reducer/use-cases/runtime-readiness.js"
       ],
       "runtimeStatus": "active",
       "invariants": [
@@ -8043,7 +8049,13 @@
         "src/ledger/infrastructure/ledger-history-repositories.js",
         "src/use-cases/synchronize-account-history/helpers/resolve-broker-history-capabilities.js",
         "src/ledger/infrastructure/ledger-projection-convergence.js",
-        "src/ledger/infrastructure/ledger-store-write-operations.js"
+        "src/ledger/infrastructure/ledger-store-write-operations.js",
+        "src/ledger/infrastructure/ledger-composite-repositories.js",
+        "src/ledger/infrastructure/ledger-store-coordination.js",
+        "src/ledger/infrastructure/ledger-history-identity.js",
+        "src/ledger/infrastructure/ledger-order-history-repository.js",
+        "src/ledger/infrastructure/ledger-history-cursor-repository.js",
+        "src/ledger/infrastructure/ledger-history-cursor-values.js"
       ],
       "runtimeStatus": "active",
       "integrationRequired": true,
@@ -9422,6 +9434,24 @@
       }
     },
     {
+      "path": "src/bootstrap/market/load-market-metadata.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/bootstrap/notifications/format-telegram-notification.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
       "path": "src/bootstrap/notifications/subscribe-harvester-telegram-notifications.js",
       "baselineStatus": "new",
       "minimum": {
@@ -10035,6 +10065,15 @@
     },
     {
       "path": "src/bootstrap/startup/create-harvester-startup-context.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/bootstrap/strategy-metadata.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,
@@ -10898,6 +10937,15 @@
       }
     },
     {
+      "path": "src/ledger/infrastructure/ledger-composite-repositories.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
       "path": "src/ledger/infrastructure/ledger-execution-repository.js",
       "baselineStatus": "new",
       "minimum": {
@@ -10925,7 +10973,34 @@
       }
     },
     {
+      "path": "src/ledger/infrastructure/ledger-projection-convergence.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/ledger/infrastructure/ledger-store-coordination.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
       "path": "src/ledger/infrastructure/ledger-store-coordinator.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/ledger/infrastructure/ledger-store-write-operations.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,
@@ -11495,6 +11570,24 @@
       }
     },
     {
+      "path": "src/shared/domain/financial-configuration-error.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/shared/domain/financial-configuration.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
       "path": "src/shared/domain/initial-buy-price.js",
       "baseline": {
         "lines": 100,
@@ -11588,6 +11681,24 @@
         "lines": 93.18,
         "branches": 75,
         "functions": 92.86
+      }
+    },
+    {
+      "path": "src/strategies/coin-grabber/aggressive/domain/decision.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/coin-grabber/aggressive/domain/fee-rate.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
       }
     },
     {
@@ -12732,33 +12843,6 @@
       "baselineSource": "Measured from the exact PR #2107 Test Coverage run 48178630470, Harvester job 147875501085; floors follow the repository's five-point measured-baseline policy."
     },
     {
-      "path": "src/strategies/coin-grabber/conservative/use-cases/shutdown-recovery-sell-coverage-audit.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/strategies/coin-grabber/conservative/use-cases/shutdown-recovery-sell-coverage.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/strategies/coin-grabber/conservative/use-cases/shutdown-recovery-sell-inventory.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
       "path": "src/strategies/coin-grabber/conservative/use-cases/create-shutdown-safety.js",
       "baseline": {
         "lines": 89.28,
@@ -12956,6 +13040,33 @@
       }
     },
     {
+      "path": "src/strategies/coin-grabber/conservative/use-cases/shutdown-recovery-sell-coverage-audit.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/coin-grabber/conservative/use-cases/shutdown-recovery-sell-coverage.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/coin-grabber/conservative/use-cases/shutdown-recovery-sell-inventory.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
       "path": "src/strategies/coin-grabber/conservative/use-cases/shutdown-safety-diagnostics.js",
       "baselineStatus": "new",
       "minimum": {
@@ -13022,7 +13133,7 @@
       "baselineSource": "Measured from the exact PR #2107 Test Coverage run 48178630470, Harvester job 147875501085; floors follow the repository's five-point measured-baseline policy."
     },
     {
-      "path": "src/strategies/grid/bootstrap/create-shutdown-participant.js",
+      "path": "src/strategies/grid/bootstrap/create-runtime-composition.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,
@@ -13031,7 +13142,7 @@
       }
     },
     {
-      "path": "src/strategies/grid/domain/calculations.js",
+      "path": "src/strategies/grid/bootstrap/create-shutdown-participant.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,
@@ -13049,7 +13160,25 @@
       }
     },
     {
+      "path": "src/strategies/grid/domain/calculations.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
       "path": "src/strategies/grid/domain/market-precision.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/grid/domain/market-readiness.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,
@@ -13103,15 +13232,6 @@
       }
     },
     {
-      "path": "src/bootstrap/notifications/format-telegram-notification.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
       "path": "src/strategies/grid/index.js",
       "baselineStatus": "new",
       "minimum": {
@@ -13122,6 +13242,15 @@
     },
     {
       "path": "src/strategies/grid/infrastructure/validate-config.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/grid/use-cases/commission-accounting.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,
@@ -13176,6 +13305,15 @@
     },
     {
       "path": "src/strategies/grid/use-cases/create-submission-policy.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/grid/use-cases/resolve-submission-result.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,
@@ -14172,6 +14310,24 @@
       }
     },
     {
+      "path": "src/strategies/legacy-position-reducer/use-cases/runtime-diagnostics.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/legacy-position-reducer/use-cases/runtime-readiness.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
       "path": "src/strategies/legacy-position-reducer/use-cases/sell-cycle-reservations.js",
       "baseline": {
         "lines": 83.26,
@@ -14543,6 +14699,15 @@
       }
     },
     {
+      "path": "src/use-cases/execution-fill-workflow.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
       "path": "src/use-cases/fetch-account-trade-history.js",
       "baseline": {
         "lines": 90,
@@ -14612,15 +14777,6 @@
         "lines": 93.74,
         "branches": 88.54,
         "functions": 100
-      }
-    },
-    {
-      "path": "src/use-cases/execution-fill-workflow.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
       }
     },
     {
@@ -15016,7 +15172,7 @@
       }
     },
     {
-      "path": "src/strategies/grid/bootstrap/create-runtime-composition.js",
+      "path": "src/ledger/infrastructure/ledger-history-identity.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,
@@ -15025,7 +15181,7 @@
       }
     },
     {
-      "path": "src/bootstrap/strategy-metadata.js",
+      "path": "src/ledger/infrastructure/ledger-order-history-repository.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,
@@ -15034,7 +15190,7 @@
       }
     },
     {
-      "path": "src/ledger/infrastructure/ledger-projection-convergence.js",
+      "path": "src/ledger/infrastructure/ledger-history-cursor-repository.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,
@@ -15043,79 +15199,7 @@
       }
     },
     {
-      "path": "src/ledger/infrastructure/ledger-store-write-operations.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/strategies/coin-grabber/aggressive/domain/decision.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/shared/domain/financial-configuration.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/shared/domain/financial-configuration-error.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/strategies/coin-grabber/aggressive/domain/fee-rate.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/strategies/grid/use-cases/commission-accounting.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/strategies/grid/use-cases/resolve-submission-result.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/bootstrap/market/load-market-metadata.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/strategies/grid/domain/market-readiness.js",
+      "path": "src/ledger/infrastructure/ledger-history-cursor-values.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,

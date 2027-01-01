@@ -32,6 +32,8 @@ Do not read the full roadmap, all strategy specifications, all ADRs, historical 
 
 ## Ownership and architecture
 
+Use the repository [architecture ownership registry](../../architecture/ownership-registry.json) to resolve Harvester context ownership, public contracts, documentation entrypoints and verification commands. Update its context entry in the same PR whenever Harvester source ownership or a public contract moves.
+
 - Each strategy owns its complete DDD context under `src/strategies/<strategy>/`. Cross-strategy dependencies are limited to explicit strategy-neutral contracts in `src/shared/` or root composition through public strategy entrypoints.
 - Journal, Ledger and Operational State are independent bounded contexts. Do not import another context's private infrastructure or move its policies into shared/bootstrap/UI code.
 - Keep process composition in `src/bootstrap/`; adapters and infrastructure do not own business policy.

@@ -1,4 +1,5 @@
 import assert from "node:assert/strict"
+import { readFileSync } from "node:fs"
 import { readFile, readdir } from "node:fs/promises"
 import path from "node:path"
 import test from "node:test"
@@ -8,41 +9,15 @@ import { findDddLayerDependencyViolations, findStrategyBoundaryViolations } from
 import { extractModuleImports } from "../../../../scripts/module-import-analysis.js"
 
 const repositoryRoot = fileURLToPath(new URL("../../../../", import.meta.url))
+const ownershipRegistry = JSON.parse(readFileSync(path.join(repositoryRoot, "architecture/ownership-registry.json"), "utf8"))
+const architecturePolicy = ownershipRegistry.architecturePolicies.harvester
 const harvesterRoot = path.join(repositoryRoot, "apps/harvester")
-const sourceRoot = path.join(harvesterRoot, "src")
-const layerRoots = {
-  domain: ["src/domain", "src/ledger/domain", "src/operational-state/domain", "src/shared/domain", "src/youtube-manager/domain", "src/strategies/coin-grabber/aggressive/domain", "src/strategies/coin-grabber/conservative/domain", "src/strategies/legacy-position-reducer/domain", "src/strategies/grid/domain"],
-  application: ["src/journal/application", "src/operational-state/application", "src/application", "src/persistence/application", "src/ledger/application", "src/shared/application", "src/youtube-manager/application", "src/strategies/coin-grabber/aggressive/application", "src/strategies/coin-grabber/conservative/application", "src/strategies/legacy-position-reducer/application"],
-  useCases: ["src/operational-state/use-cases", "src/use-cases", "src/ledger/use-cases", "src/shared/use-cases", "src/trading-console/use-cases", "src/strategies/coin-grabber/aggressive/use-cases", "src/strategies/coin-grabber/conservative/use-cases", "src/strategies/legacy-position-reducer/use-cases", "src/strategies/grid/use-cases"],
-  infrastructure: ["src/journal/infrastructure", "src/operational-state/infrastructure", "src/infrastructure", "src/persistence/infrastructure", "src/ledger/infrastructure", "src/shared/infrastructure", "src/trading-console/infrastructure", "src/youtube-manager/infrastructure", "src/strategies/coin-grabber/aggressive/infrastructure", "src/strategies/coin-grabber/conservative/infrastructure", "src/strategies/legacy-position-reducer/infrastructure", "src/strategies/grid/infrastructure"],
-  bootstrap: ["src/bootstrap", "src/shared/bootstrap", "src/trading-console/bootstrap", "src/youtube-manager/bootstrap", "src/strategies/coin-grabber/aggressive/bootstrap", "src/strategies/coin-grabber/conservative/bootstrap", "src/strategies/legacy-position-reducer/bootstrap", "src/strategies/grid/bootstrap"],
-}
-const forbiddenExternalPackages = [
-  "@coinzilla/brokers",
-  "@binance/connector",
-  "binance-api-node",
-  "ccxt",
-  "bitunix-sdk",
-  "react",
-  "react-dom",
-  "@angular",
-  "vue",
-  "svelte",
-  "express",
-  "fastify",
-  "@nestjs",
-]
-const forbiddenImportSpecifiers = {
-  domain: forbiddenExternalPackages,
-  application: forbiddenExternalPackages,
-  useCases: forbiddenExternalPackages,
-}
-const forbiddenDependencies = {
-  domain: ["application", "useCases", "infrastructure", "bootstrap"],
-  application: ["infrastructure", "bootstrap"],
-  useCases: ["infrastructure", "bootstrap"],
-  infrastructure: ["bootstrap"],
-}
+const sourceRoot = path.join(repositoryRoot, architecturePolicy.sourceRoot)
+const {
+  layerRoots,
+  forbiddenImportSpecifiers,
+  forbiddenDependencies,
+} = architecturePolicy
 
 async function collectProductionModules({ directory, relativeDirectory = "" }) {
   const entries = await readdir(directory, { withFileTypes: true })
@@ -64,7 +39,7 @@ async function collectProductionModules({ directory, relativeDirectory = "" }) {
       !entry.name.endsWith(".integration.js")
     ) {
       modules.push({
-        file: path.posix.join("apps/harvester/src", relativePath),
+        file: path.posix.join(architecturePolicy.sourceRoot, relativePath),
         source: await readFile(absolutePath, "utf8"),
       })
     }
@@ -80,6 +55,7 @@ test("Harvester production dependencies follow inward DDD layer direction", asyn
     layerRoots,
     forbiddenDependencies,
     forbiddenImportSpecifiers,
+    exceptions: architecturePolicy.exceptions,
   })
 
   assert.deepEqual(
@@ -345,7 +321,7 @@ test("Harvester strategies and shared modules enforce strategy-first DDD isolati
   const modules = await collectProductionModules({ directory: sourceRoot })
   const violations = findStrategyBoundaryViolations({
     modules,
-    sourceRoot: "apps/harvester/src",
+    sourceRoot: architecturePolicy.sourceRoot,
   })
 
   assert.deepEqual(

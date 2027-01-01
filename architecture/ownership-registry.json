@@ -1,0 +1,1025 @@
+{
+  "$schema": "./ownership-registry.schema.json",
+  "version": 1,
+  "description": "Canonical machine-readable source ownership and verification map. Paths are repository-relative and validated by scripts/check-architecture-registry.js.",
+  "workspaces": [
+    {
+      "id": "harvester",
+      "path": "apps/harvester",
+      "package": "@coinzilla/harvester",
+      "kind": "application",
+      "documentation": [
+        "apps/harvester/AGENTS.md",
+        "apps/harvester/docs/README.md"
+      ],
+      "verification": [
+        "pnpm --filter @coinzilla/harvester test",
+        "pnpm --filter @coinzilla/harvester test:coverage"
+      ]
+    },
+    {
+      "id": "system-ui",
+      "path": "apps/system-ui",
+      "package": "@coinzilla/system-ui",
+      "kind": "application",
+      "documentation": [
+        "apps/system-ui/AGENTS.md",
+        "apps/system-ui/README.md"
+      ],
+      "verification": [
+        "pnpm --filter @coinzilla/system-ui test",
+        "pnpm --filter @coinzilla/system-ui test:architecture"
+      ]
+    },
+    {
+      "id": "brokers",
+      "path": "packages/brokers",
+      "package": "@coinzilla/brokers",
+      "kind": "package",
+      "documentation": [
+        "packages/brokers/AGENTS.md",
+        "packages/brokers/README.md"
+      ],
+      "verification": [
+        "pnpm --filter @coinzilla/brokers test",
+        "pnpm --filter @coinzilla/brokers test:coverage"
+      ]
+    },
+    {
+      "id": "charting",
+      "path": "packages/charting",
+      "package": "@coinzilla/charting",
+      "kind": "package",
+      "documentation": [
+        "packages/charting/AGENTS.md",
+        "packages/charting/README.md"
+      ],
+      "verification": [
+        "pnpm --filter @coinzilla/charting test"
+      ]
+    },
+    {
+      "id": "db",
+      "path": "packages/db",
+      "package": "@coinzilla/db",
+      "kind": "package",
+      "documentation": [
+        "packages/db/AGENTS.md",
+        "packages/db/README.md"
+      ],
+      "verification": [
+        "pnpm --filter @coinzilla/db test",
+        "pnpm --filter @coinzilla/db test:coverage"
+      ]
+    },
+    {
+      "id": "entities",
+      "path": "packages/entities",
+      "package": "@coinzilla/entities",
+      "kind": "package",
+      "documentation": [
+        "packages/entities/AGENTS.md",
+        "packages/entities/README.md"
+      ],
+      "verification": [
+        "pnpm --filter @coinzilla/entities test",
+        "pnpm --filter @coinzilla/entities test:coverage"
+      ]
+    },
+    {
+      "id": "event-bus",
+      "path": "packages/event-bus",
+      "package": "@coinzilla/event-bus",
+      "kind": "package",
+      "documentation": [
+        "packages/event-bus/AGENTS.md",
+        "packages/event-bus/README.md"
+      ],
+      "verification": [
+        "pnpm --filter @coinzilla/event-bus test"
+      ]
+    },
+    {
+      "id": "google-services",
+      "path": "packages/google-services",
+      "package": "@coinzilla/google-services",
+      "kind": "package",
+      "documentation": [
+        "packages/google-services/README.md"
+      ],
+      "verification": [
+        "pnpm --filter @coinzilla/google-services test"
+      ]
+    },
+    {
+      "id": "indicators",
+      "path": "packages/indicators",
+      "package": "@coinzilla/indicators",
+      "kind": "package",
+      "documentation": [
+        "packages/indicators/README.md"
+      ],
+      "verification": [
+        "pnpm --filter @coinzilla/indicators test"
+      ]
+    },
+    {
+      "id": "journal-package",
+      "path": "packages/journal",
+      "package": "@coinzilla/journal",
+      "kind": "package",
+      "documentation": [
+        "packages/journal/AGENTS.md",
+        "packages/journal/README.md"
+      ],
+      "verification": [
+        "pnpm --filter @coinzilla/journal test"
+      ]
+    },
+    {
+      "id": "notifiers",
+      "path": "packages/notifiers",
+      "package": "@coinzilla/notifiers",
+      "kind": "package",
+      "documentation": [
+        "packages/notifiers/AGENTS.md",
+        "packages/notifiers/README.md"
+      ],
+      "verification": [
+        "pnpm --filter @coinzilla/notifiers test"
+      ]
+    },
+    {
+      "id": "utils",
+      "path": "packages/utils",
+      "package": "@coinzilla/utils",
+      "kind": "package",
+      "documentation": [
+        "packages/utils/AGENTS.md",
+        "packages/utils/README.md"
+      ],
+      "verification": [
+        "pnpm --filter @coinzilla/utils test"
+      ]
+    }
+  ],
+  "contexts": [
+    {
+      "id": "harvester-strategies",
+      "workspace": "harvester",
+      "layer": "bounded-context",
+      "sourceRoots": [
+        "apps/harvester/src/strategies/coin-grabber/aggressive",
+        "apps/harvester/src/strategies/coin-grabber/conservative",
+        "apps/harvester/src/strategies/legacy-position-reducer",
+        "apps/harvester/src/strategies/grid"
+      ],
+      "publicContracts": [
+        "strategy public index.js entrypoints",
+        "apps/harvester/src/shared"
+      ],
+      "documentation": [
+        "apps/harvester/docs/strategies"
+      ],
+      "tests": [
+        "apps/harvester/src/strategies/legacy-position-reducer/use-cases/create-runtime-evaluator.test.js",
+        "apps/harvester/src/strategies/coin-grabber/conservative/use-cases/accounting-projection-invariant.test.js"
+      ],
+      "verification": [
+        "pnpm --filter @coinzilla/harvester test"
+      ]
+    },
+    {
+      "id": "harvester-journal",
+      "workspace": "harvester",
+      "layer": "bounded-context",
+      "sourceRoots": [
+        "apps/harvester/src/journal"
+      ],
+      "publicContracts": [
+        "Journal application ports"
+      ],
+      "documentation": [
+        "apps/harvester/docs/journal"
+      ],
+      "tests": [
+        "apps/harvester/src/journal/infrastructure/project-harvester-journal-recovery.test.js"
+      ],
+      "verification": [
+        "pnpm --filter @coinzilla/harvester test"
+      ]
+    },
+    {
+      "id": "harvester-ledger",
+      "workspace": "harvester",
+      "layer": "bounded-context",
+      "sourceRoots": [
+        "apps/harvester/src/ledger"
+      ],
+      "publicContracts": [
+        "Ledger application ports"
+      ],
+      "documentation": [
+        "apps/harvester/docs/ledger"
+      ],
+      "tests": [
+        "apps/harvester/src/ledger/infrastructure/ledger-store-coordinator.test.js"
+      ],
+      "verification": [
+        "pnpm --filter @coinzilla/harvester test"
+      ]
+    },
+    {
+      "id": "harvester-operational-state",
+      "workspace": "harvester",
+      "layer": "bounded-context",
+      "sourceRoots": [
+        "apps/harvester/src/operational-state"
+      ],
+      "publicContracts": [
+        "Operational State application ports"
+      ],
+      "documentation": [
+        "apps/harvester/docs/operational-state"
+      ],
+      "tests": [
+        "apps/harvester/src/operational-state/infrastructure/integrity-error.test.js"
+      ],
+      "verification": [
+        "pnpm --filter @coinzilla/harvester test"
+      ]
+    },
+    {
+      "id": "harvester-trading-console",
+      "workspace": "harvester",
+      "layer": "bounded-context",
+      "sourceRoots": [
+        "apps/harvester/src/trading-console"
+      ],
+      "publicContracts": [
+        "Trading Console application contracts"
+      ],
+      "documentation": [
+        "apps/harvester/docs/trading-console"
+      ],
+      "tests": [
+        "apps/harvester/src/trading-console/architecture.test.js"
+      ],
+      "verification": [
+        "pnpm --filter @coinzilla/harvester test"
+      ]
+    },
+    {
+      "id": "harvester-youtube-manager",
+      "workspace": "harvester",
+      "layer": "bounded-context",
+      "sourceRoots": [
+        "apps/harvester/src/youtube-manager"
+      ],
+      "publicContracts": [
+        "YouTube Manager application contracts"
+      ],
+      "documentation": [
+        "apps/harvester/docs"
+      ],
+      "tests": [
+        "apps/harvester/src/youtube-manager/application/create-comment-submission-use-cases.test.js"
+      ],
+      "verification": [
+        "pnpm --filter @coinzilla/harvester test"
+      ]
+    },
+    {
+      "id": "harvester-composition",
+      "workspace": "harvester",
+      "layer": "composition",
+      "sourceRoots": [
+        "apps/harvester/src/bootstrap"
+      ],
+      "publicContracts": [
+        "strategy public entrypoints",
+        "bounded-context application ports"
+      ],
+      "documentation": [
+        "apps/harvester/docs/architecture"
+      ],
+      "tests": [
+        "apps/harvester/test/architecture/layer-dependency-direction.test.js"
+      ],
+      "verification": [
+        "pnpm --filter @coinzilla/harvester test"
+      ]
+    },
+    {
+      "id": "harvester-shared-domain",
+      "workspace": "harvester",
+      "layer": "shared-contracts",
+      "sourceRoots": [
+        "apps/harvester/src/shared"
+      ],
+      "publicContracts": [
+        "strategy-neutral contracts only"
+      ],
+      "documentation": [
+        "apps/harvester/docs/shared"
+      ],
+      "tests": [
+        "apps/harvester/src/shared/domain/financial-configuration.test.js"
+      ],
+      "verification": [
+        "pnpm --filter @coinzilla/harvester test"
+      ]
+    },
+    {
+      "id": "system-ui-application-and-presentation",
+      "workspace": "system-ui",
+      "layer": "bounded-context",
+      "sourceRoots": [
+        "apps/system-ui/src/app"
+      ],
+      "publicContracts": [
+        "framework-independent feature application ports",
+        "published Harvester and GitHub transport DTOs"
+      ],
+      "documentation": [
+        "apps/system-ui/docs/ARCHITECTURE.md",
+        "apps/system-ui/docs/README.md"
+      ],
+      "tests": [
+        "apps/system-ui/scripts/architecture.test.js",
+        "apps/system-ui/scripts/youtube-manager-architecture.test.js"
+      ],
+      "verification": [
+        "pnpm --filter @coinzilla/system-ui test:architecture"
+      ]
+    },
+    {
+      "id": "package-brokers",
+      "workspace": "brokers",
+      "layer": "package-domain",
+      "sourceRoots": [
+        "packages/brokers/src"
+      ],
+      "publicContracts": [
+        "Public package entrypoint for @coinzilla/brokers"
+      ],
+      "documentation": [
+        "packages/brokers/README.md"
+      ],
+      "tests": [
+        "packages/brokers/src"
+      ],
+      "verification": [
+        "pnpm --filter @coinzilla/brokers test"
+      ]
+    },
+    {
+      "id": "package-charting",
+      "workspace": "charting",
+      "layer": "package-domain",
+      "sourceRoots": [
+        "packages/charting/src"
+      ],
+      "publicContracts": [
+        "Public package entrypoint for @coinzilla/charting"
+      ],
+      "documentation": [
+        "packages/charting/README.md"
+      ],
+      "tests": [
+        "packages/charting/src"
+      ],
+      "verification": [
+        "pnpm --filter @coinzilla/charting test"
+      ]
+    },
+    {
+      "id": "package-db",
+      "workspace": "db",
+      "layer": "package-domain",
+      "sourceRoots": [
+        "packages/db/src"
+      ],
+      "publicContracts": [
+        "Public package entrypoint for @coinzilla/db"
+      ],
+      "documentation": [
+        "packages/db/README.md"
+      ],
+      "tests": [
+        "packages/db/src"
+      ],
+      "verification": [
+        "pnpm --filter @coinzilla/db test"
+      ]
+    },
+    {
+      "id": "package-entities",
+      "workspace": "entities",
+      "layer": "package-domain",
+      "sourceRoots": [
+        "packages/entities/src"
+      ],
+      "publicContracts": [
+        "Public package entrypoint for @coinzilla/entities"
+      ],
+      "documentation": [
+        "packages/entities/README.md"
+      ],
+      "tests": [
+        "packages/entities/src"
+      ],
+      "verification": [
+        "pnpm --filter @coinzilla/entities test"
+      ]
+    },
+    {
+      "id": "package-event-bus",
+      "workspace": "event-bus",
+      "layer": "package-domain",
+      "sourceRoots": [
+        "packages/event-bus/src"
+      ],
+      "publicContracts": [
+        "Public package entrypoint for @coinzilla/event-bus"
+      ],
+      "documentation": [
+        "packages/event-bus/README.md"
+      ],
+      "tests": [
+        "packages/event-bus/src"
+      ],
+      "verification": [
+        "pnpm --filter @coinzilla/event-bus test"
+      ]
+    },
+    {
+      "id": "package-google-services",
+      "workspace": "google-services",
+      "layer": "package-domain",
+      "sourceRoots": [
+        "packages/google-services/src"
+      ],
+      "publicContracts": [
+        "Public package entrypoint for @coinzilla/google-services"
+      ],
+      "documentation": [
+        "packages/google-services/README.md"
+      ],
+      "tests": [
+        "packages/google-services/src"
+      ],
+      "verification": [
+        "pnpm --filter @coinzilla/google-services test"
+      ]
+    },
+    {
+      "id": "package-indicators",
+      "workspace": "indicators",
+      "layer": "package-domain",
+      "sourceRoots": [
+        "packages/indicators/src"
+      ],
+      "publicContracts": [
+        "Public package entrypoint for @coinzilla/indicators"
+      ],
+      "documentation": [
+        "packages/indicators/README.md"
+      ],
+      "tests": [
+        "packages/indicators/src"
+      ],
+      "verification": [
+        "pnpm --filter @coinzilla/indicators test"
+      ]
+    },
+    {
+      "id": "package-journal-package",
+      "workspace": "journal-package",
+      "layer": "package-domain",
+      "sourceRoots": [
+        "packages/journal/src"
+      ],
+      "publicContracts": [
+        "Public package entrypoint for @coinzilla/journal"
+      ],
+      "documentation": [
+        "packages/journal/README.md"
+      ],
+      "tests": [
+        "packages/journal/src"
+      ],
+      "verification": [
+        "pnpm --filter @coinzilla/journal test"
+      ]
+    },
+    {
+      "id": "package-notifiers",
+      "workspace": "notifiers",
+      "layer": "package-domain",
+      "sourceRoots": [
+        "packages/notifiers/src"
+      ],
+      "publicContracts": [
+        "Public package entrypoint for @coinzilla/notifiers"
+      ],
+      "documentation": [
+        "packages/notifiers/README.md"
+      ],
+      "tests": [
+        "packages/notifiers/src"
+      ],
+      "verification": [
+        "pnpm --filter @coinzilla/notifiers test"
+      ]
+    },
+    {
+      "id": "package-utils",
+      "workspace": "utils",
+      "layer": "package-domain",
+      "sourceRoots": [
+        "packages/utils/src"
+      ],
+      "publicContracts": [
+        "Public package entrypoint for @coinzilla/utils"
+      ],
+      "documentation": [
+        "packages/utils/README.md"
+      ],
+      "tests": [
+        "packages/utils/src"
+      ],
+      "verification": [
+        "pnpm --filter @coinzilla/utils test"
+      ]
+    },
+    {
+      "id": "harvester-host-application",
+      "workspace": "harvester",
+      "layer": "host-application",
+      "layers": [
+        "domain",
+        "application",
+        "useCases",
+        "infrastructure"
+      ],
+      "sourceRoots": [
+        "apps/harvester/src",
+        "apps/harvester/src/domain",
+        "apps/harvester/src/application",
+        "apps/harvester/src/use-cases",
+        "apps/harvester/src/persistence",
+        "apps/harvester/src/infrastructure"
+      ],
+      "publicContracts": [
+        "Harvester process-level application ports",
+        "host orchestration use cases and infrastructure adapters"
+      ],
+      "documentation": [
+        "apps/harvester/docs/domain/README.md",
+        "apps/harvester/docs/application/README.md",
+        "apps/harvester/docs/infrastructure/README.md",
+        "apps/harvester/docs/operations/README.md"
+      ],
+      "tests": [
+        "apps/harvester/src/use-cases/execute-strategy-decision.test.js",
+        "apps/harvester/test/architecture/layer-dependency-direction.test.js"
+      ],
+      "verification": [
+        "pnpm --filter @coinzilla/harvester test"
+      ]
+    }
+  ],
+  "functionalTestCatalog": {
+    "scenarioCatalog": "docs/testing/SCENARIO_CATALOG.md",
+    "harvesterDomainInventory": "apps/harvester/docs/testing/domain-test-inventory.md",
+    "traceability": "For each changed functional requirement, record its owning context, source implementation, named executable test/scenario, and exact verification command in the owning specification or canonical scenario inventory. This registry identifies owners and test entrypoints; it does not duplicate detailed business requirements."
+  },
+  "architecturePolicies": {
+    "harvester": {
+      "sourceRoot": "apps/harvester/src",
+      "layerRoots": {
+        "domain": [
+          "apps/harvester/src/domain",
+          "apps/harvester/src/ledger/domain",
+          "apps/harvester/src/operational-state/domain",
+          "apps/harvester/src/shared/domain",
+          "apps/harvester/src/youtube-manager/domain",
+          "apps/harvester/src/strategies/coin-grabber/aggressive/domain",
+          "apps/harvester/src/strategies/coin-grabber/conservative/domain",
+          "apps/harvester/src/strategies/legacy-position-reducer/domain",
+          "apps/harvester/src/strategies/grid/domain"
+        ],
+        "application": [
+          "apps/harvester/src/journal/application",
+          "apps/harvester/src/operational-state/application",
+          "apps/harvester/src/application",
+          "apps/harvester/src/persistence/application",
+          "apps/harvester/src/ledger/application",
+          "apps/harvester/src/shared/application",
+          "apps/harvester/src/youtube-manager/application",
+          "apps/harvester/src/strategies/legacy-position-reducer/application"
+        ],
+        "useCases": [
+          "apps/harvester/src/operational-state/use-cases",
+          "apps/harvester/src/use-cases",
+          "apps/harvester/src/ledger/use-cases",
+          "apps/harvester/src/trading-console/use-cases",
+          "apps/harvester/src/strategies/coin-grabber/aggressive/use-cases",
+          "apps/harvester/src/strategies/coin-grabber/conservative/use-cases",
+          "apps/harvester/src/strategies/legacy-position-reducer/use-cases",
+          "apps/harvester/src/strategies/grid/use-cases"
+        ],
+        "infrastructure": [
+          "apps/harvester/src/journal/infrastructure",
+          "apps/harvester/src/operational-state/infrastructure",
+          "apps/harvester/src/infrastructure",
+          "apps/harvester/src/persistence/infrastructure",
+          "apps/harvester/src/ledger/infrastructure",
+          "apps/harvester/src/shared/infrastructure",
+          "apps/harvester/src/trading-console/infrastructure",
+          "apps/harvester/src/youtube-manager/infrastructure",
+          "apps/harvester/src/strategies/coin-grabber/aggressive/infrastructure",
+          "apps/harvester/src/strategies/coin-grabber/conservative/infrastructure",
+          "apps/harvester/src/strategies/legacy-position-reducer/infrastructure",
+          "apps/harvester/src/strategies/grid/infrastructure"
+        ],
+        "bootstrap": [
+          "apps/harvester/src/bootstrap",
+          "apps/harvester/src/trading-console/bootstrap",
+          "apps/harvester/src/youtube-manager/bootstrap",
+          "apps/harvester/src/strategies/coin-grabber/aggressive/bootstrap",
+          "apps/harvester/src/strategies/coin-grabber/conservative/bootstrap",
+          "apps/harvester/src/strategies/legacy-position-reducer/bootstrap",
+          "apps/harvester/src/strategies/grid/bootstrap"
+        ]
+      },
+      "forbiddenImportSpecifiers": {
+        "domain": [
+          "@coinzilla/brokers",
+          "@binance/connector",
+          "binance-api-node",
+          "ccxt",
+          "bitunix-sdk",
+          "react",
+          "react-dom",
+          "@angular",
+          "vue",
+          "svelte",
+          "express",
+          "fastify",
+          "@nestjs"
+        ],
+        "application": [
+          "@coinzilla/brokers",
+          "@binance/connector",
+          "binance-api-node",
+          "ccxt",
+          "bitunix-sdk",
+          "react",
+          "react-dom",
+          "@angular",
+          "vue",
+          "svelte",
+          "express",
+          "fastify",
+          "@nestjs"
+        ],
+        "useCases": [
+          "@coinzilla/brokers",
+          "@binance/connector",
+          "binance-api-node",
+          "ccxt",
+          "bitunix-sdk",
+          "react",
+          "react-dom",
+          "@angular",
+          "vue",
+          "svelte",
+          "express",
+          "fastify",
+          "@nestjs"
+        ]
+      },
+      "forbiddenDependencies": {
+        "domain": [
+          "application",
+          "useCases",
+          "infrastructure",
+          "bootstrap"
+        ],
+        "application": [
+          "infrastructure",
+          "bootstrap"
+        ],
+        "useCases": [
+          "infrastructure",
+          "bootstrap"
+        ],
+        "infrastructure": [
+          "bootstrap"
+        ]
+      },
+      "exceptions": []
+    },
+    "systemUi": {
+      "sourceRoot": "apps/system-ui/src/app",
+      "featureRoot": "apps/system-ui/src/app/features",
+      "layers": [
+        "domain",
+        "application",
+        "core",
+        "contracts",
+        "infrastructure",
+        "presentation",
+        "composition"
+      ],
+      "layerDirectoryNames": {
+        "domain": [
+          "domain"
+        ],
+        "application": [
+          "application"
+        ],
+        "core": [
+          "core"
+        ],
+        "infrastructure": [
+          "platform",
+          "infrastructure",
+          "adapters"
+        ]
+      },
+      "frameworkIndependentLayers": [
+        "domain",
+        "application",
+        "core",
+        "contracts"
+      ],
+      "frameworkPackagePrefixes": [
+        "@angular",
+        "rxjs"
+      ],
+      "forbiddenDependencies": {
+        "domain": [
+          "application",
+          "infrastructure",
+          "presentation"
+        ],
+        "application": [
+          "infrastructure",
+          "presentation"
+        ],
+        "core": [
+          "application",
+          "infrastructure",
+          "presentation"
+        ],
+        "contracts": [
+          "infrastructure",
+          "presentation"
+        ],
+        "infrastructure": [
+          "presentation"
+        ]
+      },
+      "runtimeGlobals": [
+        "window",
+        "document",
+        "navigator",
+        "localStorage",
+        "sessionStorage",
+        "Window",
+        "Document",
+        "Storage",
+        "Crypto",
+        "crypto",
+        "Clipboard",
+        "HTMLElement",
+        "MessageEvent",
+        "CloseEvent",
+        "Event",
+        "EventTarget",
+        "AbortController",
+        "Blob",
+        "File",
+        "FileReader",
+        "FormData",
+        "Request",
+        "Response",
+        "Headers",
+        "URL",
+        "WebSocket",
+        "EventSource",
+        "XMLHttpRequest",
+        "MutationObserver",
+        "requestAnimationFrame",
+        "cancelAnimationFrame",
+        "fetch",
+        "setTimeout",
+        "clearTimeout",
+        "setInterval",
+        "clearInterval"
+      ],
+      "presentationRuntimeGlobals": [
+        "window",
+        "document",
+        "navigator",
+        "localStorage",
+        "sessionStorage",
+        "Storage",
+        "crypto",
+        "Crypto",
+        "Clipboard",
+        "Blob",
+        "File",
+        "FileReader",
+        "FormData",
+        "Request",
+        "Response",
+        "Headers",
+        "URL",
+        "WebSocket",
+        "MessageEvent",
+        "CloseEvent",
+        "EventSource",
+        "XMLHttpRequest",
+        "MutationObserver",
+        "requestAnimationFrame",
+        "cancelAnimationFrame",
+        "fetch",
+        "setTimeout",
+        "clearTimeout",
+        "setInterval",
+        "clearInterval"
+      ]
+    }
+  },
+  "functionalRequirements": [
+    {
+      "id": "harvester.lpr.runtime-readiness",
+      "owner": "harvester-strategies",
+      "requirement": "LPR runtime readiness preserves exact reconciliation blockers and distinct BUY/SELL admission gates before policy evaluation.",
+      "source": [
+        "apps/harvester/src/strategies/legacy-position-reducer/use-cases/runtime-readiness.js",
+        "apps/harvester/src/strategies/legacy-position-reducer/use-cases/create-runtime-evaluator.js"
+      ],
+      "tests": [
+        "apps/harvester/src/strategies/legacy-position-reducer/use-cases/runtime-readiness.test.js",
+        "apps/harvester/src/strategies/legacy-position-reducer/use-cases/runtime-diagnostics.test.js",
+        "apps/harvester/src/strategies/legacy-position-reducer/use-cases/create-runtime-evaluator.test.js"
+      ],
+      "verification": [
+        "pnpm --filter @coinzilla/harvester test"
+      ],
+      "documentation": [
+        "apps/harvester/docs/strategies/lpr/README.md"
+      ]
+    },
+    {
+      "id": "harvester.conservative.accounting-projection",
+      "owner": "harvester-strategies",
+      "requirement": "Conservative Position and RecoveryLedger projections must agree on canonical fill identities and cost basis; divergence is rejected.",
+      "source": [
+        "apps/harvester/src/strategies/coin-grabber/conservative/use-cases/update-trading-accounting.js"
+      ],
+      "tests": [
+        "apps/harvester/src/strategies/coin-grabber/conservative/use-cases/accounting-projection-invariant.test.js"
+      ],
+      "verification": [
+        "pnpm --filter @coinzilla/harvester test"
+      ],
+      "documentation": [
+        "apps/harvester/docs/strategies/conservative/conservative-domain-specification.md"
+      ]
+    },
+    {
+      "id": "harvester.journal.replay-evidence",
+      "owner": "harvester-journal",
+      "requirement": "Journal replay preserves durable order identity and unknown broker outcomes, and requires durable cancellation intent before accepting confirmed cancellation.",
+      "source": [
+        "apps/harvester/src/journal/infrastructure/project-harvester-journal-recovery-with-deferrals.js"
+      ],
+      "tests": [
+        "apps/harvester/src/journal/infrastructure/project-harvester-journal-recovery.test.js"
+      ],
+      "verification": [
+        "pnpm --filter @coinzilla/harvester test"
+      ],
+      "documentation": [
+        "apps/harvester/docs/journal/README.md"
+      ]
+    },
+    {
+      "id": "harvester.ledger.multi-store-consistency",
+      "owner": "harvester-ledger",
+      "requirement": "Ledger coordination supports independently configured stores and fails closed when configured stores are unavailable or disagree on persisted trade cursors.",
+      "source": [
+        "apps/harvester/src/ledger/infrastructure/ledger-composite-repositories.js",
+        "apps/harvester/src/ledger/infrastructure/ledger-store-coordination.js",
+        "apps/harvester/src/ledger/infrastructure/ledger-history-repositories.js",
+        "apps/harvester/src/ledger/infrastructure/ledger-history-identity.js",
+        "apps/harvester/src/ledger/infrastructure/ledger-order-history-repository.js",
+        "apps/harvester/src/ledger/infrastructure/ledger-history-cursor-repository.js",
+        "apps/harvester/src/ledger/infrastructure/ledger-history-cursor-values.js"
+      ],
+      "tests": [
+        "apps/harvester/src/ledger/infrastructure/ledger-store-coordinator.test.js",
+        "apps/harvester/src/ledger/infrastructure/ledger-composite-repositories.test.js",
+        "apps/harvester/src/ledger/infrastructure/ledger-history-repositories.test.js"
+      ],
+      "verification": [
+        "pnpm --filter @coinzilla/harvester test"
+      ],
+      "documentation": [
+        "apps/harvester/docs/ledger/README.md"
+      ]
+    },
+    {
+      "id": "harvester.operational-state.integrity-errors",
+      "owner": "harvester-operational-state",
+      "requirement": "Operational State integrity errors preserve typed diagnostic details and the original cause.",
+      "source": [
+        "apps/harvester/src/operational-state/infrastructure/integrity-error.js"
+      ],
+      "tests": [
+        "apps/harvester/src/operational-state/infrastructure/integrity-error.test.js"
+      ],
+      "verification": [
+        "pnpm --filter @coinzilla/harvester test"
+      ],
+      "documentation": [
+        "apps/harvester/docs/operational-state/README.md"
+      ]
+    },
+    {
+      "id": "harvester.trading-console.provider-neutrality",
+      "owner": "harvester-trading-console",
+      "requirement": "Trading Console application use cases remain provider-neutral and do not contain provider implementation vocabulary.",
+      "source": [
+        "apps/harvester/src/trading-console"
+      ],
+      "tests": [
+        "apps/harvester/src/trading-console/architecture.test.js"
+      ],
+      "verification": [
+        "pnpm --filter @coinzilla/harvester test"
+      ],
+      "documentation": [
+        "apps/harvester/docs/trading-console/README.md"
+      ]
+    },
+    {
+      "id": "harvester.youtube-manager.confirmed-submission",
+      "owner": "harvester-youtube-manager",
+      "requirement": "YouTube comment submission requires explicit human confirmation and submits only the assigned account draft.",
+      "source": [
+        "apps/harvester/src/youtube-manager/application/create-comment-submission-use-cases.js"
+      ],
+      "tests": [
+        "apps/harvester/src/youtube-manager/application/create-comment-submission-use-cases.test.js"
+      ],
+      "verification": [
+        "pnpm --filter @coinzilla/harvester test"
+      ],
+      "documentation": [
+        "apps/harvester/docs/integrations/youtube-manager.md"
+      ]
+    },
+    {
+      "id": "harvester.shared.financial-configuration",
+      "owner": "harvester-shared-domain",
+      "requirement": "Shared financial configuration preserves explicit quantity, budget and fractional fee-rate units and rejects unsupported legacy aliases.",
+      "source": [
+        "apps/harvester/src/shared/domain/financial-configuration.js"
+      ],
+      "tests": [
+        "apps/harvester/src/shared/domain/financial-configuration.test.js"
+      ],
+      "verification": [
+        "pnpm --filter @coinzilla/harvester test"
+      ],
+      "documentation": [
+        "apps/harvester/docs/shared/README.md"
+      ]
+    },
+    {
+      "id": "system-ui.framework-independent-core",
+      "owner": "system-ui-application-and-presentation",
+      "requirement": "System UI domain/application/core contracts remain framework-independent; presentation and infrastructure own Angular and browser effects.",
+      "source": [
+        "apps/system-ui/src/app"
+      ],
+      "tests": [
+        "apps/system-ui/scripts/architecture.test.js",
+        "apps/system-ui/scripts/youtube-manager-architecture.test.js"
+      ],
+      "verification": [
+        "pnpm --filter @coinzilla/system-ui test:architecture"
+      ],
+      "documentation": [
+        "apps/system-ui/docs/ARCHITECTURE.md"
+      ]
+    }
+  ]
+}
