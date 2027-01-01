@@ -81,8 +81,8 @@ const CANONICAL_STRATEGY_NOTIFICATION_EXAMPLES = Object.freeze([
 
 const ACTIVE_OPERATIONAL_NOTIFICATION_EXAMPLES = Object.freeze([
     { event: { name: "bot.started",
-data: {} },
-expectedMessage: "🚀 BOT STARTED" },
+data: { broker: "binance", tradingMode: "testnet" } },
+expectedMessage: "🚀 BOT STARTED · BINANCE · TESTNET" },
     { event: { name: "bot.stopped",
 data: {} },
 expectedMessage: "🔒 BOT STOPPED" },
