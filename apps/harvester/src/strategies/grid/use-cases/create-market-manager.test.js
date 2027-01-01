@@ -215,11 +215,11 @@ test("returns an explicit reason when Grid is blocked by its own readiness gate"
 })
 
 test("reports a broker rejection as a blocked initial Grid submission", async () => {
+  let currentTime = 0
   const context = createContext({
-    stats: {
-      runningTimeInSeconds: 11,
-    },
+    now: () => currentTime,
   })
+  currentTime = 11_000
   const manager = createGridMarketManager({
     context,
     placeOrder: async () => ({
@@ -232,7 +232,7 @@ test("reports a broker rejection as a blocked initial Grid submission", async ()
     processPendingFilledOrders: async () => {},
   })
 
-  const result = await manager.observePrice({ currentPrice: "63.12" })
+  const result = await manager.observePrice({ currentPrice: "12.5" })
 
   assert.equal(result.decision.outcome, "BLOCKED")
   assert.equal(result.decision.reasonCode, "GRID_INITIAL_ORDER_SUBMISSION_REJECTED")
