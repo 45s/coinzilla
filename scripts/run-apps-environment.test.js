@@ -52,7 +52,7 @@ test("SYSTEM_UI_ENABLED=false excludes System UI from composite app startup comm
     })
 
     assert.equal(result.status, 0, `${requested} must still start Harvester when System UI is disabled.`)
-    assert.match(result.stdout, /System UI startup\\/build skipped: SYSTEM_UI_ENABLED=false/,
+    assert.match(result.stdout, /System UI startup\/build skipped: SYSTEM_UI_ENABLED=false/,
       `${requested} must explain why System UI was excluded.`)
     assert.ok(result.stdout.includes(`fake-pnpm --filter @coinzilla/harvester ${harvesterCommand}`),
       `${requested} must keep the matching Harvester process selected.`)
