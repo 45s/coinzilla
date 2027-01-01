@@ -305,7 +305,8 @@
       "workspace": "harvester",
       "layer": "composition",
       "sourceRoots": [
-        "apps/harvester/src/bootstrap"
+        "apps/harvester/src/bootstrap",
+        "apps/harvester/src"
       ],
       "publicContracts": [
         "strategy public entrypoints",
@@ -320,7 +321,9 @@
       "verification": [
         "pnpm --filter @coinzilla/harvester test"
       ],
-      "publicEntrypoints": []
+      "publicEntrypoints": [
+        "apps/harvester/src/index.js"
+      ]
     },
     {
       "id": "harvester-shared-domain",
