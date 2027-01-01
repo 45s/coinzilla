@@ -16,7 +16,7 @@ const GRID_PAIR = Object.freeze({
   minRangePrice: "10",
   maxRangePrice: "14",
   levels: 4,
-  gridQuoteSizingAmount: "80",
+  investmentLimit: "80",
   fees: {
     makerRate: "0.001",
     takerRate: "0.001",

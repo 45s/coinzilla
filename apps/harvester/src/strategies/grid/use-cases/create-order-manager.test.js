@@ -12,7 +12,7 @@ function createContext(overrides = {}) {
     minRangePrice: "10",
     maxRangePrice: "14",
     levels: 4,
-    gridQuoteSizingAmount: "80",
+    investmentLimit: "80",
     symbol: "TESTUSDT",
     
     
@@ -65,6 +65,8 @@ test("submits and records one owned Grid BUY per price level", async () => {
   assert.equal(duplicate.alreadyPresent, true)
   assert.equal(duplicate.order.id, "buy-11")
   assert.equal(submitted.length, 1)
+  assert.equal(submitted[0].quantity, "1.81",
+    "A BUY at price 11 must use its own investmentLimit / levels allocation, not a shared quantity sized for the highest level.")
   assert.deepEqual(
     context.levelsInfo.get("11").orders.map((item) => item.id),
     ["buy-11"],

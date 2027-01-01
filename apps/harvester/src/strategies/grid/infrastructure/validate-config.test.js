@@ -10,7 +10,7 @@ function createPair(overrides = {}) {
     minRangePrice: "10",
     maxRangePrice: "14",
     levels: 4,
-    gridQuoteSizingAmount: "80",
+    investmentLimit: "80",
     fees: {
       makerRate: "0.001",
       takerRate: "0.001",
@@ -108,7 +108,7 @@ test("rejects invalid broker and every missing or non-finite numeric market fiel
     "minRangePrice",
     "maxRangePrice",
     "levels",
-    "gridQuoteSizingAmount",
+    "investmentLimit",
     "pricePrecision",
     "quantityPrecision",
   ]) {
@@ -118,7 +118,7 @@ test("rejects invalid broker and every missing or non-finite numeric market fiel
   }
 })
 
-test("rejects invalid range, level count and gridQuoteSizingAmount", () => {
+test("rejects invalid range, level count and investmentLimit", () => {
   assert.throws(() => validateGridConfiguration(createConfig({
     pair: createPair({ minRangePrice: "0" }),
   })), /positive range/)
@@ -129,7 +129,7 @@ test("rejects invalid range, level count and gridQuoteSizingAmount", () => {
     pair: createPair({ levels: 0 }),
   })), /positive level count/)
   assert.throws(() => validateGridConfiguration(createConfig({
-    pair: createPair({ gridQuoteSizingAmount: "0" }),
+    pair: createPair({ investmentLimit: "0" }),
   })), /positive quote-asset sizing amount/)
 })
 
