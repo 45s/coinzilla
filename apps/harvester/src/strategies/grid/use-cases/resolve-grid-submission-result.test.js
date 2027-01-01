@@ -52,7 +52,10 @@ test("keeps unknown Grid submission outcomes terminal and attributable", () => {
 })
 
 test("returns the broker-acknowledged Grid order", () => {
-  const order = { clientOrderId: "grid-order-2", status: "NEW" }
+  const order = {
+    clientOrderId: "grid-order-2",
+    status: "NEW",
+  }
   assert.equal(resolveGridSubmissionResult({
     ok: true,
     data: {
