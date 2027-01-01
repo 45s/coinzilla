@@ -125,12 +125,6 @@ async function startHarvesterPreflightServices({ startup,
 }
 
 
-/**
- * Process a market-price event through the shared engine and then the owning Grid runtime.
- * Preserve the broker's exact decimal string at the Grid boundary.
- * @param {object} options Market-price processing dependencies.
- * @returns {Promise<object>} Shared engine processing result.
- */
 function createGridDispatchDecision({ outcome, reasonCode, explanation } = {}) {
   return {
     decision: {
@@ -193,6 +187,12 @@ async function observeGridMarketPrice({ input, gridRuntime, startup, resources }
   }
 }
 
+/**
+ * Process a market-price event through the shared engine and then the owning Grid runtime.
+ * Preserve the broker's exact decimal string at the Grid boundary.
+ * @param {object} options Market-price processing dependencies.
+ * @returns {Promise<object>} Shared engine processing result.
+ */
 export async function processHarvesterMarketPrice({
   input = {},
   portfolio,
