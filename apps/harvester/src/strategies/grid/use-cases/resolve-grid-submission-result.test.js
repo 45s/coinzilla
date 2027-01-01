@@ -51,6 +51,31 @@ test("keeps unknown Grid submission outcomes terminal and attributable", () => {
   )
 })
 
+test("preserves an explicit unknown-outcome marker even without a canonical code", () => {
+  const error = Object.assign(new Error("The broker outcome cannot be confirmed."), {
+    code: "CUSTOM_SUBMISSION_STATE",
+    outcomeUnknown: true,
+  })
+
+  assert.throws(
+    () => resolveGridSubmissionResult({
+      ok: false,
+      errors: [error],
+    }),
+    (actual) => actual.outcomeUnknown === true &&
+      actual.code === "CUSTOM_SUBMISSION_STATE",
+  )
+})
+
+test("returns a definite rejection when the engine supplies no error details", () => {
+  const result = resolveGridSubmissionResult({
+    ok: false,
+  })
+
+  assert.equal(result.rejected, true)
+  assert.equal(result.error.message, "Grid order submission was not acknowledged")
+})
+
 test("returns the broker-acknowledged Grid order", () => {
   const order = {
     clientOrderId: "grid-order-2",
