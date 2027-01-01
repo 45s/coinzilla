@@ -1,7 +1,7 @@
 import { BROKER_PORT_METHODS } from "../../application/ports/broker.port.js"
 import { MARKET_DATA_MAX_AGE_MS } from "../../domain/market/is-market-data-fresh.js"
 import { EXTERNAL_ORDERS_POLICIES } from "../../domain/external-orders-policy.js"
-import { isLegacyPositionReducerStrategyId, normalizeStrategyId } from "../../shared/domain/strategy-ids.js"
+import { isLegacyPositionReducerStrategyId, normalizeStrategyId, StrategyId } from "../../shared/domain/strategy-ids.js"
 import { connectBroker } from "../broker/connect-broker.js"
 import { createHarvesterUserDataState, getHarvesterAccountSafetyBlocker } from "../harvester-runtime-setup.js"
 
@@ -179,13 +179,14 @@ function createHarvesterReadinessConfiguration({ startup } = {}) {
   ])
   const enabledMarkets = startup.enabledSymbols ?? [...configuredMarkets]
   const executionRoutes = Array.isArray(startup.executionRoutes) ? startup.executionRoutes : []
-  const hasOnlyLegacyPositionReducerRoutes = executionRoutes.length > 0 &&
-    executionRoutes.every((route) => isLegacyPositionReducerStrategyId(route.strategyId))
-  const marketSnapshotRequired = !hasOnlyLegacyPositionReducerRoutes
-  const conservativeMarkets = marketSnapshotRequired
-    ? enabledMarkets.filter((symbol) =>
-      !isLegacyPositionReducerStrategyId(startup.marketPriceStrategyIds?.[symbol]))
-    : []
+  const conservativeRouteSymbols = new Set(executionRoutes
+    .filter((route) =>
+      normalizeStrategyId({ strategyId: route.strategyId }) === StrategyId.COIN_GRABBER)
+    .map((route) => route.symbol)
+    .filter((symbol) => typeof symbol === "string"))
+  const conservativeMarkets = enabledMarkets.filter((symbol) =>
+    conservativeRouteSymbols.has(symbol))
+  const marketSnapshotRequired = conservativeMarkets.length > 0
   return Object.freeze({
     validated: typeof startup.configurationFingerprint === "string" &&
       startup.configurationFingerprint.length > 0,
