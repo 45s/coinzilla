@@ -226,10 +226,13 @@ function normalizeGridExecutionPair(pair) {
 }
 
 function resolveGridPairs({ strategyConfig, tradingMode, executionSymbols } = {}) {
-  if (executionSymbols === undefined || executionSymbols.length === 0) {
+  if (executionSymbols === undefined) {
     if (strategyConfig?.enabled === true) {
       throw new Error("Enabled Grid markets require explicit strategy/market execution routes")
     }
+    return {}
+  }
+  if (executionSymbols.length === 0) {
     return {}
   }
   if (strategyConfig?.enabled !== true) {
