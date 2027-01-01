@@ -37,6 +37,7 @@ function resolveLoadOptions(sourceOrOptions) {
     source: options.source ?? DEFAULT_CONFIG_URL,
     tokenSpecificationsPath,
     strategyConfigValidators: options.strategyConfigValidators,
+    shouldResolveMarketSpecification: options.strategyConfigValidators.shouldResolveMarketSpecification ?? (() => true),
     synchronizeMarketSpecifications: options.synchronizeMarketSpecifications,
   }
 }
@@ -78,7 +79,7 @@ async function readTokenSpecifications(specificationPath) {
   }
 }
 
-function resolveConfiguredStrategies({ strategies, tokenSpecifications, tokenSpecificationsPath }) {
+function resolveConfiguredStrategies({ strategies, tokenSpecifications, tokenSpecificationsPath, shouldResolveMarketSpecification }) {
   if (!strategies || typeof strategies !== "object" || Array.isArray(strategies)) {
     return strategies
   }
@@ -88,13 +89,28 @@ function resolveConfiguredStrategies({ strategies, tokenSpecifications, tokenSpe
     if (!pairs || typeof pairs !== "object" || Array.isArray(pairs) || Object.keys(pairs).length === 0) {
       continue
     }
+    const knownSymbols = new Set(Object.values(tokenSpecifications)
+      .flatMap((token) => Object.keys(token.markets)))
+    const pairsToResolve = Object.fromEntries(Object.entries(pairs).filter(([symbol, pair]) =>
+      shouldResolveMarketSpecification({
+        strategyId,
+        pair,
+        symbol,
+        knownSymbols,
+      })))
+    if (Object.keys(pairsToResolve).length === 0) {
+      continue
+    }
     try {
       resolvedStrategies[strategyId] = {
         ...strategy,
-        pairs: resolvePairSpecifications({
-          pairs,
-          tokenSpecifications,
-        }),
+        pairs: {
+          ...pairs,
+          ...resolvePairSpecifications({
+            pairs: pairsToResolve,
+            tokenSpecifications,
+          }),
+        },
       }
     } catch (cause) {
       throw new Error(
@@ -106,7 +122,12 @@ function resolveConfiguredStrategies({ strategies, tokenSpecifications, tokenSpe
   return resolvedStrategies
 }
 
-function findMissingConfiguredMarkets({ strategies, tokenSpecifications }) {
+function hasConfiguredPairMap(strategy) {
+  return Boolean(strategy && typeof strategy === "object" && !Array.isArray(strategy) &&
+    strategy.pairs && typeof strategy.pairs === "object" && !Array.isArray(strategy.pairs))
+}
+
+function findMissingConfiguredMarkets({ strategies, tokenSpecifications, shouldResolveMarketSpecification }) {
   const knownSymbols = new Set()
   for (const token of Object.values(tokenSpecifications)) {
     for (const symbol of Object.keys(token.markets)) {
@@ -114,13 +135,17 @@ function findMissingConfiguredMarkets({ strategies, tokenSpecifications }) {
     }
   }
   const missingSymbols = new Set()
-  for (const strategy of Object.values(strategies ?? {})) {
-    if (!strategy || typeof strategy !== "object" || Array.isArray(strategy) ||
-        !strategy.pairs || typeof strategy.pairs !== "object" || Array.isArray(strategy.pairs)) {
+  for (const [strategyId, strategy] of Object.entries(strategies ?? {})) {
+    if (!hasConfiguredPairMap(strategy)) {
       continue
     }
-    for (const symbol of Object.keys(strategy.pairs)) {
-      if (!knownSymbols.has(symbol)) {
+    for (const [symbol, pair] of Object.entries(strategy.pairs)) {
+      if (!knownSymbols.has(symbol) && shouldResolveMarketSpecification({
+        strategyId,
+        pair,
+        symbol,
+        knownSymbols,
+      })) {
         missingSymbols.add(symbol)
       }
     }
@@ -129,11 +154,15 @@ function findMissingConfiguredMarkets({ strategies, tokenSpecifications }) {
 }
 
 /**
- * Load and validate the named appConfig export, enriching strategy pairs from the shared token registry.
+ * Load and validate the named appConfig export, enriching configured strategy pairs
+ * from the shared token registry.
  *
  * The default app config is apps/harvester/config/index.js and the default token
  * registry is apps/harvester/token-specification.json. Precision is resolved
- * by exact market symbol; strategy-owned pair files never duplicate it.
+ * by exact market symbol. Disabled, unknown future Grid presets may omit market
+ * metadata until an operator enables them; other strategy configuration remains
+ * subject to the existing strict market-registry validation. Strategy-owned pair files
+ * never duplicate exchange precision.
  *
  * @param {object|string|URL} [sourceOrOptions] - ESM source or loader options.
  * @returns {Promise<object>} Validated effective application configuration.
@@ -149,6 +178,7 @@ export async function loadAppConfig(sourceOrOptions = {}) {
   const missingSymbols = findMissingConfiguredMarkets({
     strategies: rawConfig?.strategies,
     tokenSpecifications,
+    shouldResolveMarketSpecification: options.shouldResolveMarketSpecification,
   })
   if (missingSymbols.length > 0) {
     if (typeof options.synchronizeMarketSpecifications !== "function") {
@@ -167,6 +197,7 @@ export async function loadAppConfig(sourceOrOptions = {}) {
       strategies: rawConfig?.strategies,
       tokenSpecifications,
       tokenSpecificationsPath: options.tokenSpecificationsPath,
+      shouldResolveMarketSpecification: options.shouldResolveMarketSpecification,
     }),
   }
   validateTelegramApplicationConfig(effectiveConfig)

@@ -8183,6 +8183,16 @@
           "name": "rejects non-object financial configuration with its shared typed error",
           "path": "src/shared/domain/financial-configuration.test.js",
           "kind": "failure"
+        },
+        {
+          "path": "test/infrastructure/config/load-app-config.test.js",
+          "name": "preserves arbitrary disabled Grid presets and resolves known disabled markets",
+          "kind": "normal"
+        },
+        {
+          "path": "test/infrastructure/config/load-app-config.test.js",
+          "name": "does not relax unknown disabled markets for non-Grid strategies",
+          "kind": "failure"
         }
       ],
       "runtimeStatus": "active",
@@ -8384,7 +8394,8 @@
         "src/strategies/grid/index.js",
         "src/bootstrap/strategy-metadata.js",
         "src/bootstrap/notifications/format-telegram-notification.js",
-        "src/bootstrap/notifications/subscribe-harvester-telegram-notifications.js"
+        "src/bootstrap/notifications/subscribe-harvester-telegram-notifications.js",
+        "src/strategies/grid/use-cases/commission-accounting.js"
       ],
       "integrationRequired": true,
       "tests": [
@@ -8686,6 +8697,61 @@
         {
           "path": "src/strategies/grid/bootstrap/create-runtime-composition.test.js",
           "name": "fails closed when a Grid-owned order cancellation is rejected",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/grid/use-cases/create-fill-manager.test.js",
+          "name": "does not let a stale pending commission replay re-block a completed Grid fill",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/grid/use-cases/create-fill-manager.test.js",
+          "name": "rejects a malformed canonical commission collection with a typed Grid error",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/grid/use-cases/create-fill-manager.test.js",
+          "name": "rejects negative Grid commissions and invalid canonical quote notionals",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/grid/domain/calculations.test.js",
+          "name": "classic grid rejects a fill whose commission consumes the full base quantity",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/grid/domain/stats.test.js",
+          "name": "Grid stats reject base commission that consumes the entire fill quantity",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/grid/domain/stats.test.js",
+          "name": "Grid stats reject negative commissions, zero quote notional and excessive SELL fees",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/grid/domain/settings.test.js",
+          "name": "reserves the larger configured maker/taker fee in every Grid BUY size",
+          "kind": "normal"
+        },
+        {
+          "path": "src/strategies/grid/domain/calculations.test.js",
+          "name": "classic grid raises paired SELL above break-even for configured maker and taker fees",
+          "kind": "normal"
+        },
+        {
+          "path": "src/strategies/grid/domain/calculations.test.js",
+          "name": "classic grid uses the larger configured maker or taker fee rate",
+          "kind": "normal"
+        },
+        {
+          "path": "src/strategies/grid/domain/calculations.test.js",
+          "name": "classic grid rejects SELL commissions exceeding gross quote proceeds before replacement",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/grid/use-cases/create-fill-manager.test.js",
+          "name": "retains a filled Grid order when SELL commissions exceed gross proceeds",
           "kind": "failure"
         }
       ],
@@ -14880,6 +14946,15 @@
     },
     {
       "path": "src/strategies/coin-grabber/aggressive/domain/fee-rate.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/grid/use-cases/commission-accounting.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,

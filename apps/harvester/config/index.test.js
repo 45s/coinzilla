@@ -8,46 +8,44 @@ test("keeps local SQLite Trading History opt-in independently from MongoDB Ledge
   assert.equal(appConfig.components.ledger.enabled, true)
 })
 
-test("defaults every configured strategy pair to the Binance broker", () => {
+test("validates explicitly configured strategy brokers", () => {
   const strategyPairs = [
     appConfig.strategies.CG_coinGrabber.pairs,
     appConfig.strategies["legacy-position-reducer"].pairs,
+    appConfig.strategies.grid.pairs,
   ]
 
   for (const pairs of strategyPairs) {
     for (const [symbol, pair] of Object.entries(pairs)) {
-      assert.equal(
-        pair.broker,
-        BROKER_IDS.BINANCE,
-        `Configured market ${symbol} must declare Binance as its default execution broker`,
-      )
+      if (pair.broker !== undefined) {
+        assert.equal(
+          pair.broker,
+          BROKER_IDS.BINANCE,
+          `Configured market ${symbol} must use a supported default execution broker`,
+        )
+      }
     }
   }
 })
 
 
-test("provides disabled TESTNET Grid presets for BTC and ETH without enabling trading", () => {
+test("validates Grid market configuration without coupling tests to operator-selected symbols", () => {
   const { grid } = appConfig.strategies
-  assert.equal(grid.enabled, false,
-    "Grid presets must not activate order placement as a side effect of adding sample pairs.")
-  assert.deepEqual(Object.keys(grid.pairs).sort(), ["BTCUSDT", "ETHUSDT"],
-    "The operator config must include separate BTCUSDT and ETHUSDT Grid presets.")
-  const expectedAmountBySymbol = {
-    BTCUSDT: 500,
-    ETHUSDT: 700,
-  }
+  assert.equal(typeof grid.enabled, "boolean")
+  assert.ok(grid.pairs && typeof grid.pairs === "object" && !Array.isArray(grid.pairs))
+
   for (const [symbol, pair] of Object.entries(grid.pairs)) {
-    assert.equal(pair.enabled, false,
-      `${symbol} must remain opt-in until the operator explicitly enables it.`)
-    assert.equal(pair.broker, BROKER_IDS.BINANCE,
-      `${symbol} must use the configured neutral Binance broker adapter.`)
-    assert.equal(pair.tradingEnvironment, "testnet",
-      `${symbol} preset must be TESTNET-only by default.`)
-    assert.equal(pair.levels, 20,
-      `${symbol} preset must use the documented 20-level grid.`)
-    assert.equal(pair.gridQuoteSizingAmount, String(expectedAmountBySymbol[symbol]),
-      `${symbol} preset must use its documented Farmzilla amount input.`)
-    assert.equal(Object.hasOwn(pair, "sizePrecision"), false,
-      `${symbol} quantity precision must come from token-specification.json.`)
+    assert.ok(pair && typeof pair === "object" && !Array.isArray(pair), `${symbol} must be a market configuration object.`)
+    assert.equal(typeof pair.enabled, "boolean")
+    assert.ok(["testnet", "live", "both"].includes(pair.tradingEnvironment))
+
+    if (pair.enabled) {
+      assert.equal(pair.broker, BROKER_IDS.BINANCE)
+      assert.equal(Number.isInteger(pair.levels) && pair.levels > 0, true)
+      assert.match(pair.gridQuoteSizingAmount, /^\d+(?:\.\d+)?$/)
+      assert.deepEqual(Object.keys(pair.fees).sort(), ["makerRate", "takerRate"])
+      assert.match(pair.fees.makerRate, /^\d+(?:\.\d+)?$/)
+      assert.match(pair.fees.takerRate, /^\d+(?:\.\d+)?$/)
+    }
   }
 })

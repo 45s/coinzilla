@@ -286,6 +286,10 @@ function createMainMultiProviderAppConfig(providerInstances) {
         ...defaultAppConfig.strategies["legacy-position-reducer"],
         pairs: configuredLegacyPositionReducerPairs,
       },
+      grid: {
+        enabled: false,
+        pairs: {},
+      },
     },
     marketDataRouting: {
       routes,

@@ -17,8 +17,10 @@ const GRID_PAIR = Object.freeze({
   maxRangePrice: "14",
   levels: 4,
   gridQuoteSizingAmount: "80",
-  
-  
+  fees: {
+    makerRate: "0.001",
+    takerRate: "0.001",
+  },
   pricePrecision: 2,
   quantityPrecision: 5,
 })
@@ -118,7 +120,7 @@ function createFixture({ orders = [], positionId, reconciliationResult } = {}) {
   }
 }
 
-function createGridSettingsFingerprint({ pair, tradingMode }) {
+function createRuntimeGridSettingsId({ pair, tradingMode }) {
   const startup = createScenarioStartup()
   startup.gridPairs.BTCUSDT = pair
   startup.tradingMode = tradingMode
@@ -153,6 +155,64 @@ function createOwnedBuyOrder() {
     price: { amount: "11" },
   }
 }
+
+
+test("changes the Grid settings identity when maker or taker fee policy changes", () => {
+  const baseline = createRuntimeGridSettingsId({
+    pair: GRID_PAIR,
+    tradingMode: TRADING_ENVIRONMENTS.TESTNET,
+  })
+  const changedMakerRate = createRuntimeGridSettingsId({
+    pair: {
+      ...GRID_PAIR,
+      fees: {
+        ...GRID_PAIR.fees,
+        makerRate: "0.0005",
+      },
+    },
+    tradingMode: TRADING_ENVIRONMENTS.TESTNET,
+  })
+  const changedTakerRate = createRuntimeGridSettingsId({
+    pair: {
+      ...GRID_PAIR,
+      fees: {
+        ...GRID_PAIR.fees,
+        takerRate: "0.002",
+      },
+    },
+    tradingMode: TRADING_ENVIRONMENTS.TESTNET,
+  })
+
+  assert.notEqual(baseline, changedMakerRate)
+  assert.notEqual(baseline, changedTakerRate)
+})
+
+test("fails startup when Grid fee policy is missing", () => {
+  const startup = createScenarioStartup()
+  startup.gridPairs.BTCUSDT = {
+    ...GRID_PAIR,
+    fees: undefined,
+  }
+
+  assert.throws(
+    () => createGridRuntimeComposition({
+      startup,
+      resources: {
+        userDataState: {
+          ready: true,
+          stopped: false,
+          shutdownRequested: false,
+          marketIntakeStopped: false,
+        },
+      },
+      engine: createScenarioEngine({
+        orders: [],
+        reconciliations: [],
+      }),
+    }),
+    (error) => error.code === "HARVESTER_GRID_SETTINGS_INVALID_FEES",
+  )
+})
 
 test("restores owned Grid orders into configured levels and reconciles by strategy", async () => {
   const order = createOwnedBuyOrder()
@@ -193,15 +253,17 @@ test("isolates Grid order restoration by effective trading mode and exchange pri
     ...GRID_PAIR,
     tradingEnvironment: TRADING_ENVIRONMENTS.BOTH,
   }
-  const testnetSettingsId = createGridSettingsFingerprint({
+  const testnetSettingsId = createRuntimeGridSettingsId({
+    symbol: "BTCUSDT",
     pair,
     tradingMode: TRADING_ENVIRONMENTS.TESTNET,
   })
-  const liveSettingsId = createGridSettingsFingerprint({
+  const liveSettingsId = createRuntimeGridSettingsId({
+    symbol: "BTCUSDT",
     pair,
     tradingMode: TRADING_ENVIRONMENTS.LIVE,
   })
-  const alternatePricePrecisionSettingsId = createGridSettingsFingerprint({
+  const alternatePricePrecisionSettingsId = createRuntimeGridSettingsId({
     pair: {
       ...pair,
       pricePrecision: 1,

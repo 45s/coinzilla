@@ -257,3 +257,60 @@ metadata: metadata() })
     "Precision must have one authoritative source: the token specification registry.",
   )
 })
+
+
+function createHypeMarketSpecification() {
+  const tradingRules = [
+    ["PRICE_INCREMENT", "0.01"],
+    ["MIN_PRICE", "0.01"],
+    ["MAX_PRICE", "10000"],
+    ["QUANTITY_INCREMENT", "0.001"],
+    ["MIN_QUANTITY", "0.001"],
+    ["MAX_QUANTITY", "9222449"],
+    ["MIN_NOTIONAL", "5"],
+    ["MAX_NOTIONAL", "9000000"],
+  ].map(([type, value]) => ({
+    type,
+    status: "SUPPORTED",
+    value,
+  }))
+  return {
+    quoteAsset: "USDT",
+    pricePrecision: 2,
+    quantityPrecision: 3,
+    tradingRules,
+    supportedOrderTypes: [
+      "LIMIT",
+      "LIMIT_MAKER",
+      "MARKET",
+      "STOP_LOSS",
+      "STOP_LOSS_LIMIT",
+      "TAKE_PROFIT",
+      "TAKE_PROFIT_LIMIT",
+    ],
+    unvalidatedConstraints: [
+      {
+        type: "DYNAMIC_PRICE_BAND",
+        scope: "SYMBOL",
+        sourceFilterType: "PERCENT_PRICE_BY_SIDE",
+      },
+      {
+        type: "OPEN_ORDER_COUNT_PER_MARKET",
+        scope: "ACCOUNT",
+        sourceFilterType: "MAX_NUM_ORDERS",
+      },
+    ],
+  }
+}
+
+test("validates the complete generated HYPEUSDT exchange metadata", () => {
+  const registry = {
+    HYPE: {
+      baseAsset: "HYPE",
+      markets: {
+        HYPEUSDT: createHypeMarketSpecification(),
+      },
+    },
+  }
+  assert.equal(validateTokenSpecifications(registry), registry)
+})

@@ -1,13 +1,20 @@
 import { isDeepStrictEqual } from "node:util"
+import { multiplyDecimal } from "@coinzilla/utils"
 import { createGridRuntime, createGridSettings } from "../../../../src/strategies/grid/index.js"
 
-function createFill({ id, quantity, commission }) {
+function createFill({ id, quantity, commission, price }) {
   return {
     id,
     market: {
       baseAsset: { id: "GRID" },
     },
     quantity: { amount: String(quantity) },
+    quoteQuantity: {
+      amount: multiplyDecimal({
+        left: String(price),
+        right: String(quantity),
+      }),
+    },
     commissions: [{
       amount: {
         asset: { id: "GRID" },
@@ -133,6 +140,7 @@ async function executePairedFillCycle({ context, definition, initialBuys }) {
     fill: createFill({
       id: "grid-buy-fill-1",
       quantity: buyOrder.quantity,
+      price: buyOrder.price,
       commission: definition.given.baseCommission,
     }),
   })
@@ -142,6 +150,7 @@ async function executePairedFillCycle({ context, definition, initialBuys }) {
     fill: createFill({
       id: "grid-sell-fill-1",
       quantity: pairedSellOrder.quantity,
+      price: pairedSellOrder.price,
       commission: definition.given.baseCommission,
     }),
   })

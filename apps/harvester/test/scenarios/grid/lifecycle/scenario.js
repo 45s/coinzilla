@@ -18,7 +18,7 @@ export const gridLifecycleScenario = defineScenario({
     levels: 5,
     amount: "100",
     currentPrice: "16",
-    baseCommission: "0.01",
+    baseCommission: "0.0011",
   },
   when: [
     { type: "START_GRID_AFTER_WARMUP" },
@@ -36,7 +36,7 @@ export const gridLifecycleScenario = defineScenario({
     pairedBuy: {
       side: "BUY",
       price: "14",
-      quantity: "1.09",
+      quantity: "1.11",
     },
     submittedOrderCount: 5,
     shutdown: {

@@ -753,6 +753,10 @@ test("registers Grid disabled by default and validates complete market settings"
         maxRangePrice: "0.1",
         levels: 10,
         gridQuoteSizingAmount: "100",
+        fees: {
+          makerRate: "0.001",
+          takerRate: "0.001",
+        },
         pricePrecision: 2,
         quantityPrecision: 5,
       },

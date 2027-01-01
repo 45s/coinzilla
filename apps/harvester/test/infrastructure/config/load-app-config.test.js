@@ -119,11 +119,18 @@ async function writeTokenSpecifications({ directory, specifications = createToke
   return path
 }
 
-test("loads the default config and resolves pair precision from the shared token registry", async () => {
+test("loads default strategy markets with registry-derived precision", async () => {
   const config = await loadConfig()
   assertAppConfigStructure(config)
-  assert.equal(config.strategies.CG_coinGrabber.pairs.LINKFDUSD.pricePrecision, 3, "The default market price precision must come from token-specification.json.")
-  assert.equal(config.strategies.CG_coinGrabber.pairs.LINKFDUSD.quantityPrecision, 2, "The default market quantity precision must come from token-specification.json.")
+
+  for (const [strategyId, strategy] of Object.entries(config.strategies)) {
+    for (const [symbol, pair] of Object.entries(strategy.pairs ?? {})) {
+      if (pair.enabled === true || Object.hasOwn(pair, "pricePrecision") || Object.hasOwn(pair, "quantityPrecision")) {
+        assert.equal(Number.isInteger(pair.pricePrecision), true, `${strategyId}/${symbol} price precision must come from the token registry.`)
+        assert.equal(Number.isInteger(pair.quantityPrecision), true, `${strategyId}/${symbol} quantity precision must come from the token registry.`)
+      }
+    }
+  }
 })
 
 test("loads a named appConfig module and applies a supplied token registry", async (t) => {
@@ -171,21 +178,136 @@ tokenSpecificationsPath }),
 
 
 
-test("resolves Grid quantity precision from token specifications, not operator pair config", async () => {
-  const config = await loadConfig()
-  const gridPairs = config.strategies.grid.pairs
-
-  assert.equal(gridPairs.BTCUSDT.pricePrecision, 2)
-  assert.equal(gridPairs.BTCUSDT.quantityPrecision, 5)
-  assert.equal(gridPairs.ETHUSDT.pricePrecision, 2)
-  assert.equal(gridPairs.ETHUSDT.quantityPrecision, 3)
-  for (const [symbol, pair] of Object.entries(gridPairs)) {
-    assert.equal(
-      Object.hasOwn(pair, "sizePrecision"),
-      false,
-      `${symbol} must not carry operator-owned sizePrecision.`,
-    )
+test("preserves arbitrary disabled Grid presets and resolves known disabled markets", async (t) => {
+  const directory = await mkdtemp(join(tmpdir(), "app-config-grid-presets-"))
+  t.after(() => rm(directory, {
+    recursive: true,
+    force: true,
+  }))
+  const configPath = join(directory, "config.mjs")
+  const config = createValidConfig()
+  config.strategies.grid = {
+    enabled: false,
+    pairs: {
+      FUTUREUSDT: {
+        enabled: false,
+        broker: "binance",
+        tradingEnvironment: "testnet",
+        minRangePrice: "1",
+        maxRangePrice: "2",
+        levels: 20,
+        gridQuoteSizingAmount: "100",
+        fees: {
+          makerRate: "0.001",
+          takerRate: "0.001",
+        },
+      },
+      LINKFDUSD: {
+        enabled: false,
+        broker: "binance",
+        tradingEnvironment: "testnet",
+        minRangePrice: "1",
+        maxRangePrice: "2",
+        levels: 20,
+        gridQuoteSizingAmount: "100",
+        fees: {
+          makerRate: "0.001",
+          takerRate: "0.001",
+        },
+      },
+    },
   }
+  await writeFile(configPath, createConfigModule(config), "utf8")
+  const tokenSpecificationsPath = await writeTokenSpecifications({ directory })
+
+  const loaded = await loadConfig({
+    source: configPath,
+    tokenSpecificationsPath,
+  })
+  assert.equal(loaded.strategies.grid.pairs.FUTUREUSDT.enabled, false)
+  assert.equal(Object.hasOwn(loaded.strategies.grid.pairs.FUTUREUSDT, "pricePrecision"), false)
+  assert.equal(Object.hasOwn(loaded.strategies.grid.pairs.FUTUREUSDT, "quantityPrecision"), false)
+  assert.equal(loaded.strategies.grid.pairs.LINKFDUSD.pricePrecision, 3)
+  assert.equal(loaded.strategies.grid.pairs.LINKFDUSD.quantityPrecision, 2)
+})
+
+test("does not relax unknown disabled markets for non-Grid strategies", async (t) => {
+  const directory = await mkdtemp(join(tmpdir(), "app-config-disabled-market-"))
+  t.after(() => rm(directory, {
+    recursive: true,
+    force: true,
+  }))
+  const configPath = join(directory, "config.mjs")
+  const config = createValidConfig()
+  config.strategies.CG_coinGrabber.pairs.LINKFDUSD.enabled = false
+  await writeFile(configPath, createConfigModule(config), "utf8")
+  const tokenSpecificationsPath = await writeTokenSpecifications({
+    directory,
+    specifications: {},
+  })
+
+  await assert.rejects(
+    loadConfig({
+      source: configPath,
+      tokenSpecificationsPath,
+    }),
+    /missing token specification.*LINKFDUSD/i,
+    "Only unknown disabled Grid presets may omit token metadata.",
+  )
+})
+
+test("resolves enabled Grid market precision from the shared token registry", async (t) => {
+  const directory = await mkdtemp(join(tmpdir(), "app-config-grid-"))
+  t.after(() => rm(directory, {
+    recursive: true,
+    force: true,
+  }))
+  const configPath = join(directory, "config.mjs")
+  const config = createValidConfig()
+  config.strategies.grid = {
+    enabled: true,
+    pairs: {
+      HYPEUSDT: {
+        enabled: true,
+        broker: "binance",
+        tradingEnvironment: "testnet",
+        minRangePrice: "63",
+        maxRangePrice: "73",
+        levels: 20,
+        gridQuoteSizingAmount: "500",
+        fees: {
+          makerRate: "0.001",
+          takerRate: "0.001",
+        },
+      },
+    },
+  }
+  await writeFile(configPath, createConfigModule(config), "utf8")
+  const tokenSpecificationsPath = await writeTokenSpecifications({
+    directory,
+    specifications: {
+      ...createTokenSpecifications(),
+      HYPE: {
+        baseAsset: "HYPE",
+        markets: {
+          HYPEUSDT: {
+            quoteAsset: "USDT",
+            pricePrecision: 2,
+            quantityPrecision: 3,
+          },
+        },
+      },
+    },
+  })
+
+  const loaded = await loadConfig({
+    source: configPath,
+    tokenSpecificationsPath,
+  })
+  const pair = loaded.strategies.grid.pairs.HYPEUSDT
+
+  assert.equal(pair.pricePrecision, 2)
+  assert.equal(pair.quantityPrecision, 3)
 })
 
 test("synchronizes missing configured markets before strict pair resolution", async (t) => {

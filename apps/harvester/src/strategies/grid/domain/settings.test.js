@@ -21,7 +21,7 @@ test("classic grid constructs Farmzilla-compatible levels and exchange-precision
   "1",
   "grid interval is range divided by configured level count")
   assert.equal(settings.positionSize,
-  "1.54",
+  "1.53",
   "the initial order quantity is rounded to the market quantity precision")
   assert.deepEqual(Array.from(settings.levelsInfo.keys()),
   ["10",
@@ -39,6 +39,77 @@ test("classic grid constructs Farmzilla-compatible levels and exchange-precision
   buyPrice: "12",
   sellPrice: "14" },
     "the highest configured level pairs with the configured maximum price")
+})
+
+
+test("reserves the larger configured maker/taker fee in every Grid BUY size", () => {
+  const base = {
+    minRangePrice: "10",
+    maxRangePrice: "14",
+    levels: 4,
+    gridQuoteSizingAmount: "52.03",
+    symbol: "TESTUSDT",
+    pricePrecision: 4,
+    quantityPrecision: 2,
+  }
+  const unreserved = createGridSettings({
+    ...base,
+    fees: {
+      makerRate: "0",
+      takerRate: "0",
+    },
+  })
+  const settings = createGridSettings({
+    ...base,
+    fees: {
+      makerRate: "0.0005",
+      takerRate: "0.001",
+    },
+  })
+
+  assert.deepEqual(settings.fees, {
+    makerRate: "0.0005",
+    takerRate: "0.001",
+    reservedRate: "0.001",
+  })
+  assert.equal(unreserved.positionSize, "1")
+  assert.equal(settings.positionSize, "0.99",
+    "BUY quantity must reserve the worst-case configured commission before rounding to market precision.")
+})
+
+test("rejects malformed or out-of-range Grid fee configuration", () => {
+  const base = {
+    minRangePrice: "10",
+    maxRangePrice: "14",
+    levels: 4,
+    gridQuoteSizingAmount: "80",
+    symbol: "TESTUSDT",
+    pricePrecision: 4,
+    quantityPrecision: 2,
+  }
+
+  assert.throws(
+    () => createGridSettings({
+      ...base,
+      fees: {
+        makerRate: "0.001",
+        takerRate: "not-a-rate",
+      },
+    }),
+    (error) => error instanceof GridSettingsError
+      && error.code === GRID_SETTINGS_ERROR_CODES.INVALID_FEES,
+  )
+  assert.throws(
+    () => createGridSettings({
+      ...base,
+      fees: {
+        makerRate: "1",
+        takerRate: "0.001",
+      },
+    }),
+    (error) => error instanceof GridSettingsError
+      && error.code === GRID_SETTINGS_ERROR_CODES.INVALID_FEES,
+  )
 })
 
 test("classic grid rejects invalid range and non-positive level count", () => {
@@ -85,7 +156,7 @@ test("classic grid preserves Farmzilla price precision and uses exchange quantit
   assert.equal(settings.interval,
   "0.001")
   assert.equal(settings.positionSize,
-  "48.9")
+  "48.89")
 })
 
 
@@ -115,7 +186,7 @@ test("classic grid supports markets whose exchange quantity precision is zero", 
     quantityPrecision: 0,
   })
   assert.equal(settings.quantityPrecision, 0)
-  assert.equal(settings.positionSize, "2")
+  assert.equal(settings.positionSize, "1")
 })
 
 test("classic grid rejects price precision that collapses configured levels", () => {

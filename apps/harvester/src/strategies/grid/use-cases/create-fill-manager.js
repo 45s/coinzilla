@@ -1,12 +1,14 @@
 import { addDecimal,
  assertDecimalString,
- compareDecimal } from "@coinzilla/utils"
+ compareDecimal,
+ divideDecimal } from "@coinzilla/utils"
 import { calculateGridReplacementOrder } from "../domain/calculations.js"
 import {
   createGridCalculationError,
   GRID_CALCULATION_ERROR_CODES,
 } from "../domain/calculation-error.js"
 import { StrategyId } from "../../../shared/domain/strategy-ids.js"
+import { resolveGridFillCommissionAccounting } from "./commission-accounting.js"
 
 function addPendingCommission({ context,
 orderKey,
@@ -29,47 +31,6 @@ fillId }) {
   if (pendingIds.size === 0) {
     context.pendingFillIdsByOrder.delete(orderKey)
   }
-}
-
-function sumBaseCommission(fill) {
-  const baseAssetId = fill.market?.baseAsset?.id
-  if (!baseAssetId) {
-    return "0"
-  }
-  let total = "0"
-  for (const commission of fill.commissions ?? []) {
-    if (commission?.amount?.asset?.id !== baseAssetId) {
-      continue
-    }
-    const { amount } = commission.amount
-    try {
-      assertDecimalString({
-        value: amount,
-        field: "commission",
-      })
-    } catch {
-      throw createGridCalculationError({
-        code: GRID_CALCULATION_ERROR_CODES.INVALID_ORDER_COMMISSION,
-        message: "Grid requires valid exact base-asset commission amounts",
-        context: { field: "commission" },
-      })
-    }
-    if (compareDecimal({
-      left: amount,
-      right: "0",
-    }) < 0) {
-      throw createGridCalculationError({
-        code: GRID_CALCULATION_ERROR_CODES.INVALID_ORDER_COMMISSION,
-        message: "Grid requires valid base-asset commission amounts",
-        context: { field: "commission" },
-      })
-    }
-    total = addDecimal({
-      left: total,
-      right: amount,
-    })
-  }
-  return total
 }
 
 function resolveCanonicalFillQuantity(fill) {
@@ -106,7 +67,11 @@ fill }) {
     return
   }
   const orderKey = String(orderId)
-  if (fill.commissionStatus !== undefined && fill.commissionStatus !== "COMPLETE") {
+  const seenFillIds = context.seenFillIds.get(orderKey) ?? new Set()
+  if (seenFillIds.has(fill.id)) {
+    return
+  }
+  if (fill.commissionStatus !== "COMPLETE") {
     addPendingCommission({ context,
     orderKey,
     fill })
@@ -115,22 +80,29 @@ fill }) {
   removePendingCommission({ context,
   orderKey,
   fillId: fill.id })
-  const seenFillIds = context.seenFillIds.get(orderKey) ?? new Set()
-  if (seenFillIds.has(fill.id)) {
-    return
-  }
   const quantity = resolveCanonicalFillQuantity(fill)
+  const commissionAccounting = resolveGridFillCommissionAccounting(fill)
   const accumulated = context.accumulatedFills.get(orderKey) ?? {
     quantity: "0",
+    quoteQuantity: "0",
     commission: "0",
+    quoteCommission: "0",
   }
   accumulated.quantity = addDecimal({
     left: accumulated.quantity,
     right: quantity,
   })
+  accumulated.quoteQuantity = addDecimal({
+    left: accumulated.quoteQuantity,
+    right: commissionAccounting.quoteQuantity,
+  })
   accumulated.commission = addDecimal({
     left: accumulated.commission,
-    right: sumBaseCommission(fill),
+    right: commissionAccounting.baseCommission,
+  })
+  accumulated.quoteCommission = addDecimal({
+    left: accumulated.quoteCommission,
+    right: commissionAccounting.quoteCommission,
   })
   seenFillIds.add(fill.id)
   context.seenFillIds.set(orderKey,
@@ -184,44 +156,80 @@ orderKey }) {
   return undefined
 }
 
-function calculateFilledOrderReplacement({ context,
-ownedOrder,
-executedOrder,
-accumulated }) {
-  const quantity = executedOrder.executedQuantity?.amount ??
-    executedOrder.executedQuantity ?? accumulated?.quantity ??
-    executedOrder.quantity?.amount ?? executedOrder.quantity
-  const commission = accumulated?.commission ?? executedOrder.commission ?? "0"
-  if (typeof quantity !== "string" || typeof commission !== "string") {
+/**
+ * Prefer accumulated canonical fill evidence; leave missing required values for
+ * the caller's fail-closed validation rather than inventing a quote notional.
+ */
+function resolveGridAccountingValue({ accumulatedValue, orderValue }) {
+  return accumulatedValue ?? orderValue?.amount ?? orderValue
+}
+
+function resolveGridFilledOrderAccounting({ executedOrder, accumulated }) {
+  const accounting = {
+    quantity: resolveGridAccountingValue({
+      accumulatedValue: accumulated?.quantity,
+      orderValue: executedOrder.executedQuantity ?? executedOrder.quantity,
+    }),
+    commission: accumulated?.commission ?? executedOrder.commission ?? "0",
+    quoteCommission: accumulated?.quoteCommission ?? executedOrder.quoteCommission ?? "0",
+    quoteQuantity: resolveGridAccountingValue({
+      accumulatedValue: accumulated?.quoteQuantity,
+      orderValue: executedOrder.quoteQuantity,
+    }),
+  }
+  if (Object.values(accounting).some((value) => typeof value !== "string")) {
     throw createGridCalculationError({
       code: GRID_CALCULATION_ERROR_CODES.INVALID_ORDER_QUANTITY,
       message: "Grid fill quantity and commission must be exact decimal strings",
       context: { field: "quantity" },
     })
   }
+  return {
+    ...accounting,
+    executionPrice: divideDecimal({
+      left: accounting.quoteQuantity,
+      right: accounting.quantity,
+      scale: 36,
+      rounding: "toward-zero",
+    }),
+  }
+}
+
+function calculateFilledOrderReplacement({ context, ownedOrder, executedOrder, accumulated }) {
+  const accounting = resolveGridFilledOrderAccounting({
+    executedOrder,
+    accumulated,
+  })
   const replacement = calculateGridReplacementOrder({
     executedOrder: {
       side: executedOrder.side,
       price: ownedOrder.price,
-      quantity,
-      commission,
+      quantity: accounting.quantity,
+      commission: accounting.commission,
+      quoteCommission: accounting.quoteCommission,
+      quoteQuantity: accounting.quoteQuantity,
       orderId: executedOrder.orderId ?? executedOrder.id,
     },
     settings: context.settings,
     logger: context.logger,
   })
-  return { quantity,
-  replacement }
+  return {
+    ...accounting,
+    replacement,
+  }
 }
 
 function finalizeFilledOrder({
   context,
   ownedLevel,
-  ownedOrder,
   orderKey,
   clientOrderId,
   executedOrder,
   quantity,
+  commission,
+  quoteCommission,
+  quoteQuantity,
+  executionPrice,
 }) {
   ownedLevel.orders = ownedLevel.orders.filter((order) =>
     String(order.id) !== orderKey &&
@@ -232,9 +240,12 @@ function finalizeFilledOrder({
   })
   context.stats.update({
     side: executedOrder.side,
-    price: ownedOrder.price,
+    price: executionPrice,
     quantity,
+    quoteQuantity,
     interval: context.settings.interval,
+    baseCommission: commission,
+    quoteCommission,
   })
 }
 
@@ -262,21 +273,27 @@ function resolveOwnedFilledOrder({
 function finalizeBoundaryFilledOrder({
   context,
   ownedLevel,
-  ownedOrder,
   orderKey,
   clientOrderId,
   executedOrder,
   quantity,
+  commission,
+  quoteCommission,
+  quoteQuantity,
+  executionPrice,
   replacement,
 }) {
   finalizeFilledOrder({
     context,
     ownedLevel,
-    ownedOrder,
     orderKey,
     clientOrderId,
     executedOrder,
     quantity,
+    commission,
+    quoteCommission,
+    quoteQuantity,
+    executionPrice,
   })
   return {
     matched: true,
@@ -306,21 +323,27 @@ async function submitFilledOrderReplacement({
 function finalizeSubmittedFilledOrder({
   context,
   ownedLevel,
-  ownedOrder,
   orderKey,
   clientOrderId,
   executedOrder,
   quantity,
+  commission,
+  quoteCommission,
+  quoteQuantity,
+  executionPrice,
   result,
 }) {
   finalizeFilledOrder({
     context,
     ownedLevel,
-    ownedOrder,
     orderKey,
     clientOrderId,
     executedOrder,
     quantity,
+    commission,
+    quoteCommission,
+    quoteQuantity,
+    executionPrice,
   })
   return result
 }
@@ -354,7 +377,7 @@ async function processResolvedFilledOrder({
   ownedOrderState,
 }) {
   const { ownedLevel, ownedOrder } = ownedOrderState
-  const { quantity, replacement } = calculateFilledOrderReplacement({
+  const { quantity, commission, quoteCommission, quoteQuantity, executionPrice, replacement } = calculateFilledOrderReplacement({
     context,
     ownedOrder,
     executedOrder,
@@ -364,11 +387,14 @@ async function processResolvedFilledOrder({
     return finalizeBoundaryFilledOrder({
       context,
       ownedLevel,
-      ownedOrder,
       orderKey,
       clientOrderId,
       executedOrder,
       quantity,
+      commission,
+      quoteCommission,
+      quoteQuantity,
+      executionPrice,
       replacement,
     })
   }
@@ -382,11 +408,14 @@ async function processResolvedFilledOrder({
   return finalizeSubmittedFilledOrder({
     context,
     ownedLevel,
-    ownedOrder,
     orderKey,
     clientOrderId,
     executedOrder,
     quantity,
+    commission,
+    quoteCommission,
+    quoteQuantity,
+    executionPrice,
     result,
   })
 }
