@@ -242,7 +242,23 @@ function createHarvesterReadinessUserData({ resources } = {}) {
   })
 }
 
-function createInitialStrategyMarketReadiness({ symbol, intake, resources } = {}) {
+function createInitialStrategyMarketReadiness({
+  symbol,
+  intake,
+  resources,
+  now,
+} = {}) {
+  const currentTime = typeof now === "function" ? now() : Date.now()
+  const priceTimestamp = Number.isSafeInteger(intake.lastPriceTimestamp)
+    ? intake.lastPriceTimestamp
+    : null
+  const priceAgeMs = priceTimestamp === null
+    ? null
+    : currentTime - priceTimestamp
+  const priceFresh = priceTimestamp !== null && isMarketDataFresh({
+    timestamp: priceTimestamp,
+    now: currentTime,
+  })
   return {
     symbol,
     eventDelivery: {
@@ -264,7 +280,10 @@ function createInitialStrategyMarketReadiness({ symbol, intake, resources } = {}
       reasonCode: "EVALUATION_NOT_STARTED",
     },
     inputSummary: {
-      priceFresh: intake.hasFreshWebSocketPrice === true || intake.initialPriceSeeded === true,
+      priceFresh,
+      priceTimestamp,
+      priceAgeMs,
+      priceSource: intake.lastPriceSource ?? null,
       bookFresh: intake.hasFreshWebSocketBook === true,
       accountReady: resources.userDataState.ready === true,
       reconciliationComplete: resources.userDataState.requiresReconciliation !== true,
@@ -312,6 +331,7 @@ function createStrategyMarketReadiness({ route, strategyId, resources, marketRea
     symbol: route.symbol,
     intake,
     resources,
+    now: startup.now,
   })
   const market = state
     ? {
