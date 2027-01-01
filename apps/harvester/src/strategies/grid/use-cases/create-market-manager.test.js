@@ -214,6 +214,27 @@ test("returns an explicit reason when Grid is blocked by its own readiness gate"
   assert.match(result.decision.explanation, /strategy-specific trading readiness gate is closed/)
 })
 
+test("reports a running Grid with no initial BUY level below the current price", async () => {
+  let currentTime = 0
+  const context = createContext({
+    now: () => currentTime,
+  })
+  currentTime = 11_000
+  const manager = createGridMarketManager({
+    context,
+    placeOrder: async () => {
+      throw new Error("No initial BUY level should be submitted at the grid minimum.")
+    },
+    processPendingFilledOrders: async () => {},
+  })
+
+  const result = await manager.observePrice({ currentPrice: "10" })
+
+  assert.equal(result.decision.outcome, "NO_ACTION")
+  assert.equal(result.decision.reasonCode, "GRID_NO_INITIAL_BUY_LEVELS")
+  assert.match(result.decision.explanation, /no configured BUY level is below the current market price/)
+})
+
 test("reports a broker rejection as a blocked initial Grid submission", async () => {
   let currentTime = 0
   const context = createContext({
