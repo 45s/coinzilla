@@ -508,6 +508,7 @@ const validateContextEntries = ({ registry, root, workspaceIds, workspaceById, e
       context,
       root,
       errors,
+      publicEntrypointOwners,
     })
   }
   for (const workspaceId of workspaceIds) {
