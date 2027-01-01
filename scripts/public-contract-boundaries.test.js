@@ -416,3 +416,29 @@ test("rejects private package subpaths between bounded contexts in the same work
   assert.equal(violations[0].targetContext, "ledger")
   assert.equal(violations[0].target, "apps/example/src/ledger/infrastructure/private-store.js")
 })
+
+
+test("rejects unresolved workspace package imports instead of treating them as public", () => {
+  const packageContexts = [{
+    id: "orders",
+    workspace: "orders",
+    sourceRoots: ["apps/example/src/orders"],
+    publicEntrypoints: ["apps/example/src/orders/index.js"],
+  }]
+  const violations = findPrivateBoundedContextImportViolations({
+    contexts: packageContexts,
+    workspaces: [{
+      id: "orders",
+      path: "apps/example",
+      package: "@example/orders",
+    }],
+    modules: [{
+      file: "apps/example/src/orders/index.js",
+      source: 'import "@example/orders/missing/private-module"',
+    }],
+  })
+
+  assert.equal(violations.length, 1)
+  assert.equal(violations[0].targetContext, "unknown")
+  assert.match(violations[0].rule, /unresolved workspace import/)
+})
