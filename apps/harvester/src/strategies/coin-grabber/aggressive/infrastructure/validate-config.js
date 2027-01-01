@@ -3,19 +3,21 @@ import { fail, requireBoolean, requireRecord } from "../../../../domain/configur
 
 export function validateAggressiveConfiguration(config) {
   const conservative = config.strategies.CG_coinGrabber
-  requireRecord({
-    value: conservative.settings?.aggressive,
-    path: "strategies.CG_coinGrabber.settings.aggressive",
-  })
-  requireBoolean({
-    value: conservative.settings.aggressive.enabled,
-    path: "strategies.CG_coinGrabber.settings.aggressive.enabled",
-  })
-  if (conservative.settings.aggressive.enabled) {
-    fail({
-      path: "strategies.CG_coinGrabber.settings.aggressive.enabled",
-      expectation: "Aggressive strategy is deferred and must remain disabled",
+  if (conservative.enabled === true) {
+    requireRecord({
+      value: conservative.settings?.aggressive,
+      path: "strategies.CG_coinGrabber.settings.aggressive",
     })
+    requireBoolean({
+      value: conservative.settings.aggressive.enabled,
+      path: "strategies.CG_coinGrabber.settings.aggressive.enabled",
+    })
+    if (conservative.settings.aggressive.enabled) {
+      fail({
+        path: "strategies.CG_coinGrabber.settings.aggressive.enabled",
+        expectation: "Aggressive strategy is deferred and must remain disabled",
+      })
+    }
   }
 
   const strategy = config.strategies[StrategyId.COIN_GRABBER_AGGRESSIVE]
