@@ -25,6 +25,11 @@ it as an allow-list.
 - Permit cross-context imports only when the resolved target is a declared
   public entrypoint.
 - Permit composition-root wiring only through public entrypoints.
+
+For Harvester, root and bootstrap composition modules belong to the
+`harvester-host-application` context. Composition wiring inside that context
+is internal; imports into other bounded contexts must still use their declared
+public entrypoints.
 - Report source file, original specifier, resolved target, owning contexts,
   and the violated public-contract rule.
 - Treat unresolved imports as unknown, not as proof of a valid public import.
