@@ -332,7 +332,7 @@ test("sends allowlisted Harvester lifecycle, pause, fill, and recovery notificat
   await signalHandlers.get("SIGTERM")()
 
   assert.equal(sentMessages.length, 6, "Telegram must receive startup, pause, canonical fill, recovery completion, and shutdown notifications")
-  assert.ok(sentMessages.includes("🚀 BOT STARTED"), "A successful Harvester startup must use the selected start icon")
+  assert.ok(sentMessages.includes("🚀 BOT STARTED · BINANCE · TESTNET"), "A successful Harvester startup must identify the actual Binance exchange environment")
   assert.ok(sentMessages.includes("⏸️ DOGE/USDT PAUSED · accounting safety halt"), "A market pause must render the exact selected pause icon and preserve its reason")
   assert.ok(sentMessages.includes("✔️ [STRATEGY UNRESOLVED] FILL RECEIVED · DOGE/USDT @ 0.075 × 400\n#trade-123"), "A canonical BUY fill without registered ownership must show the selected icon and unresolved label.")
   assert.ok(sentMessages.includes("💸 [STRATEGY UNRESOLVED] FILL RECEIVED · DOGE/USDT @ 0.076 × 399\n#trade-124"), "A canonical SELL fill without registered ownership must show the selected icon and unresolved label.")
