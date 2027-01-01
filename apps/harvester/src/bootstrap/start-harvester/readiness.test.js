@@ -39,8 +39,8 @@ nodeTest("requires market snapshots only when a Conservative execution route is 
     startup: {
       enabledSymbols: ["ADAUSDT", "DOGEUSDT"],
       executionRoutes: [
-        { strategyId: "CG_coinGrabber" },
-        { strategyId: "legacy-position-reducer" },
+        { symbol: "ADAUSDT", strategyId: "CG_coinGrabber" },
+        { symbol: "DOGEUSDT", strategyId: "legacy-position-reducer" },
       ],
       marketPriceStrategyIds: {
         ADAUSDT: "CG_coinGrabber",
@@ -70,7 +70,7 @@ nodeTest("requires market snapshots only when a Conservative execution route is 
   const historicalRecoveryOnly = createHarvesterReadinessConfiguration({
     startup: {
       enabledSymbols: ["DOGEUSDT"],
-      executionRoutes: [{ strategyId: "RS_recoverySeller" }],
+      executionRoutes: [{ symbol: "DOGEUSDT", strategyId: "RS_recoverySeller" }],
       marketPriceStrategyIds: { DOGEUSDT: "RS" },
       configurationFingerprint: "fingerprint",
       pairs: {},
