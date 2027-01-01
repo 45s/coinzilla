@@ -81,6 +81,40 @@ nodeTest("requires market snapshots only when a Conservative execution route is 
   assert.deepEqual(historicalRecoveryOnly.conservativeMarkets, [])
 })
 
+nodeTest("requires Conservative market snapshots only for symbols with a Conservative execution route", () => {
+  const mixed = createHarvesterReadinessConfiguration({
+    startup: {
+      enabledSymbols: ["ADAUSDT", "LINEAUSDT", "ARBUSDT", "HYPEUSDT"],
+      executionRoutes: [
+        { symbol: "ADAUSDT", strategyId: StrategyId.COIN_GRABBER },
+        { symbol: "ADAUSDT", strategyId: StrategyId.LEGACY_POSITION_REDUCER },
+        { symbol: "LINEAUSDT", strategyId: StrategyId.LEGACY_POSITION_REDUCER },
+        { symbol: "ARBUSDT", strategyId: StrategyId.LEGACY_POSITION_REDUCER },
+        { symbol: "HYPEUSDT", strategyId: StrategyId.GRID },
+      ],
+      configurationFingerprint: "fingerprint",
+      pairs: {},
+    },
+  })
+
+  assert.equal(mixed.marketSnapshotRequired, true)
+  assert.deepEqual(mixed.conservativeMarkets, ["ADAUSDT"])
+
+  const gridOnly = createHarvesterReadinessConfiguration({
+    startup: {
+      enabledSymbols: ["HYPEUSDT"],
+      executionRoutes: [
+        { symbol: "HYPEUSDT", strategyId: StrategyId.GRID },
+      ],
+      configurationFingerprint: "fingerprint",
+      pairs: {},
+    },
+  })
+
+  assert.equal(gridOnly.marketSnapshotRequired, false)
+  assert.deepEqual(gridOnly.conservativeMarkets, [])
+})
+
 nodeTest("uses a safe fallback startup code when an error code is not canonical", () => {
   assert.equal(getSafeStartupErrorCode({
     error: {
