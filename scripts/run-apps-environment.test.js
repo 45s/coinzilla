@@ -7,7 +7,7 @@ import test from "node:test"
 import { fileURLToPath } from "node:url"
 
 const launcherPath = fileURLToPath(new URL("./run-apps.js", import.meta.url))
-const fakePackageManagerSource = `process.stdout.write("fake-pnpm " + process.argv.slice(2).join(" ") + "\\n")\n`
+const fakePackageManagerSource = `process.stdout.write("fake-pnpm " + process.argv.slice(2).join(" ") + "\\n"); setTimeout(() => process.exit(0), 100)\n`
 
 function createFakePackageManagerEnvironment({ directory } = {}) {
   const javascriptCliPath = join(directory, "fake-pnpm.js")
