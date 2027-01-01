@@ -49,23 +49,34 @@ function createGridRuntimeStoppingStartResult(submittedOrders) {
   }
 }
 
-function createGridInitialOrderSubmissionFailure({ submission, submittedOrders } = {}) {
-  const rejected = submission?.rejected === true
+function resolveGridInitialSubmissionFailureDetails(submission = {}) {
+  const rejected = submission.rejected === true
   let reason = "initial-order-submission-not-acknowledged"
   if (rejected) {
     reason = "initial-order-submission-rejected"
-  } else if (submission?.reason) {
+  } else if (submission.reason) {
     reason = submission.reason
   }
+  const {
+    reasonCode = null,
+    reason: submissionExplanation = null,
+    error,
+  } = submission
   return {
-    started: false,
     deferred: !rejected,
     rejected,
     reason,
-    reasonCode: submission?.reasonCode ?? null,
-    submissionExplanation: submission?.reason ?? null,
-    brokerReasonCode: submission?.error?.code ?? null,
-    brokerReason: submission?.error?.message ?? null,
+    reasonCode,
+    submissionExplanation,
+    brokerReasonCode: error?.code ?? null,
+    brokerReason: error?.message ?? null,
+  }
+}
+
+function createGridInitialOrderSubmissionFailure({ submission, submittedOrders } = {}) {
+  return {
+    started: false,
+    ...resolveGridInitialSubmissionFailureDetails(submission),
     initialBuyLevels: submittedOrders,
   }
 }
