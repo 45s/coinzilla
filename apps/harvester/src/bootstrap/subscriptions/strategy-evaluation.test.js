@@ -74,6 +74,37 @@ test("strategy evaluation distinguishes failed, blocked, waiting, skipped and id
   )
 })
 
+
+test("Grid health resolves only the Grid runtime result, not the shared Conservative result", () => {
+  const result = resolveStrategyEvaluation({
+    strategyId: "grid",
+    processed: {
+      ok: true,
+      data: {
+        decision: {
+          outcome: "SKIPPED",
+          action: "NO_ACTION",
+          reasonCode: "NO_CONSERVATIVE_EXECUTION_ROUTE",
+          explanation: "No Conservative route exists for this symbol.",
+        },
+        grid: {
+          decision: {
+            outcome: "WAIT",
+            action: "NO_ACTION",
+            reasonCode: "GRID_STARTUP_DELAY",
+            explanation: "Grid is waiting for its configured startup delay.",
+          },
+        },
+      },
+    },
+  })
+
+  assert.equal(result.status, "WAITING")
+  assert.equal(result.action, "NO_ACTION")
+  assert.equal(result.reasonCode, "GRID_STARTUP_DELAY")
+  assert.equal(result.reason, "Grid is waiting for its configured startup delay.")
+})
+
 test("strategy evaluation does not expose unsafe reason strings", () => {
   const result = resolveStrategyEvaluation({
     strategyId: "conservative",
