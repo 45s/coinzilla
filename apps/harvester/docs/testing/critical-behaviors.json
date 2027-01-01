@@ -6341,6 +6341,11 @@
           "path": "src/strategies/legacy-position-reducer/use-cases/transition-sell-eligibility.test.js",
           "name": "SELL eligibility preserves every independent order and runtime blocker",
           "kind": "failure"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/use-cases/transition-sell-action.test.js",
+          "name": "SELL action construction preserves the profitability floor and rounds to market tick",
+          "kind": "normal"
         }
       ],
       "runtimeStatus": "active",
@@ -6889,6 +6894,11 @@
         {
           "path": "src/bootstrap/start-harvester-runtime-contexts.test.js",
           "name": "composes strategy-owned capabilities for the trading-engine Portfolio workflow",
+          "kind": "normal"
+        },
+        {
+          "path": "src/bootstrap/portfolio/create-strategy-portfolio-capabilities-factory.test.js",
+          "name": "portfolio capability composition exposes its public bootstrap factory",
           "kind": "normal"
         }
       ],
