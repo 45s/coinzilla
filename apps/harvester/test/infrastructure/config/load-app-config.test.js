@@ -178,7 +178,7 @@ tokenSpecificationsPath }),
 
 
 
-test("preserves arbitrary disabled Grid presets and resolves known disabled markets", async (t) => {
+test("does not resolve market metadata for any preset when Grid is globally disabled", async (t) => {
   const directory = await mkdtemp(join(tmpdir(), "app-config-grid-presets-"))
   t.after(() => rm(directory, {
     recursive: true,
@@ -190,17 +190,8 @@ test("preserves arbitrary disabled Grid presets and resolves known disabled mark
     enabled: false,
     pairs: {
       FUTUREUSDT: {
-        enabled: false,
-        broker: "binance",
+        enabled: true,
         tradingEnvironment: "testnet",
-        minRangePrice: "1",
-        maxRangePrice: "2",
-        levels: 20,
-        investmentLimit: "100",
-        fees: {
-          makerRate: "0.001",
-          takerRate: "0.001",
-        },
       },
       LINKFDUSD: {
         enabled: false,
@@ -224,11 +215,16 @@ test("preserves arbitrary disabled Grid presets and resolves known disabled mark
     source: configPath,
     tokenSpecificationsPath,
   })
-  assert.equal(loaded.strategies.grid.pairs.FUTUREUSDT.enabled, false)
-  assert.equal(Object.hasOwn(loaded.strategies.grid.pairs.FUTUREUSDT, "pricePrecision"), false)
-  assert.equal(Object.hasOwn(loaded.strategies.grid.pairs.FUTUREUSDT, "quantityPrecision"), false)
-  assert.equal(loaded.strategies.grid.pairs.LINKFDUSD.pricePrecision, 3)
-  assert.equal(loaded.strategies.grid.pairs.LINKFDUSD.quantityPrecision, 2)
+  assert.equal(loaded.strategies.grid.pairs.FUTUREUSDT.enabled, true,
+    "A disabled strategy must preserve its operator preset without activating its market.")
+  assert.equal(Object.hasOwn(loaded.strategies.grid.pairs.FUTUREUSDT, "pricePrecision"), false,
+    "An inactive Grid preset must not require exchange precision metadata.")
+  assert.equal(Object.hasOwn(loaded.strategies.grid.pairs.FUTUREUSDT, "quantityPrecision"), false,
+    "An inactive Grid preset must not require exchange quantity metadata.")
+  assert.equal(Object.hasOwn(loaded.strategies.grid.pairs.LINKFDUSD, "pricePrecision"), false,
+    "Known Grid presets must also remain unresolved while the global strategy is disabled.")
+  assert.equal(Object.hasOwn(loaded.strategies.grid.pairs.LINKFDUSD, "quantityPrecision"), false,
+    "No Grid preset may trigger metadata resolution while the strategy is disabled.")
 })
 
 test("does not relax unknown disabled markets for non-Grid strategies", async (t) => {
