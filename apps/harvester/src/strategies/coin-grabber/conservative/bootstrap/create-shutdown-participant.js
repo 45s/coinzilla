@@ -14,6 +14,18 @@ export function createMarketFailure({ symbol,
   return {
     symbol,
     blockers,
+    ...(result.marketSafetyDiagnostics === undefined
+      ? {}
+      : { marketSafetyDiagnostics: result.marketSafetyDiagnostics }),
+    ...(result.shutdownSafetyRevision === undefined
+      ? {}
+      : { shutdownSafetyRevision: result.shutdownSafetyRevision }),
+    ...(result.marketRevision === undefined
+      ? {}
+      : { marketRevision: result.marketRevision }),
+    ...(result.failure === undefined
+      ? {}
+      : { failure: result.failure }),
   }
 }
 

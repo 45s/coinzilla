@@ -3,7 +3,10 @@ import nodeTest from "node:test"
 
 import { StrategyId } from "../../../../shared/domain/strategy-ids.js"
 
-import { createConservativeShutdownParticipant } from "./create-shutdown-participant.js"
+import {
+  createConservativeShutdownParticipant,
+  createMarketFailure,
+} from "./create-shutdown-participant.js"
 
 const test = (...args) => {
   const [name, ...testArgs] = args
@@ -315,6 +318,43 @@ function createParticipant({ engine,
     },
   })
 }
+
+test("preserves detailed market safety evidence in the process-wide failed-market record", () => {
+  const marketSafetyDiagnostics = Object.freeze({
+    recoverySellCoverage: Object.freeze({
+      resultOk: false,
+      covered: false,
+      failureReason: "MARKET_PRICE_REFRESH_TIMEOUT",
+    }),
+  })
+  const failure = createMarketFailure({
+    symbol: "DOGEUSDT",
+    result: {
+      ok: false,
+      blockers: ["RECOVERY_SELL_COVERAGE:MARKET_PRICE_REFRESH_TIMEOUT"],
+      marketSafetyDiagnostics,
+      shutdownSafetyRevision: 42,
+      marketRevision: 17,
+      failure: {
+        failureCode: "MARKET_PRICE_REFRESH_TIMEOUT",
+        failureReason: "FRESH_PRICE_NOT_RECEIVED",
+      },
+    },
+  })
+
+  assert.deepEqual(failure, {
+    symbol: "DOGEUSDT",
+    blockers: ["RECOVERY_SELL_COVERAGE:MARKET_PRICE_REFRESH_TIMEOUT"],
+    marketSafetyDiagnostics,
+    shutdownSafetyRevision: 42,
+    marketRevision: 17,
+    failure: {
+      failureCode: "MARKET_PRICE_REFRESH_TIMEOUT",
+      failureReason: "FRESH_PRICE_NOT_RECEIVED",
+    },
+  }, "The final process-wide safety error must retain the exact market-level blocker evidence and revisions.")
+})
+
 
 test("activates the BUY gate and starts owned BUY cancellation before draining user data", async () => {
   const calls = []

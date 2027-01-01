@@ -48,6 +48,61 @@ function summarizeShutdownErrorCause({ error, depth }) {
     depth: depth + 1,
   })
 }
+function summarizeShutdownMarket(market) {
+  const summary = {}
+  addStringOrderField({
+    summary,
+    order: market,
+    field: "symbol",
+  })
+  if (Array.isArray(market?.blockers)) {
+    summary.blockers = market.blockers
+      .filter((blocker) => typeof blocker === "string")
+      .slice(0, 20)
+  }
+  if (market?.marketSafetyDiagnostics &&
+      typeof market.marketSafetyDiagnostics === "object" &&
+      !Array.isArray(market.marketSafetyDiagnostics)) {
+    summary.marketSafetyDiagnostics = market.marketSafetyDiagnostics
+  }
+  for (const field of ["shutdownSafetyRevision", "marketRevision"]) {
+    if (Number.isSafeInteger(market?.[field]) && market[field] >= 0) {
+      summary[field] = market[field]
+    }
+  }
+  if (market?.failure && typeof market.failure === "object" &&
+      !Array.isArray(market.failure)) {
+    summary.failure = market.failure
+  }
+  return summary
+}
+
+function summarizeShutdownDiagnostics(diagnostics) {
+  if (!diagnostics || typeof diagnostics !== "object" || Array.isArray(diagnostics)) {
+    return undefined
+  }
+  const summary = {}
+  addStringOrderField({
+    summary,
+    order: diagnostics,
+    field: "strategyId",
+  })
+  if (Array.isArray(diagnostics.markets)) {
+    summary.markets = diagnostics.markets.slice(0, 20).map(summarizeShutdownMarket)
+    if (diagnostics.markets.length > 20) {
+      summary.truncatedMarketCount = diagnostics.markets.length - 20
+    }
+  }
+  return summary
+}
+
+function addShutdownDiagnostics({ summary, error } = {}) {
+  const diagnostics = summarizeShutdownDiagnostics(error?.shutdownDiagnostics)
+  if (diagnostics !== undefined) {
+    summary.shutdownDiagnostics = diagnostics
+  }
+}
+
 function summarizeShutdownError({ error, depth = 0 } = {}) {
   const message = getShutdownErrorMessage(error)
   const summary = {
@@ -61,6 +116,10 @@ function summarizeShutdownError({ error, depth = 0 } = {}) {
       ? { stack: error.stack.slice(0, SHUTDOWN_ERROR_STACK_LIMIT) }
       : {}),
   }
+  addShutdownDiagnostics({
+    summary,
+    error,
+  })
   const cause = summarizeShutdownErrorCause({ error,
     depth })
   if (cause !== undefined) {
