@@ -243,16 +243,24 @@ function createGridStartDecision({ startResult } = {}) {
   const reasonCode = waitingReasonCodes[startResult.reason] ??
     "GRID_INITIAL_ORDER_SUBMISSION_NOT_ACKNOWLEDGED"
   const stopping = startResult.reason === "runtime-stopping"
-  const waiting = startResult.deferred === true || reasonCode !== "GRID_INITIAL_ORDER_SUBMISSION_NOT_ACKNOWLEDGED"
+  const waiting = startResult.deferred === true ||
+    reasonCode !== "GRID_INITIAL_ORDER_SUBMISSION_NOT_ACKNOWLEDGED"
+  let outcome = "BLOCKED"
+  let resolvedReasonCode = reasonCode
+  let explanation = "Grid stopped initial level placement because the broker did not acknowledge the next BUY order."
+  if (stopping) {
+    outcome = "SKIPPED"
+    resolvedReasonCode = "GRID_RUNTIME_STOPPING"
+    explanation = "Grid stopped the initial BUY batch because runtime shutdown was requested."
+  } else if (waiting) {
+    outcome = "WAIT"
+    explanation = "Grid did not start initial BUY placement because its startup or strategy readiness prerequisite is not satisfied."
+  }
   return createPriceObservationResult({
-    outcome: stopping ? "SKIPPED" : waiting ? "WAIT" : "BLOCKED",
+    outcome,
     action: "NO_ACTION",
-    reasonCode: stopping ? "GRID_RUNTIME_STOPPING" : reasonCode,
-    explanation: stopping
-      ? "Grid stopped the initial BUY batch because runtime shutdown was requested."
-      : waiting
-        ? "Grid did not start initial BUY placement because its startup or strategy readiness prerequisite is not satisfied."
-        : "Grid stopped initial level placement because the broker did not acknowledge the next BUY order.",
+    reasonCode: resolvedReasonCode,
+    explanation,
     initialBuyLevels: startResult.initialBuyLevels ?? 0,
   })
 }
