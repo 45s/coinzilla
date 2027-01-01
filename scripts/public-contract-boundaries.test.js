@@ -319,3 +319,55 @@ test("selects the most specific matching root, not an unrelated longer root", ()
   assert.equal(violations.length, 1)
   assert.equal(violations[0].targetContext, "shared")
 })
+
+
+test("allows workspace package subpaths only when the resolved file is registered", () => {
+  const packageContexts = [
+    {
+      id: "orders",
+      workspace: "orders",
+      sourceRoots: ["apps/example/src/orders"],
+      publicEntrypoints: ["apps/example/src/orders/index.js"],
+    },
+    {
+      id: "inventory",
+      workspace: "inventory",
+      sourceRoots: ["packages/inventory/src"],
+      publicEntrypoints: [
+        "packages/inventory/src/index.js",
+        "packages/inventory/src/domain/policy.js",
+      ],
+    },
+  ]
+  const violations = findPrivateBoundedContextImportViolations({
+    contexts: packageContexts,
+    workspaces: [
+      {
+        id: "orders",
+        path: "apps/example",
+        package: "@example/orders",
+      },
+      {
+        id: "inventory",
+        path: "packages/inventory",
+        package: "@example/inventory",
+      },
+    ],
+    modules: [
+      {
+        file: "apps/example/src/orders/index.js",
+        source: 'import "@example/inventory/domain/policy"',
+      },
+      {
+        file: "packages/inventory/src/index.js",
+        source: "export const api = true",
+      },
+      {
+        file: "packages/inventory/src/domain/policy.js",
+        source: "export const policy = true",
+      },
+    ],
+  })
+
+  assert.deepEqual(violations, [])
+})
