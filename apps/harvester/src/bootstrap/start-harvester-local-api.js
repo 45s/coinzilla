@@ -39,7 +39,7 @@ export async function startHarvesterLocalApi({
       ...options,
       startServer: (serverOptions) => startServer({
         ...serverOptions,
-        ...(youtubeManager.enabled ? { additionalRequestHandler: youtubeManager.requestHandler } : {}),
+        ...(youtubeManager.enabled === false ? {} : { additionalRequestHandler: youtubeManager.requestHandler }),
       }),
     })
   } catch (startupError) {
