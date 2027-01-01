@@ -27,6 +27,24 @@ if (!selected.every((name) => Object.hasOwn(commands, name))) {
   process.exit(1)
 }
 
+const systemUiSetting = process.env.SYSTEM_UI_ENABLED
+if (systemUiSetting !== undefined && systemUiSetting !== "true" && systemUiSetting !== "false") {
+  process.stderr.write('Invalid SYSTEM_UI_ENABLED: expected exactly "true" or "false".\\n')
+  process.exit(1)
+}
+
+if (systemUiSetting === "false") {
+  const frontendCommands = new Set(["client", "system-ui", "client:prod", "system-ui:prod"])
+  const disabledCommands = selected.filter((name) => frontendCommands.has(name))
+  selected = selected.filter((name) => !frontendCommands.has(name))
+  if (disabledCommands.length > 0) {
+    process.stdout.write("System UI startup/build skipped: SYSTEM_UI_ENABLED=false\\n")
+  }
+  if (selected.length === 0) {
+    process.exit(0)
+  }
+}
+
 const children = new Map()
 const supervisor = createAppProcessSupervisor({
   children,
