@@ -59,6 +59,11 @@ test("retains bounded strategy market-safety evidence in the final shutdown erro
         marketSafetyDiagnostics,
         shutdownSafetyRevision: 42,
         marketRevision: 17,
+        failure: Object.freeze({
+          failureCode: "MARKET_PRICE_REFRESH_TIMEOUT",
+          failureReason: "FRESH_PRICE_NOT_RECEIVED",
+          retryable: true,
+        }),
       })]),
     }),
   })
