@@ -196,7 +196,10 @@ test("maps Harvester lifecycle, broker, order, execution, and account events int
 
   assert.ok(eventBus.published.length >= 25, "Actionable source events must be translated and published.")
   assert.equal(eventBus.published.every((event) => event.source === "harvester"), true)
-  assert.ok(eventBus.published.some((event) => event.data.category === "account-open-orders-blocked"))
+  const started = eventBus.published.find((event) => event.name === "bot.started")
+  assert.deepEqual(started?.data, { broker: "binance", tradingMode: "testnet" }, "BOT STARTED must retain validated broker and exchange environment.")
+  const openOrdersAudit = eventBus.published.find((event) => event.data.category === "account-open-orders-blocked")
+  assert.match(openOrdersAudit?.data.message ?? "", /Per-market external-order policy governs submissions; external orders remain untouched/, "The audit alert must not imply a global trading block.")
   assert.ok(eventBus.published.some((event) => event.data.category === "user-data-reconnected-reconciliation-pending"))
   assert.ok(eventBus.published.some((event) => event.data.strategyId === "legacy-position-reducer"))
   assert.ok(eventBus.published.some((event) =>
