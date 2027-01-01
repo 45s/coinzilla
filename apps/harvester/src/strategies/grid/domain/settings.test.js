@@ -367,7 +367,7 @@ test("classic grid rejects a position size that rounds to zero at exchange preci
       pricePrecision: 5,
       quantityPrecision: 0,
     }),
-    /grid position size must be greater than zero/,
+    /investmentLimit \/ levels cannot fund a positive order/,
   )
 })
 
