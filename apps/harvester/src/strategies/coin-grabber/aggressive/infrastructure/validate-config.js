@@ -40,16 +40,8 @@ export function validateAggressiveConfiguration(config) {
   if (!strategy.enabled) {
     return
   }
-  if (strategy.enabled) {
-    fail({
-      path: `${path}.enabled`,
-      expectation: "GC-aggressive remains disabled until its independent order lifecycle and recovery runtime are accepted",
-    })
-  }
-  if (Object.keys(strategy.pairs).length !== 0) {
-    fail({
-      path: `${path}.pairs`,
-      expectation: "no markets may be configured until the independent GC-aggressive runtime is accepted",
-    })
-  }
+  fail({
+    path: `${path}.enabled`,
+    expectation: "GC-aggressive remains disabled until its independent order lifecycle and recovery runtime are accepted",
+  })
 }
