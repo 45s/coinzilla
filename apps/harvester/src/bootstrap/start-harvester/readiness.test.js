@@ -188,6 +188,8 @@ nodeTest("reports every strategy route and preserves market-scoped external-orde
   resources.marketPriceIntake.set("ADAUSDT", {
     marketPriceSubscriptionReady: true,
     hasFreshWebSocketPrice: true,
+    lastPriceTimestamp: 1_700_000_000_000,
+    lastPriceSource: "WEBSOCKET",
     hasFreshWebSocketBook: true,
     strategyHealth: {
       "CG_coinGrabber": {
@@ -213,6 +215,7 @@ nodeTest("reports every strategy route and preserves market-scoped external-orde
 
   const strategies = createHarvesterStrategyReadinessInputs({
     startup: {
+      now: () => 1_700_000_000_010,
       executionRoutes: [
         { symbol: "ADAUSDT",
 strategyId: "CG_coinGrabber" },
@@ -283,13 +286,18 @@ nodeTest("uses explicit LPR external-order policies ahead of shared Conservative
   resources.marketPriceIntake.set("ADAUSDT", {
     marketPriceSubscriptionReady: true,
     hasFreshWebSocketPrice: true,
+    lastPriceTimestamp: 1_700_000_000_000,
+    lastPriceSource: "WEBSOCKET",
   })
   resources.marketPriceIntake.set("DOGEUSDT", {
     marketPriceSubscriptionReady: true,
     hasFreshWebSocketPrice: true,
+    lastPriceTimestamp: 1_700_000_000_000,
+    lastPriceSource: "WEBSOCKET",
   })
   const strategies = createHarvesterStrategyReadinessInputs({
     startup: {
+      now: () => 1_700_000_000_010,
       executionRoutes: [
         {
           symbol: "ADAUSDT",
