@@ -17,9 +17,10 @@ it as an allow-list.
 
 - Resolve relative imports to repository files before evaluating ownership.
 - Resolve workspace package imports through the owning workspace and its
-  declared public entrypoint paths. Root package imports are allowed only when
-  the package root entrypoint is registered; package subpaths must be declared
-  explicitly rather than inferred from a package name. Existing cross-context
+  declared public entrypoint paths, including when both contexts belong to the
+  same workspace. Root package imports are allowed only when the package root
+  entrypoint is registered; package subpaths must be declared explicitly rather
+  than inferred from a package name. Existing cross-context
   file-level APIs are registered by exact path when no facade index exists.
 - Permit same-context internal imports.
 - Permit cross-context imports only when the resolved target is a declared
@@ -46,7 +47,8 @@ public entrypoints.
 5. A missing entrypoint is rejected by registry validation.
 6. Nested relative paths and index-file resolution cannot bypass the policy.
 7. Workspace package root imports are accepted only through registered entrypoints;
-   undeclared package subpaths are rejected.
+   undeclared package subpaths are rejected, including imports between contexts
+   within one workspace.
 8. Only the two explicitly listed scenario-runner test-support imports are exempt
    from production relative-import resolution; other unresolved imports fail closed.
 9. Duplicate public entrypoint ownership across bounded contexts is rejected.
