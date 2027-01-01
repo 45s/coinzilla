@@ -116,7 +116,10 @@ function summarizeShutdownError({ error, depth = 0 } = {}) {
       ? { stack: error.stack.slice(0, SHUTDOWN_ERROR_STACK_LIMIT) }
       : {}),
   }
-  addShutdownDiagnostics({ summary, error })
+  addShutdownDiagnostics({
+    summary,
+    error,
+  })
   const cause = summarizeShutdownErrorCause({ error,
     depth })
   if (cause !== undefined) {
