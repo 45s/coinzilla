@@ -316,6 +316,7 @@ nodeTest("blocks an initial Grid price seed after the freshness window expires",
   assert.equal(market.status, "BLOCKED")
   assert.equal(market.inputSummary.priceFresh, false)
   assert.equal(market.inputSummary.priceAgeMs, 6_000)
+  assert.equal(market.inputSummary.priceMaxAgeMs, 5_000)
   assert.equal(market.inputSummary.priceSource, "INITIAL_SEED")
   assert.equal(market.decision.reasonCode, "MARKET_PRICE_NOT_FRESH")
 })
