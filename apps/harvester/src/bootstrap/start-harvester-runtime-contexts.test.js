@@ -411,7 +411,7 @@ nodeTest("validates both Grid and Conservative policies when they share one mark
           enabled: true,
           pairs: { HYPEUSDT: conservativePair },
         },
-        GRID: { enabled: true },
+        grid: { enabled: true },
       },
     },
     eventPublisher: { publish: () => ({ ok: true }) },
