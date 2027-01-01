@@ -37,10 +37,10 @@ function validateOrderRequest({ context, side, price, quantity, level }) {
   if (context.stopped || context.stopping || context.submissionUnresolved || price === "-1") {
     return false
   }
-  if (!validateOrderFinancialValues({
+  if (!validateOrderFinancialValue({
     context,
-    price,
-    quantity,
+    value: price,
+    field: "price",
   })) {
     return false
   }
@@ -72,7 +72,7 @@ function validateOrderRequest({ context, side, price, quantity, level }) {
   }
   if (!validateOrderFinancialValue({
     context,
-    value: resolvedQuantity,
+    value: quantity,
     field: "quantity",
   })) {
     return false
