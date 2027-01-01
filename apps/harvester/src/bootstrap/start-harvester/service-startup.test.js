@@ -197,3 +197,38 @@ nodeTest("does not dispatch market prices to Grid before user-data readiness", a
   assert.equal(result.data.grid.decision.reasonCode, "GRID_USER_DATA_NOT_READY")
   assert.equal(gridCalls, 0, "Grid must retain the existing user-data safety gate.")
 })
+
+nodeTest("reports a missing Grid runtime against its enabled Grid route", async () => {
+  const result = await processHarvesterMarketPrice({
+    input: {
+      symbol: "HYPEUSDT",
+      priceEvent: { price: "63.12" },
+    },
+    portfolio: {
+      processMarketPrice: async () => ({
+        ok: true,
+        data: {
+          decision: {
+            reasonCode: "NO_CONSERVATIVE_EXECUTION_ROUTE",
+          },
+        },
+      }),
+    },
+    startup: {
+      tradingEnabled: true,
+      executionRoutes: [{
+        symbol: "HYPEUSDT",
+        strategyId: StrategyId.GRID,
+      }],
+      gridRuntimes: new Map(),
+      logger: {},
+    },
+    resources: {
+      userDataState: { ready: true },
+    },
+  })
+
+  assert.equal(result.data.decision.reasonCode, "NO_CONSERVATIVE_EXECUTION_ROUTE")
+  assert.equal(result.data.grid.decision.reasonCode, "GRID_RUNTIME_NOT_AVAILABLE")
+  assert.equal(result.data.grid.decision.outcome, "BLOCKED")
+})
