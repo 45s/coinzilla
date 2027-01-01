@@ -8412,7 +8412,7 @@
         "src/strategies/grid/use-cases/create-order-manager.js",
         "src/strategies/grid/use-cases/create-fill-manager.js",
         "src/strategies/grid/use-cases/create-market-manager.js",
-        "src/strategies/grid/use-cases/resolve-grid-submission-result.js",
+        "src/strategies/grid/use-cases/resolve-submission-result.js",
         "src/strategies/grid/use-cases/create-shutdown-manager.js",
         "src/strategies/grid/use-cases/create-submission-policy.js",
         "src/strategies/grid/use-cases/create-order-event-adapter.js",
@@ -8634,22 +8634,22 @@
           "kind": "failure"
         },
         {
-          "path": "src/strategies/grid/use-cases/resolve-grid-submission-result.test.js",
+          "path": "src/strategies/grid/use-cases/resolve-submission-result.test.js",
           "name": "preserves an explicit unknown-outcome marker even without a canonical code",
           "kind": "failure"
         },
         {
-          "path": "src/strategies/grid/use-cases/resolve-grid-submission-result.test.js",
+          "path": "src/strategies/grid/use-cases/resolve-submission-result.test.js",
           "name": "returns a definite rejection when the engine supplies no error details",
           "kind": "failure"
         },
         {
-          "path": "src/strategies/grid/use-cases/resolve-grid-submission-result.test.js",
+          "path": "src/strategies/grid/use-cases/resolve-submission-result.test.js",
           "name": "uses the shared reason as the fallback code and explanation for a deferred Grid submission",
           "kind": "normal"
         },
         {
-          "path": "src/strategies/grid/use-cases/resolve-grid-submission-result.test.js",
+          "path": "src/strategies/grid/use-cases/resolve-submission-result.test.js",
           "name": "preserves the shared submission gate reason and explanation when Grid is deferred",
           "kind": "normal"
         },
@@ -15057,7 +15057,7 @@
       }
     },
     {
-      "path": "src/strategies/grid/use-cases/resolve-grid-submission-result.js",
+      "path": "src/strategies/grid/use-cases/resolve-submission-result.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,
