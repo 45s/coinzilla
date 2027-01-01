@@ -1,5 +1,5 @@
 import { BROKER_PORT_METHODS } from "../../application/ports/broker.port.js"
-import { isMarketDataFresh } from "../../domain/market/is-market-data-fresh.js"
+import { isMarketDataFresh, MARKET_DATA_MAX_AGE_MS } from "../../domain/market/is-market-data-fresh.js"
 import { EXTERNAL_ORDERS_POLICIES } from "../../domain/external-orders-policy.js"
 import { isLegacyPositionReducerStrategyId, normalizeStrategyId, StrategyId } from "../../shared/domain/strategy-ids.js"
 import { connectBroker } from "../broker/connect-broker.js"
