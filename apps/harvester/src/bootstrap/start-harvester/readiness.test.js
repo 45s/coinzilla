@@ -142,6 +142,24 @@ nodeTest("requires Conservative market snapshots only for symbols with a Conserv
   assert.deepEqual(gridOnly.conservativeMarkets, [])
 })
 
+nodeTest("retains Conservative snapshot requirements when route metadata is unavailable", () => {
+  const readiness = createHarvesterReadinessConfiguration({
+    startup: {
+      enabledSymbols: ["ADAUSDT", "HYPEUSDT"],
+      pairs: {
+        ADAUSDT: { enabled: true },
+      },
+      gridPairs: {
+        HYPEUSDT: { enabled: true },
+      },
+      configurationFingerprint: "fingerprint",
+    },
+  })
+
+  assert.equal(readiness.marketSnapshotRequired, true)
+  assert.deepEqual(readiness.conservativeMarkets, ["ADAUSDT"])
+})
+
 nodeTest("uses a safe fallback startup code when an error code is not canonical", () => {
   assert.equal(getSafeStartupErrorCode({
     error: {
