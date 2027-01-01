@@ -20,7 +20,7 @@ const GRID_PAIR_FIELDS = new Set([
   "minRangePrice",
   "maxRangePrice",
   "levels",
-  "gridQuoteSizingAmount",
+  "investmentLimit",
   "fees",
   "pricePrecision",
   "quantityPrecision",
@@ -158,35 +158,35 @@ function validateGridPrecision({
   }
 }
 
-function validateGridQuoteSizingAmount({
+function validateGridInvestmentLimit({
   pair,
   path,
 }) {
-  const fieldPath = `${path}.gridQuoteSizingAmount`
-  if (typeof pair.gridQuoteSizingAmount !== "string") {
+  const fieldPath = `${path}.investmentLimit`
+  if (typeof pair.investmentLimit !== "string") {
     fail({
       path: fieldPath,
-      expectation: "an exact quote-asset decimal string",
+      expectation: "an exact total quote-asset investmentLimit decimal string",
     })
   }
   try {
     assertDecimalString({
-      value: pair.gridQuoteSizingAmount,
+      value: pair.investmentLimit,
       field: fieldPath,
     })
   } catch {
     fail({
       path: fieldPath,
-      expectation: "a valid exact quote-asset decimal string",
+      expectation: "a valid exact total quote-asset investmentLimit decimal string",
     })
   }
   if (compareDecimal({
-    left: pair.gridQuoteSizingAmount,
+    left: pair.investmentLimit,
     right: "0",
   }) <= 0) {
     fail({
       path: fieldPath,
-      expectation: "a positive quote-asset sizing amount",
+      expectation: "a positive total quote-asset investmentLimit",
     })
   }
 }
@@ -229,7 +229,7 @@ function validateGridPairNumbers({
     pair,
     path,
   })
-  validateGridQuoteSizingAmount({
+  validateGridInvestmentLimit({
     pair,
     path,
   })

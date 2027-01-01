@@ -263,11 +263,12 @@ async function placeGridOrder({
     side,
     price,
   })
+  const resolvedQuantity = quantity ?? level?.positionSize
   if (!validateOrderRequest({
     context,
     side,
     price,
-    quantity,
+    quantity: resolvedQuantity,
     level,
   })) {
     return undefined
@@ -289,7 +290,7 @@ async function placeGridOrder({
       level,
       side,
       price,
-      quantity,
+      quantity: resolvedQuantity,
     })
   } finally {
     context.processing.delete(key)
@@ -300,7 +301,7 @@ export function createGridOrderManager({ context } = {}) {
   async function placeOrder({
     side,
     price,
-    quantity = context.settings.positionSize,
+    quantity,
   } = {}) {
     return placeGridOrder({
       context,
