@@ -1,4 +1,5 @@
 import { toResult } from "@coinzilla/utils"
+import { MARKET_DATA_MAX_AGE_MS, MARKET_DATA_MAX_FUTURE_SKEW_MS } from "../../../domain/market/is-market-data-fresh.js"
 import { StrategyId } from "../../../shared/domain/strategy-ids.js"
 import { emitSafeOrderDiagnostic } from "../../../application/logging/emit-safe-order-diagnostic.js"
 import { evaluateLegacyPositionReducerSellDecision } from "../domain/evaluate-sell-decision.js"
@@ -537,8 +538,15 @@ function createRuntimeTransitionEvaluator({
   })
 }
 
-function createRuntimeSkipResult({ logger, symbol, reasonCode, reason, marketPrice }) {
+function createRuntimeSkipResult({ logger, symbol, reasonCode, reason, marketPrice, now = Date.now }) {
   const explanation = ensureLprReasonPrefix(reason)
+  const observedAt = now()
+  const marketPriceTimestamp = Number.isSafeInteger(marketPrice?.timestamp)
+    ? marketPrice.timestamp
+    : null
+  const marketPriceAgeMs = marketPriceTimestamp === null
+    ? null
+    : observedAt - marketPriceTimestamp
   traceLprOrder({
     logger,
     event: {
@@ -547,6 +555,11 @@ function createRuntimeSkipResult({ logger, symbol, reasonCode, reason, marketPri
       reasonCode,
       reason: explanation,
       marketPrice: marketPrice?.price ?? null,
+      marketPriceTimestamp,
+      observedAt,
+      marketPriceAgeMs,
+      freshnessThresholdMs: MARKET_DATA_MAX_AGE_MS,
+      maximumFutureSkewMs: MARKET_DATA_MAX_FUTURE_SKEW_MS,
     },
   })
   return toResult({
@@ -605,6 +618,7 @@ async function resolveLegacyPositionReducerRuntimeContext({
   isMarketPriceFresh,
   getLegacyPositionReducerMarketMetadata,
   logger,
+  now,
 }) {
   const { symbol } = input
   const marketPrice = input.state?.prices?.get(symbol)
@@ -615,6 +629,7 @@ async function resolveLegacyPositionReducerRuntimeContext({
       reasonCode: "MARKET_PRICE_NOT_FRESH",
       reason: "No LPR decision was made because the current market price is missing or stale.",
       marketPrice,
+      now,
     })
   }
   const pairConfig = legacyPositionReducerPairs?.[symbol]
@@ -873,6 +888,7 @@ async function getLegacyPositionReducerSellPlan({
 }
 
 export function createLegacyPositionReducerRuntimeEvaluator({
+  now = Date.now,
   legacyPositionReducerWorkflow,
   legacyPositionReducerStopWorkflow,
   legacyPositionReducerPairs,
@@ -906,6 +922,7 @@ export function createLegacyPositionReducerRuntimeEvaluator({
   })
   const evaluate = (input = {}) => evaluateLegacyPositionReducerRuntimeInput({
     input,
+    now,
     legacyPositionReducerPairs,
     isMarketPriceFresh,
     getLegacyPositionReducerMarketMetadata,
