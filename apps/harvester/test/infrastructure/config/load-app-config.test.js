@@ -189,7 +189,10 @@ test("preserves disabled unknown Grid presets while resolving known disabled mar
 
 test("does not relax unknown disabled markets for non-Grid strategies", async (t) => {
   const directory = await mkdtemp(join(tmpdir(), "app-config-disabled-market-"))
-  t.after(() => rm(directory, { recursive: true, force: true }))
+  t.after(() => rm(directory, {
+    recursive: true,
+    force: true,
+  }))
   const configPath = join(directory, "config.mjs")
   const config = createValidConfig()
   config.strategies.CG_coinGrabber.pairs.LINKFDUSD.enabled = false

@@ -322,10 +322,19 @@ test("aggregates unique partial fills and base commissions before paired replace
     id,
     market: { baseAsset: { id: "BASE" } },
     quantity: { amount: String(quantity) },
-    quoteQuantity: { amount: multiplyDecimal({ left: "11", right: String(quantity) }) },
+    quoteQuantity: {
+      amount: multiplyDecimal({
+        left: "11",
+        right: String(quantity),
+      }),
+    },
     price: { amount: "11" },
-    commissions: [{ amount: { asset: { id: "BASE" },
-    amount: String(commission) } }],
+    commissions: [{
+      amount: {
+        asset: { id: "BASE" },
+        amount: String(commission),
+      },
+    }],
     commissionStatus: "COMPLETE",
   })
   const partial = {
@@ -345,11 +354,17 @@ test("aggregates unique partial fills and base commissions before paired replace
   })
   await runtime.observeOrder({
     executedOrder: partial,
-    fill: fill({ id: "trade-1", quantity: "0.4", commission: "0.004" }),
+    fill: fill({
+      id: "trade-1",
+      quantity: "0.4",
+      commission: "0.004",
+    }),
   })
   const result = await runtime.observeOrder({
-    executedOrder: { ...partial,
-    status: "FILLED" },
+    executedOrder: {
+      ...partial,
+      status: "FILLED",
+    },
     fill: fill({
       id: "trade-2",
       quantity: "0.6",
@@ -767,7 +782,10 @@ test("tracks the upper-boundary paired SELL and returns to the preceding BUY lev
       price: "13",
       executedQuantity: { amount: "1" },
     },
-    fill: createCanonicalGridFill({ id: "grid-upper-buy-fill", price: "13" }),
+    fill: createCanonicalGridFill({
+      id: "grid-upper-buy-fill",
+      price: "13",
+    }),
   })
 
   assert.equal(buyResult.matched, true,
@@ -787,7 +805,10 @@ test("tracks the upper-boundary paired SELL and returns to the preceding BUY lev
       price: "14",
       executedQuantity: { amount: "1" },
     },
-    fill: createCanonicalGridFill({ id: "grid-upper-sell-fill", price: "14" }),
+    fill: createCanonicalGridFill({
+      id: "grid-upper-sell-fill",
+      price: "14",
+    }),
   })
 
   assert.equal(sellResult.matched, true,
@@ -824,7 +845,10 @@ test("completes a bottom-boundary SELL without submitting a BUY below the grid",
       price: "10",
       executedQuantity: { amount: "1" },
     },
-    fill: createCanonicalGridFill({ id: "grid-bottom-sell-fill", price: "10" }),
+    fill: createCanonicalGridFill({
+      id: "grid-bottom-sell-fill",
+      price: "10",
+    }),
   })
 
   assert.equal(result.matched, true)
