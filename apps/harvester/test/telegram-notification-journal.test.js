@@ -273,7 +273,13 @@ test("preserves actual strategy ownership in Telegram order, fill, cancellation 
     const started = eventBus.publish({
       name: HARVESTER_EVENT_NAMES.STARTED,
       source: HARVESTER_EVENT_SOURCE,
-      data: {},
+      data: {
+        broker: "binance",
+        strategyMode: "conservative",
+        enabledMarkets: ["ADAUSDT"],
+        tradingEnabled: false,
+        tradingMode: "testnet",
+      },
     })
     assert.equal(started.ok, true, "The notification bridge must observe startup before runtime order events.")
     publishStrategyOwnershipLifecycleEvents(eventBus)
@@ -289,7 +295,13 @@ test("preserves actual strategy ownership in Telegram order, fill, cancellation 
 const JOURNAL_SAFE_LIFECYCLE_EVENTS = [
   {
     name: HARVESTER_EVENT_NAMES.STARTED,
-    data: {},
+    data: {
+      broker: "binance",
+      strategyMode: "conservative",
+      enabledMarkets: ["ADAUSDT"],
+      tradingEnabled: false,
+      tradingMode: "testnet",
+    },
   },
   {
     name: HARVESTER_EVENT_NAMES.STOPPED,
