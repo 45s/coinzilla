@@ -233,7 +233,7 @@ async function readLedgerCollectionPresence({ database, deadline, onOperation } 
   return Object.freeze(Object.fromEntries(collections))
 }
 
-async function runStorageHealthProbe({ database, deadline, providerName, onOperation }) {
+export async function runStorageHealthProbe({ database, deadline, providerName, onOperation }) {
   await runCrudProbe({
     database,
     deadline,
