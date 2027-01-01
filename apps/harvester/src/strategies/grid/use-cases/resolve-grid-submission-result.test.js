@@ -24,9 +24,9 @@ test("preserves explicit broker rejection details for Grid", () => {
     code: "PERCENT_PRICE_BY_SIDE",
   })
   const result = resolveGridSubmissionResult({
-      ok: false,
-      errors: [error],
-    })
+    ok: false,
+    errors: [error],
+  })
 
   assert.equal(result.rejected, true)
   assert.equal(result.error, error)
@@ -56,12 +56,15 @@ test("returns the broker-acknowledged Grid order", () => {
     clientOrderId: "grid-order-2",
     status: "NEW",
   }
-  assert.equal(resolveGridSubmissionResult({
-    ok: true,
-    data: {
-      submittedOrders: [order],
-    },
-  }), order)
+  assert.equal(
+    resolveGridSubmissionResult({
+      ok: true,
+      data: {
+        submittedOrders: [order],
+      },
+    }),
+    order,
+  )
 })
 
 test("treats a successful response without an acknowledged Grid order as unknown", () => {
