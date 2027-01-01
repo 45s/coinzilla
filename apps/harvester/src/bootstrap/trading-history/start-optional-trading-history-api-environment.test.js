@@ -2,6 +2,7 @@ import assert from "node:assert/strict"
 import test from "node:test"
 
 import { createHarvesterStrategyConfigValidators } from "../create-harvester-strategy-config-validators.js"
+import { applyHarvesterComponentEnvironmentOverrides } from "../config/apply-harvester-component-environment-overrides.js"
 import { startOptionalTradingHistoryApi } from "./start-optional-trading-history-api.js"
 import { loadAppConfig } from "../../infrastructure/config/load-app-config.js"
 import { TRADING_ENVIRONMENTS } from "../../domain/trading-environment.js"
