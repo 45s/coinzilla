@@ -8610,6 +8610,16 @@
         },
         {
           "path": "src/strategies/grid/use-cases/resolve-grid-submission-result.test.js",
+          "name": "preserves an explicit unknown-outcome marker even without a canonical code",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/grid/use-cases/resolve-grid-submission-result.test.js",
+          "name": "returns a definite rejection when the engine supplies no error details",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/grid/use-cases/resolve-grid-submission-result.test.js",
           "name": "preserves the shared submission gate reason and explanation when Grid is deferred",
           "kind": "normal"
         },
