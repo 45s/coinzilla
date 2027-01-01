@@ -52,7 +52,7 @@ test("SYSTEM_UI_ENABLED=false excludes System UI from composite app startup comm
     })
 
     assert.equal(result.status, 0, `${requested} must still start Harvester when System UI is disabled.`)
-    assert.match(result.stdout, /System UI startup\/build skipped: SYSTEM_UI_ENABLED=false/,
+  assert.match(result.stdout, /System UI startup\/build skipped: SYSTEM_UI_ENABLED=false/)
       `${requested} must explain why System UI was excluded.`)
     assert.ok(result.stdout.includes(`fake-pnpm --filter @coinzilla/harvester ${harvesterCommand}`),
       `${requested} must keep the matching Harvester process selected.`)
@@ -142,7 +142,7 @@ test("root launcher loads SYSTEM_UI_ENABLED from the root .env file", (t) => {
     recursive: true,
     force: true,
   }))
-  writeFileSync(join(directory, ".env"), "SYSTEM_UI_ENABLED=false\\n")
+  writeFileSync(join(directory, ".env"), "SYSTEM_UI_ENABLED=false\n")
   const env = createFakePackageManagerEnvironment({ directory })
   delete env.SYSTEM_UI_ENABLED
   const result = spawnSync(process.execPath, [
