@@ -611,7 +611,6 @@
         "infrastructure"
       ],
       "sourceRoots": [
-        "apps/harvester/src",
         "apps/harvester/src/domain",
         "apps/harvester/src/application",
         "apps/harvester/src/use-cases",
