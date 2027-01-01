@@ -226,7 +226,10 @@ function calculateGridDimensions({
     divisor: String(levels),
     precision: pricePrecision,
   })
-  if (compareDecimal({ left: interval, right: "0" }) <= 0) {
+  if (compareDecimal({
+    left: interval,
+    right: "0",
+  }) <= 0) {
     throw createGridSettingsError({
       code: GRID_SETTINGS_ERROR_CODES.INVALID_INTERVAL,
       message: "grid interval must be greater than zero at configured precision",
@@ -260,16 +263,26 @@ function calculateGridDimensions({
       scale: quantityPrecision,
       rounding: DECIMAL_ROUNDING_MODES.TOWARD_ZERO,
     })
-    if (compareDecimal({ left: positionSize, right: "0" }) <= 0) {
+    if (compareDecimal({
+      left: positionSize,
+      right: "0",
+    }) <= 0) {
       throw createGridSettingsError({
         code: GRID_SETTINGS_ERROR_CODES.INVALID_POSITION_SIZE,
         message: `Grid investmentLimit / levels cannot fund a positive order at price ${price} and configured quantity precision`,
-        context: { field: "investmentLimit", price },
+        context: {
+          field: "investmentLimit",
+          price,
+        },
       })
     }
     positionSizes.set(price, positionSize)
   }
-  return { interval, perLevelInvestmentLimit, positionSizes }
+  return {
+    interval,
+    perLevelInvestmentLimit,
+    positionSizes,
+  }
 }
 
 function createLevelsInfo({ minRangePrice,
