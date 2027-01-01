@@ -12,7 +12,7 @@ function createContext(overrides = {}) {
     minRangePrice: "10",
     maxRangePrice: "14",
     levels: 4,
-    gridQuoteSizingAmount: "80",
+    investmentLimit: "80",
     symbol: "TESTUSDT",
     
     
