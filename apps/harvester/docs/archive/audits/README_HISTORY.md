@@ -14,17 +14,15 @@
 
 ---
 
-### 2026-11-04 TESTNET incident remediation
+## 2026-11-04 TESTNET incident remediation
 
 **BUY-burst clarification:** the twelve DOGEUSDT BUYs were twelve distinct exchange orders with distinct client IDs and broker order IDs; they were not duplicate IDs. All twelve nevertheless used the exact same 0.07598 USDT price and 400 DOGE quantity, executed as TAKER within roughly three seconds. A 12-order burst may be expected during a sharp price dump; twelve independently submitted orders at the identical price are the anomaly. The Conservative strategy interprets priceStepPercent: 0.05 as 0.05% and computes the next BUY from the last reconciled BUY execution price. The repeated identical price is consistent with submissions occurring before the previous BUY fill had updated strategy state. PR #513 adds the immediate-FILLED acknowledgement reconciliation barrier; review and test the non-terminal acknowledgement followed by streamed FILLED/TRADE event path as well. Do not describe this as a client-ID collision or treat the burst count alone as proof of a defect.
 
 PR #513 is a historical incident-remediation checkpoint. Its original residual-suppression behavior is superseded by the current Conservative implementation: residual inventory above `keepQuantity` is sold through when exchange-sellable, while only validated exchange-constrained dust is retained as a keepQuantity bonus. The current lifecycle, commission, dust, and completion implementation is tracked in PR #653 and the current [audit closure](reports/AUDIT.md). CI/test verification remains pending, and no TESTNET restart is authorized by this documentation.
 
-
 ### Follow-up execution-history validation
 
 PR #513 now rejects conflicting duplicate canonical fill records during immediate-FILLED acknowledgement reconciliation. Previously, the path deduplicated by fill ID without comparing payloads; it now pauses the pair if the same ID appears with different Fill.value data. A regression test verifies that no fill is applied before this conflict is rejected.
-
 
 ### TESTNET commission configuration note — 2026-11-04
 
@@ -38,13 +36,11 @@ The earlier maker-only fee-reserve finding is superseded by the fee/order-type p
 
 The remaining lifecycle overlap matrix and a future closed-session account-baseline audit are follow-up work, not blockers to merging the completed source remediation. Keep Harvester stopped; merge does not authorize TESTNET restart or order submission.
 
-
 ### Incident audit logging requirement — 2026-11-04
 
 The Harvester TESTNET Journal initially appeared to show a +0.20730 USDT discrepancy because the final recovery.cycle_completed event reported +0.36335 while the exchange's session-wide quote cash flow was +0.57065. Reconciliation of all five cycle events resolves this exactly: the previous four cycles sum to +0.20730 and all five sum to +0.57065. Historical exchange executions reported zero commission; the later 0.1% maker/taker setting is not retroactive.
 
 The merged PR #513 source emits structured DEBUG traces for strategy evaluation and every accounting fill. These logs are diagnostic evidence; the durable Journal must not be assumed to contain them. For any incident reconciliation, correlate by exchange trade ID and verify gross quote, actual commission asset/amount, Portfolio cash-flow changes, RecoveryLedger cost/proceeds, cycle completion/reset, and Journal aggregation. Recovery-completion trace and end-to-end journal arithmetic reconciliation remain part of the PR #515 offline verification scope; a future controlled TESTNET run remains separately gated.
-
 
 ### Account-level balance audit
 

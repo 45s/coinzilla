@@ -196,13 +196,21 @@ test("validates optional volatility and external-order policies", () => {
   })), undefined)
 })
 
-test("requires strategy and pair enablement to agree", () => {
+test("keeps enabled Grid pair presets inactive when the global Grid strategy is disabled", () => {
+  const config = createConfig({
+    enabled: false,
+    pair: createPair(),
+  })
+  assert.equal(
+    validateGridConfiguration(config),
+    undefined,
+    "A disabled global Grid strategy must ignore enabled pair presets instead of blocking Harvester startup.",
+  )
+})
+
+test("requires at least one enabled pair when the global Grid strategy is enabled", () => {
   assert.throws(() => validateGridConfiguration(createConfig({
     enabled: true,
     pairs: {},
   })), /at least one explicitly enabled Grid market/)
-  assert.throws(() => validateGridConfiguration(createConfig({
-    enabled: false,
-    pair: createPair(),
-  })), /true when one or more Grid markets are enabled/)
 })

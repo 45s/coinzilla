@@ -184,10 +184,7 @@ export function validateConservativeConfiguration(config) {
     path: "strategies.CG_coinGrabber.enabled",
   })
   if (!strategy.enabled) {
-    fail({
-      path: "strategies.CG_coinGrabber.enabled",
-      expectation: "CG_coinGrabber must remain enabled",
-    })
+    return
   }
   validateStrategySettings(strategy)
   validateStrategyPairs(strategy)

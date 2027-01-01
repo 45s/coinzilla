@@ -102,13 +102,15 @@ test('rejects enabling the deferred Aggressive mode', () => {
   assert.throws(() => validateConfig(config), /settings.*aggressive.*enabled.*Aggressive strategy is deferred/);
 });
 
-test('requires enabled CG_coinGrabber and Conservative mode', () => {
+test('allows the global Coin Grabber strategy to be disabled independently', () => {
   const strategyDisabled = structuredClone(validConfig);
   strategy(strategyDisabled).enabled = false;
-  assert.throws(() => validateConfig(strategyDisabled), /CG_coinGrabber.*enabled.*must remain enabled/);
+  assert.equal(validateConfig(strategyDisabled), strategyDisabled,
+    "A globally disabled strategy must not prevent another strategy from starting.");
   const conservativeDisabled = structuredClone(validConfig);
   strategy(conservativeDisabled).settings.conservative.enabled = false;
-  assert.throws(() => validateConfig(conservativeDisabled), /settings.*conservative.*enabled.*Conservative must remain enabled/);
+  assert.throws(() => validateConfig(conservativeDisabled), /settings.*conservative.*enabled.*Conservative must remain enabled/,
+    "The currently composed Conservative mode must remain explicitly enabled while its parent strategy is active.");
 });
 
 test('rejects legacy flat settings/pairs and missing strategy-owned objects', () => {
@@ -209,4 +211,19 @@ test("keeps named Telegram notification profile identifiers immutable", () => {
     Object.isFrozen(NOTIFICATIONS_TG_PROFILES),
     "Notification profile identifiers must be exposed as an immutable named constant object.",
   );
+});
+
+
+test("allows globally disabled Aggressive Coin Grabber presets without activating the deferred runtime", () => {
+  const config = structuredClone(validConfig);
+  config.strategies["GC-aggressive"] = {
+    enabled: false,
+    pairs: {
+      FUTUREUSDT: {
+        enabled: true,
+      },
+    },
+  };
+  assert.equal(validateConfig(config), config,
+    "An inactive Aggressive strategy preset must not block independently enabled strategies.");
 });
