@@ -86,6 +86,38 @@ function validateGridStatsUpdate({
   }
 }
 
+function validateGridCommissionAmounts({ baseCommission, quoteCommission, quoteQuantity }) {
+  if (compareDecimal({ left: baseCommission, right: "0" }) < 0 ||
+      compareDecimal({ left: quoteCommission, right: "0" }) < 0 ||
+      (quoteQuantity !== undefined && compareDecimal({ left: quoteQuantity, right: "0" }) <= 0)) {
+    throw createGridCalculationError({
+      code: GRID_CALCULATION_ERROR_CODES.INVALID_ORDER_COMMISSION,
+      message: "Grid stats commissions must be non-negative exact decimals",
+      context: { field: "commission" },
+    })
+  }
+}
+
+function resolveGridQuoteValue({ side, price, quantity, quoteQuantity, baseCommission, quoteCommission }) {
+  const grossQuote = quoteQuantity ?? multiplyDecimal({ left: price, right: quantity })
+  const baseCommissionQuoteValue = multiplyDecimal({ left: price, right: baseCommission })
+  const totalQuoteCommission = addDecimal({
+    left: quoteCommission,
+    right: baseCommissionQuoteValue,
+  })
+  const quoteValue = side === "BUY"
+    ? addDecimal({ left: grossQuote, right: totalQuoteCommission })
+    : subtractDecimal({ left: grossQuote, right: totalQuoteCommission })
+  if (compareDecimal({ left: quoteValue, right: "0" }) < 0) {
+    throw createGridCalculationError({
+      code: GRID_CALCULATION_ERROR_CODES.INVALID_ORDER_COMMISSION,
+      message: "Grid SELL commission cannot exceed its gross quote proceeds",
+      context: { field: "commission" },
+    })
+  }
+  return quoteValue
+}
+
 function calculateGridFillAccounting({
   side,
   price,
@@ -94,83 +126,26 @@ function calculateGridFillAccounting({
   baseCommission,
   quoteCommission,
 }) {
-  if (compareDecimal({
-    left: baseCommission,
-    right: "0",
-  }) < 0 ||
-      compareDecimal({
-        left: quoteCommission,
-        right: "0",
-      }) < 0 ||
-      (quoteQuantity !== undefined && compareDecimal({
-        left: quoteQuantity,
-        right: "0",
-      }) <= 0)) {
+  validateGridCommissionAmounts({ baseCommission, quoteCommission, quoteQuantity })
+  if (compareDecimal({ left: baseCommission, right: quantity }) >= 0) {
     throw createGridCalculationError({
       code: GRID_CALCULATION_ERROR_CODES.INVALID_ORDER_COMMISSION,
-      message: "Grid stats commissions must be non-negative exact decimals",
-      context: {
-        field: "commission",
-      },
+      message: "Grid base commission must be smaller than executed quantity",
+      context: { field: "baseCommission" },
     })
   }
-  if (side === "BUY" && compareDecimal({
-    left: baseCommission,
-    right: quantity,
-  }) > 0) {
-    throw createGridCalculationError({
-      code: GRID_CALCULATION_ERROR_CODES.INVALID_ORDER_COMMISSION,
-      message: "Grid BUY base commission cannot exceed executed quantity",
-      context: {
-        field: "baseCommission",
-      },
-    })
-  }
-  const grossQuote = quoteQuantity ?? multiplyDecimal({
-    left: price,
-    right: quantity,
-  })
-  const baseCommissionQuoteValue = multiplyDecimal({
-    left: price,
-    right: baseCommission,
-  })
-  const totalQuoteCommission = addDecimal({
-    left: quoteCommission,
-    right: baseCommissionQuoteValue,
-  })
-  const quoteValue = side === "BUY"
-    ? addDecimal({
-      left: grossQuote,
-      right: totalQuoteCommission,
-    })
-    : subtractDecimal({
-      left: grossQuote,
-      right: totalQuoteCommission,
-    })
-  if (compareDecimal({
-    left: quoteValue,
-    right: "0",
-  }) < 0) {
-    throw createGridCalculationError({
-      code: GRID_CALCULATION_ERROR_CODES.INVALID_ORDER_COMMISSION,
-      message: "Grid SELL commission cannot exceed its gross quote proceeds",
-      context: {
-        field: "commission",
-      },
-    })
-  }
-  const netBaseQuantity = side === "BUY"
-    ? subtractDecimal({
-      left: quantity,
-      right: baseCommission,
-    })
-    : addDecimal({
-      left: quantity,
-      right: baseCommission,
-    })
   return {
-    quoteValue,
-    netBaseQuantity,
+    quoteValue: resolveGridQuoteValue({
+      side,
+      price,
+      quantity,
+      quoteQuantity,
+      baseCommission,
+      quoteCommission,
+    }),
+    netBaseQuantity: side === "BUY"
+      ? subtractDecimal({ left: quantity, right: baseCommission })
+      : addDecimal({ left: quantity, right: baseCommission }),
   }
 }
 

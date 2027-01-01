@@ -121,6 +121,51 @@ function assertPositiveReplacementValues({ price, quantity, commission, quoteCom
   }
 }
 
+function validateSellCommissionProceeds({
+  side,
+  price,
+  quantity,
+  commission,
+  quoteCommission,
+  quoteQuantity,
+}) {
+  if (side !== "SELL") {
+    return
+  }
+  const grossQuote = quoteQuantity ?? multiplyDecimal({
+    left: price,
+    right: quantity,
+  })
+  const executionPrice = quoteQuantity === undefined
+    ? price
+    : divideDecimal({
+      left: quoteQuantity,
+      right: quantity,
+      scale: 36,
+      rounding: DECIMAL_ROUNDING_MODES.TOWARD_ZERO,
+    })
+  const baseCommissionQuoteValue = multiplyDecimal({
+    left: executionPrice,
+    right: commission ?? "0",
+  })
+  const totalCommissionQuoteValue = addDecimal({
+    left: quoteCommission ?? "0",
+    right: baseCommissionQuoteValue,
+  })
+  if (compareDecimal({
+    left: grossQuote,
+    right: totalCommissionQuoteValue,
+  }) < 0) {
+    throw createGridCalculationError({
+      code: GRID_CALCULATION_ERROR_CODES.INVALID_ORDER_COMMISSION,
+      message: "Grid SELL commissions cannot exceed gross quote proceeds",
+      context: {
+        field: "commission",
+      },
+    })
+  }
+}
+
 function validateReplacementOrderValues({ side, price, quantity, commission, quoteCommission, quoteQuantity }) {
   if (side !== "BUY" && side !== "SELL") {
     throw createGridCalculationError({
@@ -207,6 +252,14 @@ function validateReplacementInput({
     quoteCommission,
     quoteQuantity,
   })
+  validateSellCommissionProceeds({
+    side,
+    price,
+    quantity,
+    commission,
+    quoteCommission,
+    quoteQuantity,
+  })
   const { levelInfo,
  boundaryBuyPrice } = resolveReplacementLevel({
     settings,
@@ -232,13 +285,13 @@ function calculateNetQuantity({
   feeRate,
   quantityPrecision,
 }) {
-  if (side === "BUY" && compareDecimal({
+  if (compareDecimal({
     left: commission,
     right: quantity,
   }) >= 0) {
     throw createGridCalculationError({
       code: GRID_CALCULATION_ERROR_CODES.NET_QUANTITY_NOT_POSITIVE,
-      message: "BUY commission must be smaller than acquired base quantity",
+      message: "Base commission must be smaller than executed base quantity",
       context: {
         field: "quantityAfterCommission",
       },

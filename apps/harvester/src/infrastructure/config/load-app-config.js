@@ -5,6 +5,7 @@ import { fileURLToPath, pathToFileURL } from "node:url"
 import { validateAppConfig } from "./app-config.js"
 import { resolvePairSpecifications, validateTokenSpecifications } from "./token-specifications.js"
 import { validateTelegramApplicationConfig } from "./validate-telegram-config.js"
+import { StrategyId } from "../../shared/domain/strategy-ids.js"
 
 const DEFAULT_CONFIG_URL = new URL("../../../config/index.js", import.meta.url)
 const DEFAULT_TOKEN_SPECIFICATIONS_PATH = fileURLToPath(new URL("../../../token-specification.json", import.meta.url))
@@ -88,10 +89,13 @@ function resolveConfiguredStrategies({ strategies, tokenSpecifications, tokenSpe
     if (!pairs || typeof pairs !== "object" || Array.isArray(pairs) || Object.keys(pairs).length === 0) {
       continue
     }
-    const enabledPairs = Object.fromEntries(
-      Object.entries(pairs).filter(([, pair]) => pair?.enabled === true),
-    )
-    if (Object.keys(enabledPairs).length === 0) {
+    const knownSymbols = new Set(Object.values(tokenSpecifications)
+      .flatMap((token) => Object.keys(token.markets)))
+    const pairsToResolve = strategyId === StrategyId.GRID
+      ? Object.fromEntries(Object.entries(pairs).filter(([symbol, pair]) =>
+        pair?.enabled === true || knownSymbols.has(symbol)))
+      : pairs
+    if (Object.keys(pairsToResolve).length === 0) {
       continue
     }
     try {
@@ -100,7 +104,7 @@ function resolveConfiguredStrategies({ strategies, tokenSpecifications, tokenSpe
         pairs: {
           ...pairs,
           ...resolvePairSpecifications({
-            pairs: enabledPairs,
+            pairs: pairsToResolve,
             tokenSpecifications,
           }),
         },
@@ -123,16 +127,15 @@ function findMissingConfiguredMarkets({ strategies, tokenSpecifications }) {
     }
   }
   const missingSymbols = new Set()
-  for (const strategy of Object.values(strategies ?? {})) {
+  for (const [strategyId, strategy] of Object.entries(strategies ?? {})) {
     if (!strategy || typeof strategy !== "object" || Array.isArray(strategy) ||
         !strategy.pairs || typeof strategy.pairs !== "object" || Array.isArray(strategy.pairs)) {
       continue
     }
     for (const [symbol, pair] of Object.entries(strategy.pairs)) {
-      if (pair?.enabled !== true) {
-        continue
-      }
-      if (!knownSymbols.has(symbol)) {
+      const isUnknownDisabledGridPreset = strategyId === StrategyId.GRID &&
+        pair?.enabled !== true && !knownSymbols.has(symbol)
+      if (!knownSymbols.has(symbol) && !isUnknownDisabledGridPreset) {
         missingSymbols.add(symbol)
       }
     }
@@ -141,13 +144,14 @@ function findMissingConfiguredMarkets({ strategies, tokenSpecifications }) {
 }
 
 /**
- * Load and validate the named appConfig export, enriching enabled strategy pairs
+ * Load and validate the named appConfig export, enriching configured strategy pairs
  * from the shared token registry.
  *
  * The default app config is apps/harvester/config/index.js and the default token
  * registry is apps/harvester/token-specification.json. Precision is resolved
- * by exact market symbol for enabled pairs; disabled presets do not require
- * market metadata until an operator enables them. Strategy-owned pair files
+ * by exact market symbol. Disabled, unknown future Grid presets may omit market
+ * metadata until an operator enables them; other strategy configuration remains
+ * subject to the existing strict market-registry validation. Strategy-owned pair files
  * never duplicate exchange precision.
  *
  * @param {object|string|URL} [sourceOrOptions] - ESM source or loader options.

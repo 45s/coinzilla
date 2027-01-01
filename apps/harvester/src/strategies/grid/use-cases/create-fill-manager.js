@@ -67,6 +67,10 @@ fill }) {
     return
   }
   const orderKey = String(orderId)
+  const seenFillIds = context.seenFillIds.get(orderKey) ?? new Set()
+  if (seenFillIds.has(fill.id)) {
+    return
+  }
   if (fill.commissionStatus !== "COMPLETE") {
     addPendingCommission({ context,
     orderKey,
@@ -76,10 +80,6 @@ fill }) {
   removePendingCommission({ context,
   orderKey,
   fillId: fill.id })
-  const seenFillIds = context.seenFillIds.get(orderKey) ?? new Set()
-  if (seenFillIds.has(fill.id)) {
-    return
-  }
   const quantity = resolveCanonicalFillQuantity(fill)
   const commissionAccounting = resolveGridFillCommissionAccounting(fill)
   const accumulated = context.accumulatedFills.get(orderKey) ?? {
@@ -157,31 +157,26 @@ orderKey }) {
 }
 
 function resolveGridFilledOrderAccounting({ executedOrder, accumulated }) {
-  const quantity = executedOrder.executedQuantity?.amount ??
-    executedOrder.executedQuantity ?? accumulated?.quantity ??
-    executedOrder.quantity?.amount ?? executedOrder.quantity
-  const commission = accumulated?.commission ?? executedOrder.commission ?? "0"
-  const quoteCommission = accumulated?.quoteCommission ?? executedOrder.quoteCommission ?? "0"
-  const quoteQuantity = accumulated?.quoteQuantity ?? executedOrder.quoteQuantity?.amount ??
-    executedOrder.quoteQuantity
-  if (typeof quantity !== "string" || typeof commission !== "string" ||
-      typeof quoteCommission !== "string" || typeof quoteQuantity !== "string") {
+  const accounting = {
+    quantity: accumulated?.quantity ?? executedOrder.executedQuantity?.amount ??
+      executedOrder.executedQuantity ?? executedOrder.quantity?.amount ?? executedOrder.quantity,
+    commission: accumulated?.commission ?? executedOrder.commission ?? "0",
+    quoteCommission: accumulated?.quoteCommission ?? executedOrder.quoteCommission ?? "0",
+    quoteQuantity: accumulated?.quoteQuantity ?? executedOrder.quoteQuantity?.amount ??
+      executedOrder.quoteQuantity,
+  }
+  if (Object.values(accounting).some((value) => typeof value !== "string")) {
     throw createGridCalculationError({
       code: GRID_CALCULATION_ERROR_CODES.INVALID_ORDER_QUANTITY,
       message: "Grid fill quantity and commission must be exact decimal strings",
-      context: {
-        field: "quantity",
-      },
+      context: { field: "quantity" },
     })
   }
   return {
-    quantity,
-    commission,
-    quoteCommission,
-    quoteQuantity,
+    ...accounting,
     executionPrice: divideDecimal({
-      left: quoteQuantity,
-      right: quantity,
+      left: accounting.quoteQuantity,
+      right: accounting.quantity,
       scale: 36,
       rounding: "toward-zero",
     }),

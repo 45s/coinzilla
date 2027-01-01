@@ -7,7 +7,7 @@ const DEFAULT_GRID_PAIR = Object.freeze({
   broker: BROKER_IDS.BINANCE,
   tradingEnvironment: TRADING_ENVIRONMENTS.TESTNET,
   levels: 20,
-  gridQuoteSizingAmount: "500",
+  gridQuoteSizingAmount: "100",
   fees: Object.freeze({
     makerRate: "0.001",
     takerRate: "0.001",
@@ -23,16 +23,19 @@ export const GRID_CONFIG = Object.freeze({
   pairs: Object.freeze({
     BTCUSDT: Object.freeze({
       ...DEFAULT_GRID_PAIR,
+      gridQuoteSizingAmount: "500",
       minRangePrice: "70000",
       maxRangePrice: "130000",
     }),
     ETHUSDT: Object.freeze({
       ...DEFAULT_GRID_PAIR,
+      gridQuoteSizingAmount: "700",
       minRangePrice: "1500",
       maxRangePrice: "5000",
     }),
     HYPEUSDT: Object.freeze({
       ...DEFAULT_GRID_PAIR,
+      gridQuoteSizingAmount: "500",
       enabled: false,
       minRangePrice: "63",
       maxRangePrice: "73",

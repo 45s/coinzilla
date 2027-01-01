@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto"
+import { normalizeFeeConfiguration } from "../../../shared/domain/financial-configuration.js"
 import {
   addDecimal,
   assertDecimalString,
