@@ -2,7 +2,7 @@ import { extractModuleImports } from "./module-import-analysis.js"
 import { createModuleDependencyGraph } from "./module-dependency-graph.js"
 import { resolveRelativeModuleImport } from "./module-import-resolution.js"
 
-const normalizePath = (value) => value.replaceAll("\\", "/").replace(/\\/$/, "")
+const normalizePath = (value) => value.replaceAll("\\", "/").replace(/\/$/, "")
 
 const compareContextSpecificity = (...args) => {
   const [left, right] = args
@@ -73,8 +73,8 @@ const findUnresolvedRelativeImportViolations = ({ modules, sourceFiles, contexts
       source: module.source,
     })
     for (const { specifier } of imports) {
-      const hasJavaScriptExtension = /\\.js$/i.test(specifier)
-      const hasAnyExtension = /\\.[a-z0-9]+$/i.test(specifier)
+      const hasJavaScriptExtension = /\.js$/i.test(specifier)
+      const hasAnyExtension = /\.[a-z0-9]+$/i.test(specifier)
       if (!specifier.startsWith(".") || (hasAnyExtension && !hasJavaScriptExtension)) {
         continue
       }
@@ -104,7 +104,7 @@ const findWorkspaceForSpecifier = ({ specifier, workspaces }) => workspaces.find
   specifier.startsWith(`${workspace.package}/`))
 
 const getExpectedWorkspaceEntrypoints = ({ specifier, workspace }) => {
-  const subpath = specifier.slice(workspace.package.length).replace(/^\\/+/, "")
+  const subpath = specifier.slice(workspace.package.length).replace(/^\/+/, "")
   if (!subpath) {
     return [`${workspace.path}/src/index.js`]
   }
