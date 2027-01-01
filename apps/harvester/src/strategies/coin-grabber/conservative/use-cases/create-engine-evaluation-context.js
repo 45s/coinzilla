@@ -167,6 +167,7 @@ function createLatestTransitionEvaluatorDependencies({
   return {
     strategyId: StrategyId.COIN_GRABBER,
     state: context.state,
+    now: dependencies.now,
     getCurrentMarketMetadata: context.getCurrentMarketMetadata,
     hasBlockingOpenOrdersForSymbol: context.hasBlockingOpenOrdersForSymbol,
     isStopping: dependencies.isStopping,
