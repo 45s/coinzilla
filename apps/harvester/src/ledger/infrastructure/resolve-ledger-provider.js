@@ -12,7 +12,14 @@ function createLedgerProviderFactory({ persistenceComposition, profile }) {
     }))
 }
 
-function createMongoLedgerProvider({ providerFactory, createMongoProviderFactory, providerName, env, persistenceComposition, profile }) {
+function createMongoLedgerProvider({
+  providerFactory,
+  createMongoProviderFactory,
+  providerName,
+  env,
+  persistenceComposition,
+  profile,
+}) {
   const uri = env.HARVESTER_LEDGER_MONGODB_URI
   if (typeof uri !== "string" || uri.trim() === "") {
     return {
@@ -30,36 +37,38 @@ function createMongoLedgerProvider({ providerFactory, createMongoProviderFactory
     provider: providerFactory({
       profileName: "ledger",
       factories: {
-        mongodb: () => createMongoProviderFactory({ uri,
-databaseName }),
+        mongodb: () => createMongoProviderFactory({ uri, databaseName }),
       },
     }),
     databaseName,
   }
 }
 
-async function createSqliteLedgerProvider({ providerFactory, env, tradingMode, createSqliteProviderFactory }) {
+async function createSqliteLedgerProvider({
+  providerFactory,
+  env,
+  tradingMode,
+  createSqliteProviderFactory,
+}) {
   if (tradingMode !== "testnet" && tradingMode !== "live") {
     throw Object.assign(
       new TypeError("TRADING_MODE must be explicitly testnet or live for Ledger SQLite persistence"),
       { code: "LEDGER_SQLITE_TRADING_MODE_INVALID" },
     )
   }
-  const filename = await resolveLedgerSqliteFilename({ tradingMode,
-env })
+  const filename = await resolveLedgerSqliteFilename({ tradingMode, env })
   return {
     provider: providerFactory({
       profileName: "ledger",
       factories: {
-        sqlite: () => createSqliteProviderFactory({ filename,
-timeout: 5_000 }),
+        sqlite: () => createSqliteProviderFactory({ filename, timeout: 5_000 }),
       },
     }),
     databaseName: basename(filename),
   }
 }
 
-async export function resolveLedgerProvider({
+export async function resolveLedgerProvider({
   profile,
   providerName,
   env,
