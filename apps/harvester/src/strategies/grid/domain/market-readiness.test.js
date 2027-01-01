@@ -190,18 +190,29 @@ test("rejects Grid quantities that do not align with the authoritative exchange 
 
 test("rejects invalid readiness arguments before reading exchange metadata", () => {
   assert.throws(
-    () => validateGridMarketTradingReadiness({ symbol: " ", pairConfig: createPair(), marketMetadata: createMetadata() }),
+    () => validateGridMarketTradingReadiness({
+      symbol: " ",
+      pairConfig: createPair(),
+      marketMetadata: createMetadata(),
+    }),
     /requires a symbol/,
   )
   assert.throws(
-    () => validateGridMarketTradingReadiness({ symbol: "HYPEUSDT", pairConfig: null, marketMetadata: createMetadata() }),
+    () => validateGridMarketTradingReadiness({
+      symbol: "HYPEUSDT",
+      pairConfig: null,
+      marketMetadata: createMetadata(),
+    }),
     /requires pairConfig/,
   )
 })
 
 test("rejects unsupported Grid readiness error codes", () => {
   assert.throws(
-    () => new GridMarketReadinessError({ code: "UNKNOWN", message: "invalid" }),
+    () => new GridMarketReadinessError({
+      code: "UNKNOWN",
+      message: "invalid",
+    }),
     /requires a supported code/,
   )
 })
@@ -224,7 +235,9 @@ test("wraps invalid Grid financial settings in a structured readiness error", ()
   assert.throws(
     () => validateGridMarketTradingReadiness({
       symbol: "HYPEUSDT",
-      pairConfig: createPair({ investmentLimit: 500 }),
+      pairConfig: createPair({
+        investmentLimit: 500,
+      }),
       marketMetadata: createMetadata(),
     }),
     (error) => error instanceof GridMarketReadinessError &&
@@ -233,55 +246,159 @@ test("wraps invalid Grid financial settings in a structured readiness error", ()
   )
 })
 
+function createMetadataWithRules(constraints) {
+  return {
+    ...createMetadata(),
+    tradingRules: new TradingRules({
+      market,
+      constraints,
+    }),
+  }
+}
+
 test("rejects a Grid level below exchange MIN_QUANTITY", () => {
-  const metadata = createMetadata()
-  metadata.tradingRules = new TradingRules({
-    market,
-    constraints: [
-      { type: "PRICE_INCREMENT", status: "SUPPORTED", value: new Money({ amount: "0.01", asset: quoteAsset }) },
-      { type: "QUANTITY_INCREMENT", status: "SUPPORTED", value: new Quantity({ amount: "0.001", asset: baseAsset }) },
-      { type: "MIN_QUANTITY", status: "SUPPORTED", value: new Quantity({ amount: "1000", asset: baseAsset }) },
-      { type: "MIN_NOTIONAL", status: "SUPPORTED", value: new Money({ amount: "5", asset: quoteAsset }) },
-    ],
-  })
+  const metadata = createMetadataWithRules([
+    {
+      type: "PRICE_INCREMENT",
+      status: "SUPPORTED",
+      value: new Money({
+        amount: "0.01",
+        asset: quoteAsset,
+      }),
+    },
+    {
+      type: "QUANTITY_INCREMENT",
+      status: "SUPPORTED",
+      value: new Quantity({
+        amount: "0.001",
+        asset: baseAsset,
+      }),
+    },
+    {
+      type: "MIN_QUANTITY",
+      status: "SUPPORTED",
+      value: new Quantity({
+        amount: "1000",
+        asset: baseAsset,
+      }),
+    },
+    {
+      type: "MIN_NOTIONAL",
+      status: "SUPPORTED",
+      value: new Money({
+        amount: "5",
+        asset: quoteAsset,
+      }),
+    },
+  ])
   assert.throws(
-    () => validateGridMarketTradingReadiness({ symbol: "HYPEUSDT", pairConfig: createPair(), marketMetadata: metadata }),
+    () => validateGridMarketTradingReadiness({
+      symbol: "HYPEUSDT",
+      pairConfig: createPair(),
+      marketMetadata: metadata,
+    }),
     (error) => error instanceof GridMarketReadinessError &&
       error.code === GRID_MARKET_READINESS_ERROR_CODES.BELOW_MIN_QUANTITY,
   )
 })
 
 test("rejects a Grid level above exchange MAX_QUANTITY", () => {
-  const metadata = createMetadata()
-  metadata.tradingRules = new TradingRules({
-    market,
-    constraints: [
-      { type: "PRICE_INCREMENT", status: "SUPPORTED", value: new Money({ amount: "0.01", asset: quoteAsset }) },
-      { type: "QUANTITY_INCREMENT", status: "SUPPORTED", value: new Quantity({ amount: "0.001", asset: baseAsset }) },
-      { type: "MIN_QUANTITY", status: "SUPPORTED", value: new Quantity({ amount: "0.001", asset: baseAsset }) },
-      { type: "MIN_NOTIONAL", status: "SUPPORTED", value: new Money({ amount: "5", asset: quoteAsset }) },
-      { type: "MAX_QUANTITY", status: "SUPPORTED", value: new Quantity({ amount: "0.001", asset: baseAsset }) },
-    ],
-  })
+  const metadata = createMetadataWithRules([
+    {
+      type: "PRICE_INCREMENT",
+      status: "SUPPORTED",
+      value: new Money({
+        amount: "0.01",
+        asset: quoteAsset,
+      }),
+    },
+    {
+      type: "QUANTITY_INCREMENT",
+      status: "SUPPORTED",
+      value: new Quantity({
+        amount: "0.001",
+        asset: baseAsset,
+      }),
+    },
+    {
+      type: "MIN_QUANTITY",
+      status: "SUPPORTED",
+      value: new Quantity({
+        amount: "0.001",
+        asset: baseAsset,
+      }),
+    },
+    {
+      type: "MIN_NOTIONAL",
+      status: "SUPPORTED",
+      value: new Money({
+        amount: "5",
+        asset: quoteAsset,
+      }),
+    },
+    {
+      type: "MAX_QUANTITY",
+      status: "SUPPORTED",
+      value: new Quantity({
+        amount: "0.001",
+        asset: baseAsset,
+      }),
+    },
+  ])
   assert.throws(
-    () => validateGridMarketTradingReadiness({ symbol: "HYPEUSDT", pairConfig: createPair(), marketMetadata: metadata }),
+    () => validateGridMarketTradingReadiness({
+      symbol: "HYPEUSDT",
+      pairConfig: createPair(),
+      marketMetadata: metadata,
+    }),
     (error) => error instanceof GridMarketReadinessError &&
       error.code === GRID_MARKET_READINESS_ERROR_CODES.ABOVE_MAX_QUANTITY,
   )
 })
 
 test("does not apply an exchange MAX_QUANTITY bound when that filter is unsupported", () => {
-  const metadata = createMetadata()
-  metadata.tradingRules = new TradingRules({
-    market,
-    constraints: [
-      { type: "PRICE_INCREMENT", status: "SUPPORTED", value: new Money({ amount: "0.01", asset: quoteAsset }) },
-      { type: "QUANTITY_INCREMENT", status: "SUPPORTED", value: new Quantity({ amount: "0.001", asset: baseAsset }) },
-      { type: "MIN_QUANTITY", status: "SUPPORTED", value: new Quantity({ amount: "0.001", asset: baseAsset }) },
-      { type: "MIN_NOTIONAL", status: "SUPPORTED", value: new Money({ amount: "5", asset: quoteAsset }) },
-      { type: "MAX_QUANTITY", status: "UNSUPPORTED", value: new Quantity({ amount: "0.001", asset: baseAsset }) },
-    ],
-  })
+  const metadata = createMetadataWithRules([
+    {
+      type: "PRICE_INCREMENT",
+      status: "SUPPORTED",
+      value: new Money({
+        amount: "0.01",
+        asset: quoteAsset,
+      }),
+    },
+    {
+      type: "QUANTITY_INCREMENT",
+      status: "SUPPORTED",
+      value: new Quantity({
+        amount: "0.001",
+        asset: baseAsset,
+      }),
+    },
+    {
+      type: "MIN_QUANTITY",
+      status: "SUPPORTED",
+      value: new Quantity({
+        amount: "0.001",
+        asset: baseAsset,
+      }),
+    },
+    {
+      type: "MIN_NOTIONAL",
+      status: "SUPPORTED",
+      value: new Money({
+        amount: "5",
+        asset: quoteAsset,
+      }),
+    },
+    {
+      type: "MAX_QUANTITY",
+      status: "UNSUPPORTED",
+      value: new Quantity({
+        amount: "0.001",
+        asset: baseAsset,
+      }),
+    },
+  ])
   const result = validateGridMarketTradingReadiness({
     symbol: "HYPEUSDT",
     pairConfig: createPair(),
