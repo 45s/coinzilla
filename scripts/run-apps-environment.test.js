@@ -38,43 +38,46 @@ function runLauncher({ requested, env } = {}) {
   })
 }
 
-test("SYSTEM_UI_ENABLED=false excludes System UI from composite production startup", (t) => {
-  const directory = mkdtempSync(join(tmpdir(), "coinzilla-app-launcher-"))
-  t.after(() => rmSync(directory, {
-    recursive: true,
-    force: true,
-  }))
-  const env = createFakePackageManagerEnvironment({ directory })
-  const result = runLauncher({
-    requested: "app:prod",
-    env,
-  })
+test("SYSTEM_UI_ENABLED=false excludes System UI from composite app startup commands", (t) => {
+  for (const [requested, harvesterCommand] of [["app", "dev"], ["app:prod", "start"]]) {
+    const directory = mkdtempSync(join(tmpdir(), "coinzilla-app-launcher-"))
+    t.after(() => rmSync(directory, {
+      recursive: true,
+      force: true,
+    }))
+    const env = createFakePackageManagerEnvironment({ directory })
+    const result = runLauncher({
+      requested,
+      env,
+    })
 
-  assert.equal(result.status, 0, "Harvester must still start when the optional frontend is disabled.")
-  assert.match(result.stdout, /System UI startup\/build skipped: SYSTEM_UI_ENABLED=false/,
-    "The launcher must explain why System UI was excluded.")
-  assert.match(result.stdout, /fake-pnpm --filter @coinzilla\/harvester start/,
-    "The Harvester production process must remain selected.")
-  assert.doesNotMatch(result.stdout, /@coinzilla\/system-ui/,
-    "The disabled System UI build must not be spawned.")
+    assert.equal(result.status, 0, requested + " must still start Harvester when System UI is disabled.")
+    assert.match(result.stdout, /System UI startup\/build skipped: SYSTEM_UI_ENABLED=false/,
+      requested + " must explain why System UI was excluded.")
+    assert.match(result.stdout, new RegExp("fake-pnpm --filter @coinzilla/harvester " + harvesterCommand),
+      requested + " must keep the matching Harvester process selected.")
+    assert.doesNotMatch(result.stdout, /@coinzilla\/system-ui/,
+      requested + " must not spawn the disabled System UI process/build.")
+  }
 })
+test("SYSTEM_UI_ENABLED=false makes every explicit System UI alias a no-op", (t) => {
+  for (const requested of ["client", "system-ui", "client:prod", "system-ui:prod"]) {
+    const directory = mkdtempSync(join(tmpdir(), "coinzilla-app-launcher-"))
+    t.after(() => rmSync(directory, {
+      recursive: true,
+      force: true,
+    }))
+    const env = createFakePackageManagerEnvironment({ directory })
+    const result = runLauncher({
+      requested,
+      env,
+    })
 
-test("SYSTEM_UI_ENABLED=false makes explicit System UI production commands a no-op", (t) => {
-  const directory = mkdtempSync(join(tmpdir(), "coinzilla-app-launcher-"))
-  t.after(() => rmSync(directory, {
-    recursive: true,
-    force: true,
-  }))
-  const env = createFakePackageManagerEnvironment({ directory })
-  const result = runLauncher({
-    requested: "system-ui:prod",
-    env,
-  })
-
-  assert.equal(result.status, 0, "An intentionally disabled optional build must exit successfully.")
-  assert.match(result.stdout, /System UI startup\/build skipped: SYSTEM_UI_ENABLED=false/)
-  assert.doesNotMatch(result.stdout, /fake-pnpm/,
-    "The root launcher must not invoke the package manager for a disabled frontend.")
+    assert.equal(result.status, 0, requested + " must exit successfully when System UI is disabled.")
+    assert.match(result.stdout, /System UI startup\/build skipped: SYSTEM_UI_ENABLED=false/)
+    assert.doesNotMatch(result.stdout, /fake-pnpm/,
+      requested + " must not invoke the package manager for a disabled frontend.")
+  }
 })
 
 test("invalid SYSTEM_UI_ENABLED fails before any child process is spawned", (t) => {
