@@ -8,7 +8,7 @@ import { createFileOperationalStateStore } from "../../operational-state/infrast
 import { StrategyId } from "../../shared/domain/strategy-ids.js"
 import { DEFAULT_OPERATIONAL_STATE_DIRECTORY } from "../../operational-state/infrastructure/resolve-directory.js"
 import { prepareProcessOperationalStateStore } from "./prepare-process-store.js"
-import { applyHarvesterComponentEnvironmentOverrides } from "../../infrastructure/config/apply-component-environment-overrides.js"
+import { applyHarvesterComponentEnvironmentOverrides } from "../config/apply-harvester-component-environment-overrides.js"
 
 const config = ({
   recovery = false,
