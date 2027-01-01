@@ -36,6 +36,7 @@ function configureLegacyPositionReducerRuntimeDispatch({
     acceptanceComplete: LEGACY_POSITION_REDUCER_RUNTIME_ACCEPTANCE_COMPLETE,
   })
   startup.evaluateLegacyPositionReducerTransition ??= createLegacyPositionReducerRuntimeDispatch({
+    now: startup.now,
     legacyPositionReducerWorkflow,
     legacyPositionReducerStopWorkflow: startup.legacyPositionReducerStopWorkflow,
     legacyPositionReducerPairs: startup.legacyPositionReducerPairs,
