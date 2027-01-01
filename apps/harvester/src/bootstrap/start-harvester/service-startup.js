@@ -125,7 +125,11 @@ async function startHarvesterPreflightServices({ startup,
 }
 
 
-function createGridDispatchDecision({ outcome, reasonCode, explanation } = {}) {
+function createGridDispatchDecision({
+  outcome,
+  reasonCode,
+  explanation,
+} = {}) {
   return {
     decision: {
       outcome,
