@@ -48,6 +48,48 @@ function summarizeShutdownErrorCause({ error, depth }) {
     depth: depth + 1,
   })
 }
+function summarizeShutdownDiagnostics(diagnostics) {
+  if (!diagnostics || typeof diagnostics !== "object" || Array.isArray(diagnostics)) {
+    return undefined
+  }
+  const summary = {}
+  if (typeof diagnostics.strategyId === "string") {
+    summary.strategyId = diagnostics.strategyId
+  }
+  if (Array.isArray(diagnostics.markets)) {
+    summary.markets = diagnostics.markets.slice(0, 20).map((market) => {
+      const item = {}
+      if (typeof market?.symbol === "string") {
+        item.symbol = market.symbol
+      }
+      if (Array.isArray(market?.blockers)) {
+        item.blockers = market.blockers
+          .filter((blocker) => typeof blocker === "string")
+          .slice(0, 20)
+      }
+      if (market?.marketSafetyDiagnostics &&
+          typeof market.marketSafetyDiagnostics === "object" &&
+          !Array.isArray(market.marketSafetyDiagnostics)) {
+        item.marketSafetyDiagnostics = market.marketSafetyDiagnostics
+      }
+      for (const field of ["shutdownSafetyRevision", "marketRevision"]) {
+        if (Number.isSafeInteger(market?.[field]) && market[field] >= 0) {
+          item[field] = market[field]
+        }
+      }
+      if (market?.failure && typeof market.failure === "object" &&
+          !Array.isArray(market.failure)) {
+        item.failure = market.failure
+      }
+      return item
+    })
+    if (diagnostics.markets.length > 20) {
+      summary.truncatedMarketCount = diagnostics.markets.length - 20
+    }
+  }
+  return summary
+}
+
 function summarizeShutdownError({ error, depth = 0 } = {}) {
   const message = getShutdownErrorMessage(error)
   const summary = {
@@ -60,6 +102,10 @@ function summarizeShutdownError({ error, depth = 0 } = {}) {
     ...(typeof error?.stack === "string"
       ? { stack: error.stack.slice(0, SHUTDOWN_ERROR_STACK_LIMIT) }
       : {}),
+  }
+  const shutdownDiagnostics = summarizeShutdownDiagnostics(error?.shutdownDiagnostics)
+  if (shutdownDiagnostics !== undefined) {
+    summary.shutdownDiagnostics = shutdownDiagnostics
   }
   const cause = summarizeShutdownErrorCause({ error,
     depth })
