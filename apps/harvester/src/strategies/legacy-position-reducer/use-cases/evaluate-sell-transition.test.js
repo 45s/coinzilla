@@ -32,11 +32,17 @@ test("returns a non-submit SELL decision without invoking authorization or submi
     evaluateSellDecision: () => decision,
     authorizeAction: async () => {
       authorizationCalls += 1
-      return { ok: true, data: { allowed: true } }
+      return {
+        ok: true,
+        data: { allowed: true },
+      }
     },
     submitOrder: async () => {
       submissionCalls += 1
-      return { ok: true, data: { submitted: true } }
+      return {
+        ok: true,
+        data: { submitted: true },
+      }
     },
   })
 
@@ -55,8 +61,14 @@ test("wraps SELL policy exceptions with the typed LPR policy error", async () =>
       evaluateSellDecision: () => {
         throw cause
       },
-      authorizeAction: async () => ({ ok: true, data: { allowed: true } }),
-      submitOrder: async () => ({ ok: true, data: { submitted: true } }),
+      authorizeAction: async () => ({
+        ok: true,
+        data: { allowed: true },
+      }),
+      submitOrder: async () => ({
+        ok: true,
+        data: { submitted: true },
+      }),
     }),
     (error) => {
       assert.ok(error instanceof LegacyPositionReducerSellPolicyEvaluationError)
