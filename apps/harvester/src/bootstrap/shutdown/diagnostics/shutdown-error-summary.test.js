@@ -31,6 +31,45 @@ test("summarizes unresolved orders using safe canonical identity and quantity fi
   }, "Shutdown diagnostics must retain actionable order identity without copying raw broker payloads.")
 })
 
+test("retains bounded strategy market-safety evidence in the final shutdown error summary", () => {
+  const marketSafetyDiagnostics = Object.freeze({
+    recoverySellCoverage: Object.freeze({
+      resultOk: false,
+      covered: false,
+      failureReason: "MARKET_PRICE_REFRESH_TIMEOUT",
+      currentMarketPriceEventId: 911,
+    }),
+    orders: Object.freeze({
+      ownershipUnverifiedActiveOrderCount: 1,
+      ownershipUnverifiedActiveOrders: Object.freeze([Object.freeze({
+        clientOrderId: "harvester-order-1",
+        brokerOrderId: "broker-order-1",
+        side: "BUY",
+        status: "UNKNOWN",
+      })]),
+    }),
+  })
+  const error = Object.assign(new AggregateError([], "Conservative shutdown safety is unproven"), {
+    code: "CONSERVATIVE_SHUTDOWN_SAFETY_UNPROVEN",
+    shutdownDiagnostics: Object.freeze({
+      strategyId: "COIN_GRABBER",
+      markets: Object.freeze([Object.freeze({
+        symbol: "DOGEUSDT",
+        blockers: Object.freeze(["RECOVERY_SELL_COVERAGE:MARKET_PRICE_REFRESH_TIMEOUT"]),
+        marketSafetyDiagnostics,
+        shutdownSafetyRevision: 42,
+        marketRevision: 17,
+      })]),
+    }),
+  })
+
+  const summary = summarizeShutdownError({ error })
+
+  assert.deepEqual(summary.shutdownDiagnostics, error.shutdownDiagnostics,
+    "The final process-wide shutdown summary must preserve the bounded strategy-owned safety evidence and exact revisions.")
+})
+
+
 test("summarizes nested shutdown errors with stable codes and bounded message depth", () => {
   const cause = Object.assign(new Error("broker disconnected"), {
     code: "BROKER_CONNECTION_CLOSED",
