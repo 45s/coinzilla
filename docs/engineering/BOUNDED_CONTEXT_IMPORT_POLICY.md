@@ -31,6 +31,7 @@ For Harvester, root and bootstrap composition modules belong to the
 `harvester-host-application` context. Composition wiring inside that context
 is internal; imports into other bounded contexts must still use their declared
 public entrypoints.
+
 - Report source file, original specifier, resolved target, owning contexts,
   and the violated public-contract rule.
 - Treat unresolved imports as unknown, not as proof of a valid public import.
@@ -54,12 +55,14 @@ public entrypoints.
 9. Duplicate public entrypoint ownership across bounded contexts is rejected.
 
 The exact scenario-runner exceptions are:
+
 - `../../../test/scenarios/shared/scenario-runner-strategy-registrations.js`
 - `../../../test/scenarios/shared/worker-adapters.js`
 
 These are test-only adapters loaded by the Harvester scenario runner. This
 allowlist is exact-specifier based; it is not a blanket exemption for imports
 under test directories.
+
 10. A composition root may import public contracts but not private internals.
 
 ## Completion evidence
