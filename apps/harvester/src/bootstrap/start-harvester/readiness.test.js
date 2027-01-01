@@ -131,7 +131,10 @@ nodeTest("requires Conservative market snapshots only for symbols with a Conserv
     startup: {
       enabledSymbols: ["HYPEUSDT"],
       executionRoutes: [
-        { symbol: "HYPEUSDT", strategyId: StrategyId.GRID },
+        {
+          symbol: "HYPEUSDT",
+          strategyId: StrategyId.GRID,
+        },
       ],
       configurationFingerprint: "fingerprint",
       pairs: {},
