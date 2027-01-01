@@ -135,3 +135,28 @@ test("an explicitly empty System UI setting fails before spawning children", (t)
   assert.match(result.stderr, /SYSTEM_UI_ENABLED.*true.*false/i)
   assert.doesNotMatch(result.stdout, /fake-pnpm/)
 })
+
+test("root launcher loads SYSTEM_UI_ENABLED from the root .env file", (t) => {
+  const directory = mkdtempSync(join(tmpdir(), "coinzilla-app-launcher-"))
+  t.after(() => rmSync(directory, {
+    recursive: true,
+    force: true,
+  }))
+  writeFileSync(join(directory, ".env"), "SYSTEM_UI_ENABLED=false\\n")
+  const env = createFakePackageManagerEnvironment({ directory })
+  delete env.SYSTEM_UI_ENABLED
+  const result = spawnSync(process.execPath, [
+    "--env-file-if-exists=.env",
+    launcherPath,
+    "system-ui:prod",
+  ], {
+    cwd: directory,
+    encoding: "utf8",
+    env,
+    timeout: 15_000,
+  })
+
+  assert.equal(result.status, 0, "A root .env file must control frontend selection.")
+  assert.match(result.stdout, /System UI startup\\/build skipped: SYSTEM_UI_ENABLED=false/)
+  assert.doesNotMatch(result.stdout, /fake-pnpm/)
+})
