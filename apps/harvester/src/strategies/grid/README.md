@@ -47,6 +47,16 @@ trading services are allowed to activate. If the Grid settings change while
 orders from the previous settings remain, startup fails closed; reconcile the
 previous Grid before changing its range or sizing.
 
+## Market-price decision contract
+
+Every accepted market-price event produces a Grid-owned decision result for
+strategy health. The result distinguishes the startup warm-up, closed
+Grid-specific readiness, out-of-range prices, unchanged/invalid prices, no
+eligible level transition, initial-level submission, replacement submission,
+and unacknowledged submissions. Shared Conservative evaluator results are not
+used as Grid decisions. A configured Grid route without a composed Grid runtime
+is reported as blocked rather than inheriting another strategy's status.
+
 ## Configuration
 
 The operator configuration lives in `apps/harvester/grid.js`. It uses the same
