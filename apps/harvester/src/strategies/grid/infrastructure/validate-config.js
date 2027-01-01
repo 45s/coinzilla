@@ -257,12 +257,13 @@ function validateGridPairPolicies({
 function validateGridPair({
   pair,
   path,
+  strategyEnabled,
 }) {
   validateGridPairShape({
     pair,
     path,
   })
-  if (pair.enabled !== true) {
+  if (strategyEnabled !== true || pair.enabled !== true) {
     return
   }
   validateGridFees({
@@ -311,18 +312,13 @@ export function validateGridConfiguration(config) {
     validateGridPair({
       pair,
       path: `${path}.pairs.${symbol}`,
+      strategyEnabled: strategy.enabled,
     })
   }
   if (strategy.enabled && enabledPairs.length === 0) {
     fail({
       path: `${path}.pairs`,
       expectation: "at least one explicitly enabled Grid market",
-    })
-  }
-  if (!strategy.enabled && enabledPairs.length > 0) {
-    fail({
-      path: `${path}.enabled`,
-      expectation: "true when one or more Grid markets are enabled",
     })
   }
 }

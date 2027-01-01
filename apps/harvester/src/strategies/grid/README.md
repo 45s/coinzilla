@@ -59,6 +59,14 @@ is reported as blocked rather than inheriting another strategy's status. Grid-on
 
 ## Configuration
 
+The strategy-level `strategies.grid.enabled` flag is authoritative. When it is
+`false`, Grid is completely inactive even if one or more retained pair presets
+have `enabled: true`. Such presets do not create execution routes, Grid
+runtimes, or market-metadata synchronization requirements, and their
+strategy-specific execution settings are not validated as active markets.
+Setting the strategy-level flag to `true` requires at least one enabled pair;
+only those enabled pairs are resolved and validated for execution.
+
 The operator configuration lives in `apps/harvester/grid.js`. It uses the same
 `fees: { makerRate, takerRate }` shape and decimal-fraction units as CG-C and
 LPR. Both rates are required for every configured Grid pair. Grid reserves the
