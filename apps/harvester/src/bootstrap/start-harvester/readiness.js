@@ -283,6 +283,7 @@ function createInitialStrategyMarketReadiness({
       priceFresh,
       priceTimestamp,
       priceAgeMs,
+      priceMaxAgeMs: MARKET_DATA_MAX_AGE_MS,
       priceSource: intake.lastPriceSource ?? null,
       bookFresh: intake.hasFreshWebSocketBook === true,
       accountReady: resources.userDataState.ready === true,
