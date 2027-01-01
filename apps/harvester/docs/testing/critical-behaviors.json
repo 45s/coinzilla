@@ -8387,6 +8387,7 @@
         "src/strategies/grid/use-cases/create-order-manager.js",
         "src/strategies/grid/use-cases/create-fill-manager.js",
         "src/strategies/grid/use-cases/create-market-manager.js",
+        "src/strategies/grid/use-cases/resolve-grid-submission-result.js",
         "src/strategies/grid/use-cases/create-shutdown-manager.js",
         "src/strategies/grid/use-cases/create-submission-policy.js",
         "src/strategies/grid/use-cases/create-order-event-adapter.js",
@@ -8605,6 +8606,31 @@
         {
           "path": "src/strategies/grid/use-cases/create-fill-manager.test.js",
           "name": "does not submit duplicate paired orders when the same canonical fill is delivered concurrently",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/grid/use-cases/resolve-grid-submission-result.test.js",
+          "name": "preserves the shared submission gate reason and explanation when Grid is deferred",
+          "kind": "normal"
+        },
+        {
+          "path": "src/strategies/grid/use-cases/create-market-manager.test.js",
+          "name": "reports a running Grid with no initial BUY level below the current price",
+          "kind": "normal"
+        },
+        {
+          "path": "src/strategies/grid/use-cases/create-market-manager.test.js",
+          "name": "reports a broker rejection as a blocked initial Grid submission",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/grid/use-cases/create-market-manager.test.js",
+          "name": "preserves the submission gate reason when a Grid transition BUY is deferred",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/grid/use-cases/create-market-manager.test.js",
+          "name": "reports a broker rejection for a Grid level-transition BUY",
           "kind": "failure"
         },
         {
