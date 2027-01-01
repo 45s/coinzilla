@@ -277,6 +277,26 @@ async function runLegacyPositionReducerTransition({
   })
 }
 
+function resolveLegacyPositionReducerFreshnessReason({
+  marketPrice,
+  marketPriceTimestamp,
+  marketPriceAgeMs,
+} = {}) {
+  if (!marketPrice) {
+    return "PRICE_MISSING"
+  }
+  if (marketPriceTimestamp === null) {
+    return "TIMESTAMP_MISSING_OR_INVALID"
+  }
+  if (marketPriceAgeMs > MARKET_DATA_MAX_AGE_MS) {
+    return "PRICE_STALE"
+  }
+  if (marketPriceAgeMs < -MARKET_DATA_MAX_FUTURE_SKEW_MS) {
+    return "TIMESTAMP_TOO_FAR_IN_FUTURE"
+  }
+  return "FRESHNESS_PREDICATE_REJECTED"
+}
+
 function logLegacyPositionReducerMarketPriceFreshness({
   dependencies,
   logger,
@@ -291,21 +311,16 @@ function logLegacyPositionReducerMarketPriceFreshness({
   const marketPriceAgeMs = marketPriceTimestamp === null
     ? null
     : observedAt - marketPriceTimestamp
-  const freshnessReason = !marketPrice
-    ? "PRICE_MISSING"
-    : marketPriceTimestamp === null
-      ? "TIMESTAMP_MISSING_OR_INVALID"
-      : marketPriceAgeMs > MARKET_DATA_MAX_AGE_MS
-        ? "PRICE_STALE"
-        : marketPriceAgeMs < -MARKET_DATA_MAX_FUTURE_SKEW_MS
-          ? "TIMESTAMP_TOO_FAR_IN_FUTURE"
-          : "FRESHNESS_PREDICATE_REJECTED"
   logger?.debug?.({
     message: "LPR_ORDER_TRACE market_price.freshness",
     strategyId: "legacy-position-reducer",
     symbol,
     marketEventId,
-    freshnessReason,
+    freshnessReason: resolveLegacyPositionReducerFreshnessReason({
+      marketPrice,
+      marketPriceTimestamp,
+      marketPriceAgeMs,
+    }),
     marketPrice: marketPrice?.price ?? null,
     marketPriceTimestamp,
     observedAt,
@@ -343,6 +358,46 @@ function handleLegacyPositionReducerTransitionResult({
   })
 }
 
+async function evaluateAndHandleLegacyPositionReducerTransition({
+  dependencies,
+  options,
+  conservativeResult,
+  logger,
+  symbol,
+  marketEventId,
+} = {}) {
+  try {
+    const legacyPositionReducerResult = await runLegacyPositionReducerTransition({
+      dependencies,
+      options,
+      logger,
+    })
+    if (legacyPositionReducerResult?.data?.reasonCode === "MARKET_PRICE_NOT_FRESH") {
+      logLegacyPositionReducerMarketPriceFreshness({
+        dependencies,
+        logger,
+        symbol,
+        marketEventId,
+      })
+    }
+    return handleLegacyPositionReducerTransitionResult({
+      conservativeResult,
+      legacyPositionReducerResult,
+      logger,
+      symbol,
+      marketEventId,
+    })
+  } catch (error) {
+    logLegacyPositionReducerEvaluationFailed({
+      logger,
+      symbol,
+      marketEventId,
+      error,
+    })
+    return toResult({ error })
+  }
+}
+
 export async function evaluateLegacyPositionReducerTransitionForMarket({
   dependencies,
   options,
@@ -376,34 +431,12 @@ export async function evaluateLegacyPositionReducerTransitionForMarket({
     symbol,
     marketEventId,
   })
-  try {
-    const legacyPositionReducerResult = await runLegacyPositionReducerTransition({
-      dependencies,
-      options,
-      logger,
-    })
-    if (legacyPositionReducerResult?.data?.reasonCode === "MARKET_PRICE_NOT_FRESH") {
-      logLegacyPositionReducerMarketPriceFreshness({
-        dependencies,
-        logger,
-        symbol,
-        marketEventId,
-      })
-    }
-    return handleLegacyPositionReducerTransitionResult({
-      conservativeResult,
-      legacyPositionReducerResult,
-      logger,
-      symbol,
-      marketEventId,
-    })
-  } catch (error) {
-    logLegacyPositionReducerEvaluationFailed({
-      logger,
-      symbol,
-      marketEventId,
-      error,
-    })
-    return toResult({ error })
-  }
+  return evaluateAndHandleLegacyPositionReducerTransition({
+    dependencies,
+    options,
+    conservativeResult,
+    logger,
+    symbol,
+    marketEventId,
+  })
 }
