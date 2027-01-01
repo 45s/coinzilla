@@ -299,8 +299,8 @@ message: "manual order detected" }, /⚠️ ACCOUNT SAFETY · ZRO\/FDUSD · unow
     ["account.safety_alert", {
       category: "account-open-orders-blocked",
       externalOrderOnly: true,
-      message: "Ownership audit found 20 unowned open orders. Per-market external-order policy governs submissions; external orders remain untouched.",
-    }, /⚠️ OPEN-ORDER OWNERSHIP AUDIT · Ownership audit found 20 unowned open orders/],
+      message: "Ownership audit found unowned external orders (UNOWNED_OPEN_ORDERS:20). Account snapshot markets: ADAUSDT, ARBUSDT, DOGEUSDT, LINEAUSDT, LINKUSDT. Per-market external-order policy governs submissions; external orders remain untouched.",
+    }, /⚠️ OPEN-ORDER OWNERSHIP AUDIT · Ownership audit found unowned external orders/],
     ["account.safety_alert", {
       category: "account-open-orders-blocked",
       externalOrderOnly: false,
