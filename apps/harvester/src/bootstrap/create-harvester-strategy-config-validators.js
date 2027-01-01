@@ -8,6 +8,7 @@ export function createHarvesterStrategyConfigValidators() {
   return Object.freeze({
     shouldResolveMarketSpecification({ strategyId, strategyEnabled, pair, symbol, knownSymbols } = {}) {
       const independentlyDisabled = strategyId === StrategyId.COIN_GRABBER ||
+        strategyId === StrategyId.COIN_GRABBER_AGGRESSIVE ||
         strategyId === StrategyId.GRID ||
         strategyId === StrategyId.LEGACY_POSITION_REDUCER
       if (independentlyDisabled && strategyEnabled === false) {
