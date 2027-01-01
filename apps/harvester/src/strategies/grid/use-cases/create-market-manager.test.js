@@ -176,6 +176,61 @@ test("does not mark Grid startup running when an initial BUY submission is unack
   assert.equal(acceptedOrders.length, 2)
 })
 
+
+test("returns a truthful WAIT decision while the initial Grid startup delay is active", async () => {
+  const context = createContext()
+  context.currentPrice = "12"
+  const manager = createGridMarketManager({
+    context,
+    placeOrder: async () => {
+      throw new Error("Grid must not submit before the startup delay expires.")
+    },
+    processPendingFilledOrders: async () => {},
+  })
+
+  const result = await manager.observePrice({ currentPrice: "13" })
+
+  assert.equal(result.decision.outcome, "WAIT")
+  assert.equal(result.decision.reasonCode, "GRID_STARTUP_DELAY")
+  assert.match(result.decision.explanation, /waiting for its configured startup delay/)
+})
+
+test("returns an explicit reason when Grid is blocked by its own readiness gate", async () => {
+  const context = createContext({
+    isTradingReady: () => false,
+  })
+  const manager = createGridMarketManager({
+    context,
+    placeOrder: async () => {
+      throw new Error("Grid must not submit while readiness is closed.")
+    },
+    processPendingFilledOrders: async () => {},
+  })
+
+  const result = await manager.observePrice({ currentPrice: "12" })
+
+  assert.equal(result.decision.outcome, "WAIT")
+  assert.equal(result.decision.reasonCode, "GRID_TRADING_NOT_READY")
+  assert.match(result.decision.explanation, /strategy-specific trading readiness gate is closed/)
+})
+
+test("returns an explicit no-action decision for an in-range price without an eligible level transition", async () => {
+  const context = createContext()
+  context.running = true
+  context.currentPrice = "12"
+  const manager = createGridMarketManager({
+    context,
+    placeOrder: async () => undefined,
+    processPendingFilledOrders: async () => {},
+  })
+
+  const result = await manager.observePrice({ currentPrice: "12.5" })
+
+  assert.equal(result.decision.outcome, "NO_ACTION")
+  assert.equal(result.decision.reasonCode, "GRID_NO_LEVEL_TRANSITION")
+  assert.match(result.decision.explanation, /no unoccupied prior BUY level is eligible/)
+})
+
 test("rejects a start request after the Grid runtime has stopped", async () => {
   const context = createContext()
   context.stopped = true
