@@ -16,7 +16,10 @@ function validateExecutionRoute({ route } = {}) {
   if (!supported.includes(strategyId)) {
     throw new TypeError(`Unsupported execution strategy route: ${route.strategyId}`)
   }
-  return { ...route, strategyId }
+  return {
+    ...route,
+    strategyId,
+  }
 }
 
 function validateExecutionSymbolList({ executionSymbols, routeSymbols } = {}) {
@@ -60,7 +63,10 @@ function inferExecutionRoutes({ executionSymbols, strategyConfigs } = {}) {
     for (const [strategyId, config] of strategyConfigs) {
       const pair = config?.pairs?.[symbol]
       if (config?.enabled === true && pair?.enabled === true) {
-        routes.push({ strategyId, symbol })
+        routes.push({
+          strategyId,
+          symbol,
+        })
       }
     }
   }
