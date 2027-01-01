@@ -19,6 +19,22 @@ test("preserves the shared submission gate reason and explanation when Grid is d
   })
 })
 
+test("uses the shared reason as the fallback code and explanation for a deferred Grid submission", () => {
+  const result = resolveGridSubmissionResult({
+    ok: true,
+    data: {
+      deferred: true,
+      reason: "MARKET_BOOK_STALE",
+    },
+  })
+
+  assert.deepEqual(result, {
+    deferred: true,
+    reasonCode: "MARKET_BOOK_STALE",
+    reason: "MARKET_BOOK_STALE",
+  })
+})
+
 test("preserves explicit broker rejection details for Grid", () => {
   const error = Object.assign(new Error("Price filter rejected the order."), {
     code: "PERCENT_PRICE_BY_SIDE",
