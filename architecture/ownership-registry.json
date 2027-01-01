@@ -686,6 +686,7 @@
         "apps/harvester/src/infrastructure/brokers/binance-broker-adapter.js",
         "apps/harvester/src/infrastructure/http/is-local-system-ui-origin.js",
         "apps/harvester/src/infrastructure/security/local-operator-identity.js",
+        "apps/harvester/src/persistence/infrastructure/architecture/persistence-health.js",
         "apps/harvester/src/use-cases/collect-owned-order-snapshots.js",
         "apps/harvester/src/use-cases/create-market-metadata-cache.js",
         "apps/harvester/src/use-cases/create-market-price-transition-handler.js",
