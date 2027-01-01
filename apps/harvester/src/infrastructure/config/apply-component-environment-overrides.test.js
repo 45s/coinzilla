@@ -65,19 +65,32 @@ test("each strategy switch disables only its own strategy", () => {
 })
 
 test("true never enables a strategy disabled by its owning configuration", () => {
-  const disabledConfig = {
-    ...config,
-    strategies: {
-      ...config.strategies,
-      [StrategyId.GRID]: { enabled: false },
-    },
-  }
-  const resolved = applyHarvesterComponentEnvironmentOverrides({
-    config: disabledConfig,
-    env: { HARVESTER_GRID_ENABLED: "true" },
-  })
+  const cases = [
+    ["HARVESTER_GRID_ENABLED", StrategyId.GRID],
+    ["HARVESTER_LPR_ENABLED", StrategyId.LEGACY_POSITION_REDUCER],
+    ["HARVESTER_CG_CONSERVATIVE_ENABLED", StrategyId.COIN_GRABBER],
+    ["HARVESTER_CG_AGGRESSIVE_ENABLED", StrategyId.COIN_GRABBER_AGGRESSIVE],
+  ]
 
-  assert.equal(resolved.strategies[StrategyId.GRID].enabled, false)
+  for (const [setting, strategyId] of cases) {
+    const disabledConfig = {
+      ...config,
+      strategies: {
+        ...config.strategies,
+        [strategyId]: {
+          ...config.strategies[strategyId],
+          enabled: false,
+        },
+      },
+    }
+    const resolved = applyHarvesterComponentEnvironmentOverrides({
+      config: disabledConfig,
+      env: { [setting]: "true" },
+    })
+
+    assert.equal(resolved.strategies[strategyId].enabled, false,
+      setting + " must not force-enable a strategy disabled by its owning configuration.")
+  }
 })
 
 test("SU API switch disables only the shared UI-facing listener", () => {
@@ -104,6 +117,34 @@ test("invalid component switch values fail with a stable configuration error", (
 })
 
 test("validates YouTube Manager switch before application startup", () => {
+  assert.throws(
+    () => applyHarvesterComponentEnvironmentOverrides({
+      config,
+      env: { HARVESTER_YOUTUBE_MANAGER_ENABLED: "yes" },
+    }),
+    (error) => error.code === "HARVESTER_COMPONENT_CONFIGURATION_INVALID" &&
+      error.context.setting === "HARVESTER_YOUTUBE_MANAGER_ENABLED",
+  )
+})
+
+test("true does not force-enable the shared System UI API listener", () => {
+  const disabledConfig = {
+    ...config,
+    components: {
+      tradingHistoryApi: {
+        enabled: false,
+      },
+    },
+  }
+  const resolved = applyHarvesterComponentEnvironmentOverrides({
+    config: disabledConfig,
+    env: { HARVESTER_SU_API_ENABLED: "true" },
+  })
+
+  assert.equal(resolved.components.tradingHistoryApi.enabled, false)
+})
+
+test("validates the YouTube Manager switch before configuration loading continues", () => {
   assert.throws(
     () => applyHarvesterComponentEnvironmentOverrides({
       config,
