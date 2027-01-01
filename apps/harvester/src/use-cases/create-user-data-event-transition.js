@@ -215,17 +215,21 @@ async function prepareOrderEvent({ dependencies, event } = {}) {
     })
   }
   state.registry = update.registry
+  const registeredOrder = getRegisteredOrder({
+    registry: state.registry,
+    order,
+  }) ?? order
   if (update.applied === true) {
     publishOrderUpdatedEvent({
       eventPublisher,
       registry: state.registry,
       previousOrder,
-      order,
+      order: registeredOrder,
       event,
     })
   }
   return {
-    order,
+    order: registeredOrder,
     symbol,
     update,
     previousOrder,
