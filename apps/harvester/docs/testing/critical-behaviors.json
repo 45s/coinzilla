@@ -119,7 +119,9 @@
     "src/use-cases/resolve-user-data-account-blockers.helpers.js",
     "src/use-cases/resolve-user-data-account-blockers.js",
     "src/use-cases/synchronize-account-history/",
-    "src/youtube-manager/bootstrap/initialize-optional-youtube-manager.js"
+    "src/youtube-manager/bootstrap/initialize-optional-youtube-manager.js",
+    "src/domain/configuration/",
+    "src/youtube-manager/"
   ],
   "behaviors": [
     {
@@ -9079,15 +9081,17 @@
         }
       ],
       "runtimeStatus": "active",
-      "limitation": "Deployment switches select which strategy and optional UI-facing modules initialize at process startup; they do not authorize exchange mutations, bypass reconciliation or safety barriers, or permit startup with no enabled strategy routes.",
+      "limitation": "Environment switches are evaluated only at process startup. All strategies cannot be disabled simultaneously because provider execution routing remains fail-closed and requires at least one enabled strategy market. No LIVE or TESTNET order activity is performed by these tests.",
       "invariants": [
-        "Unset or blank environment switches preserve the owning configuration; exact false disables a component and exact true never force-enables a component disabled by its owning configuration.",
-        "Malformed Harvester switches fail during app-config loading before broker-capable runtime resources are acquired; malformed root System UI switches fail before frontend child processes start.",
-        "Disabled strategy markets and routes are excluded before provider execution composition and subscriptions; another enabled strategy continues independently.",
-        "Disabling LPR evaluations does not bypass Operational State Store verification while configured LPR markets remain enabled, preserving durable STOP and process-boundary facts.",
-        "Disabling the shared System UI API listener does not disable trading, broker sessions, accounting, reconciliation, Journal, Operational State or safety barriers; Telegram operator control remains independent.",
-        "Disabling YouTube Manager skips its database/feature initialization and route registration without removing other shared API routes.",
-        "Disabling every strategy or leaving a provider with no enabled strategy route remains fail-closed under the existing no-enabled-market startup contract."
+        "Unset environment variables preserve the owning app configuration; exact lowercase false disables only the named optional component; exact lowercase true never overrides an owning configuration that is disabled.",
+        "Invalid environment switch values fail during configuration loading before market metadata synchronization, provider initialization, persistence initialization, listener startup or child process spawning.",
+        "Strategy switches are applied before market metadata resolution and validation. Disabled strategy markets are excluded from explicit routes, inferred flat-symbol routes, provider market-data subscriptions and effective enabled-market evidence.",
+        "At least one enabled strategy execution route remains mandatory. Disabling every strategy does not create an API-only trading process or bypass the existing fail-closed provider-routing contract.",
+        "Disabling LPR strategy evaluation does not bypass Operational State Store initialization and verification while LPR markets remain configured as enabled; durable STOP and process-boundary facts remain authoritative.",
+        "SYSTEM_UI_ENABLED=false filters System UI development and production build commands before child process creation while preserving Harvester commands in composite app launches. A frontend-only invalid value does not block a Harvester-only command.",
+        "HARVESTER_SU_API_ENABLED=false disables only the shared UI-facing local HTTP/WebSocket listener and its API-only startup dependencies. It does not disable trading, broker sessions, strategy accounting, reconciliation, Journal, Operational State, Telegram operator control or shutdown safety.",
+        "HARVESTER_YOUTUBE_MANAGER_ENABLED=false prevents YouTube Manager feature/database initialization and omits its request handler from the shared listener without disabling other API routes.",
+        "Optional component switches are startup-only deployment selectors, not runtime toggles, hot reload controls or safety kill switches."
       ]
     }
   ],
