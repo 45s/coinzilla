@@ -8297,7 +8297,11 @@
       "sourceModules": [
         "src/use-cases/record-configuration-baseline.js",
         "src/use-cases/record-process-started.js",
-        "src/bootstrap/start-harvester/service-startup.js"
+        "src/bootstrap/start-harvester/service-startup.js",
+        "src/application/events/lifecycle-event-dtos/runtime-lifecycle-events.js",
+        "src/bootstrap/process-runtime-status.js",
+        "src/bootstrap/notifications/subscribe-harvester-telegram-notifications.js",
+        "src/bootstrap/notifications/format-telegram-notification.js"
       ],
       "tests": [
         {
@@ -8313,6 +8317,41 @@
         {
           "path": "src/bootstrap/operational-state/callbacks.test.js",
           "name": "composes every durable Operational State callback with the owning store and exact facts",
+          "kind": "integration"
+        },
+        {
+          "path": "src/application/events/lifecycle-event-dtos.test.js",
+          "name": "maps application-start facts to an allowlisted plain DTO",
+          "kind": "normal"
+        },
+        {
+          "path": "src/application/events/lifecycle-event-dtos.test.js",
+          "name": "rejects missing or unsupported trading mode in the started lifecycle event",
+          "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/process-runtime-status.test.js",
+          "name": "publishes runtime status with the enabled market list and trading readiness",
+          "kind": "normal"
+        },
+        {
+          "path": "src/bootstrap/notifications/format-telegram-notification.test.js",
+          "name": "uses the approved compact icon and layout for each notification type",
+          "kind": "normal"
+        },
+        {
+          "path": "src/bootstrap/notifications/subscribe-harvester-telegram-notifications.test.js",
+          "name": "maps Harvester lifecycle, broker, order, execution, and account events into actionable Telegram events",
+          "kind": "integration"
+        },
+        {
+          "path": "src/bootstrap/notifications/subscribe-harvester-telegram-notifications.test.js",
+          "name": "delivers BOT STARTED before order-submitted notifications emitted during provider startup",
+          "kind": "integration"
+        },
+        {
+          "path": "test/telegram-notifications.test.js",
+          "name": "sends allowlisted Harvester lifecycle, pause, fill, and recovery notifications",
           "kind": "integration"
         }
       ]
