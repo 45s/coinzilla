@@ -5,8 +5,8 @@ import { fileURLToPath, pathToFileURL } from "node:url"
 import { validateAppConfig } from "./app-config.js"
 import { resolvePairSpecifications, validateTokenSpecifications } from "./token-specifications.js"
 import { validateTelegramApplicationConfig } from "./validate-telegram-config.js"
-import { applyHarvesterComponentEnvironmentOverrides } from "./apply-component-environment-overrides.js"
 
+const identityConfigTransform = (config) => config
 const DEFAULT_CONFIG_URL = new URL("../../../config/index.js", import.meta.url)
 const DEFAULT_TOKEN_SPECIFICATIONS_PATH = fileURLToPath(new URL("../../../token-specification.json", import.meta.url))
 
@@ -34,9 +34,13 @@ function resolveLoadOptions(sourceOrOptions) {
   if (typeof options.strategyConfigValidators?.validate !== "function") {
     throw new TypeError("strategyConfigValidators.validate must be supplied by the application composition root")
   }
+  if (options.transformConfig !== undefined && typeof options.transformConfig !== "function") {
+    throw new TypeError("transformConfig must be a function when supplied")
+  }
   return {
     source: options.source ?? DEFAULT_CONFIG_URL,
     env: options.env ?? process.env,
+    transformConfig: options.transformConfig ?? identityConfigTransform,
     tokenSpecificationsPath,
     strategyConfigValidators: options.strategyConfigValidators,
     shouldResolveMarketSpecification: options.strategyConfigValidators.shouldResolveMarketSpecification ?? (() => true),
@@ -179,8 +183,7 @@ export async function loadAppConfig(sourceOrOptions = {}) {
   const importedConfig = await importAppConfig({
     sourceUrl,
   })
-  const rawConfig = applyHarvesterComponentEnvironmentOverrides({
-    config: importedConfig,
+  const rawConfig = options.transformConfig(importedConfig, {
     env: options.env,
   })
   let tokenSpecifications = await readTokenSpecifications(resolve(options.tokenSpecificationsPath))
