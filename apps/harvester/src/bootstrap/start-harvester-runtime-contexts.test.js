@@ -9,8 +9,14 @@ import {
 import { Portfolio } from "../domain/portfolio/portfolio.js"
 
 function createGridMarketMetadata() {
-  const baseAsset = new Asset({ id: "asset:HYPE", code: "HYPE" })
-  const quoteAsset = new Asset({ id: "asset:USDT", code: "USDT" })
+  const baseAsset = new Asset({
+    id: "asset:HYPE",
+    code: "HYPE",
+  })
+  const quoteAsset = new Asset({
+    id: "asset:USDT",
+    code: "USDT",
+  })
   const market = new Market({
     venue: "binance",
     symbol: "HYPEUSDT",
@@ -22,11 +28,46 @@ function createGridMarketMetadata() {
     tradingRules: new TradingRules({
       market,
       constraints: [
-        { type: "PRICE_INCREMENT", status: "SUPPORTED", value: new Money({ amount: "0.01", asset: quoteAsset }) },
-        { type: "QUANTITY_INCREMENT", status: "SUPPORTED", value: new Quantity({ amount: "0.001", asset: baseAsset }) },
-        { type: "MIN_QUANTITY", status: "SUPPORTED", value: new Quantity({ amount: "0.001", asset: baseAsset }) },
-        { type: "MIN_NOTIONAL", status: "SUPPORTED", value: new Money({ amount: "5", asset: quoteAsset }) },
-        { type: "MAX_QUANTITY", status: "SUPPORTED", value: new Quantity({ amount: "100000", asset: baseAsset }) },
+        {
+          type: "PRICE_INCREMENT",
+          status: "SUPPORTED",
+          value: new Money({
+            amount: "0.01",
+            asset: quoteAsset,
+          }),
+        },
+        {
+          type: "QUANTITY_INCREMENT",
+          status: "SUPPORTED",
+          value: new Quantity({
+            amount: "0.001",
+            asset: baseAsset,
+          }),
+        },
+        {
+          type: "MIN_QUANTITY",
+          status: "SUPPORTED",
+          value: new Quantity({
+            amount: "0.001",
+            asset: baseAsset,
+          }),
+        },
+        {
+          type: "MIN_NOTIONAL",
+          status: "SUPPORTED",
+          value: new Money({
+            amount: "5",
+            asset: quoteAsset,
+          }),
+        },
+        {
+          type: "MAX_QUANTITY",
+          status: "SUPPORTED",
+          value: new Quantity({
+            amount: "100000",
+            asset: baseAsset,
+          }),
+        },
       ],
     }),
     supportedOrderTypes: ["LIMIT"],

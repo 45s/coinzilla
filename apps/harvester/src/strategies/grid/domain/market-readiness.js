@@ -1,4 +1,9 @@
-import { compareDecimal, multiplyDecimal, roundDecimalToIncrement, SystemCustomError } from "@coinzilla/utils"
+import {
+  compareDecimal,
+  multiplyDecimal,
+  roundDecimalToIncrement,
+  SystemCustomError,
+} from "@coinzilla/utils"
 import { readMarketTradingRules } from "../../../domain/market/read-market-trading-rules.js"
 import { createGridSettings } from "./settings.js"
 
@@ -19,7 +24,11 @@ export class GridMarketReadinessError extends SystemCustomError {
     if (!ALLOWED_CODES.includes(code)) {
       throw new TypeError("Grid market-readiness error requires a supported code")
     }
-    super(message, { code, context, ...(cause === undefined ? {} : { cause }) })
+    super(message, {
+      code,
+      context,
+      ...(cause === undefined ? {} : { cause }),
+    })
     this.name = "GridMarketReadinessError"
   }
 }
@@ -40,9 +49,12 @@ function fail({ code, symbol, field, message, cause, price, quantity } = {}) {
 
 function validateGridSettings({ symbol, pairConfig }) {
   try {
-    return createGridSettings({ ...pairConfig, symbol })
+    return createGridSettings({
+      ...pairConfig,
+      symbol,
+    })
   } catch (cause) {
-    fail({
+    return fail({
       code: GRID_MARKET_READINESS_ERROR_CODES.INVALID_SETTINGS,
       symbol,
       field: "settings",
@@ -52,15 +64,46 @@ function validateGridSettings({ symbol, pairConfig }) {
   }
 }
 
-function validateIncrement({ value, increment, symbol, field, code, message, price, quantity }) {
+function validateIncrement({
+  value,
+  increment,
+  symbol,
+  field,
+  code,
+  message,
+  price,
+  quantity,
+}) {
   let rounded
   try {
-    rounded = roundDecimalToIncrement({ value, increment, direction: "down" })
+    rounded = roundDecimalToIncrement({
+      value,
+      increment,
+      direction: "down",
+    })
   } catch (cause) {
-    fail({ code, symbol, field, message, cause, price, quantity })
+    fail({
+      code,
+      symbol,
+      field,
+      message,
+      cause,
+      price,
+      quantity,
+    })
   }
-  if (compareDecimal({ left: rounded, right: value }) !== 0) {
-    fail({ code, symbol, field, message, price, quantity })
+  if (compareDecimal({
+    left: rounded,
+    right: value,
+  }) !== 0) {
+    fail({
+      code,
+      symbol,
+      field,
+      message,
+      price,
+      quantity,
+    })
   }
 }
 
@@ -90,7 +133,10 @@ function validateGridLevel({ symbol, price, quantity, constraints }) {
     price,
     quantity,
   })
-  if (compareDecimal({ left: quantity, right: minQuantity }) < 0) {
+  if (compareDecimal({
+    left: quantity,
+    right: minQuantity,
+  }) < 0) {
     fail({
       code: GRID_MARKET_READINESS_ERROR_CODES.BELOW_MIN_QUANTITY,
       symbol,
@@ -101,7 +147,10 @@ function validateGridLevel({ symbol, price, quantity, constraints }) {
     })
   }
   if (maxQuantity?.status === "SUPPORTED" &&
-      compareDecimal({ left: quantity, right: maxQuantity.value.amount }) > 0) {
+      compareDecimal({
+        left: quantity,
+        right: maxQuantity.value.amount,
+      }) > 0) {
     fail({
       code: GRID_MARKET_READINESS_ERROR_CODES.ABOVE_MAX_QUANTITY,
       symbol,
@@ -111,8 +160,14 @@ function validateGridLevel({ symbol, price, quantity, constraints }) {
       quantity,
     })
   }
-  const notional = multiplyDecimal({ left: price, right: quantity })
-  if (compareDecimal({ left: notional, right: minNotional }) < 0) {
+  const notional = multiplyDecimal({
+    left: price,
+    right: quantity,
+  })
+  if (compareDecimal({
+    left: notional,
+    right: minNotional,
+  }) < 0) {
     fail({
       code: GRID_MARKET_READINESS_ERROR_CODES.BELOW_MIN_NOTIONAL,
       symbol,
@@ -125,7 +180,11 @@ function validateGridLevel({ symbol, price, quantity, constraints }) {
 }
 
 /** Validate generated Grid LIMIT orders against authoritative exchange filters. */
-export function validateGridMarketTradingReadiness({ symbol, pairConfig, marketMetadata } = {}) {
+export function validateGridMarketTradingReadiness({
+  symbol,
+  pairConfig,
+  marketMetadata,
+} = {}) {
   if (typeof symbol !== "string" || !symbol.trim()) {
     throw new TypeError("validateGridMarketTradingReadiness requires a symbol")
   }
@@ -134,7 +193,10 @@ export function validateGridMarketTradingReadiness({ symbol, pairConfig, marketM
   }
   let metadata
   try {
-    metadata = readMarketTradingRules({ symbol, marketMetadata })
+    metadata = readMarketTradingRules({
+      symbol,
+      marketMetadata,
+    })
   } catch (cause) {
     fail({
       code: GRID_MARKET_READINESS_ERROR_CODES.INVALID_METADATA,
@@ -152,9 +214,17 @@ export function validateGridMarketTradingReadiness({ symbol, pairConfig, marketM
       message: `Exchange does not support the LIMIT order type required by Grid for ${symbol}`,
     })
   }
-  const settings = validateGridSettings({ symbol, pairConfig })
+  const settings = validateGridSettings({
+    symbol,
+    pairConfig,
+  })
   for (const [price, level] of settings.levelsInfo) {
-    validateGridLevel({ symbol, price, quantity: level.positionSize, constraints: metadata.constraints })
+    validateGridLevel({
+      symbol,
+      price,
+      quantity: level.positionSize,
+      constraints: metadata.constraints,
+    })
     if (level.sellPrice !== undefined && level.sellPrice !== "-1") {
       validateIncrement({
         value: level.sellPrice,
@@ -172,7 +242,9 @@ export function validateGridMarketTradingReadiness({ symbol, pairConfig, marketM
     market: metadata.market,
     tradingRules: metadata.tradingRules,
     supportedOrderTypes: Object.freeze([...metadata.supportedOrderTypes]),
-    unvalidatedConstraints: Object.freeze(metadata.unvalidatedConstraints.map((item) => Object.freeze({ ...item }))),
+    unvalidatedConstraints: Object.freeze(
+      metadata.unvalidatedConstraints.map((item) => Object.freeze({ ...item })),
+    ),
     orderType: "LIMIT",
   })
 }

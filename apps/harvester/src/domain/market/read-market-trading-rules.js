@@ -35,5 +35,11 @@ export function readMarketTradingRules({ symbol, marketMetadata } = {}) {
       throw new Error(`Required exchange trading rule is unavailable: ${type} for ${symbol}`)
     }
   }
-  return { market, tradingRules, supportedOrderTypes, unvalidatedConstraints, constraints }
+  return {
+    market,
+    tradingRules,
+    supportedOrderTypes,
+    unvalidatedConstraints,
+    constraints,
+  }
 }

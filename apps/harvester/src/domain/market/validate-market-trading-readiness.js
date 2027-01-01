@@ -92,7 +92,10 @@ export function validateMarketTradingReadiness({
     throw new TypeError("validateMarketTradingReadiness requires marketMetadata")
   }
 
-  const metadata = readMarketTradingRules({ symbol, marketMetadata })
+  const metadata = readMarketTradingRules({
+    symbol,
+    marketMetadata,
+  })
   const { constraints } = metadata
   validatePositivePairSettings({ pairConfig })
   validateEffectiveOrderQuantity({
