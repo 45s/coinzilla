@@ -25,6 +25,52 @@ const GRID_PAIR = Object.freeze({
   },
 })
 
+function createScenarioTradingRules({
+  market,
+  baseAsset,
+  quoteAsset,
+  priceIncrement,
+  quantityIncrement,
+}) {
+  return new TradingRules({
+    market,
+    constraints: [
+      {
+        type: "PRICE_INCREMENT",
+        status: "SUPPORTED",
+        value: new Money({
+          amount: priceIncrement,
+          asset: quoteAsset,
+        }),
+      },
+      {
+        type: "QUANTITY_INCREMENT",
+        status: "SUPPORTED",
+        value: new Quantity({
+          amount: quantityIncrement,
+          asset: baseAsset,
+        }),
+      },
+      {
+        type: "MIN_QUANTITY",
+        status: "SUPPORTED",
+        value: new Quantity({
+          amount: quantityIncrement,
+          asset: baseAsset,
+        }),
+      },
+      {
+        type: "MIN_NOTIONAL",
+        status: "SUPPORTED",
+        value: new Money({
+          amount: "5",
+          asset: quoteAsset,
+        }),
+      },
+    ],
+  })
+}
+
 function createScenarioMarketMetadata({
   priceIncrement = "0.01",
   quantityIncrement = "0.00001",
@@ -45,42 +91,12 @@ function createScenarioMarketMetadata({
   })
   return {
     market,
-    tradingRules: new TradingRules({
+    tradingRules: createScenarioTradingRules({
       market,
-      constraints: [
-        {
-          type: "PRICE_INCREMENT",
-          status: "SUPPORTED",
-          value: new Money({
-            amount: priceIncrement,
-            asset: quoteAsset,
-          }),
-        },
-        {
-          type: "QUANTITY_INCREMENT",
-          status: "SUPPORTED",
-          value: new Quantity({
-            amount: quantityIncrement,
-            asset: baseAsset,
-          }),
-        },
-        {
-          type: "MIN_QUANTITY",
-          status: "SUPPORTED",
-          value: new Quantity({
-            amount: quantityIncrement,
-            asset: baseAsset,
-          }),
-        },
-        {
-          type: "MIN_NOTIONAL",
-          status: "SUPPORTED",
-          value: new Money({
-            amount: "5",
-            asset: quoteAsset,
-          }),
-        },
-      ],
+      baseAsset,
+      quoteAsset,
+      priceIncrement,
+      quantityIncrement,
     }),
     supportedOrderTypes: ["LIMIT"],
     unvalidatedConstraints: [],
