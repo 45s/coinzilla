@@ -200,6 +200,52 @@ nodeTest("preserves skipped LPR decisions and correlates them to the market even
 
 
 
+nodeTest("reports exact market-price age when LPR rejects a stale market event", async () => {
+  const loggerCalls = []
+  const result = await evaluateLegacyPositionReducerTransitionForMarket({
+    dependencies: {
+      legacyPositionReducerPairs: {
+        ADAUSDT: { enabled: true },
+      },
+      state: {
+        marketPriceEventIds: new Map([["ADAUSDT", "market-event-stale-1"]]),
+        prices: new Map([["ADAUSDT", {
+          price: "0.1222",
+          timestamp: 4_000,
+        }]]),
+      },
+      now: () => 10_000,
+      legacyPositionReducerLogger: {
+        debug: (event) => loggerCalls.push(event),
+      },
+      evaluateLegacyPositionReducerTransition: async () => ({
+        ok: true,
+        data: {
+          skipped: true,
+          reasonCode: "MARKET_PRICE_NOT_FRESH",
+          reason: "No LPR decision was made because the current market price is missing or stale.",
+        },
+      }),
+    },
+    options: { symbol: "ADAUSDT" },
+    conservativeResult: {
+      ok: true,
+      data: {},
+    },
+  })
+
+  const diagnostic = loggerCalls.find((event) =>
+    event.message === "LPR_ORDER_TRACE market_price.freshness")
+  assert.equal(result.data.legacyPositionReducer.reasonCode, "MARKET_PRICE_NOT_FRESH")
+  assert.equal(diagnostic.marketEventId, "market-event-stale-1")
+  assert.equal(diagnostic.marketPriceTimestamp, 4_000)
+  assert.equal(diagnostic.observedAt, 10_000)
+  assert.equal(diagnostic.marketPriceAgeMs, 6_000)
+  assert.equal(diagnostic.freshnessReason, "PRICE_STALE")
+  assert.equal(diagnostic.freshnessThresholdMs, 5_000)
+  assert.equal(diagnostic.maximumFutureSkewMs, 1_000)
+})
+
 nodeTest("records the exact route-dispatch reason when an LPR evaluation is skipped", async () => {
   const loggerCalls = []
   const conservativeResult = {
