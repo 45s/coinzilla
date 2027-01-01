@@ -43,7 +43,7 @@ SELL: "💸" }),
     "recovery-cycle-blocked": "🚨",
     "unowned-order": "⚠️",
     "invalid-fill": "⚠️",
-    "account-open-orders-blocked": "🚨",
+    "account-open-orders-blocked": "⚠️",
   }),
 })
 
@@ -244,6 +244,11 @@ const formatters = Object.freeze({
     value: data.message ?? data.reason,
   })}`
     }
+    if (data.category === "account-open-orders-blocked") {
+      return `${icon} OPEN-ORDER OWNERSHIP AUDIT · ${text({
+    value: data.message ?? data.reason,
+  })}`
+    }
     const label = data.category === "recovery-cycle-blocked" ? ` ${strategyLabel(data)}` : ""
     return `${icon}${label} ACCOUNT SAFETY · ${symbol(data.symbol)} · ${text({
     value: data.category,
@@ -253,7 +258,15 @@ const formatters = Object.freeze({
     value: data.message ?? data.reason,
   })}`
   },
-  "bot.started": () => `${NOTIFICATION_ICONS.botStarted} BOT STARTED`,
+  "bot.started": ({ data }) => `${NOTIFICATION_ICONS.botStarted} BOT STARTED · ${text({
+    value: data.broker,
+    fallback: "UNKNOWN BROKER",
+    maxLength: 64,
+  }).toUpperCase()} · ${text({
+    value: data.tradingMode,
+    fallback: "UNKNOWN ENVIRONMENT",
+    maxLength: 24,
+  }).toUpperCase()}`,
   "bot.stopped": ({ data }) => {
     const reason = data.reason ?? data.message
     const outcome = data.outcome && data.outcome !== "completed" ? data.outcome : null
