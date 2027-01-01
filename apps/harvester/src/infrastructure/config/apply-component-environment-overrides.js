@@ -39,7 +39,7 @@ export class HarvesterComponentConfigurationError extends SystemCustomError {
 
 export function resolveOptionalComponentEnvironmentSwitch({ env, setting } = {}) {
   const value = env?.[setting]
-  if (value === undefined) {
+  if (value === undefined || value === "") {
     return undefined
   }
   if (value === "true") {
