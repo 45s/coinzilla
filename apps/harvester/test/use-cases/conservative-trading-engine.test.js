@@ -51,10 +51,38 @@ function createMarketTradingRules({ market, baseAsset, quoteAsset }) {
   return new TradingRules({
     market,
     constraints: [
-      { type: "PRICE_INCREMENT", status: "SUPPORTED", value: new Money({ amount: "0.001", asset: quoteAsset }) },
-      { type: "QUANTITY_INCREMENT", status: "SUPPORTED", value: new Quantity({ amount: "0.01", asset: baseAsset }) },
-      { type: "MIN_QUANTITY", status: "SUPPORTED", value: new Quantity({ amount: "0.01", asset: baseAsset }) },
-      { type: "MIN_NOTIONAL", status: "SUPPORTED", value: new Money({ amount: "1", asset: quoteAsset }) },
+      {
+        type: "PRICE_INCREMENT",
+        status: "SUPPORTED",
+        value: new Money({
+          amount: "0.001",
+          asset: quoteAsset,
+        }),
+      },
+      {
+        type: "QUANTITY_INCREMENT",
+        status: "SUPPORTED",
+        value: new Quantity({
+          amount: "0.01",
+          asset: baseAsset,
+        }),
+      },
+      {
+        type: "MIN_QUANTITY",
+        status: "SUPPORTED",
+        value: new Quantity({
+          amount: "0.01",
+          asset: baseAsset,
+        }),
+      },
+      {
+        type: "MIN_NOTIONAL",
+        status: "SUPPORTED",
+        value: new Money({
+          amount: "1",
+          asset: quoteAsset,
+        }),
+      },
     ],
   })
 }
@@ -64,12 +92,24 @@ function createFixtureAccountSnapshot({ baseAsset, quoteAsset }) {
     sourceTime: 1,
     balances: [
       new Balance({
-        free: new Quantity({ amount: "1000", asset: quoteAsset }),
-        locked: new Quantity({ amount: "0", asset: quoteAsset }),
+        free: new Quantity({
+          amount: "1000",
+          asset: quoteAsset,
+        }),
+        locked: new Quantity({
+          amount: "0",
+          asset: quoteAsset,
+        }),
       }),
       new Balance({
-        free: new Quantity({ amount: "0", asset: baseAsset }),
-        locked: new Quantity({ amount: "0", asset: baseAsset }),
+        free: new Quantity({
+          amount: "0",
+          asset: baseAsset,
+        }),
+        locked: new Quantity({
+          amount: "0",
+          asset: baseAsset,
+        }),
       }),
     ],
   })
@@ -453,7 +493,11 @@ function createFixtureRuntime(options = {}) {
     baseCode = "ZRO",
     quoteCode = "USDT",
   } = options
-  const marketFixture = createMarketFixture({ symbol, baseCode, quoteCode })
+  const marketFixture = createMarketFixture({
+    symbol,
+    baseCode,
+    quoteCode,
+  })
   const brokerState = createFixtureBroker({
     ...marketFixture,
     deferFirstSell,
@@ -461,7 +505,11 @@ function createFixtureRuntime(options = {}) {
   })
   const accounting = createFixtureAccounting({ market: marketFixture.market })
   let ready = initiallyReady
-  const appConfig = createFixtureAppConfig({ externalOrdersPolicy, orderQuantity, symbol })
+  const appConfig = createFixtureAppConfig({
+    externalOrdersPolicy,
+    orderQuantity,
+    symbol,
+  })
   const engine = createFixtureEngine({
     broker: brokerState.broker,
     appConfig,
