@@ -36,8 +36,8 @@ test("uses the shared reason as the fallback code and explanation for a deferred
 })
 
 test("preserves explicit broker rejection details for Grid", () => {
-  const error = Object.assign(new Error("Price filter rejected the order."), {
-    code: "PERCENT_PRICE_BY_SIDE",
+  const error = Object.assign(new Error("PERCENT_PRICE_BY_SIDE: price filter rejected the order."), {
+    code: "DEFINITE_EXCHANGE_FILTER_REJECTED",
   })
   const result = resolveGridSubmissionResult({
     ok: false,
@@ -61,7 +61,9 @@ test("keeps unknown Grid submission outcomes terminal and attributable", () => {
       errors: [error],
     }),
     (actual) => actual.outcomeUnknown === true &&
-      actual.code === error.code &&
+      actual.code === "HARVESTER_GRID_ORDER_SUBMISSION_OUTCOME_UNKNOWN" &&
+      actual.cause === error &&
+      actual.context.brokerErrorCode === error.code &&
       actual.clientOrderId === error.clientOrderId &&
       actual.brokerOrderId === error.brokerOrderId,
   )
@@ -79,7 +81,9 @@ test("preserves an explicit unknown-outcome marker even without a canonical code
       errors: [error],
     }),
     (actual) => actual.outcomeUnknown === true &&
-      actual.code === "CUSTOM_SUBMISSION_STATE",
+      actual.code === "HARVESTER_GRID_ORDER_SUBMISSION_OUTCOME_UNKNOWN" &&
+      actual.cause === error &&
+      actual.context.brokerErrorCode === "CUSTOM_SUBMISSION_STATE",
   )
 })
 
