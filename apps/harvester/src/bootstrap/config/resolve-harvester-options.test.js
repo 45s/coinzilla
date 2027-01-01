@@ -566,6 +566,7 @@ test("retains CG ownership for the legacy single-strategy route", async () => {
 
 test("resolves the configured default LINEA and ARB LPR markets when CG process recovery is disabled", async () => {
   const cfg = structuredClone(defaultAppConfig)
+  cfg.strategies.grid = { enabled: false, pairs: {} }
   cfg.components = {
     ...cfg.components,
     recovery: { enabled: true },
