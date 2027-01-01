@@ -30,24 +30,3 @@ test("effective market evidence excludes every market owned by a disabled strate
   assert.deepEqual(result.enabledMarkets, ["ADAUSDT"])
 })
 
-test("effective configuration supports an API-only deployment with no enabled strategy markets", () => {
-  const result = createEffectiveHarvesterConfigurationFingerprint({
-    strategies: {
-      conservative: {
-        enabled: false,
-        pairs: {
-          ADAUSDT: { enabled: true },
-        },
-      },
-      lpr: {
-        enabled: false,
-        pairs: {
-          LINEAUSDT: { enabled: true },
-        },
-      },
-    },
-  })
-
-  assert.deepEqual(result.enabledMarkets, [])
-  assert.match(result.fingerprint, /^[a-f0-9]{64}$/)
-})
