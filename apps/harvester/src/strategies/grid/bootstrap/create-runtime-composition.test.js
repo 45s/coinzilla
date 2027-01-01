@@ -1,5 +1,6 @@
 import assert from "node:assert/strict"
 import test from "node:test"
+import { compareDecimal, multiplyDecimal } from "@coinzilla/utils"
 import { BROKER_IDS } from "../../../shared/domain/broker-identifiers.js"
 import { TRADING_ENVIRONMENTS } from "../../../domain/trading-environment.js"
 import { StrategyId } from "../../../shared/domain/strategy-ids.js"
@@ -16,7 +17,7 @@ const GRID_PAIR = Object.freeze({
   minRangePrice: "10",
   maxRangePrice: "14",
   levels: 4,
-  gridQuoteSizingAmount: "80",
+  investmentLimit: "80",
   fees: {
     makerRate: "0.001",
     takerRate: "0.001",
@@ -185,6 +186,25 @@ test("changes the Grid settings identity when maker or taker fee policy changes"
 
   assert.notEqual(baseline, changedMakerRate)
   assert.notEqual(baseline, changedTakerRate)
+})
+
+test("changes Grid settings identity when the total investment limit changes", () => {
+  const baseline = createRuntimeGridSettingsId({
+    pair: GRID_PAIR,
+    tradingMode: TRADING_ENVIRONMENTS.TESTNET,
+  })
+  const changedInvestmentLimit = createRuntimeGridSettingsId({
+    pair: {
+      ...GRID_PAIR,
+      investmentLimit: "81",
+    },
+    tradingMode: TRADING_ENVIRONMENTS.TESTNET,
+  })
+  assert.notEqual(
+    baseline,
+    changedInvestmentLimit,
+    "Changing the total Grid budget must create a distinct settings identity.",
+  )
 })
 
 test("fails startup when Grid fee policy is missing", () => {
@@ -431,6 +451,23 @@ test("submits initial Grid BUYs through the neutral strategy decision engine aft
       price: "10",
     },
   ])
+  assert.equal(submitted.length, 2)
+  for (const order of submitted) {
+    const reservedQuote = multiplyDecimal({
+      left: multiplyDecimal({
+        left: order.price,
+        right: order.quantity,
+      }),
+      right: "1.001",
+    })
+    assert.ok(compareDecimal({
+      left: reservedQuote,
+      right: "20",
+    }) <= 0,
+    `Initial BUY at ${order.price} must fit within investmentLimit / levels including its fee reserve; quantity=${order.quantity}, reservedQuote=${reservedQuote}`)
+  }
+  assert.notEqual(submitted[0].quantity, submitted[1].quantity,
+    "Different BUY prices must receive different base quantities for the same per-level quote budget.")
   assert.equal(runtime.getSnapshot().levels.get("11").orders.length, 1)
   assert.equal(runtime.getSnapshot().levels.get("10").orders.length, 1)
 })

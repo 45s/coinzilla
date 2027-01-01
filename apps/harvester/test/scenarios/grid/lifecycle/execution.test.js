@@ -16,12 +16,12 @@ test("GRID-LIFECYCLE-001 executes the production Grid runtime through HSR", asyn
   assert.deepEqual(result.output.businessState.pairedSell, {
     side: "SELL",
     price: "16",
-    quantity: "1.1",
+    quantity: "1.41",
   })
   assert.deepEqual(result.output.businessState.pairedBuy, {
     side: "BUY",
     price: "14",
-    quantity: "1.11",
+    quantity: "1.42",
   })
   assert.deepEqual(result.output.businessState.shutdown, {
     stopped: true,

@@ -31,7 +31,7 @@ function createGridSettingsId({ symbol, pair, tradingMode }) {
     pair.minRangePrice,
     pair.maxRangePrice,
     pair.levels,
-    pair.gridQuoteSizingAmount,
+    pair.investmentLimit,
     pair.pricePrecision,
     pair.quantityPrecision,
     pair.fees?.makerRate,

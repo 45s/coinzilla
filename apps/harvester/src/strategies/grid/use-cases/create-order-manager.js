@@ -11,31 +11,24 @@ function getOrderIdentity(order) {
   return order?.brokerOrderId ?? order?.orderId ?? order?.id
 }
 
-function validateOrderFinancialValues({ context, price, quantity }) {
+function validateOrderFinancialValue({ context, value, field }) {
   try {
     assertDecimalString({
-      value: price,
-      field: "price",
-    })
-    assertDecimalString({
-      value: quantity,
-      field: "quantity",
+      value,
+      field,
     })
   } catch {
     throw createGridCalculationError({
       code: GRID_CALCULATION_ERROR_CODES.INVALID_ORDER_PRICE,
       message: "Grid order price and quantity must be exact decimal strings",
       context: {
-        field: "price",
+        field,
         symbol: context.settings.symbol,
       },
     })
   }
   return compareDecimal({
-    left: price,
-    right: "0",
-  }) > 0 && compareDecimal({
-    left: quantity,
+    left: value,
     right: "0",
   }) > 0
 }
@@ -44,10 +37,10 @@ function validateOrderRequest({ context, side, price, quantity, level }) {
   if (context.stopped || context.stopping || context.submissionUnresolved || price === "-1") {
     return false
   }
-  if (!validateOrderFinancialValues({
+  if (!validateOrderFinancialValue({
     context,
-    price,
-    quantity,
+    value: price,
+    field: "price",
   })) {
     return false
   }
@@ -76,6 +69,13 @@ function validateOrderRequest({ context, side, price, quantity, level }) {
         symbol: context.settings.symbol,
       },
     })
+  }
+  if (!validateOrderFinancialValue({
+    context,
+    value: quantity,
+    field: "quantity",
+  })) {
+    return false
   }
   return true
 }
@@ -263,11 +263,12 @@ async function placeGridOrder({
     side,
     price,
   })
+  const resolvedQuantity = quantity ?? level?.positionSize
   if (!validateOrderRequest({
     context,
     side,
     price,
-    quantity,
+    quantity: resolvedQuantity,
     level,
   })) {
     return undefined
@@ -289,7 +290,7 @@ async function placeGridOrder({
       level,
       side,
       price,
-      quantity,
+      quantity: resolvedQuantity,
     })
   } finally {
     context.processing.delete(key)
@@ -300,7 +301,7 @@ export function createGridOrderManager({ context } = {}) {
   async function placeOrder({
     side,
     price,
-    quantity = context.settings.positionSize,
+    quantity,
   } = {}) {
     return placeGridOrder({
       context,

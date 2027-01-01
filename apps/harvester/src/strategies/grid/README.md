@@ -54,11 +54,11 @@ The operator configuration lives in `apps/harvester/grid.js`. It uses the same
 LPR. Both rates are required for every configured Grid pair. Grid reserves the
 larger rate because a GTC LIMIT order can execute as maker or taker.
 
-| Market | Initial price range | Levels | Quote-sizing input | Enabled |
-| --- | ---: | ---: | ---: | --- |
-| BTCUSDT | 70,000–130,000 | 20 | 500 USDT | No |
-| ETHUSDT | 1,500–5,000 | 20 | 700 USDT | No |
-| HYPEUSDT | 63–73 | 20 | 500 USDT | Yes |
+| Market | Initial price range | Levels | Total Grid budget | Per-level quote budget | Enabled |
+| --- | ---: | ---: | ---: | ---: | --- |
+| BTCUSDT | 70,000–130,000 | 20 | 500 USDT | 25 USDT | No |
+| ETHUSDT | 1,500–5,000 | 20 | 700 USDT | 35 USDT | No |
+| HYPEUSDT | 63–73 | 20 | 500 USDT | 25 USDT | Yes |
 
 All three presets use Binance TESTNET and the approved 0.1% maker / 0.1% taker
 fee policy. Grid is enabled for the HYPEUSDT TESTNET trial; BTCUSDT and ETHUSDT
@@ -73,8 +73,8 @@ Each enabled pair requires:
 - `broker`: `BROKER_IDS.BINANCE` (the only admitted production adapter today);
 - `tradingEnvironment`: `testnet`, `live`, or `both`;
 - `minRangePrice` and `maxRangePrice`;
-- `levels` and `gridQuoteSizingAmount` (quote-asset sizing input; not a hard
-  investment cap);
+- `levels` and `investmentLimit` (positive exact-decimal quote-asset budget
+  for the entire Grid strategy; per-level quote budget is `investmentLimit / levels`);
 - `fees.makerRate` and `fees.takerRate`, as exact decimal fractions
   (`"0.001"` means 0.1%).
 
@@ -83,8 +83,12 @@ from `token-specification.json` by exact market symbol. Do not add precision
 fields to this config. Optional market policy fields are `externalOrdersPolicy`
 (default `ignore`) and `enableVolatilityProtection` (default `false`).
 
-Grid divides each level's quote sizing by the BUY notional plus the worst-case
-configured BUY fee reserve. After a BUY fill, it calculates the paired SELL
+Grid divides the total `investmentLimit` by `levels` to establish each level's
+maximum quote budget. Each level gets its own base quantity calculated from its
+own BUY price plus the worst-case configured maker/taker fee reserve. Quantities
+round down to exchange precision, so unused rounding dust remains unspent. The
+sum of every initial BUY notional plus its reserved fee must never exceed the
+full `investmentLimit`. After a BUY fill, it calculates the paired SELL
 minimum from actual canonical fill quote notional (not the submitted limit
 price), actual base/quote commission evidence, and the worst-case configured
 maker/taker reserve on both sides. It also reserves base-asset commission on

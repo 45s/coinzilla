@@ -1,6 +1,7 @@
 import test from "node:test"
 import assert from "node:assert/strict"
 import { createGridSettings } from "./settings.js"
+import { addDecimal, compareDecimal, multiplyDecimal } from "@coinzilla/utils"
 import {
   GRID_SETTINGS_ERROR_CODES,
   GridSettingsError,
@@ -11,7 +12,7 @@ test("classic grid constructs Farmzilla-compatible levels and exchange-precision
     minRangePrice: "10",
     maxRangePrice: "14",
     levels: 4,
-    gridQuoteSizingAmount: "80",
+    investmentLimit: "80",
     symbol: "TESTUSDT",
     pricePrecision: 4,
     quantityPrecision: 2,
@@ -20,7 +21,7 @@ test("classic grid constructs Farmzilla-compatible levels and exchange-precision
   assert.equal(settings.interval,
   "1",
   "grid interval is range divided by configured level count")
-  assert.equal(settings.positionSize,
+  assert.equal(settings.levelsInfo.get("13").positionSize,
   "1.53",
   "the initial order quantity is rounded to the market quantity precision")
   assert.deepEqual(Array.from(settings.levelsInfo.keys()),
@@ -32,12 +33,14 @@ test("classic grid constructs Farmzilla-compatible levels and exchange-precision
   assert.deepEqual(settings.levelsInfo.get("10"),
   { orders: [],
   buyPrice: "-1",
-  sellPrice: "11" },
+  sellPrice: "11",
+  positionSize: "2" },
     "the lowest level has no lower BUY level and pairs with the next SELL level")
   assert.deepEqual(settings.levelsInfo.get("13"),
   { orders: [],
   buyPrice: "12",
-  sellPrice: "14" },
+  sellPrice: "14",
+  positionSize: "1.53" },
     "the highest configured level pairs with the configured maximum price")
 })
 
@@ -47,7 +50,7 @@ test("reserves the larger configured maker/taker fee in every Grid BUY size", ()
     minRangePrice: "10",
     maxRangePrice: "14",
     levels: 4,
-    gridQuoteSizingAmount: "52.03",
+    investmentLimit: "52.03",
     symbol: "TESTUSDT",
     pricePrecision: 4,
     quantityPrecision: 2,
@@ -72,9 +75,51 @@ test("reserves the larger configured maker/taker fee in every Grid BUY size", ()
     takerRate: "0.001",
     reservedRate: "0.001",
   })
-  assert.equal(unreserved.positionSize, "1")
-  assert.equal(settings.positionSize, "0.99",
+  assert.equal(unreserved.levelsInfo.get("13").positionSize, "1")
+  assert.equal(settings.levelsInfo.get("13").positionSize, "0.99",
     "BUY quantity must reserve the worst-case configured commission before rounding to market precision.")
+})
+
+test("allocates the total investment limit equally across levels and reserves fees within that budget", () => {
+  const settings = createGridSettings({
+    minRangePrice: "10",
+    maxRangePrice: "14",
+    levels: 4,
+    investmentLimit: "80",
+    symbol: "BUDGETUSDT",
+    pricePrecision: 4,
+    quantityPrecision: 2,
+    fees: {
+      makerRate: "0.001",
+      takerRate: "0.002",
+    },
+  })
+  const perLevelBudget = "20"
+  let totalReservedQuote = "0"
+  for (const [price, level] of settings.levelsInfo) {
+    const grossQuote = multiplyDecimal({
+      left: price,
+      right: level.positionSize,
+    })
+    const reservedQuote = multiplyDecimal({
+      left: grossQuote,
+      right: "1.002",
+    })
+    assert.ok(compareDecimal({
+      left: reservedQuote,
+      right: perLevelBudget,
+    }) <= 0,
+      `Each level BUY plus its worst-case fee reserve must fit within investmentLimit / levels; level=${price}`)
+    totalReservedQuote = addDecimal({
+      left: totalReservedQuote,
+      right: reservedQuote,
+    })
+  }
+  assert.ok(compareDecimal({
+    left: totalReservedQuote,
+    right: "80",
+  }) <= 0,
+    "All initial BUY levels and their fee reserves together must never exceed the full Grid investmentLimit.")
 })
 
 test("rejects malformed or out-of-range Grid fee configuration", () => {
@@ -82,7 +127,7 @@ test("rejects malformed or out-of-range Grid fee configuration", () => {
     minRangePrice: "10",
     maxRangePrice: "14",
     levels: 4,
-    gridQuoteSizingAmount: "80",
+    investmentLimit: "80",
     symbol: "TESTUSDT",
     pricePrecision: 4,
     quantityPrecision: 2,
@@ -117,7 +162,7 @@ test("classic grid rejects invalid range and non-positive level count", () => {
     minRangePrice: "14",
     maxRangePrice: "10",
     levels: 4,
-    gridQuoteSizingAmount: "80",
+    investmentLimit: "80",
     symbol: "TESTUSDT",
     pricePrecision: 4,
     quantityPrecision: 2,
@@ -128,7 +173,7 @@ test("classic grid rejects invalid range and non-positive level count", () => {
     minRangePrice: "10",
     maxRangePrice: "14",
     levels: 0,
-    gridQuoteSizingAmount: "80",
+    investmentLimit: "80",
     symbol: "TESTUSDT",
     pricePrecision: 4,
     quantityPrecision: 2,
@@ -143,7 +188,7 @@ test("classic grid preserves Farmzilla price precision and uses exchange quantit
     minRangePrice: "0.406",
     maxRangePrice: "0.41",
     levels: 4,
-    gridQuoteSizingAmount: "80",
+    investmentLimit: "80",
     symbol: "TESTUSDT",
     pricePrecision: 4,
     quantityPrecision: 2,
@@ -155,7 +200,7 @@ test("classic grid preserves Farmzilla price precision and uses exchange quantit
   "0.409"])
   assert.equal(settings.interval,
   "0.001")
-  assert.equal(settings.positionSize,
+  assert.equal(settings.levelsInfo.get("0.409").positionSize,
   "48.89")
 })
 
@@ -165,7 +210,7 @@ test("classic grid rejects invalid exchange quantity precision", () => {
     minRangePrice: "10",
     maxRangePrice: "14",
     levels: 4,
-    gridQuoteSizingAmount: "80",
+    investmentLimit: "80",
     symbol: "TESTUSDT",
     pricePrecision: 4,
     quantityPrecision: -1,
@@ -180,13 +225,13 @@ test("classic grid supports markets whose exchange quantity precision is zero", 
     minRangePrice: "10",
     maxRangePrice: "14",
     levels: 4,
-    gridQuoteSizingAmount: "80",
+    investmentLimit: "80",
     symbol: "TESTUSDT",
     pricePrecision: 4,
     quantityPrecision: 0,
   })
   assert.equal(settings.quantityPrecision, 0)
-  assert.equal(settings.positionSize, "1")
+  assert.equal(settings.levelsInfo.get("13").positionSize, "1")
 })
 
 test("classic grid rejects price precision that collapses configured levels", () => {
@@ -195,7 +240,7 @@ test("classic grid rejects price precision that collapses configured levels", ()
       minRangePrice: "1",
       maxRangePrice: "1.0001",
       levels: 100,
-      gridQuoteSizingAmount: "100",
+      investmentLimit: "100",
       symbol: "TESTUSDT",
       pricePrecision: 1,
       quantityPrecision: 2,
@@ -210,7 +255,7 @@ test("classic grid requires a positive market price range", () => {
     minRangePrice: "0",
     maxRangePrice: "1",
     levels: 4,
-    gridQuoteSizingAmount: "80",
+    investmentLimit: "80",
     symbol: "TESTUSDT",
     pricePrecision: 4,
     quantityPrecision: 2,
@@ -224,7 +269,7 @@ test("classic grid creates a unique settings identity when one is not supplied",
     minRangePrice: "10",
     maxRangePrice: "14",
     levels: 4,
-    gridQuoteSizingAmount: "80",
+    investmentLimit: "80",
     symbol: "TESTUSDT",
     pricePrecision: 4,
     quantityPrecision: 2,
@@ -243,7 +288,7 @@ test("classic grid rejects non-finite numeric settings and invalid market metada
     minRangePrice: "10",
     maxRangePrice: "14",
     levels: 4,
-    gridQuoteSizingAmount: "80",
+    investmentLimit: "80",
     symbol: "TESTUSDT",
     pricePrecision: 4,
     quantityPrecision: 2,
@@ -251,9 +296,9 @@ test("classic grid rejects non-finite numeric settings and invalid market metada
   assert.throws(
     () => createGridSettings({
       ...valid,
-      gridQuoteSizingAmount: "not-a-decimal",
+      investmentLimit: "not-a-decimal",
     }),
-    /gridQuoteSizingAmount must be a valid decimal string/,
+    /investmentLimit must be a valid decimal string/,
   )
   assert.throws(
     () => createGridSettings({
@@ -271,12 +316,12 @@ test("classic grid rejects non-finite numeric settings and invalid market metada
   )
 })
 
-test("classic grid rejects invalid upper bounds, gridQuoteSizingAmount, and price precision", () => {
+test("classic grid rejects invalid upper bounds, investmentLimit, and price precision", () => {
   const valid = {
     minRangePrice: "10",
     maxRangePrice: "14",
     levels: 4,
-    gridQuoteSizingAmount: "80",
+    investmentLimit: "80",
     symbol: "TESTUSDT",
     pricePrecision: 4,
     quantityPrecision: 2,
@@ -291,9 +336,9 @@ test("classic grid rejects invalid upper bounds, gridQuoteSizingAmount, and pric
   assert.throws(
     () => createGridSettings({
       ...valid,
-      gridQuoteSizingAmount: "0",
+      investmentLimit: "0",
     }),
-    /gridQuoteSizingAmount must be greater than zero/,
+    /investmentLimit must be greater than zero/,
   )
   assert.throws(
     () => createGridSettings({
@@ -317,12 +362,12 @@ test("classic grid rejects a position size that rounds to zero at exchange preci
       minRangePrice: "1000",
       maxRangePrice: "2000",
       levels: 1,
-      gridQuoteSizingAmount: "0.001",
+      investmentLimit: "0.001",
       symbol: "TESTUSDT",
       pricePrecision: 5,
       quantityPrecision: 0,
     }),
-    /grid position size must be greater than zero/,
+    /investmentLimit \/ levels cannot fund a positive order/,
   )
 })
 
@@ -331,7 +376,7 @@ test("rounds Grid prices by token-derived decimal places rather than significant
     minRangePrice: "1234.56",
     maxRangePrice: "1234.76",
     levels: 2,
-    gridQuoteSizingAmount: "100",
+    investmentLimit: "100",
     symbol: "TESTUSDT",
     pricePrecision: 2,
     quantityPrecision: 2,
@@ -346,7 +391,7 @@ test("returns typed Grid-owned failures for invalid market precision", () => {
       minRangePrice: "10",
       maxRangePrice: "14",
       levels: 4,
-      gridQuoteSizingAmount: "80",
+      investmentLimit: "80",
       symbol: "TESTUSDT",
       pricePrecision: -1,
       quantityPrecision: 2,
@@ -361,14 +406,14 @@ test("keeps Grid range, interval, level keys and per-order sizing as exact decim
     minRangePrice: "9007199254740993.123456789",
     maxRangePrice: "9007199254740993.123456791",
     levels: 2,
-    gridQuoteSizingAmount: "100",
+    investmentLimit: "100",
     symbol: "EXACTUSDT",
     pricePrecision: 9,
     quantityPrecision: 18,
     settingsId: "exact-decimal-settings",
   })
   assert.equal(settings.interval, "0.000000001")
-  assert.equal(typeof settings.positionSize, "string")
+  assert.equal(typeof settings.levelsInfo.get("9007199254740993.123456789").positionSize, "string")
   assert.deepEqual(Array.from(settings.levelsInfo.keys()), [
     "9007199254740993.123456789",
     "9007199254740993.12345679",

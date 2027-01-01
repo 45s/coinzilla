@@ -17,7 +17,6 @@ import {
 import {
   addMultiplyToMarketPrecision,
   subtractDivideToMarketPrecision,
-  subtractToMarketPrecision,
 } from "./market-precision.js"
 
 function validateGridFees(fees = {
@@ -115,45 +114,45 @@ function validateGridRangePrices({ minRangePrice, maxRangePrice }) {
   }
 }
 
-function validateGridSizingAmount({ gridQuoteSizingAmount }) {
-  if (typeof gridQuoteSizingAmount !== "string") {
+function validateGridInvestmentLimit({ investmentLimit }) {
+  if (typeof investmentLimit !== "string") {
     throw createGridSettingsError({
       code: GRID_SETTINGS_ERROR_CODES.INVALID_NUMBER,
-      message: "gridQuoteSizingAmount must be an exact decimal string",
+      message: "investmentLimit must be an exact decimal string",
       context: {
-        field: "gridQuoteSizingAmount",
+        field: "investmentLimit",
       },
     })
   }
   try {
     assertDecimalString({
-      value: gridQuoteSizingAmount,
-      field: "gridQuoteSizingAmount",
+      value: investmentLimit,
+      field: "investmentLimit",
     })
   } catch {
     throw createGridSettingsError({
       code: GRID_SETTINGS_ERROR_CODES.INVALID_AMOUNT,
-      message: "gridQuoteSizingAmount must be a valid decimal string",
+      message: "investmentLimit must be a valid decimal string",
       context: {
-        field: "gridQuoteSizingAmount",
+        field: "investmentLimit",
       },
     })
   }
   if (compareDecimal({
-    left: gridQuoteSizingAmount,
+    left: investmentLimit,
     right: "0",
   }) <= 0) {
     throw createGridSettingsError({
       code: GRID_SETTINGS_ERROR_CODES.INVALID_AMOUNT,
-      message: "gridQuoteSizingAmount must be greater than zero",
+      message: "investmentLimit must be greater than zero",
       context: {
-        field: "gridQuoteSizingAmount",
+        field: "investmentLimit",
       },
     })
   }
 }
 
-function validateGridRange({ minRangePrice, maxRangePrice, levels, gridQuoteSizingAmount }) {
+function validateGridRange({ minRangePrice, maxRangePrice, levels, investmentLimit }) {
   validateGridRangePrices({
     minRangePrice,
     maxRangePrice,
@@ -167,8 +166,8 @@ function validateGridRange({ minRangePrice, maxRangePrice, levels, gridQuoteSizi
       },
     })
   }
-  validateGridSizingAmount({
-    gridQuoteSizingAmount,
+  validateGridInvestmentLimit({
+    investmentLimit,
   })
 }
 
@@ -212,40 +211,97 @@ function resolveSettingsId(settingsId) {
   return resolvedSettingsId
 }
 
-function calculateGridDimensions({ minRangePrice,
-maxRangePrice,
-levels,
-gridQuoteSizingAmount,
-pricePrecision,
-quantityPrecision,
-fees }) {
+function calculateGridPriceAtIndex({
+  minRangePrice,
+  interval,
+  index,
+  pricePrecision,
+}) {
+  return addMultiplyToMarketPrecision({
+    base: minRangePrice,
+    increment: interval,
+    multiplier: String(index),
+    precision: pricePrecision,
+  })
+}
+
+function calculateGridPositionSize({
+  perLevelInvestmentLimit,
+  price,
+  feeAdjustedPriceMultiplier,
+  quantityPrecision,
+}) {
+  const feeAdjustedPrice = multiplyDecimal({
+    left: price,
+    right: feeAdjustedPriceMultiplier,
+  })
+  const positionSize = divideDecimal({
+    left: perLevelInvestmentLimit,
+    right: feeAdjustedPrice,
+    scale: quantityPrecision,
+    rounding: DECIMAL_ROUNDING_MODES.TOWARD_ZERO,
+  })
+  if (compareDecimal({
+    left: positionSize,
+    right: "0",
+  }) <= 0) {
+    throw createGridSettingsError({
+      code: GRID_SETTINGS_ERROR_CODES.INVALID_POSITION_SIZE,
+      message: `Grid investmentLimit / levels cannot fund a positive order at price ${price} and configured quantity precision`,
+      context: {
+        field: "investmentLimit",
+        price,
+      },
+    })
+  }
+  return positionSize
+}
+
+function calculateGridPositionSizes({
+  minRangePrice,
+  interval,
+  levels,
+  pricePrecision,
+  quantityPrecision,
+  perLevelInvestmentLimit,
+  fees,
+}) {
+  const feeAdjustedPriceMultiplier = addDecimal({
+    left: "1",
+    right: fees.reservedRate,
+  })
+  const positionSizes = new Map()
+  for (let index = 0; index < levels; index += 1) {
+    const price = calculateGridPriceAtIndex({
+      minRangePrice,
+      interval,
+      index,
+      pricePrecision,
+    })
+    positionSizes.set(price, calculateGridPositionSize({
+      perLevelInvestmentLimit,
+      price,
+      feeAdjustedPriceMultiplier,
+      quantityPrecision,
+    }))
+  }
+  return positionSizes
+}
+
+function calculateGridDimensions({
+  minRangePrice,
+  maxRangePrice,
+  levels,
+  investmentLimit,
+  pricePrecision,
+  quantityPrecision,
+  fees,
+}) {
   const interval = subtractDivideToMarketPrecision({
     minuend: maxRangePrice,
     subtrahend: minRangePrice,
     divisor: String(levels),
     precision: pricePrecision,
-  })
-  const lastBuyPrice = subtractToMarketPrecision({
-    minuend: maxRangePrice,
-    subtrahend: interval,
-    precision: pricePrecision,
-  })
-  const feeAdjustedLastBuyPrice = multiplyDecimal({
-    left: lastBuyPrice,
-    right: addDecimal({
-      left: "1",
-      right: fees.reservedRate,
-    }),
-  })
-  const totalQuoteCommitmentPerBase = multiplyDecimal({
-    left: String(levels),
-    right: feeAdjustedLastBuyPrice,
-  })
-  const positionSize = divideDecimal({
-    left: gridQuoteSizingAmount,
-    right: totalQuoteCommitmentPerBase,
-    scale: quantityPrecision,
-    rounding: DECIMAL_ROUNDING_MODES.TOWARD_ZERO,
   })
   if (compareDecimal({
     left: interval,
@@ -256,29 +312,39 @@ fees }) {
       message: "grid interval must be greater than zero at configured precision",
     })
   }
-  if (compareDecimal({
-    left: positionSize,
-    right: "0",
-  }) <= 0) {
-    throw createGridSettingsError({
-      code: GRID_SETTINGS_ERROR_CODES.INVALID_POSITION_SIZE,
-      message: "grid position size must be greater than zero",
-    })
+  const perLevelInvestmentLimit = divideDecimal({
+    left: investmentLimit,
+    right: String(levels),
+    scale: 36,
+    rounding: DECIMAL_ROUNDING_MODES.TOWARD_ZERO,
+  })
+  const positionSizes = calculateGridPositionSizes({
+    minRangePrice,
+    interval,
+    levels,
+    pricePrecision,
+    quantityPrecision,
+    perLevelInvestmentLimit,
+    fees,
+  })
+  return {
+    interval,
+    perLevelInvestmentLimit,
+    positionSizes,
   }
-  return { interval,
-  positionSize }
 }
 
 function createLevelsInfo({ minRangePrice,
 interval,
 levels,
-pricePrecision }) {
+pricePrecision,
+positionSizes }) {
   const levelsInfo = new Map()
-  const getPrice = (index) => addMultiplyToMarketPrecision({
-    base: minRangePrice,
-    increment: interval,
-    multiplier: String(index),
-    precision: pricePrecision,
+  const getPrice = (index) => calculateGridPriceAtIndex({
+    minRangePrice,
+    interval,
+    index,
+    pricePrecision,
   })
   for (let index = 0; index < levels; index += 1) {
     const price = getPrice(index)
@@ -287,6 +353,7 @@ pricePrecision }) {
       orders: [],
       buyPrice: index === 0 ? "-1" : getPrice(index - 1),
       sellPrice: getPrice(index + 1),
+      positionSize: positionSizes.get(price),
     })
   }
   if (levelsInfo.size !== levels) {
@@ -318,19 +385,19 @@ export function createGridSettings(settings = {}) {
     interval: dimensions.interval,
     levels: settings.levels,
     pricePrecision: settings.pricePrecision,
+    positionSizes: dimensions.positionSizes,
   })
   return {
     minRangePrice: settings.minRangePrice,
     maxRangePrice: settings.maxRangePrice,
     levels: settings.levels,
-    gridQuoteSizingAmount: settings.gridQuoteSizingAmount,
+    investmentLimit: settings.investmentLimit,
     symbol: settings.symbol.trim(),
     pricePrecision: settings.pricePrecision,
     quantityPrecision: settings.quantityPrecision,
     fees,
     settingsId,
     interval: dimensions.interval,
-    positionSize: dimensions.positionSize,
     levelsInfo,
   }
 }
