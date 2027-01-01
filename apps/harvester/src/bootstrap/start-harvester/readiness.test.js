@@ -282,9 +282,11 @@ nodeTest("uses explicit LPR external-order policies ahead of shared Conservative
   resources.userDataState.ready = true
   resources.marketPriceIntake.set("ADAUSDT", {
     marketPriceSubscriptionReady: true,
+    hasFreshWebSocketPrice: true,
   })
   resources.marketPriceIntake.set("DOGEUSDT", {
     marketPriceSubscriptionReady: true,
+    hasFreshWebSocketPrice: true,
   })
   const strategies = createHarvesterStrategyReadinessInputs({
     startup: {
