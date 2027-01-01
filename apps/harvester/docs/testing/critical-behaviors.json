@@ -8186,7 +8186,7 @@
         },
         {
           "path": "test/infrastructure/config/load-app-config.test.js",
-          "name": "preserves disabled unknown Grid presets while resolving known disabled markets",
+          "name": "accepts operator-selected Grid markets without pinning tests to configured symbols",
           "kind": "normal"
         },
         {
