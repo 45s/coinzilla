@@ -29,7 +29,10 @@ test("does not submit an action rejected by the final authorization gate", async
     authorizeAction: async () => authorization,
     submitOrder: async () => {
       submissionCalls += 1
-      return { ok: true, data: { submitted: true } }
+      return {
+        ok: true,
+        data: { submitted: true },
+      }
     },
   })
 
