@@ -196,7 +196,7 @@ test("preserves arbitrary disabled Grid presets and resolves known disabled mark
         minRangePrice: "1",
         maxRangePrice: "2",
         levels: 20,
-        gridQuoteSizingAmount: "100",
+        investmentLimit: "100",
         fees: {
           makerRate: "0.001",
           takerRate: "0.001",
@@ -209,7 +209,7 @@ test("preserves arbitrary disabled Grid presets and resolves known disabled mark
         minRangePrice: "1",
         maxRangePrice: "2",
         levels: 20,
-        gridQuoteSizingAmount: "100",
+        investmentLimit: "100",
         fees: {
           makerRate: "0.001",
           takerRate: "0.001",
@@ -274,7 +274,7 @@ test("resolves enabled Grid market precision from the shared token registry", as
         minRangePrice: "63",
         maxRangePrice: "73",
         levels: 20,
-        gridQuoteSizingAmount: "500",
+        investmentLimit: "500",
         fees: {
           makerRate: "0.001",
           takerRate: "0.001",

@@ -16,7 +16,7 @@ export const gridLifecycleScenario = defineScenario({
     minRangePrice: "10",
     maxRangePrice: "20",
     levels: 5,
-    amount: "100",
+    investmentLimit: "100",
     currentPrice: "16",
     baseCommission: "0.0011",
   },
@@ -31,12 +31,12 @@ export const gridLifecycleScenario = defineScenario({
     pairedSell: {
       side: "SELL",
       price: "16",
-      quantity: "1.1",
+      quantity: "1.41",
     },
     pairedBuy: {
       side: "BUY",
       price: "14",
-      quantity: "1.11",
+      quantity: "1.42",
     },
     submittedOrderCount: 5,
     shutdown: {

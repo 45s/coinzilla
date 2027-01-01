@@ -50,7 +50,7 @@ function createGridScenarioSettings({ definition }) {
     minRangePrice: definition.given.minRangePrice,
     maxRangePrice: definition.given.maxRangePrice,
     levels: definition.given.levels,
-    gridQuoteSizingAmount: definition.given.amount,
+    investmentLimit: definition.given.investmentLimit,
     pricePrecision: 5,
     quantityPrecision: 2,
     settingsId: "grid-lifecycle-scenario",
