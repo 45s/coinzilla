@@ -18,7 +18,8 @@ one of that context's source roots before using it as an allow-list.
 - Resolve workspace package imports through the owning workspace and its
   declared public entrypoint paths. Root package imports are allowed only when
   the package root entrypoint is registered; package subpaths must be declared
-  explicitly rather than inferred from a package name.
+  explicitly rather than inferred from a package name. Existing cross-context
+  file-level APIs are registered by exact path when no facade index exists.
 - Permit same-context internal imports.
 - Permit cross-context imports only when the resolved target is a declared
   public entrypoint.
@@ -40,6 +41,8 @@ one of that context's source roots before using it as an allow-list.
 6. Nested relative paths and index-file resolution cannot bypass the policy.
 7. Workspace package root imports are accepted only through registered entrypoints;
    undeclared package subpaths are rejected.
+8. Only the two explicitly listed scenario-runner test-support imports are exempt
+   from production relative-import resolution; other unresolved imports fail closed.
 8. A composition root may import public contracts but not private internals.
 
 ## Completion evidence
