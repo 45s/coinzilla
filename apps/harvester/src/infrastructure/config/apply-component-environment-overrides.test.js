@@ -154,3 +154,14 @@ test("validates the YouTube Manager switch before configuration loading continue
       error.context.setting === "HARVESTER_YOUTUBE_MANAGER_ENABLED",
   )
 })
+
+test("rejects an explicitly empty component switch instead of treating it as unset", () => {
+  assert.throws(
+    () => applyHarvesterComponentEnvironmentOverrides({
+      config,
+      env: { HARVESTER_GRID_ENABLED: "" },
+    }),
+    (error) => error.code === "HARVESTER_COMPONENT_CONFIGURATION_INVALID" &&
+      error.context.setting === "HARVESTER_GRID_ENABLED",
+  )
+})
