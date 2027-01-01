@@ -37,7 +37,7 @@ The composition supplies:
   policies;
 - canonical execution-fill events and terminal-order fill reconciliation;
 - strategy-scoped logging and market-data subscriptions;
-- fail-closed shutdown cancellation and reconciliation. Shutdown remains blocked until every owned order is terminal, any unknown submission is matched by exact client-order or broker-order identity to a terminal broker order, and canonical fill reconciliation is complete. A similar side/price match is not sufficient evidence. A failed shutdown leaves the runtime in a stopping state and prevents further submissions.
+- fail-closed shutdown cancellation and reconciliation. Shutdown remains blocked until every owned order is terminal, any unknown submission is matched by exact client-order or broker-order identity to a terminal broker order, and canonical fill reconciliation is complete. A similar side/price match is not sufficient evidence. An unacknowledged submission is considered a definite rejection only when the shared submission-failure policy explicitly classifies it as one; every other failure remains UNKNOWN and blocks further submissions until exact-identity reconciliation. A failed shutdown leaves the runtime in a stopping state and prevents further submissions.
 
 Grid settings IDs are deterministic for a market, configuration, the effective
 trading mode, and exchange price/quantity precision. A pair configured for
@@ -46,6 +46,16 @@ Grid-owned orders into their price levels and reconciles broker state before
 trading services are allowed to activate. If the Grid settings change while
 orders from the previous settings remain, startup fails closed; reconcile the
 previous Grid before changing its range or sizing.
+
+## Market-price decision contract
+
+Every accepted market-price event produces a Grid-owned decision result for
+strategy health. The result distinguishes the startup warm-up, closed
+Grid-specific readiness, out-of-range prices, unchanged/invalid prices, no
+eligible level transition, initial-level submission, replacement submission,
+and unacknowledged submissions. Shared Conservative evaluator results are not
+used as Grid decisions. A configured Grid route without a composed Grid runtime
+is reported as blocked rather than inheriting another strategy's status. Grid-only markets are not required to have a Conservative engine snapshot; Grid startup validates its own authoritative exchange metadata.
 
 ## Configuration
 

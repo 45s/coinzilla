@@ -78,6 +78,8 @@ test("price handler records fresh events, reports rejected results and catches t
     timestamp: 100 })).ok, true)
   assert.equal(intakeState.hasFreshWebSocketPrice, true)
   assert.equal(intakeState.initialPriceSeeded, false)
+  assert.equal(intakeState.lastPriceTimestamp, 100)
+  assert.equal(intakeState.lastPriceSource, "WEBSOCKET")
   const reports = []
   const rejected = createMarketPriceHandler({ ...options,
     intakeState: state(),
@@ -97,6 +99,42 @@ test("price handler records fresh events, reports rejected results and catches t
     price: "10",
     timestamp: 100 })).ok, false)
   assert.equal(reports.length, 2)
+})
+
+test("does not mark a valid price event fresh when the engine explicitly skips processing", async () => {
+  const intakeState = state()
+  const handler = createMarketPriceHandler({
+    symbol: "BTCUSDT",
+    pairConfig: {},
+    settings: {},
+    isStopped: () => false,
+    isMarketPriceFresh: () => true,
+    processMarketPrice: async () => ({
+      ok: true,
+      data: {
+        skipped: true,
+        reason: "USER_DATA_NOT_READY",
+      },
+    }),
+    reportPriceError() {},
+    logger,
+    intakeState,
+    sourceIdentity: identity,
+    executionRoutes: [],
+    now: () => 100,
+  })
+
+  const result = await handler({
+    symbol: "BTCUSDT",
+    price: "10",
+    timestamp: 100,
+  })
+
+  assert.equal(result.ok, true)
+  assert.equal(intakeState.hasFreshWebSocketPrice, false)
+  assert.equal(intakeState.initialPriceSeeded, true)
+  assert.equal(intakeState.lastPriceTimestamp, undefined)
+  assert.equal(intakeState.lastPriceSource, undefined)
 })
 
 test("price handler skips stopping markets and tolerates malformed freshness evidence", async () => {

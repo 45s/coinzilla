@@ -716,18 +716,39 @@ test("fails closed when a Grid-owned order cancellation is rejected", async () =
   )
 })
 
-test("keeps definite Grid submission rejection recoverable without marking its outcome unknown", async () => {
+test("keeps an explicitly classified definite Grid rejection recoverable", async () => {
   const fixture = createFixture()
   fixture.startup.clock.now = 31_000
   fixture.engine.submitStrategyDecision = async () => ({
     ok: false,
-    errors: [new Error("definite broker rejection")],
+    errors: [Object.assign(new Error("definite broker filter rejection"), {
+      code: "DEFINITE_EXCHANGE_FILTER_REJECTED",
+    })],
   })
 
   const runtime = fixture.startup.gridRuntimes.get("BTCUSDT")
   await runtime.observePrice({ currentPrice: "11" })
 
   assert.equal(runtime.getSnapshot().submissionUnresolved, false)
+  assert.equal(runtime.getSnapshot().levels.get("10").orders.length, 0)
+})
+
+test("retains an unclassified Grid submission failure as UNKNOWN until reconciliation", async () => {
+  const fixture = createFixture()
+  fixture.startup.clock.now = 31_000
+  fixture.engine.submitStrategyDecision = async () => ({
+    ok: false,
+    errors: [new Error("broker transport closed before acknowledgement")],
+  })
+
+  const runtime = fixture.startup.gridRuntimes.get("BTCUSDT")
+  await runtime.observePrice({ currentPrice: "11" })
+
+  assert.equal(runtime.getSnapshot().submissionUnresolved, true)
+  assert.deepEqual(runtime.getSnapshot().unresolvedSubmissionOrder, {
+    side: "BUY",
+    price: "10",
+  })
   assert.equal(runtime.getSnapshot().levels.get("10").orders.length, 0)
 })
 

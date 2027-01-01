@@ -39,8 +39,14 @@ nodeTest("requires market snapshots only when a Conservative execution route is 
     startup: {
       enabledSymbols: ["ADAUSDT", "DOGEUSDT"],
       executionRoutes: [
-        { strategyId: "CG_coinGrabber" },
-        { strategyId: "legacy-position-reducer" },
+        {
+          symbol: "ADAUSDT",
+          strategyId: "CG_coinGrabber",
+        },
+        {
+          symbol: "DOGEUSDT",
+          strategyId: "legacy-position-reducer",
+        },
       ],
       marketPriceStrategyIds: {
         ADAUSDT: "CG_coinGrabber",
@@ -56,7 +62,10 @@ nodeTest("requires market snapshots only when a Conservative execution route is 
     startup: {
       enabledSymbols: ["DOGEUSDT"],
       executionRoutes: [
-        { strategyId: "legacy-position-reducer" },
+        {
+          symbol: "DOGEUSDT",
+          strategyId: "legacy-position-reducer",
+        },
       ],
       marketPriceStrategyIds: {
         DOGEUSDT: "legacy-position-reducer",
@@ -70,7 +79,10 @@ nodeTest("requires market snapshots only when a Conservative execution route is 
   const historicalRecoveryOnly = createHarvesterReadinessConfiguration({
     startup: {
       enabledSymbols: ["DOGEUSDT"],
-      executionRoutes: [{ strategyId: "RS_recoverySeller" }],
+      executionRoutes: [{
+          symbol: "DOGEUSDT",
+          strategyId: "RS_recoverySeller",
+        }],
       marketPriceStrategyIds: { DOGEUSDT: "RS" },
       configurationFingerprint: "fingerprint",
       pairs: {},
@@ -79,6 +91,76 @@ nodeTest("requires market snapshots only when a Conservative execution route is 
   assert.equal(historicalRecoveryOnly.marketSnapshotRequired, false,
     "Historical LPR route identifiers must normalize at the startup readiness boundary.")
   assert.deepEqual(historicalRecoveryOnly.conservativeMarkets, [])
+})
+
+nodeTest("requires Conservative market snapshots only for symbols with a Conservative execution route", () => {
+  const mixed = createHarvesterReadinessConfiguration({
+    startup: {
+      enabledSymbols: ["ADAUSDT", "LINEAUSDT", "ARBUSDT", "HYPEUSDT"],
+      executionRoutes: [
+        {
+          symbol: "ADAUSDT",
+          strategyId: StrategyId.COIN_GRABBER,
+        },
+        {
+          symbol: "ADAUSDT",
+          strategyId: StrategyId.LEGACY_POSITION_REDUCER,
+        },
+        {
+          symbol: "LINEAUSDT",
+          strategyId: StrategyId.LEGACY_POSITION_REDUCER,
+        },
+        {
+          symbol: "ARBUSDT",
+          strategyId: StrategyId.LEGACY_POSITION_REDUCER,
+        },
+        {
+          symbol: "HYPEUSDT",
+          strategyId: StrategyId.GRID,
+        },
+      ],
+      configurationFingerprint: "fingerprint",
+      pairs: {},
+    },
+  })
+
+  assert.equal(mixed.marketSnapshotRequired, true)
+  assert.deepEqual(mixed.conservativeMarkets, ["ADAUSDT"])
+
+  const gridOnly = createHarvesterReadinessConfiguration({
+    startup: {
+      enabledSymbols: ["HYPEUSDT"],
+      executionRoutes: [
+        {
+          symbol: "HYPEUSDT",
+          strategyId: StrategyId.GRID,
+        },
+      ],
+      configurationFingerprint: "fingerprint",
+      pairs: {},
+    },
+  })
+
+  assert.equal(gridOnly.marketSnapshotRequired, false)
+  assert.deepEqual(gridOnly.conservativeMarkets, [])
+})
+
+nodeTest("retains Conservative snapshot requirements when route metadata is unavailable", () => {
+  const readiness = createHarvesterReadinessConfiguration({
+    startup: {
+      enabledSymbols: ["ADAUSDT", "HYPEUSDT"],
+      pairs: {
+        ADAUSDT: { enabled: true },
+      },
+      gridPairs: {
+        HYPEUSDT: { enabled: true },
+      },
+      configurationFingerprint: "fingerprint",
+    },
+  })
+
+  assert.equal(readiness.marketSnapshotRequired, true)
+  assert.deepEqual(readiness.conservativeMarkets, ["ADAUSDT"])
 })
 
 nodeTest("uses a safe fallback startup code when an error code is not canonical", () => {
@@ -106,6 +188,8 @@ nodeTest("reports every strategy route and preserves market-scoped external-orde
   resources.marketPriceIntake.set("ADAUSDT", {
     marketPriceSubscriptionReady: true,
     hasFreshWebSocketPrice: true,
+    lastPriceTimestamp: 1_700_000_000_000,
+    lastPriceSource: "WEBSOCKET",
     hasFreshWebSocketBook: true,
     strategyHealth: {
       "CG_coinGrabber": {
@@ -131,6 +215,7 @@ nodeTest("reports every strategy route and preserves market-scoped external-orde
 
   const strategies = createHarvesterStrategyReadinessInputs({
     startup: {
+      now: () => 1_700_000_000_010,
       executionRoutes: [
         { symbol: "ADAUSDT",
 strategyId: "CG_coinGrabber" },
@@ -156,18 +241,105 @@ strategyId: "legacy-position-reducer" },
 
 
 
+nodeTest("blocks a Grid market until an initial or WebSocket price is accepted", () => {
+  const resources = createHarvesterRuntimeResources()
+  resources.tradingEngine = {}
+  resources.userDataState.ready = true
+  resources.marketPriceIntake.set("HYPEUSDT", {
+    marketPriceSubscriptionReady: true,
+    initialPriceSeeded: false,
+    hasFreshWebSocketPrice: false,
+  })
+
+  const [strategy] = createHarvesterStrategyReadinessInputs({
+    startup: {
+      executionRoutes: [{
+        symbol: "HYPEUSDT",
+        strategyId: StrategyId.GRID,
+      }],
+      gridPairs: {
+        HYPEUSDT: {
+          externalOrdersPolicy: "ignore",
+        },
+      },
+    },
+    resources,
+    marketReadinessInputs: {
+      HYPEUSDT: {
+        externalOrdersPolicy: "ignore",
+        unownedOrderObserved: false,
+      },
+    },
+  })
+
+  const [market] = strategy.markets
+  assert.equal(market.status, "BLOCKED")
+  assert.equal(market.blockedByFreshPrice, true)
+  assert.equal(market.inputSummary.priceFresh, false)
+  assert.equal(market.decision.reasonCode, "MARKET_PRICE_NOT_FRESH")
+})
+
+nodeTest("blocks an initial Grid price seed after the freshness window expires", () => {
+  const resources = createHarvesterRuntimeResources()
+  resources.tradingEngine = {}
+  resources.userDataState.ready = true
+  resources.marketPriceIntake.set("HYPEUSDT", {
+    marketPriceSubscriptionReady: true,
+    initialPriceSeeded: true,
+    lastPriceTimestamp: 1_700_000_000_000,
+    lastPriceSource: "INITIAL_SEED",
+  })
+
+  const [strategy] = createHarvesterStrategyReadinessInputs({
+    startup: {
+      now: () => 1_700_000_006_000,
+      executionRoutes: [{
+        symbol: "HYPEUSDT",
+        strategyId: StrategyId.GRID,
+      }],
+      gridPairs: {
+        HYPEUSDT: {
+          externalOrdersPolicy: "ignore",
+        },
+      },
+    },
+    resources,
+    marketReadinessInputs: {
+      HYPEUSDT: {
+        externalOrdersPolicy: "ignore",
+        unownedOrderObserved: false,
+      },
+    },
+  })
+
+  const [market] = strategy.markets
+  assert.equal(market.status, "BLOCKED")
+  assert.equal(market.inputSummary.priceFresh, false)
+  assert.equal(market.inputSummary.priceAgeMs, 6_000)
+  assert.equal(market.inputSummary.priceMaxAgeMs, 5_000)
+  assert.equal(market.inputSummary.priceSource, "INITIAL_SEED")
+  assert.equal(market.decision.reasonCode, "MARKET_PRICE_NOT_FRESH")
+})
+
 nodeTest("uses explicit LPR external-order policies ahead of shared Conservative policies", () => {
   const resources = createHarvesterRuntimeResources()
   resources.tradingEngine = {}
   resources.userDataState.ready = true
   resources.marketPriceIntake.set("ADAUSDT", {
     marketPriceSubscriptionReady: true,
+    hasFreshWebSocketPrice: true,
+    lastPriceTimestamp: 1_700_000_000_000,
+    lastPriceSource: "WEBSOCKET",
   })
   resources.marketPriceIntake.set("DOGEUSDT", {
     marketPriceSubscriptionReady: true,
+    hasFreshWebSocketPrice: true,
+    lastPriceTimestamp: 1_700_000_000_000,
+    lastPriceSource: "WEBSOCKET",
   })
   const strategies = createHarvesterStrategyReadinessInputs({
     startup: {
+      now: () => 1_700_000_000_010,
       executionRoutes: [
         {
           symbol: "ADAUSDT",

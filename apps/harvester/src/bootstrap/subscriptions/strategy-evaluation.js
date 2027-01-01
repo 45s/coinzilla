@@ -1,8 +1,11 @@
-import { isLegacyPositionReducerStrategyId } from "../../shared/domain/strategy-ids.js"
+import { isLegacyPositionReducerStrategyId, StrategyId } from "../../shared/domain/strategy-ids.js"
 
 function getStrategyEvaluationResult({ strategyId, processed } = {}) {
   if (isLegacyPositionReducerStrategyId(strategyId)) {
     return processed?.data?.legacyPositionReducer
+  }
+  if (strategyId === StrategyId.GRID) {
+    return processed?.data?.grid
   }
   return processed?.data
 }

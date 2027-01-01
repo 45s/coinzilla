@@ -120,6 +120,34 @@ test("submits initial BUY orders sequentially and waits before order 100", async
 })
 
 
+test("stops the initial BUY batch before order 100 when shutdown begins during the batch delay", async () => {
+  const submitted = []
+  const context = createSequentialStartContext({
+    wait: async (milliseconds) => {
+      assert.equal(milliseconds, 10_000)
+      assert.equal(submitted.length, 99)
+      context.stopping = true
+    },
+  })
+  const manager = createGridMarketManager({
+    context,
+    placeOrder: async (order) => {
+      submitted.push(order)
+      return { id: `buy-${submitted.length}` }
+    },
+    processPendingFilledOrders: async () => {},
+  })
+
+  const result = await manager.start()
+
+  assert.equal(result.started, false)
+  assert.equal(result.deferred, true)
+  assert.equal(result.reason, "runtime-stopping")
+  assert.equal(result.initialBuyLevels, 99)
+  assert.equal(context.running, false)
+  assert.equal(submitted.length, 99)
+})
+
 test("does not mark Grid startup running when an initial BUY submission is unacknowledged", async () => {
   const context = createContext()
   context.currentPrice = "12"
@@ -174,6 +202,195 @@ test("does not mark Grid startup running when an initial BUY submission is unack
     },
   ])
   assert.equal(acceptedOrders.length, 2)
+})
+
+
+test("returns a truthful WAIT decision while the initial Grid startup delay is active", async () => {
+  const context = createContext()
+  context.currentPrice = "12"
+  const manager = createGridMarketManager({
+    context,
+    placeOrder: async () => {
+      throw new Error("Grid must not submit before the startup delay expires.")
+    },
+    processPendingFilledOrders: async () => {},
+  })
+
+  const result = await manager.observePrice({ currentPrice: "13" })
+
+  assert.equal(result.decision.outcome, "WAIT")
+  assert.equal(result.decision.reasonCode, "GRID_STARTUP_DELAY")
+  assert.match(result.decision.explanation, /waiting for its configured startup delay/)
+})
+
+test("returns an explicit reason when Grid is blocked by its own readiness gate", async () => {
+  const context = createContext({
+    isTradingReady: () => false,
+  })
+  const manager = createGridMarketManager({
+    context,
+    placeOrder: async () => {
+      throw new Error("Grid must not submit while readiness is closed.")
+    },
+    processPendingFilledOrders: async () => {},
+  })
+
+  const result = await manager.observePrice({ currentPrice: "12" })
+
+  assert.equal(result.decision.outcome, "WAIT")
+  assert.equal(result.decision.reasonCode, "GRID_TRADING_NOT_READY")
+  assert.match(result.decision.explanation, /strategy-specific trading readiness gate is closed/)
+})
+
+test("reports a running Grid with no initial BUY level below the current price", async () => {
+  let currentTime = 0
+  const context = createContext({
+    now: () => currentTime,
+  })
+  currentTime = 11_000
+  const manager = createGridMarketManager({
+    context,
+    placeOrder: async () => {
+      throw new Error("No initial BUY level should be submitted at the grid minimum.")
+    },
+    processPendingFilledOrders: async () => {},
+  })
+
+  const result = await manager.observePrice({ currentPrice: "10" })
+
+  assert.equal(result.decision.outcome, "NO_ACTION")
+  assert.equal(result.decision.reasonCode, "GRID_NO_INITIAL_BUY_LEVELS")
+  assert.match(result.decision.explanation, /no configured BUY level is below the current market price/)
+})
+
+test("reports a broker rejection as a blocked initial Grid submission", async () => {
+  let currentTime = 0
+  const context = createContext({
+    now: () => currentTime,
+  })
+  currentTime = 11_000
+  const manager = createGridMarketManager({
+    context,
+    placeOrder: async () => ({
+      rejected: true,
+      error: {
+        code: "PERCENT_PRICE_BY_SIDE",
+        message: "Price is outside the exchange side-specific price band.",
+      },
+    }),
+    processPendingFilledOrders: async () => {},
+  })
+
+  const result = await manager.observePrice({ currentPrice: "12.5" })
+
+  assert.equal(result.decision.outcome, "BLOCKED")
+  assert.equal(result.decision.reasonCode, "GRID_INITIAL_ORDER_SUBMISSION_REJECTED")
+  assert.match(result.decision.explanation, /PERCENT_PRICE_BY_SIDE/)
+  assert.match(result.decision.explanation, /side-specific price band/)
+})
+
+test("preserves the submission gate reason when a Grid transition BUY is deferred", async () => {
+  const context = createContext()
+  context.running = true
+  context.currentPrice = "12"
+  const manager = createGridMarketManager({
+    context,
+    placeOrder: async () => ({
+      deferred: true,
+      reasonCode: "MARKET_PRICE_STALE",
+      reason: "REASON: BUY submission blocked because market price timestamp 1000 failed the configured freshness predicate.",
+    }),
+    processPendingFilledOrders: async () => {},
+  })
+
+  const result = await manager.observePrice({ currentPrice: "13" })
+
+  assert.equal(result.decision.outcome, "WAIT")
+  assert.equal(result.decision.reasonCode, "GRID_SUBMISSION_MARKET_PRICE_STALE")
+  assert.match(result.decision.explanation, /market price timestamp 1000/)
+})
+
+test("reports a broker rejection for a Grid level-transition BUY", async () => {
+  const context = createContext()
+  context.running = true
+  context.currentPrice = "12"
+  const manager = createGridMarketManager({
+    context,
+    placeOrder: async () => ({
+      rejected: true,
+      error: {
+        code: "PERCENT_PRICE_BY_SIDE",
+        message: "Price is outside the exchange side-specific price band.",
+      },
+    }),
+    processPendingFilledOrders: async () => {},
+  })
+
+  const result = await manager.observePrice({ currentPrice: "13" })
+
+  assert.equal(result.decision.outcome, "BLOCKED")
+  assert.equal(result.decision.reasonCode, "GRID_TRANSITION_BUY_REJECTED")
+  assert.match(result.decision.explanation, /PERCENT_PRICE_BY_SIDE/)
+})
+
+test("returns an explicit no-action decision for an in-range price without an eligible level transition", async () => {
+  const context = createContext()
+  context.running = true
+  context.currentPrice = "12"
+  const manager = createGridMarketManager({
+    context,
+    placeOrder: async () => undefined,
+    processPendingFilledOrders: async () => {},
+  })
+
+  const result = await manager.observePrice({ currentPrice: "12.5" })
+
+  assert.equal(result.decision.outcome, "NO_ACTION")
+  assert.equal(result.decision.reasonCode, "GRID_NO_LEVEL_TRANSITION")
+  assert.match(result.decision.explanation, /no unoccupied prior BUY level is eligible/)
+})
+
+test("skips non-string, malformed, and unchanged Grid market prices with explicit reasons", async () => {
+  const context = createContext()
+  context.currentPrice = "12"
+  const manager = createGridMarketManager({
+    context,
+    placeOrder: async () => {
+      throw new Error("Invalid or unchanged prices must not submit Grid orders.")
+    },
+    processPendingFilledOrders: async () => {},
+  })
+
+  const nonString = await manager.observePrice({ currentPrice: 12 })
+  const malformed = await manager.observePrice({ currentPrice: "not-a-price" })
+  const unchanged = await manager.observePrice({ currentPrice: "12" })
+
+  assert.equal(nonString.decision.reasonCode, "GRID_MARKET_PRICE_INVALID")
+  assert.equal(malformed.decision.reasonCode, "GRID_MARKET_PRICE_INVALID")
+  assert.equal(unchanged.decision.reasonCode, "GRID_MARKET_PRICE_UNCHANGED")
+})
+
+test("waits without changing Grid levels when the market price is outside the configured range", async () => {
+  const warnings = []
+  const context = createContext({
+    logger: {
+      warn: (event) => warnings.push(event),
+    },
+  })
+  const manager = createGridMarketManager({
+    context,
+    placeOrder: async () => {
+      throw new Error("An out-of-range price must not submit Grid orders.")
+    },
+    processPendingFilledOrders: async () => {},
+  })
+
+  const result = await manager.observePrice({ currentPrice: "15" })
+
+  assert.equal(result.decision.outcome, "WAIT")
+  assert.equal(result.decision.reasonCode, "GRID_PRICE_OUTSIDE_CONFIGURED_RANGE")
+  assert.equal(warnings.length, 1)
+  assert.equal(warnings[0].price, "15")
 })
 
 test("rejects a start request after the Grid runtime has stopped", async () => {

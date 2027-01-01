@@ -106,10 +106,17 @@ function logMarketPriceProcessingResult({
   })
 }
 
-function updateMarketPriceIntakeAfterProcessing({ processed, freshWebSocketPriceEvent, intakeState } = {}) {
-  if (processed.ok && freshWebSocketPriceEvent) {
+function updateMarketPriceIntakeAfterProcessing({
+  processed,
+  freshWebSocketPriceEvent,
+  intakeState,
+  sourcedPriceEvent,
+} = {}) {
+  if (processed.ok && processed.data?.skipped !== true && freshWebSocketPriceEvent) {
     intakeState.hasFreshWebSocketPrice = true
     intakeState.initialPriceSeeded = false
+    intakeState.lastPriceTimestamp = sourcedPriceEvent.timestamp
+    intakeState.lastPriceSource = "WEBSOCKET"
   }
 }
 
@@ -182,6 +189,7 @@ errors: processed.errors })
       processed,
       freshWebSocketPriceEvent,
       intakeState,
+      sourcedPriceEvent,
     })
     return processed
   } catch (error) {

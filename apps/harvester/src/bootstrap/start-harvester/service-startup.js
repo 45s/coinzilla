@@ -114,7 +114,7 @@ async function startHarvesterPreflightServices({ startup,
         },
       })
     } catch (diagnosticError) {
-      startup.logger.error?.({
+      startup.logger?.error?.({
         message: "[HEALTH] Startup readiness diagnostics failed; original startup error is preserved",
         errorName: diagnosticError?.name,
         errorCode: diagnosticError?.code,
@@ -124,6 +124,72 @@ async function startHarvesterPreflightServices({ startup,
   }
 }
 
+
+function createGridDispatchDecision({
+  outcome,
+  reasonCode,
+  explanation,
+} = {}) {
+  return {
+    decision: {
+      outcome,
+      action: "NO_ACTION",
+      reasonCode,
+      explanation,
+    },
+  }
+}
+
+async function observeGridMarketPrice({ input, gridRuntime, startup, resources } = {}) {
+  if (!gridRuntime) {
+    return createGridDispatchDecision({
+      outcome: "BLOCKED",
+      reasonCode: "GRID_RUNTIME_NOT_AVAILABLE",
+      explanation: "Grid has an enabled execution route, but its runtime was not composed for this market.",
+    })
+  }
+  if (startup.tradingEnabled !== true) {
+    return createGridDispatchDecision({
+      outcome: "SKIPPED",
+      reasonCode: "GRID_TRADING_DISABLED",
+      explanation: "Grid did not observe the market price because trading is disabled for this process.",
+    })
+  }
+  if (resources.userDataState.ready !== true) {
+    return createGridDispatchDecision({
+      outcome: "WAIT",
+      reasonCode: "GRID_USER_DATA_NOT_READY",
+      explanation: "Grid received the market event before account user-data readiness opened; no order action was attempted.",
+    })
+  }
+  try {
+    const result = await gridRuntime.observePrice({
+      currentPrice: input.priceEvent?.price,
+    })
+    if (result?.decision) {
+      return result
+    }
+    return createGridDispatchDecision({
+      outcome: "BLOCKED",
+      reasonCode: "GRID_RUNTIME_DECISION_NOT_REPORTED",
+      explanation: "Grid runtime returned without reporting the outcome of its market-price observation.",
+    })
+  } catch (error) {
+    startup.logger?.error?.({
+      message: "Grid price observer failed",
+      strategyId: StrategyId.GRID,
+      symbol: input.symbol,
+      reasonCode: "GRID_PRICE_OBSERVER_FAILED",
+      reason: "Grid could not complete its market-price observation; no successful strategy decision was recorded.",
+      error,
+    })
+    return createGridDispatchDecision({
+      outcome: "FAILED",
+      reasonCode: "GRID_PRICE_OBSERVER_FAILED",
+      explanation: "Grid could not complete its market-price observation; inspect the associated runtime error.",
+    })
+  }
+}
 
 /**
  * Process a market-price event through the shared engine and then the owning Grid runtime.
@@ -137,21 +203,32 @@ export async function processHarvesterMarketPrice({
   startup,
   resources,
 } = {}) {
-  const result = await portfolio.processMarketPrice(input)
+  const engineResult = await portfolio.processMarketPrice(input)
   const gridRuntime = startup.gridRuntimes?.get(input.symbol)
-  if (gridRuntime && startup.tradingEnabled === true && resources.userDataState.ready === true) {
-    try {
-      await gridRuntime.observePrice({ currentPrice: input.priceEvent?.price })
-    } catch (error) {
-      startup.logger.error?.({
-        message: "Grid price observer failed",
-        strategyId: StrategyId.GRID,
-        symbol: input.symbol,
-        error,
-      })
-    }
+  const hasGridRoute = startup.executionRoutes?.some((route) =>
+    route.symbol === input.symbol && route.strategyId === StrategyId.GRID) === true
+  if (!gridRuntime && !hasGridRoute) {
+    return engineResult
   }
-  return result
+  const gridResult = await observeGridMarketPrice({
+    input,
+    gridRuntime,
+    startup,
+    resources,
+  })
+  startup.logger?.debug?.({
+    message: "Grid market-price decision completed",
+    strategyId: StrategyId.GRID,
+    symbol: input.symbol,
+    ...gridResult.decision,
+  })
+  return {
+    ...engineResult,
+    data: {
+      ...(engineResult?.data ?? {}),
+      grid: gridResult,
+    },
+  }
 }
 
 async function subscribeHarvesterMarketData({ startup,

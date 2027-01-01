@@ -7863,6 +7863,41 @@
         },
         {
           "path": "src/bootstrap/start-harvester/readiness.test.js",
+          "name": "blocks a Grid market until an initial or WebSocket price is accepted",
+          "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/start-harvester/readiness.test.js",
+          "name": "blocks an initial Grid price seed after the freshness window expires",
+          "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/subscriptions/market-price-intake.test.js",
+          "name": "price handler records fresh events, reports rejected results and catches thrown processors",
+          "kind": "integration"
+        },
+        {
+          "path": "src/bootstrap/subscriptions/market-price-intake.test.js",
+          "name": "does not mark a valid price event fresh when the engine explicitly skips processing",
+          "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/subscriptions/market-price-initial-seeding.test.js",
+          "name": "seeds an enabled subscribed market and marks its initial price",
+          "kind": "integration"
+        },
+        {
+          "path": "src/bootstrap/subscriptions/market-price-initial-seeding.test.js",
+          "name": "keeps an explicitly skipped initial price seed blocked and reports the reason",
+          "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/subscriptions/market-price-initial-seeding.test.js",
+          "name": "rejects mismatched ticker symbols and preserves process-market failures",
+          "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/start-harvester/readiness.test.js",
           "name": "reports every strategy route and preserves market-scoped external-order blockers",
           "kind": "integration"
         },
@@ -8387,6 +8422,7 @@
         "src/strategies/grid/use-cases/create-order-manager.js",
         "src/strategies/grid/use-cases/create-fill-manager.js",
         "src/strategies/grid/use-cases/create-market-manager.js",
+        "src/strategies/grid/use-cases/resolve-submission-result.js",
         "src/strategies/grid/use-cases/create-shutdown-manager.js",
         "src/strategies/grid/use-cases/create-submission-policy.js",
         "src/strategies/grid/use-cases/create-order-event-adapter.js",
@@ -8553,6 +8589,16 @@
           "kind": "failure"
         },
         {
+          "path": "src/strategies/grid/bootstrap/create-runtime-composition.test.js",
+          "name": "keeps an explicitly classified definite Grid rejection recoverable",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/grid/bootstrap/create-runtime-composition.test.js",
+          "name": "retains an unclassified Grid submission failure as UNKNOWN until reconciliation",
+          "kind": "failure"
+        },
+        {
           "path": "src/strategies/grid/use-cases/runtime.test.js",
           "name": "retains a filled Grid order and retries its paired replacement after deferred submission",
           "kind": "failure"
@@ -8605,6 +8651,61 @@
         {
           "path": "src/strategies/grid/use-cases/create-fill-manager.test.js",
           "name": "does not submit duplicate paired orders when the same canonical fill is delivered concurrently",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/grid/use-cases/resolve-submission-result.test.js",
+          "name": "preserves an explicit unknown-outcome marker even without a canonical code",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/grid/use-cases/resolve-submission-result.test.js",
+          "name": "retains an unknown outcome when the engine supplies no rejection evidence",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/grid/use-cases/resolve-submission-result.test.js",
+          "name": "uses the shared reason as the fallback code and explanation for a deferred Grid submission",
+          "kind": "normal"
+        },
+        {
+          "path": "src/strategies/grid/use-cases/resolve-submission-result.test.js",
+          "name": "preserves the shared submission gate reason and explanation when Grid is deferred",
+          "kind": "normal"
+        },
+        {
+          "path": "src/strategies/grid/use-cases/create-market-manager.test.js",
+          "name": "reports a running Grid with no initial BUY level below the current price",
+          "kind": "normal"
+        },
+        {
+          "path": "src/strategies/grid/use-cases/create-market-manager.test.js",
+          "name": "reports a broker rejection as a blocked initial Grid submission",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/grid/use-cases/create-market-manager.test.js",
+          "name": "stops the initial BUY batch before order 100 when shutdown begins during the batch delay",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/grid/use-cases/create-market-manager.test.js",
+          "name": "skips non-string, malformed, and unchanged Grid market prices with explicit reasons",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/grid/use-cases/create-market-manager.test.js",
+          "name": "waits without changing Grid levels when the market price is outside the configured range",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/grid/use-cases/create-market-manager.test.js",
+          "name": "preserves the submission gate reason when a Grid transition BUY is deferred",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/grid/use-cases/create-market-manager.test.js",
+          "name": "reports a broker rejection for a Grid level-transition BUY",
           "kind": "failure"
         },
         {
@@ -14983,6 +15084,15 @@
     },
     {
       "path": "src/strategies/grid/use-cases/commission-accounting.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/grid/use-cases/resolve-submission-result.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,

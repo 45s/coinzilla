@@ -200,6 +200,52 @@ nodeTest("preserves skipped LPR decisions and correlates them to the market even
 
 
 
+nodeTest("reports exact market-price age when LPR rejects a stale market event", async () => {
+  const loggerCalls = []
+  const result = await evaluateLegacyPositionReducerTransitionForMarket({
+    dependencies: {
+      legacyPositionReducerPairs: {
+        ADAUSDT: { enabled: true },
+      },
+      state: {
+        marketPriceEventIds: new Map([["ADAUSDT", "market-event-stale-1"]]),
+        prices: new Map([["ADAUSDT", {
+          price: "0.1222",
+          timestamp: 4_000,
+        }]]),
+      },
+      now: () => 10_000,
+      legacyPositionReducerLogger: {
+        debug: (event) => loggerCalls.push(event),
+      },
+      evaluateLegacyPositionReducerTransition: async () => ({
+        ok: true,
+        data: {
+          skipped: true,
+          reasonCode: "MARKET_PRICE_NOT_FRESH",
+          reason: "No LPR decision was made because the current market price is missing or stale.",
+        },
+      }),
+    },
+    options: { symbol: "ADAUSDT" },
+    conservativeResult: {
+      ok: true,
+      data: {},
+    },
+  })
+
+  const diagnostic = loggerCalls.find((event) =>
+    event.message === "LPR_ORDER_TRACE market_price.freshness")
+  assert.equal(result.data.legacyPositionReducer.reasonCode, "MARKET_PRICE_NOT_FRESH")
+  assert.equal(diagnostic.marketEventId, "market-event-stale-1")
+  assert.equal(diagnostic.marketPriceTimestamp, 4_000)
+  assert.equal(diagnostic.observedAt, 10_000)
+  assert.equal(diagnostic.marketPriceAgeMs, 6_000)
+  assert.equal(diagnostic.freshnessReason, "PRICE_STALE")
+  assert.equal(diagnostic.freshnessThresholdMs, 5_000)
+  assert.equal(diagnostic.maximumFutureSkewMs, 1_000)
+})
+
 nodeTest("records the exact route-dispatch reason when an LPR evaluation is skipped", async () => {
   const loggerCalls = []
   const conservativeResult = {
@@ -621,5 +667,82 @@ nodeTest("reports generic non-final LPR outcomes without inventing final-gate pr
       event.message === "LPR_ORDER_TRACE evaluation.completed")
     assert.equal(completed.outcome, "SKIPPED")
     assert.equal(completed.reason, expectedReason)
+  }
+})
+
+
+async function evaluateLprFreshnessDiagnostic(scenario) {
+  const loggerCalls = []
+  await evaluateLegacyPositionReducerTransitionForMarket({
+    dependencies: {
+      legacyPositionReducerPairs: { ADAUSDT: { enabled: true } },
+      state: {
+        prices: scenario.price
+          ? new Map([["ADAUSDT", scenario.price]])
+          : new Map(),
+      },
+      now: () => scenario.now,
+      legacyPositionReducerLogger: {
+        debug: (event) => loggerCalls.push(event),
+      },
+      evaluateLegacyPositionReducerTransition: async () => ({
+        ok: true,
+        data: {
+          skipped: true,
+          reasonCode: "MARKET_PRICE_NOT_FRESH",
+        },
+      }),
+    },
+    options: { symbol: "ADAUSDT" },
+    conservativeResult: {
+      ok: true,
+      data: {},
+    },
+  })
+
+  return loggerCalls.find((event) =>
+    event.message === "LPR_ORDER_TRACE market_price.freshness")
+}
+
+nodeTest("classifies missing, invalid, future and predicate-rejected LPR price timestamps", async () => {
+  const cases = [
+    {
+      price: undefined,
+      now: 10_000,
+      expected: "PRICE_MISSING",
+    },
+    {
+      price: {
+        price: "0.12",
+        timestamp: "9000",
+      },
+      now: 10_000,
+      expected: "TIMESTAMP_MISSING_OR_INVALID",
+    },
+    {
+      price: {
+        price: "0.12",
+        timestamp: 12_001,
+      },
+      now: 10_000,
+      expected: "TIMESTAMP_TOO_FAR_IN_FUTURE",
+    },
+    {
+      price: {
+        price: "0.12",
+        timestamp: 9_500,
+      },
+      now: 10_000,
+      expected: "FRESHNESS_PREDICATE_REJECTED",
+    },
+  ]
+
+  for (const [index, scenario] of cases.entries()) {
+    const diagnostic = await evaluateLprFreshnessDiagnostic(scenario)
+    assert.equal(diagnostic.freshnessReason, scenario.expected, `case ${index}`)
+    assert.equal(diagnostic.marketPriceAgeMs,
+      scenario.price && Number.isSafeInteger(scenario.price.timestamp)
+        ? scenario.now - scenario.price.timestamp
+        : null)
   }
 })
