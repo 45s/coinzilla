@@ -43,7 +43,7 @@ SELL: "💸" }),
     "recovery-cycle-blocked": "🚨",
     "unowned-order": "⚠️",
     "invalid-fill": "⚠️",
-    "account-open-orders-blocked": "⚠️",
+    "account-open-orders-blocked": "🚨",
   }),
 })
 
