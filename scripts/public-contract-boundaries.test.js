@@ -174,3 +174,17 @@ test("rejects workspace package subpath imports that are not declared public", (
   assert.equal(violations[0].targetContext, "inventory")
   assert.equal(violations[0].import, "@example/inventory/domain/policy")
 })
+
+
+test("rejects unresolved relative imports from owned contexts", () => {
+  const violations = findPrivateBoundedContextImportViolations({
+    contexts,
+    modules: [
+      { file: "apps/example/src/orders/index.js", source: 'import "./missing.js"' },
+    ],
+  })
+
+  assert.equal(violations.length, 1)
+  assert.equal(violations[0].target, "<unresolved relative import>")
+  assert.equal(violations[0].sourceContext, "orders")
+})
