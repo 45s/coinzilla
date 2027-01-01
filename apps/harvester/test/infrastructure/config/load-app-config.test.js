@@ -119,11 +119,18 @@ async function writeTokenSpecifications({ directory, specifications = createToke
   return path
 }
 
-test("loads the default config and resolves pair precision from the shared token registry", async () => {
+test("loads default strategy markets with registry-derived precision", async () => {
   const config = await loadConfig()
   assertAppConfigStructure(config)
-  assert.equal(config.strategies.CG_coinGrabber.pairs.LINKFDUSD.pricePrecision, 3, "The default market price precision must come from token-specification.json.")
-  assert.equal(config.strategies.CG_coinGrabber.pairs.LINKFDUSD.quantityPrecision, 2, "The default market quantity precision must come from token-specification.json.")
+
+  for (const [strategyId, strategy] of Object.entries(config.strategies)) {
+    for (const [symbol, pair] of Object.entries(strategy.pairs ?? {})) {
+      if (pair.enabled === true || Object.hasOwn(pair, "pricePrecision") || Object.hasOwn(pair, "quantityPrecision")) {
+        assert.equal(Number.isInteger(pair.pricePrecision), true, `${strategyId}/${symbol} price precision must come from the token registry.`)
+        assert.equal(Number.isInteger(pair.quantityPrecision), true, `${strategyId}/${symbol} quantity precision must come from the token registry.`)
+      }
+    }
+  }
 })
 
 test("loads a named appConfig module and applies a supplied token registry", async (t) => {
@@ -171,24 +178,45 @@ tokenSpecificationsPath }),
 
 
 
-test("accepts operator-selected Grid markets without pinning tests to configured symbols", async () => {
-  const config = await loadConfig()
-  const { grid } = config.strategies
-
-  assert.equal(typeof grid.enabled, "boolean")
-  assert.ok(grid.pairs && typeof grid.pairs === "object" && !Array.isArray(grid.pairs))
-
-  for (const [symbol, pair] of Object.entries(grid.pairs)) {
-    assert.ok(pair && typeof pair === "object" && !Array.isArray(pair), `${symbol} must be a market configuration object.`)
-    assert.equal(typeof pair.enabled, "boolean")
-    assert.ok(pair.fees && typeof pair.fees === "object")
-    assert.equal(typeof pair.fees.makerRate, "string")
-    assert.equal(typeof pair.fees.takerRate, "string")
-    if (pair.enabled) {
-      assert.equal(Number.isInteger(pair.pricePrecision), true, `${symbol} must resolve price precision from the token registry.`)
-      assert.equal(Number.isInteger(pair.quantityPrecision), true, `${symbol} must resolve quantity precision from the token registry.`)
-    }
+test("preserves arbitrary disabled Grid presets and resolves known disabled markets", async (t) => {
+  const directory = await mkdtemp(join(tmpdir(), "app-config-grid-presets-"))
+  t.after(() => rm(directory, { recursive: true, force: true }))
+  const configPath = join(directory, "config.mjs")
+  const config = createValidConfig()
+  config.strategies.grid = {
+    enabled: false,
+    pairs: {
+      FUTUREUSDT: {
+        enabled: false,
+        broker: "binance",
+        tradingEnvironment: "testnet",
+        minRangePrice: "1",
+        maxRangePrice: "2",
+        levels: 20,
+        gridQuoteSizingAmount: "100",
+        fees: { makerRate: "0.001", takerRate: "0.001" },
+      },
+      LINKFDUSD: {
+        enabled: false,
+        broker: "binance",
+        tradingEnvironment: "testnet",
+        minRangePrice: "1",
+        maxRangePrice: "2",
+        levels: 20,
+        gridQuoteSizingAmount: "100",
+        fees: { makerRate: "0.001", takerRate: "0.001" },
+      },
+    },
   }
+  await writeFile(configPath, createConfigModule(config), "utf8")
+  const tokenSpecificationsPath = await writeTokenSpecifications({ directory })
+
+  const loaded = await loadConfig({ source: configPath, tokenSpecificationsPath })
+  assert.equal(loaded.strategies.grid.pairs.FUTUREUSDT.enabled, false)
+  assert.equal(Object.hasOwn(loaded.strategies.grid.pairs.FUTUREUSDT, "pricePrecision"), false)
+  assert.equal(Object.hasOwn(loaded.strategies.grid.pairs.FUTUREUSDT, "quantityPrecision"), false)
+  assert.equal(loaded.strategies.grid.pairs.LINKFDUSD.pricePrecision, 3)
+  assert.equal(loaded.strategies.grid.pairs.LINKFDUSD.quantityPrecision, 2)
 })
 
 test("does not relax unknown disabled markets for non-Grid strategies", async (t) => {
