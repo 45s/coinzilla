@@ -109,7 +109,10 @@ async function processInitialMarketPrice({ context,
   if (processed?.ok !== true || processed.data?.skipped === true) {
     reportPriceError({
       symbol,
-      errors: createInitialPriceProcessingErrors({ processed, symbol }),
+      errors: createInitialPriceProcessingErrors({
+        processed,
+        symbol,
+      }),
     })
     return false
   }
