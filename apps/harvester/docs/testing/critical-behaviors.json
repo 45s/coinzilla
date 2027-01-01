@@ -6336,6 +6336,11 @@
           "path": "src/strategies/legacy-position-reducer/use-cases/create-runtime-evaluator.test.js",
           "name": "logs every exact reconciliation blocker before LPR BUY policy evaluation",
           "kind": "failure"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/use-cases/transition-sell-eligibility.test.js",
+          "name": "SELL eligibility preserves every independent order and runtime blocker",
+          "kind": "failure"
         }
       ],
       "runtimeStatus": "active",
