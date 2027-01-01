@@ -284,9 +284,8 @@ message: "connection refused" }, /🛠️ BOT STARTUP FAILED · broker-connect �
     ["account.safety_alert", { symbol: "ZROFDUSD",
 category: "unowned-order",
 message: "manual order detected" }, /⚠️ ACCOUNT SAFETY · ZRO\/FDUSD · unowned-order · manual order detected/],
-    ["account.safety_alert", { symbol: "ZROFDUSD",
-category: "account-open-orders-blocked",
-message: "audit blocked" }, /🚨 ACCOUNT SAFETY · ZRO\/FDUSD · account-open-orders-blocked · audit blocked/],
+    ["account.safety_alert", { category: "account-open-orders-blocked",
+message: "Ownership audit found 20 unowned open orders. Per-market external-order policy governs submissions; external orders remain untouched." }, /⚠️ OPEN-ORDER OWNERSHIP AUDIT · Ownership audit found 20 unowned open orders/],
   ]
 
   for (const [name, data, expected] of examples) {
