@@ -126,6 +126,7 @@ test("rejects missing source, documentation and test ownership paths", (t) => {
     force: true,
   }))
   assert.deepEqual(findArchitectureRegistryViolations({ root }), [
+    "Context example-domain public entrypoint is outside its source roots: app/src/domain/index.js",
     "Context example-domain references missing documentation path: app/docs/missing",
     "Context example-domain references missing sourceRoots path: app/src/missing",
     "Context example-domain references missing tests path: app/test/missing.test.js",
