@@ -7328,6 +7328,16 @@
           "path": "src/ledger/infrastructure/ledger-storage-health.test.js",
           "name": "disabled Ledger storage uses stable fallback diagnostics",
           "kind": "failure"
+        },
+        {
+          "path": "src/ledger/infrastructure/ledger-storage-health-probe.test.js",
+          "name": "runs the complete CRUD probe and reads every Ledger collection",
+          "kind": "normal"
+        },
+        {
+          "path": "src/ledger/infrastructure/ledger-storage-health-probe.test.js",
+          "name": "reports the failed CRUD operation and still attempts disposable-record cleanup",
+          "kind": "failure"
         }
       ]
     },
