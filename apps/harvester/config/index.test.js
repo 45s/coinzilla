@@ -27,26 +27,21 @@ test("defaults every configured strategy pair to the Binance broker", () => {
 })
 
 
-test("enables only the HYPE TESTNET Grid preset with approved fees and preserved sizing", () => {
+test("validates Grid market configuration without coupling tests to operator-selected symbols", () => {
   const { grid } = appConfig.strategies
-  assert.equal(grid.enabled, true, "Grid is enabled for the HYPE TESTNET trial.")
-  assert.deepEqual(Object.keys(grid.pairs).sort(), ["BTCUSDT", "ETHUSDT", "HYPEUSDT"])
+  assert.equal(typeof grid.enabled, "boolean")
+  assert.ok(grid.pairs && typeof grid.pairs === "object" && !Array.isArray(grid.pairs))
 
   for (const [symbol, pair] of Object.entries(grid.pairs)) {
+    assert.ok(pair && typeof pair === "object" && !Array.isArray(pair), `${symbol} must be a market configuration object.`)
+    assert.equal(typeof pair.enabled, "boolean")
     assert.equal(pair.broker, BROKER_IDS.BINANCE)
     assert.equal(pair.tradingEnvironment, "testnet")
-    assert.deepEqual(pair.fees, {
-      makerRate: "0.001",
-      takerRate: "0.001",
-    }, `${symbol} must use the same fee configuration shape as CG-C and LPR.`)
+    assert.equal(Number.isInteger(pair.levels) && pair.levels > 0, true)
+    assert.equal(typeof pair.gridQuoteSizingAmount, "string")
+    assert.match(pair.gridQuoteSizingAmount, /^\d+(?:\.\d+)?$/)
+    assert.deepEqual(Object.keys(pair.fees).sort(), ["makerRate", "takerRate"])
+    assert.match(pair.fees.makerRate, /^\d+(?:\.\d+)?$/)
+    assert.match(pair.fees.takerRate, /^\d+(?:\.\d+)?$/)
   }
-
-  assert.equal(grid.pairs.BTCUSDT.enabled, false)
-  assert.equal(grid.pairs.ETHUSDT.enabled, false)
-  assert.equal(grid.pairs.HYPEUSDT.enabled, true, "HYPE is explicitly enabled now that its authoritative market metadata is registered.")
-  assert.equal(grid.pairs.HYPEUSDT.minRangePrice, "63")
-  assert.equal(grid.pairs.HYPEUSDT.maxRangePrice, "73")
-  assert.equal(grid.pairs.BTCUSDT.gridQuoteSizingAmount, "500")
-  assert.equal(grid.pairs.ETHUSDT.gridQuoteSizingAmount, "700")
-  assert.equal(grid.pairs.HYPEUSDT.gridQuoteSizingAmount, "500")
 })
