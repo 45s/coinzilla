@@ -6,6 +6,9 @@ import {
   toResult,
 } from "@coinzilla/utils"
 import { emitSafeOrderDiagnostic } from "../../../application/logging/emit-safe-order-diagnostic.js"
+import { StrategyId } from "../../../shared/domain/strategy-ids.js"
+import { evaluateLegacyPositionReducerBuyDecision } from "../domain/evaluate-buy-decision.js"
+import { evaluateLegacyPositionReducerSellDecision } from "../domain/evaluate-sell-decision.js"
 import { resolveSellEligibility } from "./transition-sell-eligibility.js"
 import {
   createRawTransitionSnapshotDiagnostic,
