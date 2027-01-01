@@ -88,7 +88,7 @@ function canonicalize({ value, path } = {}) {
   })
 }
 
-function getEnabledMarketSymbols({ pairs, strategyName } = {}) {
+function getEnabledMarketSymbols({ pairs, strategyName, allowEmptyMarkets = false } = {}) {
   if (!isRecord(pairs)) {
     throw new EffectiveConfigurationError({
       path: `strategies.${strategyName}.pairs`,
@@ -107,7 +107,7 @@ function getEnabledMarketSymbols({ pairs, strategyName } = {}) {
       markets.push(symbol)
     }
   }
-  if (markets.length === 0) {
+  if (markets.length === 0 && !allowEmptyMarkets) {
     throw new EffectiveConfigurationError({
       path: `strategies.${strategyName}.pairs`,
       expected: "at least one enabled market",
@@ -120,7 +120,7 @@ function getEnabledMarketSymbols({ pairs, strategyName } = {}) {
  * Create a non-secret digest and the exact enabled-market set for the
  * environment-filtered strategy configuration used by this runtime.
  */
-export function createEffectiveStrategyConfigurationFingerprint({ strategyName, strategy } = {}) {
+export function createEffectiveStrategyConfigurationFingerprint({ strategyName, strategy, allowEmptyMarkets = false } = {}) {
   if (typeof strategyName !== "string" || strategyName.trim() === "") {
     throw new EffectiveConfigurationError({
       path: "strategyName",
@@ -140,6 +140,7 @@ export function createEffectiveStrategyConfigurationFingerprint({ strategyName, 
   const enabledMarkets = getEnabledMarketSymbols({
     pairs: strategy.pairs,
     strategyName,
+    allowEmptyMarkets,
   })
   const fingerprint = createHash("sha256")
     .update(JSON.stringify({
@@ -188,6 +189,7 @@ export function createEffectiveHarvesterConfigurationFingerprint({ strategies } 
   }
   return createEffectiveStrategyConfigurationFingerprint({
     strategyName: "Harvester",
+    allowEmptyMarkets: true,
     strategy: {
       strategies,
       pairs,
