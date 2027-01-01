@@ -130,10 +130,11 @@ function createCleanupFailure({ probeError, cleanupError, providerName = "mongod
   })
 }
 
-export function createHealthProbeFailure({ operation, cause, providerName }) {
+export function createHealthProbeFailure({ operation, cause, code, providerName }) {
   return new LedgerStorageHealthProbeError({
     operation,
     cause,
+    code,
     providerName,
   })
 }
