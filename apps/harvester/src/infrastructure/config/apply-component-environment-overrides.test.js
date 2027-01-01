@@ -49,6 +49,9 @@ test("each strategy switch disables only its own strategy", () => {
       env: { [setting]: "false" },
     })
     assert.equal(resolved.strategies[strategyId].enabled, false, `${setting} disables its strategy.`)
+    if (setting === "HARVESTER_CG_CONSERVATIVE_ENABLED") {
+      assert.equal(resolved.strategies[strategyId].settings.conservative.enabled, false)
+    }
     for (const [, otherStrategyId] of cases) {
       if (otherStrategyId !== strategyId) {
         assert.equal(
@@ -97,5 +100,16 @@ test("invalid component switch values fail with a stable configuration error", (
     }),
     (error) => error.code === "HARVESTER_COMPONENT_CONFIGURATION_INVALID" &&
       error.context.setting === "HARVESTER_LPR_ENABLED",
+  )
+})
+
+test("validates YouTube Manager switch before application startup", () => {
+  assert.throws(
+    () => applyHarvesterComponentEnvironmentOverrides({
+      config,
+      env: { HARVESTER_YOUTUBE_MANAGER_ENABLED: "yes" },
+    }),
+    (error) => error.code === "HARVESTER_COMPONENT_CONFIGURATION_INVALID" &&
+      error.context.setting === "HARVESTER_YOUTUBE_MANAGER_ENABLED",
   )
 })
