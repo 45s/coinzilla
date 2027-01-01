@@ -82,7 +82,6 @@ const validateWorkspaceManifest = ({ workspace, root, errors }) => {
       workspace,
       scripts: manifest.scripts ?? {},
       errors,
-      publicEntrypointOwners,
     })
   } catch (error) {
     errors.push(`Workspace ${workspace.id} package manifest is not valid JSON: ${error.message}`)
@@ -457,6 +456,18 @@ const validateContextPublicEntrypoints = ({ context, root, errors, publicEntrypo
   }
 }
 
+const validateContextDocumentationAndTests = ({ context, root, errors }) => {
+  for (const field of ["documentation", "tests"]) {
+    validatePaths({
+      paths: context[field],
+      root,
+      owner: `Context ${context.id}`,
+      field,
+      errors,
+    })
+  }
+}
+
 const validateContextEntries = ({ registry, root, workspaceIds, workspaceById, errors }) => {
   const contextIds = new Set()
   const publicEntrypointOwners = new Map()
@@ -485,20 +496,7 @@ const validateContextEntries = ({ registry, root, workspaceIds, workspaceById, e
       sourceRootOwners,
       errors,
     })
-    validatePaths({
-      paths: context.documentation,
-      root,
-      owner: `Context ${context.id}`,
-      field: "documentation",
-      errors,
-    })
-    validatePaths({
-      paths: context.tests,
-      root,
-      owner: `Context ${context.id}`,
-      field: "tests",
-      errors,
-    })
+    validateContextDocumentationAndTests({ context, root, errors })
     for (const field of ["publicContracts", "verification"]) {
       if (!isStringArray(context[field])) {
         errors.push(`Context ${context.id} must declare a non-empty ${field} array`)
