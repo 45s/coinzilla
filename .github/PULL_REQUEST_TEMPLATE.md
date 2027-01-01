@@ -21,6 +21,18 @@ Examples:
 - **Roadmap ID(s):** <!-- e.g. FR-017; use N/A only when no roadmap item applies, and explain why. -->
 - **Invariant(s) protected:** <!-- State the concrete correctness/safety invariant(s), or explain why none apply. -->
 
+## Acceptance criteria
+
+- [ ] <!-- State observable acceptance criteria for this PR. -->
+
+## Architecture ownership and functional traceability
+
+- **Owning workspace/context(s):** <!-- Use IDs from architecture/ownership-registry.json. -->
+- **Source and public contract:** <!-- Identify the owned source root and supported public contract. -->
+- **Functional requirement → executable test:** <!-- Link the requirement and named behavior test(s); N/A only for non-functional changes. -->
+- **Architecture verification:** <!-- List the boundary/registry checks and any explicit documented exception. -->
+- **Change-aware documentation impact:** <!-- State which living contract changed, or why behavior is unchanged. -->
+
 ## Standards compliance
 
 - [ ] Consulted applicable repository/domain instructions and engineering standards.

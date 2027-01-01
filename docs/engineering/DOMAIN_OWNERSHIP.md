@@ -1,6 +1,6 @@
 # Domain ownership
 
-Coinzilla is a monorepo with independently maintained application and package domains. Ownership is defined by repository paths and local instructions, not by permanent Git branches.
+Coinzilla is a monorepo with independently maintained application and package domains. Ownership is defined by repository paths and local instructions, not by permanent Git branches. The machine-readable [architecture ownership registry](../../architecture/ownership-registry.json) is the canonical inventory of workspace owners, bounded-context source roots, public contracts, functional documentation and verification entry points. The required `check:architecture-registry` CI step validates every declared path and ownership reference against the checked-out repository. This registry complements (and does not replace) the detailed dependency rules and package manifest allowlist below.
 
 | Domain | Owned path | Responsibility |
 | --- | --- | --- |

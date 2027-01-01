@@ -10,6 +10,10 @@ Use this file as a short repository map, not a reading checklist.
 4. Load additional standards and domain documents only when the task touches them or they explicitly apply. Follow canonical links as needed; do not recursively read every linked document.
 5. Inspect the actual implementation, callers/consumers, configuration and tests before changing behavior.
 
+## Architecture ownership registry
+
+For any source, test, documentation or dependency change, identify the owning workspace and bounded context in [`architecture/ownership-registry.json`](architecture/ownership-registry.json). Follow [`architecture/README.md`](architecture/README.md) for registry semantics and updates. Use its source roots, public contracts, documentation entrypoints and verification commands to scope work. The registry is validated in required CI by `pnpm run check:architecture-registry`; update it in the same PR whenever source ownership or a context contract changes. Detailed dependency direction remains governed by the owning architecture tests and standards.
+
 ## Canonical sources
 
 | Concern | Authority |

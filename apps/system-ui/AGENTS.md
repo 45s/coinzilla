@@ -4,6 +4,8 @@ This file adds System UI-specific constraints. Repository-wide engineering, task
 
 ## Ownership
 
+Use the repository [architecture ownership registry](../../architecture/ownership-registry.json) to identify System UI source ownership, framework-independent layers, public contracts, architecture documentation and verification commands. Update the registry in the same PR when these boundaries change.
+
 - This domain owns the Angular web application under `apps/system-ui/`, its UI state, view models, typed API client contracts, frontend tests and application documentation.
 - The System UI is a client of backend application APIs. It does not own trading decisions, exchange integration, database persistence, or Harvester runtime lifecycle.
 - Keep Harvester strategy and operator behavior in `apps/harvester/`; keep broker protocol behavior in `packages/brokers/`; keep persistence mechanics in `packages/db/`.
