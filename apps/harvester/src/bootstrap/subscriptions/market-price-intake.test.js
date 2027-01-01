@@ -57,6 +57,41 @@ test("book handler skips stopping streams, accepts fresh books and contains fail
   assert.equal((await failed({})).ok, false)
 })
 
+test("book intake records a fresh accepted book when deferred CG-C evaluation fails", async () => {
+  const intakeState = state()
+  const evaluationError = new Error("CG-C evaluation remains blocked by account readiness")
+  const handler = createBookTickerHandler({
+    symbol: "DOGEFDUSD",
+    sourceIdentity: identity,
+    isStopped: () => false,
+    processMarketBook: async () => ({
+      ok: true,
+      data: {
+        updated: true,
+        evaluation: {
+          ok: false,
+          errors: [evaluationError],
+        },
+      },
+    }),
+    logger,
+    intakeState,
+  })
+
+  const result = await handler({
+    symbol: "DOGEFDUSD",
+    bestBidPrice: "0.099",
+    bestBidQuantity: "100",
+    bestAskPrice: "0.100",
+    bestAskQuantity: "120",
+    timestamp: 100,
+  })
+
+  assert.equal(result.ok, true, "The accepted market-book result must remain successful despite a separate evaluation failure.")
+  assert.equal(intakeState.hasFreshWebSocketBook, true, "Bootstrap must record accepted fresh book data independently of strategy evaluation.")
+  assert.equal(result.data.evaluation.errors[0], evaluationError, "Bootstrap must preserve the deferred evaluation failure for diagnostics.")
+})
+
 test("price handler records fresh events, reports rejected results and catches thrown processors", async () => {
   const intakeState = state()
   const options = { symbol: "BTCUSDT",
