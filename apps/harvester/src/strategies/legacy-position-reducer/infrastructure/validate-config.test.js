@@ -44,6 +44,22 @@ function createConfig({
   }
 }
 
+test("does not validate inactive LPR pair settings when the strategy is globally disabled", () => {
+  assert.doesNotThrow(() => validateLegacyPositionReducerConfiguration(createConfig({
+    strategy: {
+      enabled: false,
+      pairs: {
+        BTCUSDT: {
+          enabled: true,
+        },
+        FUTUREUSDT: {
+          enabled: false,
+        },
+      },
+    },
+  })), "Disabled LPR presets must not block another strategy from starting.")
+})
+
 test("accepts supported LPR configuration and allows the strategy section to be absent", () => {
   assert.doesNotThrow(() => validateLegacyPositionReducerConfiguration(createConfig()))
   assert.doesNotThrow(() => validateLegacyPositionReducerConfiguration({ strategies: {} }))
