@@ -57,7 +57,7 @@ larger rate because a GTC LIMIT order can execute as maker or taker.
 | Market | Initial price range | Levels | Quote-sizing input | Enabled |
 | --- | ---: | ---: | ---: | --- |
 | BTCUSDT | 70,000–130,000 | 20 | 500 USDT | No |
-| ETHUSDT | 1,500–5,000 | 20 | 500 USDT | No |
+| ETHUSDT | 1,500–5,000 | 20 | 700 USDT | No |
 | HYPEUSDT | 63–73 | 20 | 500 USDT | No |
 
 All three presets use Binance TESTNET and the approved 0.1% maker / 0.1% taker
@@ -96,12 +96,16 @@ configured paired level is retained when it is already more profitable. Missing/
 commission status defers replacement until authoritative reconciliation.
 Invalid fee rates fail settings validation. A commission charged in an unpriced
 third asset fails closed rather than being silently omitted from profitability.
+A SELL fill whose actual base/quote commissions exceed gross proceeds is rejected
+before replacement; the source order remains owned for reconciliation.
 
 Grid's net quote-cash-flow `profit` statistic uses canonical fill quote notionals and
 base-/quote-asset commissions converted to quote value at the actual execution
 price. The configured fee rate
 is a conservative planning reserve; actual canonical commission facts remain
-authoritative for realized accounting.
+authoritative for realized accounting. Farmzilla-compatible `gridProfit` and
+`averageLevelProfit` remain nominal interval-spread metrics; they are not
+fee-adjusted PNL. Use `profit` for net quote-cash-flow PNL after actual fees.
 
 ## Verification status
 
