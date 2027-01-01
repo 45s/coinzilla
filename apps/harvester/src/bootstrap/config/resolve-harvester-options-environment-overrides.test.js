@@ -3,6 +3,7 @@ import test from "node:test"
 
 import { loadAppConfig } from "../../infrastructure/config/load-app-config.js"
 import { createHarvesterStrategyConfigValidators } from "../create-harvester-strategy-config-validators.js"
+import { applyHarvesterComponentEnvironmentOverrides } from "./apply-harvester-component-environment-overrides.js"
 import { resolveHarvesterOptions } from "./resolve-harvester-options.js"
 import { StrategyId } from "../../shared/domain/strategy-ids.js"
 import { TRADING_ENVIRONMENTS } from "../../domain/trading-environment.js"
