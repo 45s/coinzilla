@@ -89,7 +89,7 @@ test("true never enables a strategy disabled by its owning configuration", () =>
     })
 
     assert.equal(resolved.strategies[strategyId].enabled, false,
-      setting + " must not force-enable a strategy disabled by its owning configuration.")
+      `${setting} must not force-enable a strategy disabled by its owning configuration.`)
   }
 })
 
