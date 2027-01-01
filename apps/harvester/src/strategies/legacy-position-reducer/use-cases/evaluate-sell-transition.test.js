@@ -78,3 +78,98 @@ test("wraps SELL policy exceptions with the typed LPR policy error", async () =>
     },
   )
 })
+
+
+test("creates and submits a profitable SELL action through final authorization", async () => {
+  const logs = []
+  let submittedInput
+  const marketInput = {
+    ...input,
+    marketPrice: {
+      symbol: "ADAUSDT",
+      price: "1.2",
+    },
+    marketMetadata: {
+      market: { symbol: "ADAUSDT" },
+      tradingRules: {
+        constraints: [{
+          type: "PRICE_INCREMENT",
+          status: "SUPPORTED",
+          value: { amount: "0.1" },
+        }],
+      },
+    },
+  }
+  const snapshot = {
+    cycleState: {
+      cycleId: "cycle-1",
+      positionId: "position-1",
+    },
+    stopState: { status: "RUNNING" },
+    planInput: {},
+  }
+
+  const result = await evaluateLegacyPositionReducerSellTransition({
+    logger: {
+      debug: (record) => logs.push(record),
+    },
+    input: marketInput,
+    snapshot,
+    evaluateSellDecision: () => ({
+      decision: {
+        outcome: "SUBMIT",
+        reasonCode: "PROFITABLE_SELL",
+        explanation: "SELL at the planned profitability floor",
+      },
+      orderIntent: {
+        side: "SELL",
+        plan: { price: "1.1" },
+      },
+    }),
+    authorizeAction: async () => ({
+      ok: true,
+      data: { allowed: true },
+    }),
+    submitOrder: async (submission) => {
+      submittedInput = submission
+      return {
+        ok: true,
+        data: { submitted: true },
+      }
+    },
+  })
+
+  assert.equal(result.data.submitted, true)
+  assert.equal(submittedInput.action.side, "SELL")
+  assert.equal(submittedInput.action.price, "1.2")
+  assert.equal(submittedInput.action.positionId, "position-1")
+  assert.equal(submittedInput.action.cycleId, "cycle-1")
+  assert.ok(logs.some((record) => record.message === "LPR_ORDER_TRACE sell_action.created"))
+})
+
+test("returns a decision without an outcome and logs the missing SELL policy result", async () => {
+  const logs = []
+  const decision = {}
+  const result = await evaluateLegacyPositionReducerSellTransition({
+    logger: {
+      debug: (record) => logs.push(record),
+    },
+    input,
+    snapshot: {},
+    evaluateSellDecision: () => decision,
+    authorizeAction: async () => ({
+      ok: true,
+      data: { allowed: true },
+    }),
+    submitOrder: async () => {
+      throw new Error("a missing decision must never submit")
+    },
+  })
+
+  assert.equal(result, decision)
+  assert.ok(logs.some((record) =>
+    record.message === "LPR_ORDER_TRACE sell_decision.blocked" &&
+    record.outcome === "NO_DECISION" &&
+    record.reasonCode === "NO_SUBMIT_DECISION",
+  ))
+})
