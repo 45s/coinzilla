@@ -7323,6 +7323,11 @@
           "path": "src/ledger/infrastructure/ledger-storage-health.test.js",
           "name": "unavailable Ledger storage reports diagnostics through the persistence composition",
           "kind": "failure"
+        },
+        {
+          "path": "src/ledger/infrastructure/ledger-storage-health.test.js",
+          "name": "disabled Ledger storage uses stable fallback diagnostics",
+          "kind": "failure"
         }
       ]
     },
