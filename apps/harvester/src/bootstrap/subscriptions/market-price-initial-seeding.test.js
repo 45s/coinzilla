@@ -60,7 +60,7 @@ test("keeps an explicitly skipped initial price seed blocked and reports the rea
   assert.equal(skipped.intake.lastPriceTimestamp, undefined)
   assert.equal(skipped.intake.lastPriceSource, undefined)
   assert.equal(reports.length, 1)
-  assert.equal(reports[0].errors[0].code, "HARVESTER_INITIAL_MARKET_PRICE_PROCESSING_SKIPPED")
+  assert.equal(reports[0].errors[0].code, "HARVESTER_INITIAL_MARKET_PRICE_PROCESSING_NOT_ACCEPTED")
 })
 
 test("skips disabled, unsubscribed and already-fresh websocket markets", async () => {
