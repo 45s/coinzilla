@@ -1,12 +1,11 @@
+import { classifySubmissionFailure } from "../../../use-cases/submission-failure-handling.js"
 import {
   createGridRuntimeError,
   GRID_RUNTIME_ERROR_CODES,
 } from "../domain/runtime-error.js"
 
 function isDefiniteGridSubmissionRejection(error) {
-  return error?.outcomeUnknown !== true &&
-    (error?.code === "DEFINITE_EXCHANGE_FILTER_REJECTED" ||
-      error?.code === "POST_ONLY_WOULD_TAKE")
+  return classifySubmissionFailure({ error }).definiteRejection
 }
 
 function createUnknownGridSubmissionError(error) {
