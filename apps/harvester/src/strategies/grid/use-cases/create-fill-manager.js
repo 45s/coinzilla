@@ -156,6 +156,10 @@ orderKey }) {
   return undefined
 }
 
+/**
+ * Prefer accumulated canonical fill evidence; leave missing required values for
+ * the caller's fail-closed validation rather than inventing a quote notional.
+ */
 function resolveGridAccountingValue({ accumulatedValue, orderValue }) {
   return accumulatedValue ?? orderValue?.amount ?? orderValue
 }
