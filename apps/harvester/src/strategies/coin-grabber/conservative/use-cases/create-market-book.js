@@ -112,12 +112,18 @@ export function createMarketBookTransitionHandler({
       }
 
       state.books.set(symbol, marketBook)
+      let evaluation
       if (state.deferredEvaluations.has(symbol) && !state.paused.has(symbol)) {
-        return evaluateLatestTransition({ symbol })
+        try {
+          evaluation = await evaluateLatestTransition({ symbol })
+        } catch (error) {
+          evaluation = toResult({ error })
+        }
       }
       return toResult({
         data: {
           updated: true,
+          ...(evaluation === undefined ? {} : { evaluation }),
         },
       })
     } catch (error) {

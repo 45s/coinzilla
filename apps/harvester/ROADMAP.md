@@ -143,6 +143,10 @@ The supplied 2026-12-16 terminal output still omitted the canonical execution ID
 
 The scope is Harvester-only. The per-market `market.data-health` operator check summarizes existing route, accepted-price, required-book and volatility readiness evidence. It introduces no shared Entities contract, Broker API change, provider adapter change, or new trading gate. The underlying existing checks remain authoritative and market-local. See [startup readiness diagnostics](docs/architecture/startup-readiness.md#harvester-owned-market-data-health-summary).
 
+## First-book acceptance and deferred CG-C evaluation — [#2325](https://github.com/45s/coinzilla/issues/2325) / [PR #2386](https://github.com/45s/coinzilla/pull/2386)
+
+**Status: IN PROGRESS.** A confirmed contract defect allowed a deferred CG-C evaluation result (`TRADING_NOT_READY`) to be returned as the book-processing result, so Bootstrap could fail to record a valid first book in its market-data intake evidence. The focused PR separates accepted book data from deferred evaluation outcome, preserves evaluation failures separately, and tests price-first DOGEFDUSD startup through the simulated Conservative BUY lifecycle. This is a market-data acceptance correction; it does not by itself establish the separate production global account-readiness blocker. Keep the task open until exact-head CI is green and the production `runtimeBlockers` / submission outcome are reconciled. No LIVE/TESTNET exchange writes are authorized.
+
 ## Repository DDD architecture audit — [#2243](https://github.com/45s/coinzilla/issues/2243)
 
 **Status: IN PROGRESS.** The audit's Harvester-owned findings are being implemented in

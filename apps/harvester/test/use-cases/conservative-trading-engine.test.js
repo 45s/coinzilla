@@ -47,65 +47,116 @@ resolve,
 reject }
 }
 
-function createMarketFixture() {
-  const baseAsset = new Asset({ id: "asset-zro",
-code: "ZRO" });
-  const quoteAsset = new Asset({ id: "asset-usdt",
-code: "USDT" });
-  const market = new Market({ venue: "binance",
-symbol: "ZROUSDT",
-baseAsset,
-quoteAsset });
-  const tradingRules = new TradingRules({
+function createMarketTradingRules({ market, baseAsset, quoteAsset }) {
+  return new TradingRules({
     market,
     constraints: [
-      { type: "PRICE_INCREMENT",
-status: "SUPPORTED",
-value: new Money({ amount: "0.001",
-asset: quoteAsset }) },
-      { type: "QUANTITY_INCREMENT",
-status: "SUPPORTED",
-value: new Quantity({ amount: "0.01",
-asset: baseAsset }) },
-      { type: "MIN_QUANTITY",
-status: "SUPPORTED",
-value: new Quantity({ amount: "0.01",
-asset: baseAsset }) },
-      { type: "MIN_NOTIONAL",
-status: "SUPPORTED",
-value: new Money({ amount: "1",
-asset: quoteAsset }) },
+      {
+        type: "PRICE_INCREMENT",
+        status: "SUPPORTED",
+        value: new Money({
+          amount: "0.001",
+          asset: quoteAsset,
+        }),
+      },
+      {
+        type: "QUANTITY_INCREMENT",
+        status: "SUPPORTED",
+        value: new Quantity({
+          amount: "0.01",
+          asset: baseAsset,
+        }),
+      },
+      {
+        type: "MIN_QUANTITY",
+        status: "SUPPORTED",
+        value: new Quantity({
+          amount: "0.01",
+          asset: baseAsset,
+        }),
+      },
+      {
+        type: "MIN_NOTIONAL",
+        status: "SUPPORTED",
+        value: new Money({
+          amount: "1",
+          asset: quoteAsset,
+        }),
+      },
     ],
-  });
+  })
+}
+
+function createFixtureAccountSnapshot({ baseAsset, quoteAsset }) {
+  return new AccountSnapshot({
+    sourceTime: 1,
+    balances: [
+      new Balance({
+        free: new Quantity({
+          amount: "1000",
+          asset: quoteAsset,
+        }),
+        locked: new Quantity({
+          amount: "0",
+          asset: quoteAsset,
+        }),
+      }),
+      new Balance({
+        free: new Quantity({
+          amount: "0",
+          asset: baseAsset,
+        }),
+        locked: new Quantity({
+          amount: "0",
+          asset: baseAsset,
+        }),
+      }),
+    ],
+  })
+}
+
+function createMarketFixture({
+  symbol = "ZROUSDT",
+  baseCode = "ZRO",
+  quoteCode = "USDT",
+} = {}) {
+  const baseAsset = new Asset({
+    id: `asset-${baseCode.toLowerCase()}`,
+    code: baseCode,
+  })
+  const quoteAsset = new Asset({
+    id: `asset-${quoteCode.toLowerCase()}`,
+    code: quoteCode,
+  })
+  const market = new Market({
+    venue: "binance",
+    symbol,
+    baseAsset,
+    quoteAsset,
+  })
+  const tradingRules = createMarketTradingRules({
+    market,
+    baseAsset,
+    quoteAsset,
+  })
   const marketMetadata = {
     market,
     tradingRules,
     supportedOrderTypes: ["LIMIT_MAKER"],
     unvalidatedConstraints: [],
     orderType: "LIMIT_MAKER",
-  };
-  const accountSnapshot = new AccountSnapshot({
-    sourceTime: 1,
-    balances: [
-      new Balance({
-        free: new Quantity({ amount: "1000",
-asset: quoteAsset }),
-        locked: new Quantity({ amount: "0",
-asset: quoteAsset }),
-      }),
-      new Balance({
-        free: new Quantity({ amount: "0",
-asset: baseAsset }),
-        locked: new Quantity({ amount: "0",
-asset: baseAsset }),
-      }),
-    ],
-  });
-  return { baseAsset,
-quoteAsset,
-market,
-marketMetadata,
-accountSnapshot };
+  }
+  const accountSnapshot = createFixtureAccountSnapshot({
+    baseAsset,
+    quoteAsset,
+  })
+  return {
+    baseAsset,
+    quoteAsset,
+    market,
+    marketMetadata,
+    accountSnapshot,
+  }
 }
 
 function createFixturePlaceOrder({ state, market, baseAsset, quoteAsset, pendingSell, pendingSellStarted, submittedIntents }) {
@@ -219,6 +270,7 @@ function createFixtureBroker({
 function createFixtureAppConfig({
   externalOrdersPolicy,
   orderQuantity = "10",
+  symbol = "ZROUSDT",
 } = {}) {
   return {
     strategies: {
@@ -229,7 +281,7 @@ function createFixtureAppConfig({
           aggressive: { enabled: false },
         },
         pairs: {
-          ZROUSDT: {
+          [symbol]: {
             enabled: true,
             enableVolatilityProtection: true,
             ...(externalOrdersPolicy === undefined ? {} : { externalOrdersPolicy }),
@@ -423,40 +475,46 @@ function createFixturePublicApi({
   }
 }
 
-const createFixture = ({
-  initiallyReady = true,
-  deferFirstSell = false,
-  deferCancellation = false,
-  isMarketPriceFresh = () => true,
-  isMarketBookFresh = () => true,
-  hasUnownedOpenOrdersForSymbol = () => false,
-  hasUnresolvedHarvesterOpenOrdersForSymbol = () => false,
-  externalOrdersPolicy,
-  getVolatilityData,
-  pausedMarkets = [],
-  initialOrderRegistry,
-  orderQuantity = "10",
-} = {}) => {
-  const { baseAsset, quoteAsset, market, marketMetadata, accountSnapshot } = createMarketFixture()
+function createFixtureRuntime(options = {}) {
+  const {
+    initiallyReady = true,
+    deferFirstSell = false,
+    deferCancellation = false,
+    isMarketPriceFresh = () => true,
+    isMarketBookFresh = () => true,
+    hasUnownedOpenOrdersForSymbol = () => false,
+    hasUnresolvedHarvesterOpenOrdersForSymbol = () => false,
+    externalOrdersPolicy,
+    getVolatilityData,
+    pausedMarkets = [],
+    initialOrderRegistry,
+    orderQuantity = "10",
+    symbol = "ZROUSDT",
+    baseCode = "ZRO",
+    quoteCode = "USDT",
+  } = options
+  const marketFixture = createMarketFixture({
+    symbol,
+    baseCode,
+    quoteCode,
+  })
   const brokerState = createFixtureBroker({
-    market,
-    marketMetadata,
-    baseAsset,
-    quoteAsset,
+    ...marketFixture,
     deferFirstSell,
     deferCancellation,
   })
-  const accounting = createFixtureAccounting({ market })
+  const accounting = createFixtureAccounting({ market: marketFixture.market })
   let ready = initiallyReady
   const appConfig = createFixtureAppConfig({
     externalOrdersPolicy,
     orderQuantity,
+    symbol,
   })
   const engine = createFixtureEngine({
     broker: brokerState.broker,
     appConfig,
-    marketMetadata,
-    accountSnapshot,
+    marketMetadata: marketFixture.marketMetadata,
+    accountSnapshot: marketFixture.accountSnapshot,
     getPortfolio: accounting.getPortfolio,
     getRecoveryLedger: accounting.getRecoveryLedger,
     updateTradingAccounting: accounting.updateTradingAccounting,
@@ -469,17 +527,16 @@ const createFixture = ({
     pausedMarkets,
     orderRegistry: initialOrderRegistry,
   })
-  return createFixturePublicApi({
+  return {
+    ...marketFixture,
     engine,
-    market,
-    marketMetadata,
-    baseAsset,
-    quoteAsset,
     brokerState,
     accounting,
     setReady: ({ value } = {}) => { ready = value },
-  })
+  }
 }
+
+const createFixture = (options = {}) => createFixturePublicApi(createFixtureRuntime(options))
 
 test("readiness closing after PENDING registration removes the local order without calling the broker", async () => {
   const fixture = createFixture()
@@ -860,35 +917,49 @@ test("PENDING orders remain explicitly uncancellable", () => {
   assert.match(result.errors[0].message, /not cancellable/)
 })
 
-test("deferred strategy evaluation resumes without another market-price tick", async () => {
-  const fixture = createFixture({ initiallyReady: false })
+test("price-first DOGEFDUSD startup accepts its first book and submits the deferred BUY after activation", async () => {
+  const fixture = createFixture({
+    initiallyReady: false,
+    symbol: "DOGEFDUSD",
+    baseCode: "DOGE",
+    quoteCode: "FDUSD",
+    orderQuantity: "400",
+  })
   const { engine, submittedIntents, setReady } = fixture
+  const symbol = "DOGEFDUSD"
 
   const deferred = await engine.processMarketPrice({
-    symbol: "ZROUSDT",
-    priceEvent: { symbol: "ZROUSDT",
-price: "1",
-timestamp: 1 },
+    symbol,
+    priceEvent: {
+      symbol,
+      price: "0.1005",
+      timestamp: 1,
+    },
   })
   assert.equal(deferred.data.reason, "TRADING_NOT_READY")
   assert.equal(submittedIntents.length, 0)
 
-  setReady({ value: true })
-  await engine.processBookTicker({
-    symbol: "ZROUSDT",
+  const acceptedBook = await engine.processBookTicker({
+    symbol,
     bookTicker: {
-      symbol: "ZROUSDT",
-      bestBidPrice: "0.5",
-      bestBidQuantity: "1",
-      bestAskPrice: "1.5",
-      bestAskQuantity: "1",
+      symbol,
+      bestBidPrice: "0.100",
+      bestBidQuantity: "100",
+      bestAskPrice: "0.102",
+      bestAskQuantity: "120",
       timestamp: 1,
     },
   })
+  assert.equal(acceptedBook.ok, true)
+  assert.equal(acceptedBook.data.updated, true)
+  assert.equal(acceptedBook.data.evaluation.data.reason, "TRADING_NOT_READY")
+  assert.equal(submittedIntents.length, 0, "No BUY may be submitted before account readiness opens.")
+
+  setReady({ value: true })
   const resumed = await engine.resumeDeferredEvaluations()
 
   assert.equal(resumed.ok, true)
-  assert.equal(submittedIntents.filter(({ side }) => side === "BUY").length, 1)
+  assert.equal(submittedIntents.filter(({ side }) => side === "BUY").length, 1, "The deferred DOGEFDUSD BUY must reach the simulated broker after activation.")
 })
 
 function createScenarioOrder({ fixture, intent, brokerOrderId }) {
