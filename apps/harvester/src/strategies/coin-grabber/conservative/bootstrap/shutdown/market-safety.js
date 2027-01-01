@@ -169,6 +169,10 @@ function createMarketSafetyAuditFailureResult({
   return {
     ok: false,
     blockers: [error.message],
+    failure: {
+      ...createFailureDiagnosticIdentity({ error }),
+      message: error.message,
+    },
   }
 }
 
