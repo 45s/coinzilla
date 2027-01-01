@@ -8270,7 +8270,7 @@
         },
         {
           "path": "test/infrastructure/config/load-app-config.test.js",
-          "name": "preserves arbitrary disabled Grid presets and resolves known disabled markets",
+          "name": "does not resolve or validate Grid markets when Grid is globally disabled",
           "kind": "normal"
         }
       ],
