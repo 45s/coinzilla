@@ -186,8 +186,14 @@ test("maps application-start facts to an allowlisted plain DTO", () => {
 })
 
 test("rejects missing or unsupported trading mode in the started lifecycle event", () => {
-  assert.equal(mapHarvesterStartedData({ ...validLifecycle, tradingMode: undefined }).ok, false)
-  assert.equal(mapHarvesterStartedData({ ...validLifecycle, tradingMode: "development" }).ok, false)
+  assert.equal(mapHarvesterStartedData({
+    ...validLifecycle,
+    tradingMode: undefined,
+  }).ok, false)
+  assert.equal(mapHarvesterStartedData({
+    ...validLifecycle,
+    tradingMode: "development",
+  }).ok, false)
 })
 
 test("maps validated configuration without copying full configuration or credentials", () => {
