@@ -5,6 +5,7 @@ import {
   activateHarvesterTrading,
   getHarvesterMarketDataPairs,
   resolveStrategyMarketDataPairs,
+  processHarvesterMarketPrice,
 } from "./service-startup.js"
 
 nodeTest("limits market data pairs to the startup's explicit market data symbols", () => {
@@ -113,4 +114,84 @@ nodeTest("does not activate trading when trading is disabled", async () => {
     },
   })
   assert.equal(activationCalls, 0, "A read-only startup must not activate trading.")
+})
+
+
+nodeTest("preserves exact decimal market prices when dispatching events to Grid", async () => {
+  const calls = []
+  const price = "63.1234567890123456789"
+  const engineResult = { ok: true }
+  const portfolio = {
+    processMarketPrice: async (input) => {
+      calls.push({
+        stage: "portfolio",
+        input,
+      })
+      return engineResult
+    },
+  }
+  const gridRuntime = {
+    observePrice: async ({ currentPrice }) => {
+      calls.push({
+        stage: "grid",
+        currentPrice,
+      })
+    },
+  }
+
+  const result = await processHarvesterMarketPrice({
+    input: {
+      symbol: "HYPEUSDT",
+      priceEvent: { price },
+    },
+    portfolio,
+    startup: {
+      tradingEnabled: true,
+      gridRuntimes: new Map([["HYPEUSDT", gridRuntime]]),
+    },
+    resources: {
+      userDataState: { ready: true },
+    },
+  })
+
+  assert.equal(result, engineResult)
+  assert.deepEqual(calls, [
+    {
+      stage: "portfolio",
+      input: {
+        symbol: "HYPEUSDT",
+        priceEvent: { price },
+      },
+    },
+    {
+      stage: "grid",
+      currentPrice: price,
+    },
+  ], "Grid must receive the broker's exact decimal string after the shared engine processes the event.")
+})
+
+nodeTest("does not dispatch market prices to Grid before user-data readiness", async () => {
+  let gridCalls = 0
+  const engineResult = { ok: true }
+  const result = await processHarvesterMarketPrice({
+    input: {
+      symbol: "HYPEUSDT",
+      priceEvent: { price: "63.12" },
+    },
+    portfolio: {
+      processMarketPrice: async () => engineResult,
+    },
+    startup: {
+      tradingEnabled: true,
+      gridRuntimes: new Map([["HYPEUSDT", {
+        observePrice: async () => { gridCalls += 1 },
+      }]]),
+    },
+    resources: {
+      userDataState: { ready: false },
+    },
+  })
+
+  assert.equal(result, engineResult)
+  assert.equal(gridCalls, 0, "Grid must retain the existing user-data safety gate.")
 })
