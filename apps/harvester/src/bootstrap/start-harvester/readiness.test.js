@@ -178,6 +178,19 @@ nodeTest("uses a safe fallback startup code when an error code is not canonical"
   }), "BROKER_TIMEOUT")
 })
 
+function assertReadinessResults(strategies) {
+  assert.equal(strategies.length, 2)
+  const [conservative, recovery] = strategies
+  assert.equal(conservative.markets[0].evaluation.count, 2)
+  assert.equal(conservative.markets[0].decision.reasonCode, "NO_EXECUTABLE_INTENT")
+  assert.equal(conservative.markets[0].inputSummary.priceTimestamp, 1_700_000_000_000)
+  assert.equal(conservative.markets[0].inputSummary.priceAgeMs, 10)
+  assert.equal(conservative.markets[0].inputSummary.priceMaxAgeMs, 5_000)
+  assert.equal(conservative.markets[0].inputSummary.priceSource, "WEBSOCKET")
+  assert.equal(recovery.markets[0].status, "BLOCKED")
+  assert.equal(recovery.markets[0].decision.reasonCode, "EXTERNAL_ORDERS_POLICY_BLOCK")
+}
+
 nodeTest("reports every strategy route and preserves market-scoped external-order blockers", () => {
   const resources = createHarvesterRuntimeResources()
   resources.tradingEngine = {}
@@ -209,6 +222,11 @@ nodeTest("reports every strategy route and preserves market-scoped external-orde
           action: "NO_ACTION",
           reasonCode: "NO_EXECUTABLE_INTENT",
         },
+        inputSummary: {
+          marketPrice: "1.25",
+          priceFresh: true,
+          bookFresh: true,
+        },
       },
     },
   })
@@ -232,11 +250,7 @@ strategyId: "legacy-position-reducer" },
     },
   })
 
-  assert.equal(strategies.length, 2)
-  assert.equal(strategies[0].markets[0].evaluation.count, 2)
-  assert.equal(strategies[0].markets[0].decision.reasonCode, "NO_EXECUTABLE_INTENT")
-  assert.equal(strategies[1].markets[0].status, "BLOCKED")
-  assert.equal(strategies[1].markets[0].decision.reasonCode, "EXTERNAL_ORDERS_POLICY_BLOCK")
+  assertReadinessResults(strategies)
 })
 
 

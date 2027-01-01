@@ -338,6 +338,10 @@ function createStrategyMarketReadiness({ route, strategyId, resources, marketRea
     ? {
       ...initial,
       ...state,
+      inputSummary: {
+        ...initial.inputSummary,
+        ...state.inputSummary,
+      },
     }
     : initial
   const marketInput = marketReadinessInputs?.[route.symbol] ?? {}
