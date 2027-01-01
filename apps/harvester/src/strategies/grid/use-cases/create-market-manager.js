@@ -297,6 +297,15 @@ function createGridStartDecision({ startResult } = {}) {
         explanation: "Grid is already running; the current market event does not start a second initial order batch.",
       })
     }
+    if (startResult.initialBuyLevels === 0) {
+      return createPriceObservationResult({
+        outcome: "NO_ACTION",
+        action: "NO_ACTION",
+        reasonCode: "GRID_NO_INITIAL_BUY_LEVELS",
+        explanation: "Grid started successfully but no configured BUY level is below the current market price; it will wait for an eligible price transition.",
+        initialBuyLevels: 0,
+      })
+    }
     return createPriceObservationResult({
       outcome: "ACCEPTED",
       action: "START_INITIAL_BUYS",
