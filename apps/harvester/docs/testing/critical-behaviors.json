@@ -6346,6 +6346,36 @@
           "path": "src/strategies/legacy-position-reducer/use-cases/transition-sell-action.test.js",
           "name": "SELL action construction preserves the profitability floor and rounds to market tick",
           "kind": "normal"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/use-cases/evaluate-buy-transition.test.js",
+          "name": "returns a non-submit BUY decision without invoking authorization or submission",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/use-cases/evaluate-buy-transition.test.js",
+          "name": "fails closed when the BUY policy returns an incomplete submit action",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/use-cases/evaluate-sell-transition.test.js",
+          "name": "returns a non-submit SELL decision without invoking authorization or submission",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/use-cases/evaluate-sell-transition.test.js",
+          "name": "wraps SELL policy exceptions with the typed LPR policy error",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/use-cases/submit-authorized-transition-action.test.js",
+          "name": "does not submit an action rejected by the final authorization gate",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/use-cases/submit-authorized-transition-action.test.js",
+          "name": "submits only after final authorization succeeds",
+          "kind": "normal"
         }
       ],
       "runtimeStatus": "active",
