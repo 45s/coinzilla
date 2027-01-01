@@ -74,6 +74,7 @@ test("market-price evaluation updates strategy health and emits sanitized diagno
     intakeState,
     now: () => 456,
     durationMs: 12,
+    priceFresh: true,
   })
 
   const health = intakeState.strategyHealth[StrategyId.COIN_GRABBER]
@@ -83,6 +84,7 @@ test("market-price evaluation updates strategy health and emits sanitized diagno
   assert.equal(health.evaluation.lastEvaluatedAt, 456)
   assert.equal(health.decision.action, "BUY")
   assert.equal(health.inputSummary.marketPrice, "100")
+  assert.equal(health.inputSummary.priceFresh, true)
   assert.equal(health.inputSummary.bookFresh, true)
   assert.ok(messages.some(({ message }) =>
     message === "Harvester strategy market evaluation completed"))
