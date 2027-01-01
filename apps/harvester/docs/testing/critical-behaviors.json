@@ -7282,6 +7282,41 @@
           "path": "src/ledger/infrastructure/ledger-storage-health.test.js",
           "name": "unavailable Ledger storage exposes stable health and status diagnostics",
           "kind": "normal"
+        },
+        {
+          "path": "src/ledger/infrastructure/ledger-storage-health-errors.test.js",
+          "name": "normalizes only useful diagnostic codes",
+          "kind": "normal"
+        },
+        {
+          "path": "src/ledger/infrastructure/ledger-storage-health-errors.test.js",
+          "name": "describes an empty and nested provider error chain",
+          "kind": "normal"
+        },
+        {
+          "path": "src/ledger/infrastructure/ledger-storage-health-errors.test.js",
+          "name": "caps error chains to ten entries",
+          "kind": "failure"
+        },
+        {
+          "path": "src/ledger/infrastructure/ledger-storage-health-errors.test.js",
+          "name": "uses an explicit health probe error code when supplied",
+          "kind": "normal"
+        },
+        {
+          "path": "src/ledger/infrastructure/ledger-storage-health-errors.test.js",
+          "name": "combines probe and cleanup failures without losing either cause",
+          "kind": "failure"
+        },
+        {
+          "path": "src/ledger/infrastructure/ledger-storage-health-errors.test.js",
+          "name": "health diagnostic logging is best-effort when logger methods throw",
+          "kind": "failure"
+        },
+        {
+          "path": "src/ledger/infrastructure/ledger-storage-health.test.js",
+          "name": "unavailable Ledger storage reports diagnostics through the persistence composition",
+          "kind": "failure"
         }
       ]
     },
