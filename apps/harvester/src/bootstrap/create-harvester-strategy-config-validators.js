@@ -13,7 +13,10 @@ export function createHarvesterStrategyConfigValidators() {
       if (independentlyDisabled && strategyEnabled === false) {
         return false
       }
-      return !independentlyDisabled || pair?.enabled === true || knownSymbols?.has(symbol) === true
+      if (strategyId === StrategyId.GRID) {
+        return pair?.enabled === true || knownSymbols?.has(symbol) === true
+      }
+      return true
     },
     validate({ config } = {}) {
       validateConservativeConfiguration(config)
