@@ -257,6 +257,36 @@ test("does not resolve or validate LPR markets when LPR is globally disabled", a
   assert.equal(Object.hasOwn(loaded.strategies["legacy-position-reducer"].pairs.FUTUREUSDT, "quantityPrecision"), false)
 })
 
+test("does not resolve or validate Coin Grabber markets when Coin Grabber is disabled", async (t) => {
+  const directory = await mkdtemp(join(tmpdir(), "app-config-disabled-cg-"))
+  t.after(() => rm(directory, {
+    recursive: true,
+    force: true,
+  }))
+  const configPath = join(directory, "config.mjs")
+  const config = createValidConfig()
+  config.strategies.CG_coinGrabber = {
+    enabled: false,
+    pairs: {
+      FUTUREUSDT: {
+        enabled: true,
+      },
+    },
+  }
+  await writeFile(configPath, createConfigModule(config), "utf8")
+  const tokenSpecificationsPath = await writeTokenSpecifications({ directory })
+
+  const loaded = await loadConfig({
+    source: configPath,
+    tokenSpecificationsPath,
+  })
+
+  assert.equal(loaded.strategies.CG_coinGrabber.enabled, false)
+  assert.equal(loaded.strategies.CG_coinGrabber.pairs.FUTUREUSDT.enabled, true)
+  assert.equal(Object.hasOwn(loaded.strategies.CG_coinGrabber.pairs.FUTUREUSDT, "pricePrecision"), false)
+  assert.equal(Object.hasOwn(loaded.strategies.CG_coinGrabber.pairs.FUTUREUSDT, "quantityPrecision"), false)
+})
+
 test("does not relax unknown disabled markets for non-Grid strategies", async (t) => {
   const directory = await mkdtemp(join(tmpdir(), "app-config-disabled-market-"))
   t.after(() => rm(directory, {
