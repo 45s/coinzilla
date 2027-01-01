@@ -187,6 +187,15 @@ test("converts a failed safety audit to a typed error while retaining its cause"
   assert.equal(logged[0].failureReason, "FRESH_PRICE_NOT_RECEIVED")
   assert.equal(logged[0].retryable, true)
   assert.equal(logged[0].timeoutMs, 600000)
+  assert.deepEqual(result.failure, {
+    failureCode: "MARKET_PRICE_REFRESH_TIMEOUT",
+    failureName: "Error",
+    failureReason: "FRESH_PRICE_NOT_RECEIVED",
+    retryable: true,
+    timeoutMs: 600000,
+    safetyFailureCode: CONSERVATIVE_STRATEGY_ERROR_CODES.SHUTDOWN_SAFETY_AUDIT_FAILED,
+    message: "Conservative market safety assessment failed for BTCUSDT: audit failed",
+  }, "A failed safety audit must return its original failure identity for the process-wide shutdown summary.")
 })
 
 test("turns thrown external blocker inspection into fail-closed safety evidence", async () => {
