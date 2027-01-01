@@ -40,6 +40,29 @@ test("seeds an enabled subscribed market and marks its initial price", async () 
   assert.equal(intake.lastPriceSource, "INITIAL_SEED")
 })
 
+test("keeps an explicitly skipped initial price seed blocked and reports the reason", async () => {
+  const reports = []
+  const skipped = fixture({
+    processMarketPrice: async () => ({
+      ok: true,
+      data: {
+        skipped: true,
+        reason: "USER_DATA_NOT_READY",
+      },
+    }),
+  })
+
+  assert.deepEqual(await seedMissingInitialPrices({
+    context: skipped.context,
+    reportPriceError: (details) => reports.push(details),
+  }), ["BTCUSDT"])
+  assert.equal(skipped.intake.initialPriceSeeded, undefined)
+  assert.equal(skipped.intake.lastPriceTimestamp, undefined)
+  assert.equal(skipped.intake.lastPriceSource, undefined)
+  assert.equal(reports.length, 1)
+  assert.equal(reports[0].errors[0].code, "HARVESTER_INITIAL_MARKET_PRICE_PROCESSING_SKIPPED")
+})
+
 test("skips disabled, unsubscribed and already-fresh websocket markets", async () => {
   const disabled = fixture({ pairs: { BTCUSDT: { enabled: false } } })
   assert.deepEqual(await seedMissingInitialPrices({ context: disabled.context,
