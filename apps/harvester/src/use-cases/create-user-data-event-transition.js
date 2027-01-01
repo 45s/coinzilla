@@ -215,17 +215,22 @@ async function prepareOrderEvent({ dependencies, event } = {}) {
     })
   }
   state.registry = update.registry
+  const registeredOrder = getRegisteredOrder({
+    registry: state.registry,
+    order,
+  }) ?? order
   if (update.applied === true) {
     publishOrderUpdatedEvent({
       eventPublisher,
       registry: state.registry,
       previousOrder,
-      order,
+      order: registeredOrder,
       event,
     })
   }
   return {
     order,
+    registeredOrder,
     symbol,
     update,
     previousOrder,
@@ -468,7 +473,7 @@ async function prepareUserDataEventTransition({
       result: prepared.result,
     }
   }
-  const { order, symbol, update, previousOrder } = prepared
+  const { order, registeredOrder, symbol, update, previousOrder } = prepared
   const recoveryGuard = await handlePreFillRecoveryState({
     dependencies,
     order,
@@ -506,6 +511,7 @@ async function prepareUserDataEventTransition({
   }
   return {
     order,
+    registeredOrder,
     symbol,
     update,
     previousOrder,
@@ -571,7 +577,7 @@ async function processUserDataEventTransition({
     if (prepared.result) {
       return prepared.result
     }
-    const { order, symbol, update, previousOrder } = prepared
+    const { order, registeredOrder, symbol, update, previousOrder } = prepared
     publishOrderLifecycleUpdate({
       dependencies,
       order,
@@ -587,7 +593,7 @@ async function processUserDataEventTransition({
     }
     const statusResult = await handleOrderStatus({
       dependencies,
-      order,
+      order: registeredOrder ?? order,
       symbol,
       recoveryMode,
     })

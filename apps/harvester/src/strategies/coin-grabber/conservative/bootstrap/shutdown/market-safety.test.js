@@ -134,6 +134,7 @@ test("keeps the market blocked when safety evidence is absent or contains blocke
   assert.deepEqual(missing, {
     ok: false,
     blockers: ["MARKET_SAFETY_MARKER_MISSING"],
+    shutdownSafetyRevision: 2,
   }, "Missing market safety evidence must keep the market blocked.")
 
   const blocked = await secureMarket(dependencies({
@@ -150,6 +151,7 @@ test("keeps the market blocked when safety evidence is absent or contains blocke
   assert.deepEqual(blocked, {
     ok: false,
     blockers: ["OPEN_ORDER_UNKNOWN"],
+    shutdownSafetyRevision: 3,
   }, "An explicit safety blocker must prevent shutdown completion.")
 })
 
@@ -187,6 +189,15 @@ test("converts a failed safety audit to a typed error while retaining its cause"
   assert.equal(logged[0].failureReason, "FRESH_PRICE_NOT_RECEIVED")
   assert.equal(logged[0].retryable, true)
   assert.equal(logged[0].timeoutMs, 600000)
+  assert.deepEqual(result.failure, {
+    failureCode: "MARKET_PRICE_REFRESH_TIMEOUT",
+    failureName: "Error",
+    failureReason: "FRESH_PRICE_NOT_RECEIVED",
+    retryable: true,
+    timeoutMs: 600000,
+    safetyFailureCode: CONSERVATIVE_STRATEGY_ERROR_CODES.SHUTDOWN_SAFETY_AUDIT_FAILED,
+    message: "Conservative market safety assessment failed for BTCUSDT: audit failed",
+  }, "A failed safety audit must return its original failure identity for the process-wide shutdown summary.")
 })
 
 test("turns thrown external blocker inspection into fail-closed safety evidence", async () => {
@@ -232,6 +243,7 @@ test("normalizes scalar external blockers before the safety audit", async () => 
   assert.deepEqual(result, {
     ok: false,
     blockers: ["ACCOUNT_SAFETY_HALT"],
+    shutdownSafetyRevision: 5,
   }, "The normalized account blocker must remain a shutdown blocker.")
 })
 
@@ -427,6 +439,7 @@ test("does not require a diagnostic logger to preserve unproven shutdown safety"
   assert.deepEqual(result, {
     ok: false,
     blockers: ["OPEN_ORDER_UNKNOWN"],
+    shutdownSafetyRevision: 9,
   })
 })
 
@@ -477,6 +490,10 @@ test("logs exact market blockers and bounded safety evidence at error level", as
   }))
 
   assert.equal(result.ok, false)
+  assert.deepEqual(result.marketSafetyDiagnostics, marketSafetyDiagnostics,
+    "The returned market failure must retain the exact safety evidence for the process-wide shutdown proof.")
+  assert.equal(result.shutdownSafetyRevision, 10,
+    "The returned market failure must retain the revision used by its safety audit.")
   const record = logged.find((entry) =>
     entry.diagnosticEvent === "CONSERVATIVE_SHUTDOWN_MARKET_SAFETY_UNPROVEN")
   assert.ok(record, "The operator-visible failure must have a stable diagnostic event.")
