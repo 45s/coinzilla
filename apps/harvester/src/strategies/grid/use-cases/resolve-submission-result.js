@@ -3,11 +3,6 @@ import {
   GRID_RUNTIME_ERROR_CODES,
 } from "../domain/runtime-error.js"
 
-function isUnknownGridSubmissionOutcome(error) {
-  return error?.outcomeUnknown === true ||
-    /UNKNOWN|UNCONFIRMED/.test(error?.code ?? "")
-}
-
 function isDefiniteGridSubmissionRejection(error) {
   return error?.outcomeUnknown !== true &&
     (error?.code === "DEFINITE_EXCHANGE_FILTER_REJECTED" ||
