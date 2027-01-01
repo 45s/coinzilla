@@ -9078,6 +9078,41 @@
           "path": "src/bootstrap/operational-state/prepare-process-store.test.js",
           "name": "retains LPR durable state verification when the environment disables its runtime",
           "kind": "normal"
+        },
+        {
+          "path": "src/bootstrap/config/resolve-execution-route-symbols.test.js",
+          "name": "infers flat provider symbols only for enabled strategy-market ownership",
+          "kind": "normal"
+        },
+        {
+          "path": "src/bootstrap/config/resolve-execution-route-symbols.test.js",
+          "name": "filters explicit routes for disabled strategies while retaining enabled strategy routes",
+          "kind": "normal"
+        },
+        {
+          "path": "src/bootstrap/config/resolve-execution-route-symbols.test.js",
+          "name": "preserves implicit Conservative routes when no explicit route list is supplied",
+          "kind": "normal"
+        },
+        {
+          "path": "src/bootstrap/config/resolve-execution-route-symbols.test.js",
+          "name": "rejects an explicit route list when every owning strategy is disabled",
+          "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/config/resolve-execution-route-symbols.test.js",
+          "name": "rejects execution symbol lists that do not match explicit route markets",
+          "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/config/resolve-execution-route-symbols.test.js",
+          "name": "rejects duplicate routes for one strategy and market",
+          "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/config/resolve-execution-route-symbols.test.js",
+          "name": "rejects unsupported strategy route identifiers",
+          "kind": "failure"
         }
       ],
       "runtimeStatus": "active",
