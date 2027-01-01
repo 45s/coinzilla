@@ -286,6 +286,7 @@ test("resolves enabled Grid market precision from the shared token registry", as
   const tokenSpecificationsPath = await writeTokenSpecifications({
     directory,
     specifications: {
+      ...createTokenSpecifications(),
       HYPE: {
         baseAsset: "HYPE",
         markets: {
