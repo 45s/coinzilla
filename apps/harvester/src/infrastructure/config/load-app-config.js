@@ -92,7 +92,12 @@ function resolveConfiguredStrategies({ strategies, tokenSpecifications, tokenSpe
     const knownSymbols = new Set(Object.values(tokenSpecifications)
       .flatMap((token) => Object.keys(token.markets)))
     const pairsToResolve = Object.fromEntries(Object.entries(pairs).filter(([symbol, pair]) =>
-      shouldResolveMarketSpecification({ strategyId, pair, symbol, knownSymbols })))
+      shouldResolveMarketSpecification({
+        strategyId,
+        pair,
+        symbol,
+        knownSymbols,
+      })))
     if (Object.keys(pairsToResolve).length === 0) {
       continue
     }
