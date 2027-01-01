@@ -132,8 +132,8 @@ test("a blank SYSTEM_UI_ENABLED value preserves default frontend startup", (t) =
   })
 
   assert.equal(result.status, 0, "A blank optional setting must preserve the configured default.")
-  assert.match(result.stdout, /fake-pnpm --filter @coinzilla\\/system-ui build/)
-  assert.doesNotMatch(result.stdout, /System UI startup\\/build skipped/)
+  assert.ok(result.stdout.includes("fake-pnpm --filter @coinzilla/system-ui build"))
+  assert.equal(result.stdout.includes("System UI startup/build skipped"), false)
 })
 test("root launcher loads SYSTEM_UI_ENABLED from the root .env file", (t) => {
   const directory = mkdtempSync(join(tmpdir(), "coinzilla-app-launcher-"))
