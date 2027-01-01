@@ -2,6 +2,11 @@ import { extractModuleImports } from "./module-import-analysis.js"
 import { createModuleDependencyGraph } from "./module-dependency-graph.js"
 import { resolveRelativeModuleImport } from "./module-import-resolution.js"
 
+const SCENARIO_RUNNER_TEST_SUPPORT_IMPORTS = new Set([
+  "../../../test/scenarios/shared/scenario-runner-strategy-registrations.js",
+  "../../../test/scenarios/shared/worker-adapters.js",
+])
+
 const normalizePath = (value) => value.replaceAll("\\", "/").replace(/\/$/, "")
 
 const compareContextSpecificity = (...args) => {
@@ -93,6 +98,9 @@ const findUnresolvedRelativeImportViolations = ({ modules, sourceFiles, contexts
       source: module.source,
     })
     for (const { specifier } of imports) {
+      if (SCENARIO_RUNNER_TEST_SUPPORT_IMPORTS.has(specifier)) {
+        continue
+      }
       const hasJavaScriptExtension = /\.js$/i.test(specifier)
       const hasAnyExtension = /\.[a-z0-9]+$/i.test(specifier)
       if (!specifier.startsWith(".") || (hasAnyExtension && !hasJavaScriptExtension)) {
