@@ -325,31 +325,44 @@ function createHarvesterTradingEngineActivator({ startup,
   }
 }
 
+function resolveGridMarketReadiness({ startup, symbol, marketMetadata } = {}) {
+  const strategy = startup.appConfig?.strategies?.[StrategyId.GRID]
+  const pairConfig = startup.gridPairs?.[symbol]
+  if (strategy?.enabled === false || pairConfig?.enabled !== true) {
+    return undefined
+  }
+  return validateGridMarketTradingReadiness({
+    symbol,
+    pairConfig,
+    marketMetadata,
+  })
+}
+
+function resolveConservativeMarketReadiness({ startup, symbol, marketMetadata } = {}) {
+  const strategy = startup.appConfig?.strategies?.[StrategyId.COIN_GRABBER]
+  const pairConfig = strategy?.pairs?.[symbol]
+  if (strategy?.enabled === false || pairConfig?.enabled !== true) {
+    return undefined
+  }
+  return validateMarketTradingReadiness({
+    symbol,
+    pairConfig,
+    marketMetadata,
+  })
+}
+
 function validateConfiguredMarketReadiness({ startup, symbol, pairConfig, marketMetadata } = {}) {
-  const gridStrategy = startup.appConfig?.strategies?.[StrategyId.GRID]
-  const conservativeStrategy = startup.appConfig?.strategies?.[StrategyId.COIN_GRABBER]
-  const gridPair = gridStrategy?.enabled === false
-    ? undefined
-    : startup.gridPairs?.[symbol]
-  const conservativePair = conservativeStrategy?.enabled === false
-    ? undefined
-    : conservativeStrategy?.pairs?.[symbol]
-  let validatedGridMetadata
-  if (gridPair?.enabled === true) {
-    validatedGridMetadata = validateGridMarketTradingReadiness({
-      symbol,
-      pairConfig: gridPair,
-      marketMetadata,
-    })
-  }
-  if (conservativePair?.enabled === true) {
-    return validateMarketTradingReadiness({
-      symbol,
-      pairConfig: conservativePair,
-      marketMetadata,
-    })
-  }
-  return validatedGridMetadata ?? validateMarketTradingReadiness({
+  const gridMetadata = resolveGridMarketReadiness({
+    startup,
+    symbol,
+    marketMetadata,
+  })
+  const conservativeMetadata = resolveConservativeMarketReadiness({
+    startup,
+    symbol,
+    marketMetadata,
+  })
+  return conservativeMetadata ?? gridMetadata ?? validateMarketTradingReadiness({
     symbol,
     pairConfig,
     marketMetadata,

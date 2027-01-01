@@ -107,12 +107,9 @@ function validateIncrement({
   }
 }
 
-function validateGridLevel({ symbol, price, quantity, constraints }) {
+function validateGridLevelIncrements({ symbol, price, quantity, constraints }) {
   const priceIncrement = constraints.get("PRICE_INCREMENT").value.amount
   const quantityIncrement = constraints.get("QUANTITY_INCREMENT").value.amount
-  const minQuantity = constraints.get("MIN_QUANTITY").value.amount
-  const maxQuantity = constraints.get("MAX_QUANTITY")
-  const minNotional = constraints.get("MIN_NOTIONAL").value.amount
   validateIncrement({
     value: price,
     increment: priceIncrement,
@@ -133,6 +130,11 @@ function validateGridLevel({ symbol, price, quantity, constraints }) {
     price,
     quantity,
   })
+}
+
+function validateGridLevelQuantityBounds({ symbol, price, quantity, constraints }) {
+  const minQuantity = constraints.get("MIN_QUANTITY").value.amount
+  const maxQuantity = constraints.get("MAX_QUANTITY")
   if (compareDecimal({
     left: quantity,
     right: minQuantity,
@@ -160,6 +162,10 @@ function validateGridLevel({ symbol, price, quantity, constraints }) {
       quantity,
     })
   }
+}
+
+function validateGridLevelNotional({ symbol, price, quantity, constraints }) {
+  const minNotional = constraints.get("MIN_NOTIONAL").value.amount
   const notional = multiplyDecimal({
     left: price,
     right: quantity,
@@ -179,18 +185,60 @@ function validateGridLevel({ symbol, price, quantity, constraints }) {
   }
 }
 
-/** Validate generated Grid LIMIT orders against authoritative exchange filters. */
-export function validateGridMarketTradingReadiness({
-  symbol,
-  pairConfig,
-  marketMetadata,
-} = {}) {
-  if (typeof symbol !== "string" || !symbol.trim()) {
-    throw new TypeError("validateGridMarketTradingReadiness requires a symbol")
+function validateGridLevel({ symbol, price, quantity, constraints }) {
+  validateGridLevelIncrements({
+    symbol,
+    price,
+    quantity,
+    constraints,
+  })
+  validateGridLevelQuantityBounds({
+    symbol,
+    price,
+    quantity,
+    constraints,
+  })
+  validateGridLevelNotional({
+    symbol,
+    price,
+    quantity,
+    constraints,
+  })
+}
+
+function validateGridSellPrice({ symbol, level, metadata }) {
+  if (level.sellPrice === undefined || level.sellPrice === "-1") {
+    return
   }
-  if (!pairConfig || typeof pairConfig !== "object" || Array.isArray(pairConfig)) {
-    throw new TypeError("validateGridMarketTradingReadiness requires pairConfig")
+  validateIncrement({
+    value: level.sellPrice,
+    increment: metadata.constraints.get("PRICE_INCREMENT").value.amount,
+    symbol,
+    field: "sellPrice",
+    code: GRID_MARKET_READINESS_ERROR_CODES.PRICE_INCREMENT_MISMATCH,
+    message: `Grid paired SELL price ${level.sellPrice} is not aligned to exchange price increment`,
+    price: level.sellPrice,
+    quantity: level.positionSize,
+  })
+}
+
+function validateGridLevels({ symbol, settings, metadata }) {
+  for (const [price, level] of settings.levelsInfo) {
+    validateGridLevel({
+      symbol,
+      price,
+      quantity: level.positionSize,
+      constraints: metadata.constraints,
+    })
+    validateGridSellPrice({
+      symbol,
+      level,
+      metadata,
+    })
   }
+}
+
+function readGridMarketMetadata({ symbol, marketMetadata }) {
   let metadata
   try {
     metadata = readMarketTradingRules({
@@ -198,7 +246,7 @@ export function validateGridMarketTradingReadiness({
       marketMetadata,
     })
   } catch (cause) {
-    fail({
+    return fail({
       code: GRID_MARKET_READINESS_ERROR_CODES.INVALID_METADATA,
       symbol,
       field: "marketMetadata",
@@ -214,30 +262,10 @@ export function validateGridMarketTradingReadiness({
       message: `Exchange does not support the LIMIT order type required by Grid for ${symbol}`,
     })
   }
-  const settings = validateGridSettings({
-    symbol,
-    pairConfig,
-  })
-  for (const [price, level] of settings.levelsInfo) {
-    validateGridLevel({
-      symbol,
-      price,
-      quantity: level.positionSize,
-      constraints: metadata.constraints,
-    })
-    if (level.sellPrice !== undefined && level.sellPrice !== "-1") {
-      validateIncrement({
-        value: level.sellPrice,
-        increment: metadata.constraints.get("PRICE_INCREMENT").value.amount,
-        symbol,
-        field: "sellPrice",
-        code: GRID_MARKET_READINESS_ERROR_CODES.PRICE_INCREMENT_MISMATCH,
-        message: `Grid paired SELL price ${level.sellPrice} is not aligned to exchange price increment`,
-        price: level.sellPrice,
-        quantity: level.positionSize,
-      })
-    }
-  }
+  return metadata
+}
+
+function createGridMarketMetadataSnapshot({ metadata } = {}) {
   return Object.freeze({
     market: metadata.market,
     tradingRules: metadata.tradingRules,
@@ -246,5 +274,35 @@ export function validateGridMarketTradingReadiness({
       metadata.unvalidatedConstraints.map((item) => Object.freeze({ ...item })),
     ),
     orderType: "LIMIT",
+  })
+}
+
+/** Validate generated Grid LIMIT orders against authoritative exchange filters. */
+export function validateGridMarketTradingReadiness({
+  symbol,
+  pairConfig,
+  marketMetadata,
+} = {}) {
+  if (typeof symbol !== "string" || !symbol.trim()) {
+    throw new TypeError("validateGridMarketTradingReadiness requires a symbol")
+  }
+  if (!pairConfig || typeof pairConfig !== "object" || Array.isArray(pairConfig)) {
+    throw new TypeError("validateGridMarketTradingReadiness requires pairConfig")
+  }
+  const metadata = readGridMarketMetadata({
+    symbol,
+    marketMetadata,
+  })
+  const settings = validateGridSettings({
+    symbol,
+    pairConfig,
+  })
+  validateGridLevels({
+    symbol,
+    settings,
+    metadata,
+  })
+  return createGridMarketMetadataSnapshot({
+    metadata,
   })
 }

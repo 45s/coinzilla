@@ -8,6 +8,54 @@ import {
 } from "./start-harvester-runtime-contexts.js"
 import { Portfolio } from "../domain/portfolio/portfolio.js"
 
+function createGridMarketTradingRules({ market, baseAsset, quoteAsset }) {
+  return new TradingRules({
+    market,
+    constraints: [
+      {
+        type: "PRICE_INCREMENT",
+        status: "SUPPORTED",
+        value: new Money({
+          amount: "0.01",
+          asset: quoteAsset,
+        }),
+      },
+      {
+        type: "QUANTITY_INCREMENT",
+        status: "SUPPORTED",
+        value: new Quantity({
+          amount: "0.001",
+          asset: baseAsset,
+        }),
+      },
+      {
+        type: "MIN_QUANTITY",
+        status: "SUPPORTED",
+        value: new Quantity({
+          amount: "0.001",
+          asset: baseAsset,
+        }),
+      },
+      {
+        type: "MIN_NOTIONAL",
+        status: "SUPPORTED",
+        value: new Money({
+          amount: "5",
+          asset: quoteAsset,
+        }),
+      },
+      {
+        type: "MAX_QUANTITY",
+        status: "SUPPORTED",
+        value: new Quantity({
+          amount: "100000",
+          asset: baseAsset,
+        }),
+      },
+    ],
+  })
+}
+
 function createGridMarketMetadata() {
   const baseAsset = new Asset({
     id: "asset:HYPE",
@@ -25,50 +73,10 @@ function createGridMarketMetadata() {
   })
   return {
     market,
-    tradingRules: new TradingRules({
+    tradingRules: createGridMarketTradingRules({
       market,
-      constraints: [
-        {
-          type: "PRICE_INCREMENT",
-          status: "SUPPORTED",
-          value: new Money({
-            amount: "0.01",
-            asset: quoteAsset,
-          }),
-        },
-        {
-          type: "QUANTITY_INCREMENT",
-          status: "SUPPORTED",
-          value: new Quantity({
-            amount: "0.001",
-            asset: baseAsset,
-          }),
-        },
-        {
-          type: "MIN_QUANTITY",
-          status: "SUPPORTED",
-          value: new Quantity({
-            amount: "0.001",
-            asset: baseAsset,
-          }),
-        },
-        {
-          type: "MIN_NOTIONAL",
-          status: "SUPPORTED",
-          value: new Money({
-            amount: "5",
-            asset: quoteAsset,
-          }),
-        },
-        {
-          type: "MAX_QUANTITY",
-          status: "SUPPORTED",
-          value: new Quantity({
-            amount: "100000",
-            asset: baseAsset,
-          }),
-        },
-      ],
+      baseAsset,
+      quoteAsset,
     }),
     supportedOrderTypes: ["LIMIT"],
     unvalidatedConstraints: [],
