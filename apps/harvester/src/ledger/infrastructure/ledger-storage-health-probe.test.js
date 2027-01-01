@@ -20,7 +20,10 @@ function createDatabase() {
     async update({ collection, id, changes }) {
       operations.push("update")
       const key = `${collection}:${id}`
-      const record = { ...records.get(key), ...changes }
+      const record = {
+        ...records.get(key),
+        ...changes,
+      }
       records.set(key, record)
       return record
     },
