@@ -8247,6 +8247,26 @@
           "path": "src/strategies/grid/infrastructure/validate-config.test.js",
           "name": "keeps enabled Grid pair presets inactive when the global Grid strategy is disabled",
           "kind": "normal"
+        },
+        {
+          "path": "src/strategies/coin-grabber/conservative/infrastructure/validate-config.test.js",
+          "name": "allows Harvester startup without Conservative Coin Grabber",
+          "kind": "normal"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/infrastructure/validate-config.test.js",
+          "name": "does not validate inactive LPR pair settings when the strategy is globally disabled",
+          "kind": "normal"
+        },
+        {
+          "path": "test/infrastructure/config/load-app-config.test.js",
+          "name": "does not resolve or validate LPR markets when LPR is globally disabled",
+          "kind": "normal"
+        },
+        {
+          "path": "test/infrastructure/config/load-app-config.test.js",
+          "name": "does not resolve or validate Coin Grabber markets when Coin Grabber is disabled",
+          "kind": "normal"
         }
       ],
       "runtimeStatus": "active",
