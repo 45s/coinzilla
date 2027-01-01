@@ -154,7 +154,8 @@ nodeTest("preserves exact decimal market prices when dispatching events to Grid"
     },
   })
 
-  assert.equal(result, engineResult)
+  assert.equal(result.ok, true)
+  assert.equal(result.data.grid.decision.reasonCode, "GRID_RUNTIME_DECISION_NOT_REPORTED")
   assert.deepEqual(calls, [
     {
       stage: "portfolio",
@@ -192,6 +193,7 @@ nodeTest("does not dispatch market prices to Grid before user-data readiness", a
     },
   })
 
-  assert.equal(result, engineResult)
+  assert.equal(result.ok, true)
+  assert.equal(result.data.grid.decision.reasonCode, "GRID_USER_DATA_NOT_READY")
   assert.equal(gridCalls, 0, "Grid must retain the existing user-data safety gate.")
 })
