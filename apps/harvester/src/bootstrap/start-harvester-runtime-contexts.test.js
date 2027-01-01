@@ -1,11 +1,38 @@
 import assert from "node:assert/strict"
 import nodeTest from "node:test"
+import { Asset, Market, Money, Quantity, TradingRules } from "@coinzilla/entities"
 import {
   createHarvesterMarketDataFreshness,
   createHarvesterPortfolioWorkflow,
   initializeHarvesterMarketMetadata,
 } from "./start-harvester-runtime-contexts.js"
 import { Portfolio } from "../domain/portfolio/portfolio.js"
+
+function createGridMarketMetadata() {
+  const baseAsset = new Asset({ id: "asset:HYPE", code: "HYPE" })
+  const quoteAsset = new Asset({ id: "asset:USDT", code: "USDT" })
+  const market = new Market({
+    venue: "binance",
+    symbol: "HYPEUSDT",
+    baseAsset,
+    quoteAsset,
+  })
+  return {
+    market,
+    tradingRules: new TradingRules({
+      market,
+      constraints: [
+        { type: "PRICE_INCREMENT", status: "SUPPORTED", value: new Money({ amount: "0.01", asset: quoteAsset }) },
+        { type: "QUANTITY_INCREMENT", status: "SUPPORTED", value: new Quantity({ amount: "0.001", asset: baseAsset }) },
+        { type: "MIN_QUANTITY", status: "SUPPORTED", value: new Quantity({ amount: "0.001", asset: baseAsset }) },
+        { type: "MIN_NOTIONAL", status: "SUPPORTED", value: new Money({ amount: "5", asset: quoteAsset }) },
+        { type: "MAX_QUANTITY", status: "SUPPORTED", value: new Quantity({ amount: "100000", asset: baseAsset }) },
+      ],
+    }),
+    supportedOrderTypes: ["LIMIT"],
+    unvalidatedConstraints: [],
+  }
+}
 
 nodeTest("evaluates market price and book freshness against the injected startup clock", () => {
   const freshness = createHarvesterMarketDataFreshness({
@@ -227,4 +254,65 @@ nodeTest("surfaces durable LPR basis initialization failures and their fallback 
     }))),
     /Legacy Position Reducer legacy basis initialization was not committed/,
   )
+})
+
+
+nodeTest("validates Grid startup metadata with Grid budget and levels instead of CG/LPR orderQuantity", async () => {
+  const gridPair = {
+    enabled: true,
+    broker: "binance",
+    tradingEnvironment: "testnet",
+    minRangePrice: "63",
+    maxRangePrice: "73",
+    levels: 20,
+    investmentLimit: "500",
+    fees: {
+      makerRate: "0.001",
+      takerRate: "0.001",
+    },
+    pricePrecision: 2,
+    quantityPrecision: 3,
+  }
+  const portfolio = {
+    marketMetadata: new Map(),
+    legacyPositionReducerMarketMetadata: new Map(),
+    legacyPositionReducerWorkflow: {
+      initializeLegacyPositions: async ({ records }) => {
+        assert.deepEqual(records, [], "A Grid-only provider must not synthesize LPR legacy-position records.")
+        return { ok: true }
+      },
+    },
+  }
+  const startup = {
+    pairs: { HYPEUSDT: gridPair },
+    gridPairs: { HYPEUSDT: gridPair },
+    legacyPositionReducerPairs: {},
+    appConfig: {
+      strategies: {
+        CG_coinGrabber: { pairs: {} },
+      },
+    },
+    eventPublisher: {
+      publish: () => ({ ok: true }),
+    },
+    logger: {},
+    now: () => 1234,
+  }
+
+  await initializeHarvesterMarketMetadata({
+    startup,
+    portfolio,
+    resources: {
+      broker: {
+        getSymbolFilters: async () => ({
+          ok: true,
+          data: createGridMarketMetadata(),
+        }),
+      },
+    },
+  })
+
+  const metadata = portfolio.marketMetadata.get("HYPEUSDT")
+  assert.equal(metadata.market.symbol, "HYPEUSDT", "Grid startup must retain canonical metadata for its configured market.")
+  assert.equal(metadata.orderType, "LIMIT", "Grid readiness must validate the LIMIT order type it actually submits.")
 })
