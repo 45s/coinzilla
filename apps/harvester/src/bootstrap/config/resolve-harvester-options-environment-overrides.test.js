@@ -139,9 +139,18 @@ test("allows an API-only Harvester deployment when every strategy is disabled", 
     env,
     executionSymbols: ["DOGEUSDT", "LINEAUSDT", "HYPEUSDT"],
     executionRoutes: [
-      { strategyId: StrategyId.COIN_GRABBER, symbol: "DOGEUSDT" },
-      { strategyId: StrategyId.LEGACY_POSITION_REDUCER, symbol: "LINEAUSDT" },
-      { strategyId: StrategyId.GRID, symbol: "HYPEUSDT" },
+      {
+        strategyId: StrategyId.COIN_GRABBER,
+        symbol: "DOGEUSDT",
+      },
+      {
+        strategyId: StrategyId.LEGACY_POSITION_REDUCER,
+        symbol: "LINEAUSDT",
+      },
+      {
+        strategyId: StrategyId.GRID,
+        symbol: "HYPEUSDT",
+      },
     ],
     eventPublisher: { publish: () => ({ ok: true }) },
     logger: {},
