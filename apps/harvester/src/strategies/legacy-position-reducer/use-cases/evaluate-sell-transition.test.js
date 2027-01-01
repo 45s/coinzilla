@@ -61,7 +61,7 @@ test("wraps SELL policy exceptions with the typed LPR policy error", async () =>
     (error) => {
       assert.ok(error instanceof LegacyPositionReducerSellPolicyEvaluationError)
       assert.equal(error.cause, cause)
-      assert.equal(error.context.symbol, "ADAUSDT")
+      assert.equal(error.context.marketSymbol, "ADAUSDT")
       return true
     },
   )
