@@ -114,6 +114,6 @@ test("invalid System UI configuration does not block a Harvester-only launch", (
   })
 
   assert.equal(result.status, 0, "A frontend-only setting must not block Harvester.")
-  assert.match(result.stdout, /fake-pnpm --filter @coinzilla\\/harvester dev/)
+  assert.match(result.stdout, new RegExp("fake-pnpm --filter @coinzilla/harvester dev"))
   assert.doesNotMatch(result.stderr, /SYSTEM_UI_ENABLED/)
 })
