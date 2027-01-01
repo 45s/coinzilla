@@ -287,6 +287,41 @@ test("does not resolve or validate Coin Grabber markets when Coin Grabber is dis
   assert.equal(Object.hasOwn(loaded.strategies.CG_coinGrabber.pairs.FUTUREUSDT, "quantityPrecision"), false)
 })
 
+test("does not resolve or validate Aggressive Coin Grabber markets when it is globally disabled", async (t) => {
+  const directory = await mkdtemp(join(tmpdir(), "app-config-disabled-cg-aggressive-"))
+  t.after(() => rm(directory, {
+    recursive: true,
+    force: true,
+  }))
+  const configPath = join(directory, "config.mjs")
+  const config = createValidConfig()
+  config.strategies.CG_coinGrabber.enabled = false
+  config.strategies["GC-aggressive"] = {
+    enabled: false,
+    pairs: {
+      FUTUREUSDT: {
+        enabled: true,
+      },
+    },
+  }
+  await writeFile(configPath, createConfigModule(config), "utf8")
+  const tokenSpecificationsPath = await writeTokenSpecifications({ directory })
+
+  const loaded = await loadConfig({
+    source: configPath,
+    tokenSpecificationsPath,
+  })
+
+  assert.equal(loaded.strategies["GC-aggressive"].enabled, false,
+    "Aggressive Coin Grabber must remain inactive under its own global switch.")
+  assert.equal(loaded.strategies["GC-aggressive"].pairs.FUTUREUSDT.enabled, true,
+    "Disabled strategy presets must be preserved without activating the strategy.")
+  assert.equal(Object.hasOwn(loaded.strategies["GC-aggressive"].pairs.FUTUREUSDT, "pricePrecision"), false,
+    "An inactive Aggressive preset must not require exchange price metadata.")
+  assert.equal(Object.hasOwn(loaded.strategies["GC-aggressive"].pairs.FUTUREUSDT, "quantityPrecision"), false,
+    "An inactive Aggressive preset must not require exchange quantity metadata.")
+})
+
 test("does not relax unknown disabled markets for non-Grid strategies", async (t) => {
   const directory = await mkdtemp(join(tmpdir(), "app-config-disabled-market-"))
   t.after(() => rm(directory, {
