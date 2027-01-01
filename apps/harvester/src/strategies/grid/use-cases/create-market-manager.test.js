@@ -261,6 +261,27 @@ test("reports a broker rejection as a blocked initial Grid submission", async ()
   assert.match(result.decision.explanation, /side-specific price band/)
 })
 
+test("preserves the submission gate reason when a Grid transition BUY is deferred", async () => {
+  const context = createContext()
+  context.running = true
+  context.currentPrice = "12"
+  const manager = createGridMarketManager({
+    context,
+    placeOrder: async () => ({
+      deferred: true,
+      reasonCode: "MARKET_PRICE_STALE",
+      reason: "REASON: BUY submission blocked because market price timestamp 1000 failed the configured freshness predicate.",
+    }),
+    processPendingFilledOrders: async () => {},
+  })
+
+  const result = await manager.observePrice({ currentPrice: "13" })
+
+  assert.equal(result.decision.outcome, "WAIT")
+  assert.equal(result.decision.reasonCode, "GRID_SUBMISSION_MARKET_PRICE_STALE")
+  assert.match(result.decision.explanation, /market price timestamp 1000/)
+})
+
 test("reports a broker rejection for a Grid level-transition BUY", async () => {
   const context = createContext()
   context.running = true
