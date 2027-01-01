@@ -271,7 +271,8 @@ test("reports exact market-price age when LPR rejects a missing or stale price",
   assert.equal(diagnostic.freshnessThresholdMs, 5_000)
   assert.equal(diagnostic.maximumFutureSkewMs, 1_000)
 })
-\ntest("logs the production Legacy Position Reducer snapshot before policy evaluation", async () => {
+
+test("logs the production Legacy Position Reducer snapshot before policy evaluation", async () => {
   const records = []
   const runtime = createRuntime({
     logger: { debug: (record) => records.push(record) },
