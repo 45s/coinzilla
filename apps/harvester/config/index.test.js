@@ -42,10 +42,10 @@ test("validates Grid market configuration without coupling tests to operator-sel
     if (pair.enabled) {
       assert.equal(pair.broker, BROKER_IDS.BINANCE)
       assert.equal(Number.isInteger(pair.levels) && pair.levels > 0, true)
-      assert.match(pair.gridQuoteSizingAmount, /^\\d+(?:\\.\\d+)?$/)
+      assert.match(pair.gridQuoteSizingAmount, /^\d+(?:\.\d+)?$/)
       assert.deepEqual(Object.keys(pair.fees).sort(), ["makerRate", "takerRate"])
-      assert.match(pair.fees.makerRate, /^\\d+(?:\\.\\d+)?$/)
-      assert.match(pair.fees.takerRate, /^\\d+(?:\\.\\d+)?$/)
+      assert.match(pair.fees.makerRate, /^\d+(?:\.\d+)?$/)
+      assert.match(pair.fees.takerRate, /^\d+(?:\.\d+)?$/)
     }
   }
 })
