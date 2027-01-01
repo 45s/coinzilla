@@ -428,7 +428,10 @@ nodeTest("validates both Grid and Conservative policies when they share one mark
     keepQuantity: 0,
     minProfit: 0.01,
     priceStepPercent: 0.3,
-    fees: { makerRate: "0.001", takerRate: "0.001" },
+    fees: {
+      makerRate: "0.001",
+      takerRate: "0.001",
+    },
   }
   const { portfolio, startup } = createSharedGridReadinessStartup({
     gridPair,
