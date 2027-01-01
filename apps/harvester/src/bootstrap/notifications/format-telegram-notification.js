@@ -238,13 +238,15 @@ const formatters = Object.freeze({
     value: data.error?.message ?? data.message ?? data.reason,
   })}`,
   "account.safety_alert": ({ data }) => {
-    const icon = accountSafetyIcon(data.category)
+    const externalOrderOnly = data.category === "account-open-orders-blocked" &&
+      data.externalOrderOnly === true
+    const icon = externalOrderOnly ? "⚠️" : accountSafetyIcon(data.category)
     if (data.category === "user-data-readiness-blocked") {
       return `${icon} USER-DATA READINESS BLOCKED · ${text({
     value: data.message ?? data.reason,
   })}`
     }
-    if (data.category === "account-open-orders-blocked") {
+    if (externalOrderOnly) {
       return `${icon} OPEN-ORDER OWNERSHIP AUDIT · ${text({
     value: data.message ?? data.reason,
   })}`
