@@ -105,7 +105,7 @@ test("defineScenario normalizes Conservative aliases into the shared canonical e
     title: "a Conservative definition using the shared contract",
     priority: "P0",
     authority: [
-      "apps/harvester/docs/domain/CONSERVATIVE_DOMAIN_SPECIFICATION.md",
+      "apps/harvester/docs/strategies/conservative/conservative-domain-specification.md",
     ],
     layer: "APPLICATION",
     configFields: [],

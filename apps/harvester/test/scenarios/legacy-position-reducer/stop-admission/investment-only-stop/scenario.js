@@ -67,7 +67,7 @@ function createBuyInput({ activeOrders = [], reconciliationComplete = true } = {
     pairConfig: {
       orderQuantity: "1",
       priceStepPercent: "0.05",
-      investment: "100",
+      investmentLimit: "100",
     },
     marketMetadata,
     activeOrders,
@@ -103,7 +103,7 @@ export const legacyPositionReducerStopAdmissionScenario = defineScenario({
   name: "sticky STOP blocks new BUY spending but preserves existing-order reconciliation and an eligible first SELL",
   priority: "P0",
   authority: [
-    "apps/harvester/docs/domain/legacy-position-reducer-domain-specification.md",
+    "apps/harvester/docs/strategies/lpr/legacy-position-reducer-domain-specification.md",
     "issue-1780: owner-approved investment-only STOP contract",
   ],
   layer: "DOMAIN",
@@ -138,8 +138,10 @@ export const legacyPositionReducerStopAdmissionScenario = defineScenario({
     sellInput: {
       pairConfig: {
         minProfit: 0.01,
-        makerPercent: 0,
-        takerPercent: 0.075,
+        fees: Object.freeze({
+  makerRate: "0",
+  takerRate: "0.00075",
+}),
       },
       marketMetadata,
       cycleState,

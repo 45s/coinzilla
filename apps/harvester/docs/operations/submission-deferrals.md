@@ -8,7 +8,7 @@ created: 2026-11-11
 
 # Submission deferrals and missing-order diagnostics
 
-This runbook explains why a Conservative strategy decision can be executable while no broker order is created. It is the operational reference for diagnosing a missing order when a market evaluation appears successful. The [Conservative Domain Specification](../domain/CONSERVATIVE_DOMAIN_SPECIFICATION.md) remains the sole authority for strategy and order-safety policy; this runbook documents the application submission gate, its diagnostics, and safe investigation steps.
+This runbook explains why a Conservative strategy decision can be executable while no broker order is created. It is the operational reference for diagnosing a missing order when a market evaluation appears successful. The [Conservative Domain Specification](../strategies/conservative/conservative-domain-specification.md) remains the sole authority for strategy and order-safety policy; this runbook documents the application submission gate, its diagnostics, and safe investigation steps.
 
 Related incident: [issue #1025](https://github.com/45s/coinzilla/issues/1025). Implementation and regression coverage: [PR #1026](https://github.com/45s/coinzilla/pull/1026).
 
@@ -160,11 +160,11 @@ The regression tests in `apps/harvester/test/use-cases/conservative-trading-engi
 
 Implementation references:
 
-- [Conservative Trading Engine](../../src/shared/bootstrap/create-harvester-trading-engine.js)
+- [Conservative Trading Engine](../../src/bootstrap/create-harvester-trading-engine.js)
 - [Strategy decision execution](../../src/use-cases/execute-strategy-decision.js)
 - [Strategy decision execution tests](../../src/use-cases/execute-strategy-decision.test.js)
 - [Market-data subscriptions](../../src/bootstrap/subscriptions/subscribe-to-market-data.js)
-- [Conservative Domain Specification](../domain/CONSERVATIVE_DOMAIN_SPECIFICATION.md)
+- [Conservative Domain Specification](../strategies/conservative/conservative-domain-specification.md)
 - [Broker–Harvester trading flow](../architecture/BROKER_HARVESTER_TRADING_FLOW_TEXT.md)
 
 ## Verification record

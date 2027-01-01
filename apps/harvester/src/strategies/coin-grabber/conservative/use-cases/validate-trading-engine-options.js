@@ -40,30 +40,11 @@ function validateOperationalStateSubmissionCallbacks({
   }
 }
 
-function validateOptionalCallbacks({
-  getVolatilityData,
-  isMarketPriceFresh,
-  isMarketBookFresh,
-  now,
-  onOperationalStateSubmissionIntent,
-  onOperationalStateSubmissionOutcome,
-  requireOperationalStateSubmissionDurability,
+function validateOperationalStateCancellationCallbacks({
   onOperationalStateCancellationIntent,
   onOperationalStateCancellationOutcome,
-  onOperationalStateStrategyMarketPaused,
-  hasUnownedOpenOrdersForSymbol,
+  requireOperationalStateCancellationDurability = false,
 } = {}) {
-  if (getVolatilityData !== undefined && typeof getVolatilityData !== "function") {
-    throw new TypeError("getVolatilityData must be a function when provided")
-  }
-  if (typeof isMarketPriceFresh !== "function") {
-    throw new TypeError("isMarketPriceFresh must be a function")
-  }
-  validateOperationalStateSubmissionCallbacks({
-    onOperationalStateSubmissionIntent,
-    onOperationalStateSubmissionOutcome,
-    requireOperationalStateSubmissionDurability,
-  })
   if (onOperationalStateCancellationIntent !== undefined &&
       typeof onOperationalStateCancellationIntent !== "function") {
     throw new TypeError("onOperationalStateCancellationIntent must be a function")
@@ -76,9 +57,24 @@ function validateOptionalCallbacks({
       (onOperationalStateCancellationOutcome === undefined)) {
     throw new TypeError("onOperationalStateCancellationIntent and onOperationalStateCancellationOutcome must be provided together")
   }
-  if (onOperationalStateStrategyMarketPaused !== undefined &&
-      typeof onOperationalStateStrategyMarketPaused !== "function") {
-    throw new TypeError("onOperationalStateStrategyMarketPaused must be a function")
+  if (typeof requireOperationalStateCancellationDurability !== "boolean") {
+    throw new TypeError("requireOperationalStateCancellationDurability must be a boolean")
+  }
+  if (requireOperationalStateCancellationDurability &&
+      (onOperationalStateCancellationIntent === undefined ||
+       onOperationalStateCancellationOutcome === undefined)) {
+    throw new TypeError("onOperationalStateCancellationIntent and onOperationalStateCancellationOutcome are required when cancellation durability is enabled")
+  }
+}
+
+function validateMarketFreshnessCallbacks({
+  isMarketPriceFresh,
+  isMarketBookFresh,
+  now,
+  hasUnownedOpenOrdersForSymbol,
+} = {}) {
+  if (typeof isMarketPriceFresh !== "function") {
+    throw new TypeError("isMarketPriceFresh must be a function")
   }
   if (typeof hasUnownedOpenOrdersForSymbol !== "function") {
     throw new TypeError("hasUnownedOpenOrdersForSymbol must be a function")
@@ -89,6 +85,45 @@ function validateOptionalCallbacks({
   if (typeof now !== "function") {
     throw new TypeError("now must be a function")
   }
+}
+
+function validateOptionalCallbacks({
+  getVolatilityData,
+  isMarketPriceFresh,
+  isMarketBookFresh,
+  now,
+  onOperationalStateSubmissionIntent,
+  onOperationalStateSubmissionOutcome,
+  requireOperationalStateSubmissionDurability,
+  onOperationalStateCancellationIntent,
+  onOperationalStateCancellationOutcome,
+  requireOperationalStateCancellationDurability = false,
+  onOperationalStateStrategyMarketPaused,
+  hasUnownedOpenOrdersForSymbol,
+} = {}) {
+  if (getVolatilityData !== undefined && typeof getVolatilityData !== "function") {
+    throw new TypeError("getVolatilityData must be a function when provided")
+  }
+  validateOperationalStateSubmissionCallbacks({
+    onOperationalStateSubmissionIntent,
+    onOperationalStateSubmissionOutcome,
+    requireOperationalStateSubmissionDurability,
+  })
+  validateOperationalStateCancellationCallbacks({
+    onOperationalStateCancellationIntent,
+    onOperationalStateCancellationOutcome,
+    requireOperationalStateCancellationDurability,
+  })
+  if (onOperationalStateStrategyMarketPaused !== undefined &&
+      typeof onOperationalStateStrategyMarketPaused !== "function") {
+    throw new TypeError("onOperationalStateStrategyMarketPaused must be a function")
+  }
+  validateMarketFreshnessCallbacks({
+    isMarketPriceFresh,
+    isMarketBookFresh,
+    now,
+    hasUnownedOpenOrdersForSymbol,
+  })
 }
 
 function validateLegacyPositionReducerEvaluator({ evaluateLegacyPositionReducerTransition } = {}) {
@@ -129,6 +164,7 @@ export function validateConservativeTradingEngineOptions({
   requireOperationalStateSubmissionDurability,
   onOperationalStateCancellationIntent,
   onOperationalStateCancellationOutcome,
+  requireOperationalStateCancellationDurability,
   onOperationalStateStrategyMarketPaused,
   hasUnownedOpenOrdersForSymbol,
   evaluateLegacyPositionReducerTransition,
@@ -158,6 +194,7 @@ export function validateConservativeTradingEngineOptions({
     requireOperationalStateSubmissionDurability,
     onOperationalStateCancellationIntent,
     onOperationalStateCancellationOutcome,
+    requireOperationalStateCancellationDurability,
     onOperationalStateStrategyMarketPaused,
     hasUnownedOpenOrdersForSymbol,
   })

@@ -409,3 +409,24 @@ test("marks market-data health not applicable when external-order policy suppres
   assert.equal(health.blocksTrading, false, "A suppressed route must not create a new health-based trading gate.")
   assert.equal(health.observed.routeRequired, false, "The health summary must expose that the route was intentionally suppressed.")
 })
+
+
+test("treats a non-array market snapshot as an empty market list", () => {
+  const report = createHarvesterReadinessReport({
+    runtime: {},
+    markets: null,
+    readinessInputs: {},
+    observedAt: 1,
+  })
+
+  assert.deepEqual(report.markets, [])
+})
+
+
+test("uses the runtime clock fallback when the caller supplies no observation timestamp", () => {
+  const before = Date.now()
+  const report = createHarvesterReadinessReport({ runtime: {},
+    markets: [],
+    readinessInputs: {} })
+  assert.ok(report.observedAt >= before)
+})

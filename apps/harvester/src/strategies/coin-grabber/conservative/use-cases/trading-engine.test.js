@@ -18,13 +18,13 @@ import { Portfolio } from "../../../../domain/portfolio/portfolio.js"
 import { OrderRegistry } from "../../../../domain/orders/order-registry.js"
 import { evaluateRecoveryCompletion } from "../domain/recovery-completion.js"
 import { createMarketBook, isPostOnlyOrderCrossing, RecoveryLedger, updateTradingAccounting, conservativeStrategyPolicy } from "../index.js"
-import { createHarvesterTradingEngine } from "../../../../shared/bootstrap/create-harvester-trading-engine.js"
+import { createHarvesterTradingEngine } from "../../../../bootstrap/create-harvester-trading-engine.js"
 import { HARVESTER_EVENT_NAMES } from "../../../../application/events/event-names.js"
 import { createAccountIntegritySafetyHalt } from "../../../../use-cases/create-account-integrity-safety-halt.js"
 import { createHarnessBroker } from "../../../../../test-support/conservative-trading-engine-harness.js"
 import { addDecimal, compareDecimal, multiplyDecimal, subtractDecimal } from "@coinzilla/utils"
 import { evaluateConservativeStrategy } from "../domain/strategy.js"
-import { createLatestTransitionEvaluator } from "../../../../shared/bootstrap/create-latest-transition-evaluator.js"
+import { createLatestTransitionEvaluator } from "../../../../bootstrap/create-latest-transition-evaluator.js"
 
 const baseAsset = new Asset({
   id: "doge",
@@ -48,13 +48,13 @@ function getOwnedTestOrderPurpose({ strategyId, side }) {
   return side === "BUY" ? "CONSERVATIVE_BUY" : "CONSERVATIVE_SELL"
 }
 
-function createOwnedOrderRegistry({ orders } = {}) {
+function createOwnedOrderRegistry({ orders, strategyId: explicitStrategyId } = {}) {
   return new OrderRegistry({
     orders,
     ownerships: orders.map((order) => {
-      const strategyId = order.side === "SELL"
+      const strategyId = explicitStrategyId ?? (order.side === "SELL"
         ? StrategyId.LEGACY_POSITION_REDUCER
-        : StrategyId.COIN_GRABBER
+        : StrategyId.COIN_GRABBER)
       return {
         clientOrderId: order.clientOrderId,
         strategyId,
@@ -127,13 +127,15 @@ const appConfig = {
       pairs: {
     DOGEUSDT: {
       enabled: true,
-      investment: 1000,
-      orderQuantity: 1,
+      investmentLimit: "1000",
+      orderQuantity: "1",
       keepQuantity: 0.1,
       minProfit: 0.01,
       priceStepPercent: 0.05,
-      makerPercent: 0,
-      takerPercent: 0.075,
+      fees: {
+        makerRate: "0",
+        takerRate: "0.00075",
+      },
       },
     },
   },
@@ -354,6 +356,14 @@ const DEFAULT_HARNESS_OPTIONS = {
   },
   canTrade: canTradeByDefault,
   isStopping: stoppingByDefault,
+  onOperationalStateCancellationIntent: async () => ({
+    ok: true,
+    data: { durable: true },
+  }),
+  onOperationalStateCancellationOutcome: async () => ({
+    ok: true,
+    data: { durable: true },
+  }),
 }
 
 async function createHarness(options = {}) {
@@ -3580,8 +3590,10 @@ function createZeroFeeCycleConfig({ keepQuantity }) {
           DOGEUSDT: {
             ...appConfig.strategies[StrategyId.COIN_GRABBER].pairs.DOGEUSDT,
             keepQuantity,
-            makerPercent: 0,
-            takerPercent: 0,
+            fees: {
+              makerRate: "0",
+              takerRate: "0",
+            },
           },
         },
       },
@@ -6761,7 +6773,7 @@ function createRecoveryOnlyStrategyPolicy(observedReferences) {
         ...input,
         pairConfig: {
           ...input.pairConfig,
-          orderQuantity: 1.1,
+          orderQuantity: "1.1",
           keepQuantity: 1,
         },
       })
@@ -7973,7 +7985,9 @@ test("clears a recovered replacement intent only after canonical history confirm
   const harness = await createHarness({
     initialBook: false,
     initialState: {
-      orderRegistry: new OrderRegistry({ orders: [ownedOrder] }),
+      orderRegistry: createOwnedOrderRegistry({
+        strategyId: StrategyId.COIN_GRABBER,
+        orders: [ownedOrder] }),
       pausedMarkets: new Set(["DOGEUSDT"]),
       recoveryManagedPausedMarkets: new Set(["DOGEUSDT"]),
       recoveryManagedCancellationClientOrderIds: new Set(["recovered-sell-cancel"]),
@@ -8107,7 +8121,7 @@ test("paginates complete REST fill history beyond Binance's 1000-trade page limi
   const harness = await createHarness({
     initialBook: false,
     initialState: {
-      orderRegistry: new OrderRegistry({
+      orderRegistry: createOwnedOrderRegistry({
         orders: [ownedOrder],
       }),
     },
@@ -8156,7 +8170,9 @@ test("does not clear an independently durable strategy pause when a recovery can
   const harness = await createHarness({
     initialBook: false,
     initialState: {
-      orderRegistry: new OrderRegistry({ orders: [makeOrder({ status: "UNKNOWN" })] }),
+      orderRegistry: createOwnedOrderRegistry({
+        strategyId: StrategyId.COIN_GRABBER,
+        orders: [makeOrder({ status: "UNKNOWN" })] }),
       pausedMarkets: new Set(["DOGEUSDT"]),
       durablePausedMarkets: new Set(["DOGEUSDT"]),
       recoveryManagedPausedMarkets: new Set(["DOGEUSDT"]),
@@ -8216,7 +8232,9 @@ test("processes recovery-time user-data cancellation facts without broker cancel
   const harness = await createHarness({
     initialBook: false,
     initialState: {
-      orderRegistry: new OrderRegistry({ orders: [createRecoveredStreamCancellationOrder({ status: "UNKNOWN" })] }),
+      orderRegistry: createOwnedOrderRegistry({
+        strategyId: StrategyId.COIN_GRABBER,
+        orders: [createRecoveredStreamCancellationOrder({ status: "UNKNOWN" })] }),
       pausedMarkets: new Set(["DOGEUSDT"]),
       recoveryManagedPausedMarkets: new Set(["DOGEUSDT"]),
       recoveryManagedCancellationClientOrderIds: new Set(["recovered-stream-cancel"]),
@@ -8285,7 +8303,9 @@ test("keeps a recovery pause until every same-market cancel/replace order is can
   const harness = await createHarness({
     initialBook: false,
     initialState: {
-      orderRegistry: new OrderRegistry({ orders: ownedOrders }),
+      orderRegistry: createOwnedOrderRegistry({
+        strategyId: StrategyId.COIN_GRABBER,
+        orders: ownedOrders }),
       pausedMarkets: new Set(["DOGEUSDT"]),
       recoveryManagedPausedMarkets: new Set(["DOGEUSDT"]),
       recoveryManagedCancellationClientOrderIds: new Set(ownedOrders.map((order) => order.clientOrderId)),
@@ -8387,7 +8407,7 @@ async function createJournalParityHarness({ ownedOrder, historyOrder, exchangeFi
   const harness = await createHarness({
     initialBook: false,
     initialState: {
-      orderRegistry: new OrderRegistry({
+      orderRegistry: createOwnedOrderRegistry({
         orders: [ownedOrder],
       }),
       journalFills: [journalFill],
@@ -9101,7 +9121,7 @@ async function createRecoveryModeBuyFillHarness({ fixture }) {
     initialRecoveryLedger: fixture.initialRecoveryLedger,
     accountingApplied: true,
     initialState: {
-      orderRegistry: new OrderRegistry({
+      orderRegistry: createOwnedOrderRegistry({
         orders: [fixture.recoverySellOrder, fixture.standingBuyOrder],
       }),
     },
@@ -9302,7 +9322,9 @@ async function createMalformedRestEnvelopeFixture({
   const harness = await createHarness({
     initialBook: false,
     initialState: {
-      orderRegistry: new OrderRegistry({ orders: [ownedOrder] }),
+      orderRegistry: createOwnedOrderRegistry({
+        strategyId: StrategyId.COIN_GRABBER,
+        orders: [ownedOrder] }),
     },
   })
 
@@ -12342,8 +12364,12 @@ test("maintains recovery SELL coverage when a late owned SELL fill leaves sellab
 test("does not treat a stale recovery SELL cancellation response as terminal", async () => {
   const { harness } = await prepareLateSellShutdownScenario({
     fillFraction: "0.5",
-    cancelUpdatedAt: () => 2,
+    cancelUpdatedAt: ({ order }) => order.updatedAt - 1,
   })
+  const latestSellOrder = harness.engine.getOrders().find((order) =>
+    order.side === "SELL")
+  assert.equal(latestSellOrder.status, "PARTIALLY_FILLED")
+  assert.equal(latestSellOrder.updatedAt, 3)
   const recoveryReconciliation = await harness.engine.reconcileRecoverySellsForShutdown({
     symbols: ["DOGEUSDT"],
   })

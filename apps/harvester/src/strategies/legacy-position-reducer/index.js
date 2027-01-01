@@ -30,6 +30,9 @@ export {
   assertLegacyPositionReducerJournalReplayDeferred,
   replayLegacyPositionReducerFill,
   createLegacyPositionReducerOrderOwnership,
+  resolveLegacyPositionReducerJournalStrategyId,
+  prepareLegacyPositionReducerJournalReplayItem,
+  createLegacyPositionReducerRestoredState,
 } from "./use-cases/restore-journal-state.js"
 export { validateLegacyPositionReducerSubmissionOwnership } from "./domain/submission-ownership.js"
 export { validateLegacyPositionReducerMixedSellReconciledFact } from "./infrastructure/validate-mixed-sell-reconciled-fact.js"
@@ -56,3 +59,5 @@ export {
 export { createLegacyPositionReducerOperationalStateProjector } from "./infrastructure/project-operational-state.js"
 export { validateLegacyPositionReducerConfiguration } from "./infrastructure/validate-config.js"
 export { isLegacyPositionReducerOrder } from "./infrastructure/project-operational-state.js"
+
+export { validateLegacyPositionReducerStopRaisedFact, rejectLegacyPositionReducerHistoricalMixedSellAppend } from "./infrastructure/validate-strategy-facts.js"

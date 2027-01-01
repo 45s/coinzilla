@@ -4,11 +4,11 @@ import { Asset, Balance, CanonicalOrder, Commission, Fill, Market, Money, Order,
 import { AccountSnapshot } from "../domain/account/account-snapshot.js"
 import { StrategyId } from "../shared/domain/strategy-ids.js"
 import { OrderRegistry } from "../domain/orders/order-registry.js"
-import { projectHarvesterJournalRecovery } from "../infrastructure/journal/project-harvester-journal-recovery-with-deferrals.js"
-import { restoreHarvesterJournalState } from "../shared/application/restore-harvester-journal-state.js"
+import { projectHarvesterJournalRecovery } from "../journal/infrastructure/project-harvester-journal-recovery-with-deferrals.js"
+import { restoreHarvesterJournalState } from "../journal/application/restore-state.js"
 import { auditRecoveredAccountState } from "./audit-recovered-account-state.js"
-import { createHarvesterJournalReplayAdapters } from "../shared/bootstrap/create-harvester-journal-replay-adapters.js"
-import { createHarvesterStrategySubmissionOwnershipValidator } from "../shared/bootstrap/create-harvester-strategy-submission-ownership-validator.js"
+import { createHarvesterJournalReplayAdapters } from "../bootstrap/create-harvester-journal-replay-adapters.js"
+import { createHarvesterStrategySubmissionOwnershipValidator } from "../bootstrap/create-harvester-strategy-submission-ownership-validator.js"
 import { isLegacyPositionReducerOrder } from "../strategies/legacy-position-reducer/index.js"
 
 const market = new Market({
@@ -22,6 +22,16 @@ code: "USDT" }),
 const feeAsset = new Asset({ id: "binance:BNB",
 code: "BNB" })
 const strategyReplayAdapters = createHarvesterJournalReplayAdapters()
+const strategyProjectionAdapters = Object.freeze({
+  onFillApplied: strategyReplayAdapters.onFillApplied,
+  handleRecoveryCompletedEvent: strategyReplayAdapters.handleRecoveryCompletedEvent,
+  handleRecoveryNotCompletedEvent: strategyReplayAdapters.handleRecoveryNotCompletedEvent,
+  assertRecoveryProjectionComplete: strategyReplayAdapters.assertRecoveryProjectionComplete,
+  createRecoveryProjection: strategyReplayAdapters.createRecoveryProjection,
+})
+for (const [name, adapter] of Object.entries(strategyProjectionAdapters)) {
+  assert.equal(typeof adapter, "function", `Strategy projection adapter ${name} must be provided by the strategy composition.`)
+}
 const validateStrategySubmissionOwnership = createHarvesterStrategySubmissionOwnershipValidator()
 
 const record = (...[name, data, lineNumber]) => {
@@ -577,6 +587,7 @@ function createEthAccountSnapshot({ ethAsset }) {
   })
 }
 const recoveryProjection = (options = {}) => projectHarvesterJournalRecovery({
+  strategyProjectionAdapters,
   validateStrategySubmissionOwnership,
   isStrategyManagedSellOrder: ({ order } = {}) => isLegacyPositionReducerOrder({ order }),
   records: createRecoveryProjectionRecords({

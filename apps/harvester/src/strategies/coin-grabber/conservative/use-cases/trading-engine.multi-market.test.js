@@ -25,8 +25,8 @@ import { Portfolio } from "../../../../domain/portfolio/portfolio.js"
 import { OrderRegistry } from "../../../../domain/orders/order-registry.js"
 import { makeVolatilityProtectionWorkflow } from "../../../../use-cases/volatility-protection-workflow.js"
 import { conservativeStrategyPolicy, RecoveryLedger } from "../index.js"
-import { createHarvesterTradingEngine } from "../../../../shared/bootstrap/create-harvester-trading-engine.js"
-import { createLatestTransitionEvaluator } from "../../../../shared/bootstrap/create-latest-transition-evaluator.js"
+import { createHarvesterTradingEngine } from "../../../../bootstrap/create-harvester-trading-engine.js"
+import { createLatestTransitionEvaluator } from "../../../../bootstrap/create-latest-transition-evaluator.js"
 
 const quoteAsset = new Asset({ id: "asset:USDT",
 code: "USDT" })
@@ -38,29 +38,38 @@ const solAsset = new Asset({ id: "asset:SOL",
 code: "SOL" })
 const adaAsset = new Asset({ id: "asset:ADA",
 code: "ADA" })
-const linkAsset = new Asset({ id: "asset:LINK",
-code: "LINK" })
-const zroAsset = new Asset({ id: "asset:ZRO",
-code: "ZRO" })
+const linkAsset = new Asset({
+  id: "asset:LINK",
+  code: "LINK",
+})
+const zroAsset = new Asset({
+  id: "asset:ZRO",
+  code: "ZRO",
+})
 const markets = [
-  new Market({ venue: "binance",
-symbol: "DOGEUSDT",
+  new Market({
+  venue: "binance",
+  symbol: "DOGEUSDT",
 baseAsset: dogeAsset,
 quoteAsset }),
-  new Market({ venue: "binance",
-symbol: "SOLUSDT",
+  new Market({
+  venue: "binance",
+  symbol: "SOLUSDT",
 baseAsset: solAsset,
 quoteAsset }),
-  new Market({ venue: "binance",
-symbol: "ADAUSDT",
+  new Market({
+  venue: "binance",
+  symbol: "ADAUSDT",
 baseAsset: adaAsset,
 quoteAsset }),
-  new Market({ venue: "binance",
-symbol: "LINKUSDT",
+  new Market({
+  venue: "binance",
+  symbol: "LINKUSDT",
 baseAsset: linkAsset,
 quoteAsset }),
-  new Market({ venue: "binance",
-symbol: "ZROUSDT",
+  new Market({
+  venue: "binance",
+  symbol: "ZROUSDT",
 baseAsset: zroAsset,
 quoteAsset }),
 ]
@@ -160,13 +169,15 @@ aggressive: { enabled: false } },
           ...(externalOrdersPolicyBySymbol[market.symbol] === undefined
             ? {}
             : { externalOrdersPolicy: externalOrdersPolicyBySymbol[market.symbol] }),
-          investment: 1000,
-          orderQuantity: 1,
+          investmentLimit: "1000",
+          orderQuantity: "1",
           keepQuantity: 0.1,
           minProfit: market.symbol === "DOGEUSDT" ? 0.1 : 0.01,
           priceStepPercent: 0.05,
-          makerPercent: 0,
-          takerPercent: 0.075,
+          fees: {
+            makerRate: "0",
+            takerRate: "0.00075",
+          },
         }])),
       },
     },
@@ -230,6 +241,51 @@ data: [] }),
   }
 }
 
+function createHarnessAccountSnapshot({ quoteFreeBalance, baseFreeBalance }) {
+  return () => ({
+    getFreeBalance: ({ assetId }) => new Quantity({
+      amount: assetId === quoteAsset.id ? quoteFreeBalance : baseFreeBalance,
+      asset: assetsById.get(assetId),
+    }),
+    getPortfolioBaseQuantityBaseline: () => "0",
+    getCommittedQuoteBalanceBaseline: () => "0",
+    getCommittedBaseBalanceBaseline: () => "0",
+  })
+}
+
+function createHarnessAccountingPorts({ accountedFillIds, accountedFills }) {
+  return {
+    updateTradingAccounting: async ({ fill }) => {
+      if (accountedFillIds.has(fill.id)) {
+        return {
+          ok: true,
+          data: {
+            applied: false,
+            duplicate: true,
+          },
+        }
+      }
+      accountedFillIds.add(fill.id)
+      accountedFills.push(fill)
+      return {
+        ok: true,
+        data: {
+          applied: true,
+          duplicate: false,
+        },
+      }
+    },
+    completeRecoveryCycle: async () => ({
+      ok: true,
+      data: {
+        eligible: true,
+        freeQuantity: "0.1",
+        realizedNetProfit: "1",
+      },
+    }),
+  }
+}
+
 function createHarnessEnginePorts({
   portfolio,
   recoveryLedgersByMarket,
@@ -242,6 +298,14 @@ function createHarnessEnginePorts({
   volatilityProtectionEnabled,
   onUnownedExternalOrderObserved,
   hasUnownedOpenOrdersForSymbol,
+  onOperationalStateCancellationIntent = async () => ({
+    ok: true,
+    data: { durable: true },
+  }),
+  onOperationalStateCancellationOutcome = async () => ({
+    ok: true,
+    data: { durable: true },
+  }),
 }) {
   return {
     getPortfolio: () => portfolio,
@@ -249,43 +313,30 @@ function createHarnessEnginePorts({
     getRecoveryLedger: ({ marketId }) =>
       recoveryLedgersByMarket.get(marketId) ?? RecoveryLedger.empty({ market: marketsById.get(marketId) }),
     getMarketMetadata: ({ symbol }) => metadataBySymbol.get(symbol),
-    getAccountSnapshot: () => ({
-      getFreeBalance: ({ assetId }) => new Quantity({
-        amount: assetId === quoteAsset.id ? quoteFreeBalance : baseFreeBalance,
-        asset: assetsById.get(assetId),
-      }),
-      getPortfolioBaseQuantityBaseline: () => "0",
-      getCommittedQuoteBalanceBaseline: () => "0",
-      getCommittedBaseBalanceBaseline: () => "0",
+    getAccountSnapshot: createHarnessAccountSnapshot({
+      quoteFreeBalance,
+      baseFreeBalance,
     }),
-    updateTradingAccounting: async ({ fill }) => {
-      if (accountedFillIds.has(fill.id)) {
-        return { ok: true,
-data: { applied: false,
-duplicate: true } }
-      }
-      accountedFillIds.add(fill.id)
-      accountedFills.push(fill)
-      return { ok: true,
-data: { applied: true,
-duplicate: false } }
-    },
-    completeRecoveryCycle: async () => ({
-      ok: true,
-      data: { eligible: true,
-freeQuantity: "0.1",
-realizedNetProfit: "1" },
+    ...createHarnessAccountingPorts({
+      accountedFillIds,
+      accountedFills,
     }),
     canTrade: () => true,
     isMarketPriceFresh: () => true,
     isMarketBookFresh: () => true,
     onUnownedExternalOrderObserved,
+    onOperationalStateCancellationIntent,
+    onOperationalStateCancellationOutcome,
     isStopping: () => false,
-    onPause: async ({ symbol, reason }) => pauses.push({ symbol,
-reason }),
+    onPause: async ({ symbol, reason }) => pauses.push({
+      symbol,
+      reason,
+    }),
     getVolatilityData: volatilityProtectionEnabled
-      ? () => ({ ok: false,
-error: new Error("test volatility snapshot unavailable") })
+      ? () => ({
+          ok: false,
+          error: new Error("test volatility snapshot unavailable"),
+        })
       : undefined,
   }
 }
@@ -317,6 +368,8 @@ function createHarnessEngine({
   volatilityProtectionEnabled,
   onUnownedExternalOrderObserved,
   hasUnownedOpenOrdersForSymbol,
+  onOperationalStateCancellationIntent,
+  onOperationalStateCancellationOutcome,
   initialState,
   eventPublisher,
 } = {}) {
@@ -338,6 +391,8 @@ function createHarnessEngine({
       volatilityProtectionEnabled,
       onUnownedExternalOrderObserved,
       hasUnownedOpenOrdersForSymbol,
+      onOperationalStateCancellationIntent,
+      onOperationalStateCancellationOutcome,
     }),
     initialState,
   })
@@ -359,6 +414,20 @@ async function initializeHarnessBooks({ engine, symbols = ["DOGEUSDT", "SOLUSDT"
   }
 }
 
+async function finishHarness({ engine, symbols, orders, pauses, accountedFills, cancelledOrderIds }) {
+  await initializeHarnessBooks({
+    engine,
+    symbols,
+  })
+  return {
+    engine,
+    orders,
+    pauses,
+    accountedFills,
+    cancelledOrderIds,
+  }
+}
+
 export async function createHarness({
   quoteFreeBalance = "10000",
   baseFreeBalance = "10000",
@@ -370,6 +439,8 @@ export async function createHarness({
   externalOrdersPolicyBySymbol = {},
   onUnownedExternalOrderObserved,
   hasUnownedOpenOrdersForSymbol,
+  onOperationalStateCancellationIntent,
+  onOperationalStateCancellationOutcome,
   eventPublisher,
   brokerOverrides,
   symbols = ["DOGEUSDT", "SOLUSDT"],
@@ -403,20 +474,19 @@ export async function createHarness({
     volatilityProtectionEnabled,
     onUnownedExternalOrderObserved,
     hasUnownedOpenOrdersForSymbol,
+    onOperationalStateCancellationIntent,
+    onOperationalStateCancellationOutcome,
     initialState,
     eventPublisher,
   })
-  await initializeHarnessBooks({
+  return finishHarness({
     engine,
     symbols,
-  })
-  return {
-    engine,
     orders,
     pauses,
     accountedFills,
     cancelledOrderIds,
-  }
+  })
 }
 
 async function startBothMarkets({ engine, symbols = ["DOGEUSDT", "SOLUSDT"] } = {}) {
@@ -2568,6 +2638,14 @@ async function createVolatilityCancellationHarness({ orderRegistry, externalOrde
         durable: true,
       }),
     },
+    onOperationalStateCancellationIntent: async () => ({
+      ok: true,
+      data: { durable: true },
+    }),
+    onOperationalStateCancellationOutcome: async () => ({
+      ok: true,
+      data: { durable: true },
+    }),
   })
 }
 

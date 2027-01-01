@@ -1,7 +1,8 @@
 const DEFAULT_API_PORT = 4201
-const DEFAULT_DASHBOARD_ORIGINS = Object.freeze([
+export const DEFAULT_DASHBOARD_ORIGINS = Object.freeze([
   "http://127.0.0.1:4200",
   "http://localhost:4200",
+  "http://[::1]:4200",
 ])
 
 function resolveApiPort(env) {
@@ -14,16 +15,6 @@ function resolveApiPort(env) {
     throw new TypeError("HARVESTER_API_PORT must be an integer between 1 and 65535.")
   }
   return port
-}
-
-function resolvePairingCode(env) {
-  const pairingCode = env.YOUTUBE_MANAGER_PAIRING_CODE ?? null
-  const invalid = pairingCode !== null
-    && (typeof pairingCode !== "string" || pairingCode.length < 32 || pairingCode.length > 512)
-  if (invalid) {
-    throw new TypeError("YOUTUBE_MANAGER_PAIRING_CODE must contain 32–512 characters.")
-  }
-  return pairingCode
 }
 
 function isCredentialKeyValid({ version, value }) {
@@ -53,12 +44,23 @@ value })) {
 }
 
 function resolveCredentialKeyRing(env) {
-  const rawKeys = env.YOUTUBE_MANAGER_CREDENTIAL_KEYS
-  const activeKeyVersion = env.YOUTUBE_MANAGER_ACTIVE_CREDENTIAL_KEY_VERSION
-  if (rawKeys === undefined && activeKeyVersion === undefined) {return null}
-  if (typeof rawKeys !== "string" || typeof activeKeyVersion !== "string" || activeKeyVersion.trim() === "") {
-    throw new TypeError("Credential key ring and active key version must be configured together.")
+  const configuredKeys = env.YOUTUBE_MANAGER_CREDENTIAL_KEYS
+  const configuredActiveKeyVersion = env.YOUTUBE_MANAGER_ACTIVE_CREDENTIAL_KEY_VERSION
+  const keysUnset = configuredKeys === undefined
+    || (typeof configuredKeys === "string" && configuredKeys.trim() === "")
+  const activeKeyVersionUnset = configuredActiveKeyVersion === undefined
+    || (typeof configuredActiveKeyVersion === "string" && configuredActiveKeyVersion.trim() === "")
+  if (keysUnset && activeKeyVersionUnset) {return null}
+  if (keysUnset || activeKeyVersionUnset) {
+    throw new TypeError(
+      "Set YOUTUBE_MANAGER_CREDENTIAL_KEYS and YOUTUBE_MANAGER_ACTIVE_CREDENTIAL_KEY_VERSION together, or leave both blank to disable Google OAuth.",
+    )
   }
+  if (typeof configuredKeys !== "string" || typeof configuredActiveKeyVersion !== "string") {
+    throw new TypeError("YouTube Manager credential key settings must be strings.")
+  }
+  const rawKeys = configuredKeys.trim()
+  const activeKeyVersion = configuredActiveKeyVersion.trim()
   const keys = parseCredentialKeys({ rawKeys })
   if (!Object.hasOwn(keys, activeKeyVersion)) {
     throw new TypeError("YOUTUBE_MANAGER_ACTIVE_CREDENTIAL_KEY_VERSION must name a configured key.")
@@ -139,10 +141,26 @@ function resolveDashboardOrigins(env) {
 }
 
 /**
+ * Resolve only the local Dashboard origins needed to display an unavailable
+ * feature diagnostic. Invalid origin configuration falls back to the safe
+ * built-in loopback origins so a broken optional feature remains diagnosable.
+ *
+ * @param {{ env?: Record<string, unknown> }} [options]
+ * @returns {readonly string[]}
+ */
+export function resolveSafeDashboardOrigins({ env = {} } = {}) {
+  try {
+    return resolveDashboardOrigins(env)
+  } catch {
+    return DEFAULT_DASHBOARD_ORIGINS
+  }
+}
+
+/**
  * Resolve the YouTube Manager listener and persistence configuration.
  *
  * @param {{ env?: Record<string, unknown> }} [options]
- * @returns {{ port: number, pairingCode: string | null, dashboardOrigins: string[], credentialKeyRing: { keys: Record<string, string>, activeKeyVersion: string } | null, googleOAuth: { clientId: string, clientSecret: string, redirectUri: string } | null }}
+ * @returns {{ port: number, dashboardOrigins: string[], credentialKeyRing: { keys: Record<string, string>, activeKeyVersion: string } | null, googleOAuth: { clientId: string, clientSecret: string, redirectUri: string } | null }}
  */
 export function resolveServerConfig({ env = {} } = {}) {
   if (env === null || typeof env !== "object" || Array.isArray(env)) {
@@ -152,7 +170,6 @@ export function resolveServerConfig({ env = {} } = {}) {
   const credentialKeyRing = resolveCredentialKeyRing(env)
   return Object.freeze({
     port,
-    pairingCode: resolvePairingCode(env),
     dashboardOrigins: resolveDashboardOrigins(env),
     credentialKeyRing,
     googleOAuth: resolveGoogleOAuthConfig({ env,

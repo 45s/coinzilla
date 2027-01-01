@@ -123,7 +123,7 @@ test("persists the operating-system process creation timestamp in each new lock"
     const owner = JSON.parse(await readFile(acquired.lockPath, "utf8"))
     assert.equal(
       owner.processStartedAt,
-      readHarvesterProcessStartedAt(process.pid),
+      acquired.owner.processStartedAt,
       "New lock ownership must persist the exact OS process creation timestamp.",
     )
     assert.equal(

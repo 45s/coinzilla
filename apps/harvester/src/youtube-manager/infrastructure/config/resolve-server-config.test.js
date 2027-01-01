@@ -5,8 +5,7 @@ import { resolveServerConfig } from "./resolve-server-config.js"
 test("uses the existing Harvester API port and local Dashboard origin", () => {
   assert.deepEqual(resolveServerConfig({ env: {} }), {
     port: 4201,
-    pairingCode: null,
-    dashboardOrigins: ["http://127.0.0.1:4200", "http://localhost:4200"],
+    dashboardOrigins: ["http://127.0.0.1:4200", "http://localhost:4200", "http://[::1]:4200"],
     credentialKeyRing: null,
     googleOAuth: null,
   })
@@ -24,23 +23,9 @@ test("rejects a non-object environment", () => {
   assert.throws(() => resolveServerConfig({ env: null }), /env must be an object/)
 })
 
-test("accepts a deployment-managed pairing code and exact local Dashboard origins", () => {
-  const pairingCode = "deployment-managed-pairing-secret-0123456789"
-  const config = resolveServerConfig({
-    env: {
-      YOUTUBE_MANAGER_PAIRING_CODE: pairingCode,
-      YOUTUBE_MANAGER_DASHBOARD_ORIGINS: "http://127.0.0.1:4200,http://localhost:4200",
-    },
-  })
-  assert.equal(config.pairingCode, pairingCode)
-  assert.deepEqual(config.dashboardOrigins, ["http://127.0.0.1:4200", "http://localhost:4200"])
-})
-
-test("rejects weak pairing codes and non-loopback Dashboard origins", () => {
-  assert.throws(() => resolveServerConfig({ env: { YOUTUBE_MANAGER_PAIRING_CODE: "short" } }), /YOUTUBE_MANAGER_PAIRING_CODE/)
-  for (const origin of ["https://dashboard.example", "http://attacker.example", "http://127.0.0.1:4200/path"]) {
-    assert.throws(() => resolveServerConfig({ env: { YOUTUBE_MANAGER_DASHBOARD_ORIGINS: origin } }), /YOUTUBE_MANAGER_DASHBOARD_ORIGINS/)
-  }
+test("ignores the retired pairing environment variable", () => {
+  assert.doesNotThrow(() => resolveServerConfig({ env: { YOUTUBE_MANAGER_PAIRING_CODE: "obsolete" } }))
+  assert.equal("pairingCode" in resolveServerConfig({ env: {} }), false)
 })
 
 test("accepts a versioned deployment-managed credential key ring", () => {
@@ -63,10 +48,39 @@ test("accepts a versioned deployment-managed credential key ring", () => {
   })
 })
 
+
+test("treats blank optional credential-key settings as unconfigured", () => {
+  for (const env of [
+    {
+      YOUTUBE_MANAGER_CREDENTIAL_KEYS: "",
+      YOUTUBE_MANAGER_ACTIVE_CREDENTIAL_KEY_VERSION: "",
+    },
+    {
+      YOUTUBE_MANAGER_CREDENTIAL_KEYS: "   ",
+      YOUTUBE_MANAGER_ACTIVE_CREDENTIAL_KEY_VERSION: "  ",
+    },
+  ]) {
+    const config = resolveServerConfig({ env })
+    assert.equal(
+      config.credentialKeyRing,
+      null,
+      "Blank optional key-ring placeholders must not make the optional YouTube Manager unavailable.",
+    )
+  }
+})
+
 test("rejects incomplete, malformed and unknown active credential key rings", () => {
   const key = Buffer.alloc(32, 7).toString("base64url")
   for (const env of [
     { YOUTUBE_MANAGER_CREDENTIAL_KEYS: JSON.stringify({ v1: key }) },
+    {
+      YOUTUBE_MANAGER_CREDENTIAL_KEYS: JSON.stringify({ v1: key }),
+      YOUTUBE_MANAGER_ACTIVE_CREDENTIAL_KEY_VERSION: "",
+    },
+    {
+      YOUTUBE_MANAGER_CREDENTIAL_KEYS: " ",
+      YOUTUBE_MANAGER_ACTIVE_CREDENTIAL_KEY_VERSION: "v1",
+    },
     { YOUTUBE_MANAGER_ACTIVE_CREDENTIAL_KEY_VERSION: "v1" },
     {
       YOUTUBE_MANAGER_CREDENTIAL_KEYS: JSON.stringify({ v1: "not-a-key" }),
@@ -143,7 +157,7 @@ test("allows the Dashboard localhost origin by default", () => {
   const config = resolveServerConfig({ env: {} })
   assert.deepEqual(
     config.dashboardOrigins,
-    ["http://127.0.0.1:4200", "http://localhost:4200"],
+    ["http://127.0.0.1:4200", "http://localhost:4200", "http://[::1]:4200"],
     "Default origins must match the Dashboard API adapter for both supported loopback hostnames.",
   )
 })

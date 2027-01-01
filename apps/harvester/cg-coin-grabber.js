@@ -1,128 +1,136 @@
 import { EXTERNAL_ORDERS_POLICIES } from "./src/domain/external-orders-policy.js";
+import { BROKER_IDS } from "./src/shared/domain/broker-identifiers.js";
 import { TRADING_ENVIRONMENTS } from "./src/domain/trading-environment.js";
+
+const commonCoinGrabberFields = {
+  enabled: true,
+  broker: BROKER_IDS.BINANCE,
+  tradingEnvironment: TRADING_ENVIRONMENTS.TESTNET,
+  enableVolatilityProtection: false,
+  externalOrdersPolicy: EXTERNAL_ORDERS_POLICIES.IGNORE,
+};
 
 /**
  * Operator-maintained CG coin-grabber market configuration.
  *
- * Keep one entry per symbol. TRADING_MODE selects entries by tradingEnvironment:
- * TESTNET includes TRADING_ENVIRONMENTS.TESTNET and BOTH; LIVE includes LIVE and BOTH.
+ * Keep one entry per symbol. TESTNET is the default trading environment;
+ * LIVE markets and disabled markets override the shared defaults explicitly.
+ * TRADING_MODE selects entries by tradingEnvironment: TESTNET includes TESTNET
+ * and BOTH; LIVE includes LIVE and BOTH.
  */
 export const tradingPairs = {
   LINKUSDT: {
-    enabled: true,
-    tradingEnvironment: TRADING_ENVIRONMENTS.TESTNET,
-    enableVolatilityProtection: false,
-    externalOrdersPolicy: EXTERNAL_ORDERS_POLICIES.IGNORE,
-    investment: 200,
-    orderQuantity: 2,
+    ...commonCoinGrabberFields,
+    investmentLimit: "200",
+    orderQuantity: "2",
     keepQuantity: 0.01,
     minProfit: 0.1,
     priceStepPercent: 0.3,
-    makerPercent: 0.1,
-    takerPercent: 0.1,
+    fees: {
+      makerRate: "0.001",
+      takerRate: "0.001"
+    },
   },
   LINKFDUSD: {
-    enabled: true,
+    ...commonCoinGrabberFields,
     tradingEnvironment: TRADING_ENVIRONMENTS.LIVE,
-    enableVolatilityProtection: false,
-    externalOrdersPolicy: EXTERNAL_ORDERS_POLICIES.IGNORE,
-    investment: 200,
-    orderQuantity: 2,
+    investmentLimit: "200",
+    orderQuantity: "2",
     keepQuantity: 0.01,
     minProfit: 0.01,
     priceStepPercent: 0.3,
-    makerPercent: 0,
-    takerPercent: 0.075,
+    fees: {
+      makerRate: "0",
+      takerRate: "0.00075"
+    },
   },
   ZROUSDT: {
-    enabled: true,
-    tradingEnvironment: TRADING_ENVIRONMENTS.TESTNET,
-    enableVolatilityProtection: false,
-    externalOrdersPolicy: EXTERNAL_ORDERS_POLICIES.IGNORE,
-    investment: 100,
-    orderQuantity: 5,
+    ...commonCoinGrabberFields,
+    investmentLimit: "100",
+    orderQuantity: "5",
     keepQuantity: 0.01,
     minProfit: 0.01,
     priceStepPercent: 0.05,
-    makerPercent: 0.1,
-    takerPercent: 0.1,
+    fees: {
+      makerRate: "0.001",
+      takerRate: "0.001"
+    },
   },
   ZROFDUSD: {
-    enabled: true,
+    ...commonCoinGrabberFields,
     tradingEnvironment: TRADING_ENVIRONMENTS.LIVE,
-    enableVolatilityProtection: false,
-    externalOrdersPolicy: EXTERNAL_ORDERS_POLICIES.IGNORE,
-    investment: 120,
-    orderQuantity: 5,
+    investmentLimit: "120",
+    orderQuantity: "5",
     keepQuantity: 0.01,
     minProfit: 0.01,
     priceStepPercent: 0.3,
-    makerPercent: 0,
-    takerPercent: 0.1,
+    fees: {
+      makerRate: "0",
+      takerRate: "0.001"
+    },
   },
   DOGEUSDT: {
-    enabled: true,
-    tradingEnvironment: TRADING_ENVIRONMENTS.TESTNET,
-    enableVolatilityProtection: false,
-    externalOrdersPolicy: EXTERNAL_ORDERS_POLICIES.IGNORE,
-    investment: 100,
-    orderQuantity: 400,
+    ...commonCoinGrabberFields,
+    investmentLimit: "100",
+    orderQuantity: "400",
     keepQuantity: 1,
     minProfit: 0.01,
     priceStepPercent: 0.05,
-    makerPercent: 0.1,
-    takerPercent: 0.1,
+    fees: {
+      makerRate: "0.001",
+      takerRate: "0.001"
+    },
   },
   SOLFDUSD: {
+    ...commonCoinGrabberFields,
     enabled: false,
-    tradingEnvironment: TRADING_ENVIRONMENTS.TESTNET,
-    enableVolatilityProtection: false,
-    externalOrdersPolicy: EXTERNAL_ORDERS_POLICIES.IGNORE,
-    investment: 100,
-    orderQuantity: 1,
+    investmentLimit: "100",
+    orderQuantity: "1",
     keepQuantity: 0,
     minProfit: 0.1,
     priceStepPercent: 0.05,
-    makerPercent: 0.1,
-    takerPercent: 0.1,
+    fees: {
+      makerRate: "0.001",
+      takerRate: "0.001"
+    },
   },
   ADAUSDT: {
-    enabled: true,
-    tradingEnvironment: TRADING_ENVIRONMENTS.TESTNET,
-    enableVolatilityProtection: false,
-    externalOrdersPolicy: EXTERNAL_ORDERS_POLICIES.IGNORE,
-    investment: 200,
-    orderQuantity: 50,
+    ...commonCoinGrabberFields,
+    investmentLimit: "200",
+    orderQuantity: "50",
     keepQuantity: 0,
     minProfit: 0.05,
     priceStepPercent: 0.3,
-    makerPercent: 0.1,
-    takerPercent: 0.1,
+    fees: {
+      makerRate: "0.001",
+      takerRate: "0.001"
+    },
   },
   ADAFDUSD: {
+    ...commonCoinGrabberFields,
     enabled: false,
     tradingEnvironment: TRADING_ENVIRONMENTS.LIVE,
-    enableVolatilityProtection: false,
-    externalOrdersPolicy: EXTERNAL_ORDERS_POLICIES.IGNORE,
-    investment: 120,
-    orderQuantity: 30,
+    investmentLimit: "120",
+    orderQuantity: "30",
     keepQuantity: 0.1,
     minProfit: 0.01,
     priceStepPercent: 0.3,
-    makerPercent: 0,
-    takerPercent: 0.075,
+    fees: {
+      makerRate: "0",
+      takerRate: "0.00075"
+    },
   },
   WLDFDUSD: {
-    enabled: true,
+    ...commonCoinGrabberFields,
     tradingEnvironment: TRADING_ENVIRONMENTS.LIVE,
-    enableVolatilityProtection: false,
-    externalOrdersPolicy: EXTERNAL_ORDERS_POLICIES.IGNORE,
-    investment: 100,
-    orderQuantity: 20,
+    investmentLimit: "100",
+    orderQuantity: "20",
     keepQuantity: 0.1,
     minProfit: 0.01,
     priceStepPercent: 0.5,
-    makerPercent: 0,
-    takerPercent: 0.075,
+    fees: {
+      makerRate: "0",
+      takerRate: "0.00075"
+    },
   },
 };

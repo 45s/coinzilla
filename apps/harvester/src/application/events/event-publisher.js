@@ -1,11 +1,25 @@
 import { defaultLogger, toResult } from "@coinzilla/utils"
 
+function getFailureOperation({ event } = {}) {
+  if (event?.name === "journal.flush_writes") {
+    return "flush-journal-writes"
+  }
+  if (event?.name === "journal.flush") {
+    return "flush-journal"
+  }
+  return "publish-event"
+}
+
 function createFailureReporter({ logger } = {}) {
   return ({ event, error }) => {
     try {
       logger?.error?.({
         message: "Harvester event publication failed",
-        eventName: event?.name,
+        component: "HarvesterEventPublisher",
+        operation: getFailureOperation({ event }),
+        eventName: event?.name ?? null,
+        code: error?.code ?? "HARVESTER_EVENT_PUBLICATION_FAILED",
+        reason: `REASON: ${error?.message ?? "Harvester event publication failed without an error message."}`,
         error,
       })
     } catch {

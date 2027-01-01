@@ -5,8 +5,9 @@ import { legacyPositionReducerPairs } from "../../legacy-position-reducer.js"
 import { loadAppConfig } from "../../src/infrastructure/config/load-app-config.js"
 import { TRADING_ENVIRONMENTS } from "../../src/domain/trading-environment.js"
 import { EXTERNAL_ORDERS_POLICIES } from "../../src/domain/external-orders-policy.js"
+import { BROKER_IDS } from "../../src/shared/domain/broker-identifiers.js"
 import { validateAppConfig } from "../../src/infrastructure/config/app-config.js"
-import { createHarvesterStrategyConfigValidators } from "../../src/shared/bootstrap/create-harvester-strategy-config-validators.js"
+import { createHarvesterStrategyConfigValidators } from "../../src/bootstrap/create-harvester-strategy-config-validators.js"
 
 const strategyConfigValidators = createHarvesterStrategyConfigValidators()
 const validateConfig = (config) => validateAppConfig({
@@ -51,6 +52,7 @@ test("declares the approved LINEAUSDT Legacy Position Reducer configuration and 
     legacyPositionReducerPairs.LINEAUSDT,
     {
       enabled: true,
+      broker: BROKER_IDS.BINANCE,
       tradingEnvironment: TRADING_ENVIRONMENTS.TESTNET,
       enableVolatilityProtection: false,
       externalOrdersPolicy: EXTERNAL_ORDERS_POLICIES.IGNORE,
@@ -59,12 +61,14 @@ test("declares the approved LINEAUSDT Legacy Position Reducer configuration and 
         quantity: 25000,
       },
       sellQuantity: 10,
-      investment: 100,
-      orderQuantity: 7000,
+      investmentLimit: "100",
+      orderQuantity: "7000",
       minProfit: 0.01,
       priceStepPercent: 0.5,
-      makerPercent: 0.1,
-      takerPercent: 0.1,
+      fees: {
+        makerRate: "0.001",
+        takerRate: "0.001"
+      },
     },
     "LINEAUSDT must match the operator-approved Legacy Position Reducer settings exactly.",
   )
@@ -82,6 +86,10 @@ test("declares the approved LINEAUSDT Legacy Position Reducer configuration and 
 
 function createEnabledLegacyPositionReducerConfig() {
   const config = structuredClone(appConfig)
+  config.strategies[StrategyId.GRID] = {
+    enabled: false,
+    pairs: {},
+  }
   for (const pair of Object.values(config.strategies.CG_coinGrabber.pairs)) {
     pair.pricePrecision = 3
     pair.quantityPrecision = 2
@@ -93,13 +101,15 @@ function createEnabledLegacyPositionReducerConfig() {
         enabled: true,
         tradingEnvironment: "testnet",
         enableVolatilityProtection: true,
-        investment: 100,
-        orderQuantity: 5,
+        investmentLimit: "100",
+        orderQuantity: "5",
         sellQuantity: 0.01,
         minProfit: 0.01,
         priceStepPercent: 0.05,
-        makerPercent: 0,
-        takerPercent: 0.1,
+        fees: {
+          makerRate: "0",
+          takerRate: "0.001"
+        },
         legacyPosition: {
           invested: 100,
           quantity: 50,

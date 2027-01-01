@@ -14,10 +14,11 @@ import {
   authenticateLocalOperator,
   isAuthenticatedLocalOperatorIdentity,
 } from "../infrastructure/security/local-operator-identity.js"
-import { projectHarvesterOperationalState } from "../infrastructure/operational-state/project-harvester.js"
-import { createHarvesterStrategySubmissionOwnershipValidator } from "../shared/bootstrap/create-harvester-strategy-submission-ownership-validator.js"
-import { createHarvesterStrategyFactValidators } from "../shared/bootstrap/create-harvester-strategy-fact-validators.js"
-import { createHarvesterOperationalStateProjectors } from "../shared/bootstrap/create-harvester-operational-state-projectors.js"
+import { projectHarvesterOperationalState } from "../operational-state/infrastructure/project-harvester.js"
+import { createHarvesterStrategySubmissionOwnershipValidator } from "./create-harvester-strategy-submission-ownership-validator.js"
+import { createHarvesterStrategyFactValidators } from "./create-harvester-strategy-fact-validators.js"
+import { createHarvesterOperationalStateProjectors } from "./operational-state/create-projectors.js"
+import { createHarvesterJournalReplayAdapters } from "./create-harvester-journal-replay-adapters.js"
 import { createLedgerHistoryRepositories } from "../ledger/infrastructure/ledger-history-repositories.js"
 import { createLedgerExecutionRepository } from "../ledger/infrastructure/ledger-execution-repository.js"
 import { createLedgerStoreCoordinator } from "../ledger/infrastructure/ledger-store-coordinator.js"
@@ -26,6 +27,7 @@ import { createLedgerSynchronization } from "../ledger/use-cases/synchronize-led
 const validateStrategySubmissionOwnership = createHarvesterStrategySubmissionOwnershipValidator()
 const strategyProjectors = createHarvesterOperationalStateProjectors()
 const strategyFactValidators = createHarvesterStrategyFactValidators()
+const strategyReplayAdapters = createHarvesterJournalReplayAdapters()
 
 const { Balance, CanonicalOrder, Fill, Money, Quantity, TradingRules, multiplyDecimal, waitForTestSignal, appConfig, createMarketMetadata, createOpenOrderSnapshot, createBinanceCapabilities, createBroker, createLegacyPositionReducerStopWorkflow, recordConfigurationBaseline, recordProcessStarted, recordProcessStopped, makeVolatilityReadyBroker, createTwoMarketStartupConfig, binanceEnv, startHarvesterForTest, createFill } = shared
 const { mkdtemp, rm, os, path, createFileOperationalStateStore } = shared
@@ -183,8 +185,8 @@ function createLegacyPositionReducerStartupConfig({
   enableVolatilityProtection = false,
   processRecoveryEnabled = true,
   sellQuantity = 10,
-  makerPercent = 0.1,
-  takerPercent = 0.1,
+  makerRate = "0.001",
+  takerRate = "0.001",
 } = {}) {
   const legacyPositionReducerPair = {
     enabled: true,
@@ -195,13 +197,15 @@ function createLegacyPositionReducerStartupConfig({
       quantity: 25000,
     },
     sellQuantity,
-    investment: 100,
-    orderQuantity: 7000,
+    investmentLimit: "100",
+    orderQuantity: "7000",
     orderType: "LIMIT_MAKER",
     minProfit: 0.01,
     priceStepPercent: 0.5,
-    makerPercent,
-    takerPercent,
+    fees: {
+      makerRate,
+      takerRate,
+    },
   }
   return {
     ...appConfig,
@@ -1525,15 +1529,17 @@ class TestnetTradingRecoveryScenario {
           enabled: true,
             tradingEnvironment: "both",
             enableVolatilityProtection: true,
-          investment: 2000,
-          orderQuantity: 0.01,
+          investmentLimit: "2000",
+          orderQuantity: "0.01",
           keepQuantity: 0.001,
           minProfit: 0.01,
           priceStepPercent: 0.05,
           pricePrecision: 2,
           quantityPrecision: 3,
-          makerPercent: 0,
-          takerPercent: 0,
+          fees: {
+            makerRate: "0",
+            takerRate: "0",
+          },
           },
         },
       },
@@ -3283,6 +3289,7 @@ function assertExactRsExecutionFillFact({
 function assertProjectedLegacyPositionReducerFill({ records, fixture }) {
   const projected = projectHarvesterOperationalState({
     records,
+    strategyReplayAdapters,
     strategyProjectors,
   })
   assert.equal(projected.ok, true, projected.errors?.[0]?.message ?? "Restarted durable facts must produce a valid Legacy Position Reducer candidate projection.")
@@ -3655,8 +3662,10 @@ test("production LPR runtime dispatch submits and durably acknowledges a profita
       store,
       configOverrides: {
         sellQuantity: 1,
-        makerPercent: 0,
-        takerPercent: 0,
+        fees: {
+          makerRate: "0",
+          takerRate: "0",
+        },
       },
     })
     const evaluated = await prepareProductionLineaRsEvaluation({

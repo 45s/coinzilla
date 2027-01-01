@@ -270,6 +270,12 @@ test("preserves actual strategy ownership in Telegram order, fill, cancellation 
   })
 
   try {
+    const started = eventBus.publish({
+      name: HARVESTER_EVENT_NAMES.STARTED,
+      source: HARVESTER_EVENT_SOURCE,
+      data: {},
+    })
+    assert.equal(started.ok, true, "The notification bridge must observe startup before runtime order events.")
     publishStrategyOwnershipLifecycleEvents(eventBus)
     const flushed = await eventBus.flush()
     assert.equal(flushed.ok, true, "Every mapped event and Telegram delivery must finish before assertions.")
@@ -277,5 +283,275 @@ test("preserves actual strategy ownership in Telegram order, fill, cancellation 
   } finally {
     await notifications.close()
     await eventBus.close()
+  }
+})
+
+const JOURNAL_SAFE_LIFECYCLE_EVENTS = [
+  {
+    name: HARVESTER_EVENT_NAMES.STARTED,
+    data: {},
+  },
+  {
+    name: HARVESTER_EVENT_NAMES.STOPPED,
+    data: {
+      reason: "PROCESS_SHUTDOWN",
+      outcome: "stopped",
+    },
+  },
+  {
+    name: HARVESTER_EVENT_NAMES.STARTUP_FAILED,
+    data: {
+      stage: "provider-startup",
+      error: {
+        name: "Error",
+        message: "provider startup failed",
+      },
+    },
+  },
+  {
+    name: HARVESTER_EVENT_NAMES.USER_DATA_READINESS_CHANGED,
+    data: {
+      ready: true,
+      broker: "binance",
+      status: "READY",
+      trigger: "STARTUP",
+    },
+  },
+  {
+    name: HARVESTER_EVENT_NAMES.USER_DATA_READINESS_CHANGED,
+    data: {
+      ready: false,
+      broker: "binance",
+      status: "BLOCKED",
+      trigger: "SHUTDOWN",
+    },
+  },
+  {
+    name: HARVESTER_EVENT_NAMES.BROKER_STATUS_CHANGED,
+    data: {
+      stream: "market-data",
+      status: "recoveryFailed",
+    },
+  },
+  {
+    name: HARVESTER_EVENT_NAMES.BROKER_STATUS_CHANGED,
+    data: {
+      stream: "user-data",
+      status: "recovered",
+      recoveryRequired: true,
+    },
+  },
+  {
+    name: HARVESTER_EVENT_NAMES.BROKER_STATUS_CHANGED,
+    data: {
+      stream: "user-data",
+      status: "recoveryFailed",
+    },
+  },
+  {
+    name: HARVESTER_EVENT_NAMES.BROKER_STATUS_CHANGED,
+    data: {
+      stream: "user-data",
+      status: "terminated",
+      recoveryRequired: false,
+    },
+  },
+  {
+    name: HARVESTER_EVENT_NAMES.BROKER_STATUS_CHANGED,
+    data: {
+      stream: "user-data",
+      status: "executionNormalizationFailed",
+    },
+  },
+  {
+    name: HARVESTER_EVENT_NAMES.BROKER_STATUS_CHANGED,
+    data: {
+      stream: "user-data",
+      status: "rpcError",
+      recoveryRequired: true,
+    },
+  },
+  {
+    name: HARVESTER_EVENT_NAMES.BROKER_STATUS_CHANGED,
+    data: {
+      stream: "user-data",
+      status: "unknown",
+    },
+  },
+  {
+    name: HARVESTER_EVENT_NAMES.BROKER_CONNECTION_FAILED,
+    data: {
+      broker: "binance",
+      error: {
+        name: "Error",
+        message: "broker connection failed",
+      },
+    },
+  },
+  {
+    name: HARVESTER_EVENT_NAMES.BROKER_SUBSCRIPTION_FAILED,
+    data: {
+      broker: "binance",
+      stream: "user-data",
+      market: "ADAUSDT",
+      error: {
+        name: "Error",
+        message: "subscription failed",
+      },
+    },
+  },
+  {
+    name: HARVESTER_EVENT_NAMES.STRATEGY_PAUSED,
+    data: {
+      symbol: "ADAUSDT",
+      reason: "SHUTDOWN_BUY_CANCEL_INTENT_NOT_DURABLE",
+    },
+  },
+  {
+    name: HARVESTER_EVENT_NAMES.ORDER_SUBMISSION_FAILED,
+    data: {
+      symbol: "ADAUSDT",
+      side: "BUY",
+      outcome: "REJECTED",
+      error: {
+        name: "Error",
+        message: "submission rejected",
+      },
+    },
+  },
+  {
+    name: HARVESTER_EVENT_NAMES.ORDER_CANCEL_FAILED,
+    data: {
+      symbol: "LINKUSDT",
+      side: "BUY",
+      outcome: "UNKNOWN",
+      error: {
+        name: "Error",
+        message: "cancel outcome unknown",
+      },
+    },
+  },
+  {
+    name: HARVESTER_EVENT_NAMES.FILL_APPLIED,
+    data: {
+      symbol: "ADAUSDT",
+      side: "BUY",
+      price: "0.12",
+      quantity: "2",
+      tradeId: "unowned-fill-1",
+    },
+  },
+  {
+    name: HARVESTER_EVENT_NAMES.RECOVERY_CYCLE_COMPLETED,
+    data: {
+      symbol: "ADAUSDT",
+      realizedNetProfit: "0.02",
+      freeQuantity: "0",
+    },
+  },
+  {
+    name: HARVESTER_EVENT_NAMES.RECOVERY_CYCLE_NOT_COMPLETED,
+    data: {
+      symbol: "LINKUSDT",
+      outcome: "BLOCKED",
+      reason: "UNRESOLVED_INVENTORY",
+      realizedNetProfit: "0",
+      activeQuantity: "2",
+    },
+  },
+  {
+    name: HARVESTER_EVENT_NAMES.RECOVERY_CYCLE_NOT_COMPLETED,
+    data: {
+      symbol: "LINKUSDT",
+      outcome: "FAILED",
+      reason: "RECONCILIATION_FAILED",
+      realizedNetProfit: "0",
+      activeQuantity: "2",
+    },
+  },
+  {
+    name: HARVESTER_EVENT_NAMES.EXECUTION_ACCOUNTING_FAILED,
+    data: {
+      symbol: "ADAUSDT",
+      error: {
+        name: "Error",
+        message: "accounting failed",
+      },
+    },
+  },
+  {
+    name: HARVESTER_EVENT_NAMES.EXECUTION_UNOWNED_ORDER,
+    data: {
+      symbol: "DOGEUSDT",
+    },
+  },
+  {
+    name: HARVESTER_EVENT_NAMES.EXECUTION_INVALID_FILL,
+    data: {
+      symbol: "LINEAUSDT",
+      error: {
+        name: "Error",
+        message: "invalid fill",
+      },
+    },
+  },
+  {
+    name: HARVESTER_EVENT_NAMES.ACCOUNT_OPEN_ORDERS_CAPTURED,
+    data: {
+      readiness: "BLOCKED",
+      orders: [{ symbol: "ADAUSDT" }],
+      orderCount: 1,
+      blockReasons: ["UNOWNED_ORDER"],
+    },
+  },
+  {
+    name: HARVESTER_EVENT_NAMES.ACCOUNT_OPEN_ORDERS_CAPTURED,
+    data: {
+      readiness: "BLOCKED",
+      orders: [],
+      orderCount: 0,
+      blockReasons: ["RECONCILIATION_REQUIRED"],
+    },
+  },
+  {
+    name: HARVESTER_EVENT_NAMES.ACCOUNT_OPEN_ORDERS_CAPTURED,
+    data: {
+      readiness: "READY",
+      orders: [],
+      orderCount: 0,
+      blockReasons: [],
+    },
+  },
+]
+
+function publishJournalSafeLifecycleEvents(eventBus) {
+  for (const event of JOURNAL_SAFE_LIFECYCLE_EVENTS) {
+    const result = eventBus.publish({
+      ...event,
+      source: HARVESTER_EVENT_SOURCE,
+    })
+    assert.equal(result.ok, true, `Event ${event.name} must be accepted by EventBus.`)
+  }
+}
+
+test("keeps lifecycle notification projections Journal-safe when optional strategy IDs are unresolved", async () => {
+  const fixture = await createDurableJournalFixture()
+  try {
+    publishJournalSafeLifecycleEvents(fixture.eventBus)
+    const drained = await fixture.eventBus.flush()
+    assert.equal(drained.ok, true, "Every source event and derived notification event must finish delivery.")
+    const flushed = await fixture.journal.flush()
+    assert.equal(
+      flushed.ok,
+      true,
+      `Optional strategy ownership must not poison lossless Journal serialization: ${flushed.errors?.[0]?.message ?? "unknown failure"}`,
+    )
+    assert.equal(flushed.durable, true)
+    assert.ok(
+      fixture.notificationsSent.some((message) => message.includes("ADA/USDT PAUSED")),
+      "The STRATEGY_PAUSED mapping must publish its derived notification so the Journal regression exercises the original undefined strategyId producer.",
+    )
+  } finally {
+    await closeDurableJournalFixture(fixture)
   }
 })

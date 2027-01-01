@@ -28,3 +28,17 @@ test("publishes the canonical Aggressive strategy and its shared ownership HSR s
     ["GC-AGGRESSIVE-SUBMISSION-OWNERSHIP-001"],
   )
 })
+
+
+test("publishes Grid with its executable lifecycle scenario", () => {
+  const registrations = getScenarioRunnerStrategyRegistrations()
+  const grid = registrations.find(({ strategyKey }) => strategyKey === "GRID")
+
+  assert.ok(grid, "DSR must publish the Grid strategy registration.")
+  assert.equal(grid.strategyId, "grid")
+  assert.equal(grid.strategyName, "Grid")
+  assert.deepEqual(
+    grid.scenarios.map(({ id }) => id),
+    ["GRID-LIFECYCLE-001"],
+  )
+})

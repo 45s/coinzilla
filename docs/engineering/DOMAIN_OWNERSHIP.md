@@ -5,7 +5,8 @@ Coinzilla is a monorepo with independently maintained application and package do
 | Domain | Owned path | Responsibility |
 | --- | --- | --- |
 | Harvester | `apps/harvester/` | Portfolio/position workflows, strategies, use cases and application composition |
-| Dashboard | `apps/dashboard/` | Angular web client, presentation state, typed API clients and dashboard documentation; no trading or persistence authority |
+| System UI | `apps/system-ui/` | Angular web client, presentation state, typed API clients and system UI documentation; no trading or persistence authority |
+| Charting | `packages/charting/` | Framework- and renderer-neutral OHLC validation, viewport, geometry, price-scale and interaction calculations; no DOM, browser, framework or chart-vendor dependency |
 | Google Services | `packages/google-services/` | Reusable Google OAuth 2.0 transport and Google Sheets API adapters; no application identity, account ownership or credential persistence |
 | Entities | `packages/entities/` | Exchange-neutral domain entities, identity, exact value contracts, lifecycle/value semantics |
 | Brokers | `packages/brokers/` | Broker contracts/adapters, exchange API integration, normalization, market/account/order I/O |
@@ -27,7 +28,8 @@ This map records the actual top-level source layout at the S-1 audit baseline. I
 | Domain | Current source layout | Representative production entry/file |
 | --- | --- | --- |
 | Harvester | `apps/harvester/src` | `src/use-cases/execute-strategy-decision.js`; `src/strategies/legacy-position-reducer/domain/evaluate-buy-decision.js` |
-| Dashboard | `apps/dashboard/src` | `src/app/app.ts`; `src/app/features/overview/overview.ts` |
+| System UI | `apps/system-ui/src` | `src/app/app.ts`; `src/app/features/overview/overview.ts` |
+| Charting | Pure JavaScript ESM model/viewport/geometry/interaction primitives | `src/chart-model.js`; `src/index.js` |
 | Google Services | `packages/google-services/src` | `src/index.js`; `src/oauth/create-google-oauth-provider.js`; `src/sheets/create-google-sheets-client.js` |
 | Brokers | `packages/brokers/src` plus public facade | `src/application/user-data-session.js`; `src/infrastructure/binance/spot/user-data-client-adapter.js`; `src/index.js` |
 | DB | `packages/db/src` plus provider entrypoints | `src/application/ports/database-provider.js`; `src/infrastructure/` adapters |
@@ -47,7 +49,8 @@ The workspace dependency graph is intentionally one-way: the Harvester applicati
 | Consumer | Allowed direct workspace dependencies |
 | --- | --- |
 | `@coinzilla/harvester` | `@coinzilla/brokers`, `@coinzilla/db`, `@coinzilla/entities`, `@coinzilla/event-bus`, `@coinzilla/google-services`, `@coinzilla/indicators`, `@coinzilla/journal`, `@coinzilla/notifiers`, `@coinzilla/utils` |
-| `@coinzilla/dashboard` | None |
+| `@coinzilla/system-ui` | `@coinzilla/charting` |
+| `@coinzilla/charting` | None |
 | `@coinzilla/google-services` | None |
 | `@coinzilla/brokers` | `@coinzilla/entities`, `@coinzilla/utils` |
 | `@coinzilla/db` | `@coinzilla/utils` |
@@ -84,7 +87,7 @@ Apply this matrix only to packages that already use the relevant layers. It desc
 | Composition/bootstrap/runtime | Application use cases, concrete infrastructure adapters, validated configuration | Becoming the owner of domain policy or duplicating domain decisions |
 | Public package facade | Stable public contracts and supported implementations/adapters required by the package API | Business orchestration or private cross-package source imports |
 
-A package may use a simpler structure when it has no meaningful application/infrastructure split. Do not create layers or wrappers solely to match this table. The existing [Brokers architecture guide](../../packages/brokers/ARCHITECTURE.md), [Harvester architecture guide](../../apps/harvester/docs/architecture.md), and [ADR-0001](../architecture/decisions/ADR-0001-clean-hexagonal-architecture.md) provide package-specific context.
+A package may use a simpler structure when it has no meaningful application/infrastructure split. Do not create layers or wrappers solely to match this table. The existing [Brokers architecture guide](../../packages/brokers/ARCHITECTURE.md), [Harvester architecture guide](../../apps/harvester/docs/architecture/overview.md), and [ADR-0001](../architecture/decisions/ADR-0001-clean-hexagonal-architecture.md) provide package-specific context.
 
 ## Architecture exceptions and approval
 
@@ -179,3 +182,17 @@ An agent changing shared infrastructure must:
 See [the mandatory AI-agent workflow](../../AI_AGENT_WORKFLOW.md) for request, branch, merge, and release procedures.
 
 Harvester strategy-local helpers remain owned by their strategy even when they operate on shared Portfolio, Position, or canonical-order values. Other strategies must not import another strategy's private helpers. Cross-strategy reuse belongs in genuinely shared Domain/Application contracts, not in a strategy-local helper or a technical abstraction.
+
+## Functional ownership operating rules — mandatory for agents
+
+The table above is the ownership map. Apply it to behavior, not just directories:
+
+1. **Name the owner before editing.** Identify the bounded context that owns the business decision, invariant, lifecycle, data meaning or public contract. The owner remains responsible even when another app initiates the request or another package supplies a technical capability.
+2. **Separate ownership from reuse.** Shared infrastructure may own generic mechanics (transport, storage primitives, scheduling, logging); it must not absorb the caller's domain policy, state transitions, terminology or expected outcomes. Prefer owner-defined ports/public contracts over reverse dependencies or deep imports.
+3. **Cross-domain changes require an explicit contract.** Follow [Cross-domain Requests](./CROSS_DOMAIN_REQUESTS.md). Identify consumer and provider owners, request/response and failure semantics, compatibility, safety, tests and rollout. The provider owns its implementation; the consumer owns its integration. Composition roots wire them without duplicating policy.
+4. **Keep verification beside ownership.** Domain scenarios, fixtures, financial oracles and assertions live with the domain whose behavior they define. Generic runners execute them but do not define, copy, or specialize them.
+5. **No silent scope expansion.** When a task exposes an adjacent-domain defect, record it in that owner's backlog and link it. Continue authorized work that does not depend on the defect; do not implement the adjacent change without the required coordination.
+6. **Enforce one functional backlog.** Search existing master issues before creating an issue. Add related defects and follow-ups to the existing owner issue; create a new issue only for an independently deliverable capability or distinct owner. Maintain the inventory using the mandatory [Functional Backlog Standard](./FUNCTIONAL_BACKLOG_STANDARD.md), including item-level `DONE` / `TODO` / `VERIFY` / `BLOCKED` statuses and evidence. Preserve closed issue/PR records as provenance and link them from the master inventory. Consolidation is not permission to erase evidence or hide unresolved work.
+7. **Review boundary changes explicitly.** Any move, new dependency, shared abstraction or ownership transfer must explain why the current owner cannot provide the capability, enumerate affected consumers, update this map and the relevant local architecture/roadmap, and add architecture/contract tests where enforceable.
+
+A code path can be technically shared without becoming the owner of the business behavior. Ownership follows the meaning and authority of the behavior, not import direction, folder convenience, or the number of callers.

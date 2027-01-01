@@ -8,7 +8,12 @@ import {
   authenticateLocalOperator,
   isAuthenticatedLocalOperatorIdentity,
 } from "../infrastructure/security/local-operator-identity.js"
-import { projectHarvesterOperationalState } from "../infrastructure/operational-state/project-harvester.js"
+import { projectHarvesterOperationalState } from "../operational-state/infrastructure/project-harvester.js"
+import { createHarvesterJournalReplayAdapters } from "../bootstrap/create-harvester-journal-replay-adapters.js"
+
+const strategyReplayAdapters = createHarvesterJournalReplayAdapters()
+const projectOperationalState = ({ records } = {}) => projectHarvesterOperationalState({ records,
+strategyReplayAdapters })
 
 const sessionId = "operator-resolution-test-session"
 const triggerDigest = "a".repeat(64)
@@ -221,7 +226,7 @@ function makeResolutionOptions({
 }) {
   return {
     operationalStateStore: store,
-    projectOperationalState: projectHarvesterOperationalState,
+    projectOperationalState,
     isAuthenticatedLocalOperatorIdentity,
     reconcileAccount: async ({ scope, blockerIds: ids }) => {
       assert.equal(scope, "ACCOUNT")

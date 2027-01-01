@@ -15,7 +15,7 @@ import { resolveAggressiveSellFillAllocations } from "../strategies/coin-grabber
 import { handleLegacyPositionReducerOrderStatus } from "../strategies/legacy-position-reducer/index.js"
 import { OrderRegistry } from "../domain/orders/order-registry.js"
 import { makeOrderEventWorkflow } from "./order-event-workflow.js"
-import { createHarvesterOrderEventAdapters } from "../shared/bootstrap/create-harvester-order-event-adapters.js"
+import { createHarvesterOrderEventAdapters } from "../bootstrap/create-harvester-order-event-adapters.js"
 
 const baseAsset = new Asset({
   id: "doge",
@@ -270,9 +270,9 @@ function createWorkflowAccountSnapshotRefresh({ calls, refreshAccountSnapshot } 
   })
 }
 
-function createWorkflowCoreDependencies({ calls, terminalFills, externalOrdersPolicy } = {}) {
+function createWorkflowCoreDependencies({ calls, terminalFills, externalOrdersPolicy, broker } = {}) {
   return {
-    broker: {
+    broker: broker ?? {
       getFills: async ({ symbol }) => toResult({
         data: terminalFills.filter((fill) => fill.market.symbol === symbol),
       }),
@@ -289,6 +289,7 @@ function createWorkflowDependencies({
   state,
   calls,
   terminalFills,
+  broker,
   completeResult,
   externalOrdersPolicy,
   isStopping,
@@ -311,6 +312,7 @@ function createWorkflowDependencies({
       calls,
       terminalFills,
       externalOrdersPolicy,
+      broker,
     }),
     updateTradingAccounting: createWorkflowAccountingRecorder({
       calls,
@@ -416,7 +418,7 @@ function makeWorkflow(options = {}) {
   })
   const workflow = makeOrderEventWorkflow({
     ...dependencies,
-    strategyOrderEventAdapters: strategyAdapters.byStrategyId,
+    strategyOrderEventAdapters: resolvedOptions.strategyOrderEventAdapters ?? strategyAdapters.byStrategyId,
     defaultOrderEventAdapter: strategyAdapters.defaultOrderEventAdapter,
     getStrategySellPlan: dependencies.getLegacyPositionReducerSellPlan,
     reconcileMixedSell: dependencies.reconcileLegacyPositionReducerMixedSell,
@@ -430,6 +432,22 @@ function makeWorkflow(options = {}) {
     state,
     calls,
   }
+}
+
+function createConservativeOrderOwnership({ order } = {}) {
+  return {
+    clientOrderId: order.clientOrderId,
+    strategyId: StrategyId.COIN_GRABBER,
+    positionId: `conservative-position:${order.market.id}`,
+    purpose: order.side === "BUY" ? "CONSERVATIVE_BUY" : "CONSERVATIVE_SELL",
+  }
+}
+
+function createConservativeOrderRegistry({ orders } = {}) {
+  return new OrderRegistry({
+    orders,
+    ownerships: orders.map((order) => createConservativeOrderOwnership({ order })),
+  })
 }
 
 function createLifecycleRegistry({ currentOrder, ownership } = {}) {
@@ -536,6 +554,7 @@ test("keeps an unmatched order from the current Harvester process fail-closed", 
   })
   const registry = new OrderRegistry({
     orders: [registeredOrder],
+    ownerships: [createConservativeOrderOwnership({ order: registeredOrder })],
   })
   const {
     workflow,
@@ -618,6 +637,54 @@ test("rejects an event when broker and client IDs resolve to different registere
   assert.deepEqual(calls.accounting, [], "Conflicting identities must never mutate strategy accounting.")
 })
 
+test("resolves strategy ownership from the registered order when an exchange update only matches by broker ID", async () => {
+  const registeredOrder = makeOrder({
+    clientOrderId: "registered-harvester-client-id",
+    brokerOrderId: "broker-order-ownership-match",
+    status: "OPEN",
+    executedQuantity: "0",
+  })
+  const exchangeUpdate = makeOrder({
+    clientOrderId: "exchange-reported-client-id",
+    brokerOrderId: registeredOrder.brokerOrderId,
+    status: "PARTIALLY_FILLED",
+    executedQuantity: "0.5",
+  })
+  const registry = new OrderRegistry({
+    orders: [registeredOrder],
+    ownerships: [createConservativeOrderOwnership({ order: registeredOrder })],
+  })
+  const dispatchedOrders = []
+  const { workflow } = makeWorkflow({
+    registry,
+    strategyOrderEventAdapters: {
+      [StrategyId.COIN_GRABBER]: {
+        async handleOrderStatus({ order }) {
+          dispatchedOrders.push(order)
+          return toResult({ data: { handled: true } })
+        },
+      },
+    },
+  })
+
+  const result = await workflow.processUserDataEventTransition({
+    event: {
+      eventType: "executionReport",
+      executionType: "NEW",
+      executedOrder: exchangeUpdate,
+      clientOrderId: exchangeUpdate.clientOrderId,
+    },
+  })
+
+  assert.equal(result.ok, true,
+    "A broker-ID-matched update must use the canonical registered order for strategy ownership dispatch.")
+  assert.equal(dispatchedOrders.length, 1,
+    "The registered strategy adapter must receive the matched order status exactly once.")
+  assert.equal(dispatchedOrders[0].clientOrderId, registeredOrder.clientOrderId,
+    "Strategy dispatch must use the canonical Harvester clientOrderId, not an exchange-reported alias.")
+})
+
+
 test("does not infer current-process ownership from a malformed legacy client ID", async () => {
   const order = makeOrder({
     clientOrderId: "h-abcdef0123456789abcdef-malformed",
@@ -678,10 +745,14 @@ test("does not infer current-process ownership from a legacy-looking client ID",
 test("applies partial BUY fills without advancing strategy evaluation", async () => {
   const order = makeOrder()
   const fill = makeFill()
+  const registry = createLifecycleRegistry({
+    currentOrder: order,
+    ownership: createConservativeOrderOwnership({ order }),
+  })
   const {
     workflow,
     calls
-  } = makeWorkflow()
+  } = makeWorkflow({ registry })
 
   const result = await workflow.processUserDataEventTransition({
     event: {
@@ -712,6 +783,7 @@ test("publishes registered provider provenance when an incoming order update omi
   })
   const registry = new OrderRegistry({
     orders: [registeredOrder],
+    ownerships: [createConservativeOrderOwnership({ order: registeredOrder })],
   })
   const {
     workflow,
@@ -789,11 +861,18 @@ test("reconciles a terminal SELL before durably completing its recovery cycle", 
     quantity: "1",
     quoteQuantity: "100",
   })
+  const registry = createLifecycleRegistry({
+    currentOrder: order,
+    ownership: createConservativeOrderOwnership({ order }),
+  })
   const {
     workflow,
     state,
     calls
-  } = makeWorkflow({ terminalFills: [fill] })
+  } = makeWorkflow({
+    registry,
+    terminalFills: [fill],
+  })
 
   const result = await workflow.processUserDataEventTransition({
     event: {
@@ -870,7 +949,7 @@ function createCollidingMarketTerminalFixture() {
     firstOrder,
     secondOrder,
     fills,
-    registry: new OrderRegistry({
+    registry: createConservativeOrderRegistry({
       orders: [firstOrder, secondOrder],
     }),
   }
@@ -920,11 +999,18 @@ test("uses the reconciled weighted BUY execution price after terminal fill histo
     quantity: "1",
     quoteQuantity: "100"
   })
+  const registry = createLifecycleRegistry({
+    currentOrder: order,
+    ownership: createConservativeOrderOwnership({ order }),
+  })
   const {
     workflow,
     state,
     calls
-  } = makeWorkflow({ terminalFills: [fill] })
+  } = makeWorkflow({
+    registry,
+    terminalFills: [fill],
+  })
 
   const result = await workflow.processUserDataEventTransition({
     event: {
@@ -977,11 +1063,16 @@ test("reconciles recovery SELL coverage after a BUY fill received during shutdow
     brokerOrderId: "broker-recovery-sell",
     clientOrderId: "h-dogeusdt-recovery-sell",
   })
+  const registry = createLifecycleRegistry({
+    currentOrder: order,
+    ownership: createConservativeOrderOwnership({ order }),
+  })
   const {
     workflow,
     state,
     calls
   } = makeWorkflow({
+    registry,
     terminalFills: [fill],
     isStopping: () => true,
     activeOrders: [activeRecoverySell],
@@ -1123,7 +1214,11 @@ test("reports a stale cancellation after FILLED as an informational ignored even
 test("enriches a provider-less exchange fill from its already registered canonical order", async () => {
   const order = makeOrder()
   const rawFill = makeFill({ includeProviderProvenance: false })
-  const { workflow, calls } = makeWorkflow()
+  const registry = createLifecycleRegistry({
+    currentOrder: order,
+    ownership: createConservativeOrderOwnership({ order }),
+  })
+  const { workflow, calls } = makeWorkflow({ registry })
   const result = await workflow.processUserDataEventTransition({
     event: {
       eventType: "executionReport",
@@ -1166,7 +1261,10 @@ test("uses the registry-enriched provider identity when an exchange update omits
     executedQuantity: "0",
     brokerOrderId: null,
   })
-  const { registry } = OrderRegistry.empty().registerPending({ order: pendingOrder })
+  const { registry } = OrderRegistry.empty().registerPending({
+    order: pendingOrder,
+    ownership: createConservativeOrderOwnership({ order: pendingOrder }),
+  })
   const eventOrder = makeOrder({ includeProviderProvenance: false })
   const fill = makeFill({ includeProviderProvenance: false })
   const { workflow, calls } = makeWorkflow({ registry })
@@ -2672,7 +2770,7 @@ test("Aggressive-owned terminal SELL never enters the Conservative recovery-cycl
   )
 })
 
-test("logs unresolved fill ownership without changing the existing legacy accounting fallback", async () => {
+test("fails closed when a registered execution fill has no durable strategy ownership", async () => {
   const order = makeOrder()
   const fill = makeFill()
   const loggerCalls = []
@@ -2690,7 +2788,9 @@ test("logs unresolved fill ownership without changing the existing legacy accoun
     fill,
   })
 
-  assert.equal(result.ok, true, "Presentation attribution must not change legacy accounting-adapter behavior.")
+  assert.equal(result.ok, false)
+  assert.deepEqual(calls.accounting, [],
+    "An unresolved fill must not be routed to the Conservative accounting adapter.")
   assert.ok(
     loggerCalls.some((record) =>
       record.message === "ORDER_STRATEGY_OWNERSHIP_UNRESOLVED" &&
@@ -2699,9 +2799,10 @@ test("logs unresolved fill ownership without changing the existing legacy accoun
     ),
     "Unresolved ownership must be explicit without inventing a strategy identity.",
   )
-  assert.ok(
+  assert.equal(
     calls.published.some((event) => event.name === HARVESTER_EVENT_NAMES.FILL_APPLIED),
-    "A successfully accounted legacy fill must retain its normal lifecycle publication.",
+    false,
+    "An unowned fill must never publish a successful strategy accounting fact.",
   )
 })
 test("publishes applied fill lifecycle facts with the exact strategy owner registered for the order", async () => {
@@ -2763,3 +2864,216 @@ test("publishes applied fill lifecycle facts with the exact strategy owner regis
   }
 })
 
+test("rejects a terminal canonical order whose broker and client IDs resolve to different registrations", async () => {
+  const byBrokerOrder = makeOrder({
+    status: "CANCELED",
+    executedQuantity: "0",
+    brokerOrderId: "broker-registered-a",
+    clientOrderId: "client-registered-a",
+  })
+  const byClientOrder = makeOrder({
+    status: "CANCELED",
+    executedQuantity: "0",
+    brokerOrderId: "broker-registered-b",
+    clientOrderId: "client-registered-b",
+  })
+  const incoming = makeOrder({
+    status: "CANCELED",
+    executedQuantity: "0",
+    brokerOrderId: byBrokerOrder.brokerOrderId,
+    clientOrderId: byClientOrder.clientOrderId,
+  })
+  const registry = {
+    orders: [byBrokerOrder, byClientOrder],
+    getOrderByBrokerOrderId: () => byBrokerOrder,
+    getOrder: () => byClientOrder,
+    getOwnership: () => ({ strategyId: StrategyId.COIN_GRABBER }),
+    getActiveOrders: () => [],
+  }
+  const { workflow } = makeWorkflow({ registry })
+
+  await assert.rejects(
+    async () => workflow.reconcileTerminalOrderFills({ order: incoming }),
+    /identify different registered orders/,
+  )
+})
+
+test("fails closed when a terminal order belongs to an unsupported strategy", async () => {
+  const order = makeOrder({
+    status: "CANCELED",
+    executedQuantity: "0",
+  })
+  const registry = {
+    orders: [order],
+    getOrderByBrokerOrderId: () => order,
+    getOrder: () => order,
+    getOwnership: () => ({ strategyId: "unregistered-strategy" }),
+    getActiveOrders: () => [],
+  }
+  const { workflow } = makeWorkflow({ registry })
+
+  const result = await workflow.reconcileTerminalOrderFills({ order })
+
+  assert.equal(result.ok, false)
+  assert.match(result.errors[0].message, /unsupported registered strategy ownership/)
+})
+
+
+
+test("returns a failed broker fill-history response without attributing it to a registered order", async () => {
+  const order = makeOrder({
+    status: "CANCELED",
+    executedQuantity: "0",
+  })
+  const registry = createLifecycleRegistry({
+    currentOrder: order,
+    ownership: createConservativeOrderOwnership({ order }),
+  })
+  const { workflow } = makeWorkflow({
+    registry,
+    broker: {
+      async getFills() {
+        return toResult({ error: new Error("history unavailable") })
+      },
+    },
+  })
+
+  const result = await workflow.reconcileTerminalOrderFills({ order })
+
+  assert.equal(result.ok, false)
+  assert.equal(result.failure.stage, "TERMINAL_FILL_HISTORY")
+})
+
+test("rejects ambiguous market-scoped broker order identity during terminal fill attribution", async () => {
+  const order = makeOrder({
+    status: "CANCELED",
+    executedQuantity: "0",
+  })
+  const registry = {
+    orders: [
+      order,
+      makeOrder({
+        status: "CANCELED",
+        executedQuantity: "0",
+        clientOrderId: "h-dogeusdt-conflicting-order",
+      }),
+    ],
+    getOrderByBrokerOrderId: () => order,
+    getOrder: () => order,
+    getOwnership: () => createConservativeOrderOwnership({ order }),
+  }
+  const { workflow } = makeWorkflow({ registry })
+
+  const result = await workflow.reconcileTerminalOrderFills({ order })
+
+  assert.equal(result.ok, false)
+  assert.match(result.errors?.[0]?.message ?? result.error?.message ?? "", /ambiguous within the requested market/)
+})
+
+test("does not select a strategy adapter for a terminal order with unresolved ownership", async () => {
+  const order = makeOrder({
+    status: "CANCELED",
+    executedQuantity: "0",
+  })
+  const { workflow } = makeWorkflow()
+
+  const result = await workflow.reconcileTerminalOrderFills({ order })
+
+  assert.equal(result.ok, false)
+  assert.match(result.errors?.[0]?.message ?? result.error?.message ?? "", /explicit registered strategy ownership/)
+})
+
+test("rejects terminal orders whose durable owner has no registered strategy adapter", async () => {
+  const order = makeOrder({
+    status: "CANCELED",
+    executedQuantity: "0",
+  })
+  const registry = createLifecycleRegistry({
+    currentOrder: order,
+    ownership: {
+      clientOrderId: order.clientOrderId,
+      strategyId: "UNSUPPORTED_STRATEGY",
+      positionId: "unsupported-position",
+      purpose: "UNSUPPORTED",
+    },
+  })
+  const { workflow } = makeWorkflow({ registry })
+
+  const result = await workflow.reconcileTerminalOrderFills({ order })
+
+  assert.equal(result.ok, false)
+  assert.match(result.errors?.[0]?.message ?? result.error?.message ?? "", /unsupported registered strategy ownership/)
+})
+
+test("skips Aggressive terminal reconciliation when the order purpose belongs to another Aggressive lifecycle", async () => {
+  const order = makeOrder({
+    status: "CANCELED",
+    executedQuantity: "0",
+  })
+  const registry = createLifecycleRegistry({
+    currentOrder: order,
+    ownership: {
+      clientOrderId: order.clientOrderId,
+      strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE,
+      positionId: "aggressive-position",
+      purpose: "CONSERVATIVE_BUY",
+    },
+  })
+  const { workflow } = makeWorkflow({ registry })
+
+  const result = await workflow.reconcileTerminalOrderFills({ order })
+
+  assert.equal(result.ok, true)
+  assert.equal(result.data.reconciled, true)
+})
+
+test("passes non-canonical terminal order objects through reconciliation without fabricating registry identity", async () => {
+  const order = {
+    clientOrderId: "external-terminal-order",
+    brokerOrderId: "external-terminal-broker-id",
+    market,
+    side: "BUY",
+    status: "CANCELED",
+    originalQuantity: new Quantity({
+      amount: "1",
+      asset: baseAsset,
+    }),
+    executedQuantity: new Quantity({
+      amount: "0",
+      asset: baseAsset,
+    }),
+  }
+  const { workflow } = makeWorkflow()
+
+  const result = await workflow.reconcileTerminalOrderFills({ order })
+
+  assert.equal(result.ok, false)
+  assert.match(result.errors?.[0]?.message ?? result.error?.message ?? "", /explicit registered strategy ownership/)
+})
+
+
+test("skips terminal reconciliation when the owning adapter lacks that capability", async () => {
+  const order = makeOrder({
+    status: "CANCELED",
+    executedQuantity: "0",
+  })
+  const registry = createLifecycleRegistry({
+    currentOrder: order,
+    ownership: createConservativeOrderOwnership({ order }),
+  })
+  const { workflow } = makeWorkflow({
+    registry,
+    strategyOrderEventAdapters: {
+      [StrategyId.COIN_GRABBER]: {
+        async applyExecutionFill() {
+          return toResult({ data: { applied: true } })
+        },
+      },
+    },
+  })
+
+  const result = await workflow.reconcileTerminalOrderFills({ order })
+
+  assert.equal(result.ok, true)
+  assert.equal(result.data.reconciled, true)
+})

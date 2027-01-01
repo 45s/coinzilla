@@ -256,3 +256,74 @@ test("fails closed when the available average-price window differs from the acti
 
   assert.match(unavailableWindow.message, /does not match the required 1-minute/)
 })
+
+
+test("accepts Binance avgPrice evidence without a response symbol because the request already scopes the market", async () => {
+  const result = await resolveDynamicOrderPriceBounds({
+    symbol: "ADAUSDT",
+    side: "SELL",
+    exchangeInfo: exchangeInfo([{
+      filterType: "PERCENT_PRICE",
+      multiplierUp: "1.2",
+      multiplierDown: "0.8",
+      avgPriceMins: 5,
+    }]),
+    request: async ({ method, params }) => {
+      if (method === "referencePrice") {
+        const error = new Error("No reference price")
+        error.code = -2043
+        throw error
+      }
+      assert.deepEqual(params, { symbol: "ADAUSDT" },
+        "The average-price request must remain scoped to the requested market.")
+      return {
+        data: {
+          mins: 5,
+          price: "10",
+          closeTime: 200,
+        },
+      }
+    },
+  })
+
+  assert.deepEqual(result, {
+    status: "SUPPORTED",
+    side: "SELL",
+    minPrice: "8",
+    maxPrice: "12",
+    observedAt: 200,
+    source: "AVERAGE_PRICE",
+  }, "A valid Binance avgPrice response must resolve current SELL bounds even though the response omits symbol.")
+})
+
+
+test("rejects an average-price response that explicitly identifies a different market", async () => {
+  const mismatch = await resolveDynamicOrderPriceBounds({
+    symbol: "ADAUSDT",
+    side: "SELL",
+    exchangeInfo: exchangeInfo([{
+      filterType: "PERCENT_PRICE",
+      multiplierUp: "1.2",
+      multiplierDown: "0.8",
+      avgPriceMins: 5,
+    }]),
+    request: async ({ method }) => {
+      if (method === "referencePrice") {
+        const error = new Error("No reference price")
+        error.code = -2043
+        throw error
+      }
+      return {
+        data: {
+          symbol: "OTHERUSDT",
+          mins: 5,
+          price: "10",
+          closeTime: 200,
+        },
+      }
+    },
+  }).then(() => null, (error) => error)
+
+  assert.match(mismatch.message, /market\/window does not match/,
+    "An explicit mismatched response market must remain a fail-closed price-evidence error.")
+})

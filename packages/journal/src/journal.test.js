@@ -6,7 +6,7 @@ import os from "node:os"
 import path from "node:path"
 
 import { EventBus } from "@coinzilla/event-bus"
-import { Journal } from "./index.js"
+import { Journal, JournalEventAppendError } from "./index.js"
 import { JOURNAL_STORE } from "./journal-store-injection.js"
 
 async function createTestJournal() {
@@ -839,11 +839,23 @@ async function assertFirstAppendFailure({
     false,
     "The record whose append fails must report the original storage error.",
   )
-  assert.equal(
-    first.errors[0],
-    appendState.appendError,
-    "The first failed append must preserve the original adapter error object.",
+  assert.ok(
+    first.errors[0] instanceof JournalEventAppendError,
+    "The first failed append must return the operation-specific Journal error.",
   )
+  assert.equal(
+    first.errors[0].cause,
+    appendState.appendError,
+    "The typed Journal error must preserve the original adapter error as its cause.",
+  )
+  assert.equal(first.errors[0].code, "JOURNAL_EVENT_APPEND_FAILED")
+  assert.deepEqual(first.errors[0].context, {
+    component: "Journal",
+    operation: "append-event",
+    eventId: "append-failed",
+    eventName: "journal.append_failure",
+    phase: "APPEND",
+  })
   assert.ok(
     appendState.partialContent.length > 0,
     "The injected failure must occur after a non-empty prefix reaches the session file.",
@@ -853,11 +865,13 @@ async function assertFirstAppendFailure({
     appendState.partialContent,
     "The deterministic append failure must leave the exact prefix already written to the session file.",
   )
+  return first.errors[0]
 }
 
 async function assertLaterAppendAndFlushAreRejected({
     context,
     appendState,
+    firstError,
   }) {
   const second = await context.journal.record({
     event: {
@@ -870,11 +884,17 @@ async function assertLaterAppendAndFlushAreRejected({
     false,
     "A writer with an uncertain failed append must reject later records.",
   )
-  assert.match(
-    second.errors[0].message,
-    /session is failed after a previous write error/,
-    "Subsequent records must report the poisoned writer state rather than retrying an uncertain append.",
+  assert.ok(
+    second.errors[0] instanceof JournalEventAppendError,
+    "A poisoned writer must reject later records with a typed append error.",
   )
+  assert.equal(second.errors[0].code, "JOURNAL_EVENT_APPEND_FAILED")
+  assert.equal(
+    second.errors[0],
+    firstError,
+    "A poisoned writer must keep returning the original root-cause error rather than misattributing it to a later event.",
+  )
+  assert.equal(second.errors[0].context.eventId, "append-failed")
   assert.equal(
     appendState.appendCalls,
     1,
@@ -941,13 +961,14 @@ async function assertAppendFailurePoisonsWriter({
       context,
       appendState,
     }) {
-  await assertFirstAppendFailure({
+  const firstError = await assertFirstAppendFailure({
     context,
     appendState,
   })
   await assertLaterAppendAndFlushAreRejected({
     context,
     appendState,
+    firstError,
   })
   await assertFailedWriterResourcesAreReleased({
     context,

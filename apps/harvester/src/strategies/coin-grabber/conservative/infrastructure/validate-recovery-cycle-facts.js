@@ -1,17 +1,15 @@
 import { addDecimal, compareDecimal, subtractDecimal } from "@coinzilla/utils"
 import {
-  requireNonEmptyString,
-  sha256OperationalStateValue,
-} from "../../../../infrastructure/operational-state/operational-state-canonical.js"
-import {
   MAX_FACT_ID_LENGTH,
   SHA256_PATTERN,
-} from "../../../../infrastructure/operational-state/helpers/operational-state-fact-schema.js"
+  requireNonEmptyString,
+} from "../../../../operational-state/application/durable-fact-identity.js"
+import { sha256Utf8 } from "../../../../shared/infrastructure/sha256.js"
 import {
   isCanonicalDecimalString,
   isPositiveCanonicalDecimalString,
   isSignedCanonicalDecimalString,
-} from "../../../../infrastructure/operational-state/helpers/operational-state-decimal-validation.js"
+} from "../../../../shared/domain/durable-fact-decimal-validation.js"
 
 function factIdForRecoveryCycle(...parameters) {
   const [marketId, cycleId] = parameters
@@ -289,7 +287,7 @@ function validateRecoveryCycleCompletedIdentityDigest({ canonicalData, identity 
     canonicalData.freeQuantity,
     canonicalData.inventoryDisposition,
   ])
-  if (sha256OperationalStateValue(cycleIdentity) !== identity.cycleId) {
+  if (sha256Utf8(cycleIdentity) !== identity.cycleId) {
     throw new TypeError("Recovery-cycle ID must be derived from the exact fill, accounting, inventory, and terminal SELL identity")
   }
 }
@@ -465,7 +463,7 @@ function validateRecoveryCycleNotCompletedIdentityDigest({ canonicalData, identi
     canonicalData.outcome,
     identity.reason,
   ])
-  if (sha256OperationalStateValue(evaluationIdentity) !== identity.evaluationId) {
+  if (sha256Utf8(evaluationIdentity) !== identity.evaluationId) {
     throw new TypeError("Recovery-cycle evaluation ID must be derived from its exact fill, accounting, and terminal SELL identity")
   }
 }

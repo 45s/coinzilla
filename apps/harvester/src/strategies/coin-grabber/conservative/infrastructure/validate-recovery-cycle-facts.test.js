@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 import { addDecimal } from "@coinzilla/utils"
-import { sha256OperationalStateValue } from "../../../../infrastructure/operational-state/operational-state-canonical.js"
+import { sha256Utf8 } from "../../../../shared/infrastructure/sha256.js"
 import {
   validateConservativeRecoveryCycleCompletedFact,
   validateConservativeRecoveryCycleNotCompletedFact,
@@ -49,7 +49,7 @@ function makeCompletedFact({ inventoryDisposition = null, ...overrides } = {}) {
     canonicalData.freeQuantity,
     canonicalData.inventoryDisposition,
   ])
-  const cycleId = sha256OperationalStateValue(cycleIdentity)
+  const cycleId = sha256Utf8(cycleIdentity)
   return {
     factType: "RECOVERY_CYCLE_COMPLETED",
     factId: `recovery-cycle-completed:${MARKET_ID}:${cycleId}`,
@@ -107,7 +107,7 @@ function makeNotCompletedFact({
     canonicalData.outcome,
     canonicalData.reason,
   ])
-  const evaluationId = sha256OperationalStateValue(evaluationIdentity)
+  const evaluationId = sha256Utf8(evaluationIdentity)
   return {
     factType: "RECOVERY_CYCLE_NOT_COMPLETED",
     factId: `recovery-cycle-not-completed:${MARKET_ID}:${evaluationId}`,

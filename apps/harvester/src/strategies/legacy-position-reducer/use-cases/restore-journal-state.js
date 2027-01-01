@@ -99,11 +99,22 @@ export function assertLegacyPositionReducerJournalReplayDeferred({ data }) {
   }
 }
 
+function getLegacyPositionReducerBuyExecutionByCycle({ state }) {
+  state.strategyReplayState ??= new Map()
+  let strategyState = state.strategyReplayState.get(StrategyId.LEGACY_POSITION_REDUCER)
+  if (!strategyState) {
+    strategyState = { buyExecutionByCycle: state.legacyPositionReducerBuyExecutionByCycle ?? new Map() }
+    state.strategyReplayState.set(StrategyId.LEGACY_POSITION_REDUCER, strategyState)
+  }
+  return strategyState.buyExecutionByCycle
+}
+
 function recordLegacyPositionReducerBuyExecution({ item, fill, state }) {
+  const buyExecutionByCycle = getLegacyPositionReducerBuyExecutionByCycle({ state })
   if (typeof item.cycleId !== "string" || !item.cycleId.trim()) {
     throw new Error(`Recovered Legacy Position Reducer BUY fill has no cycle ownership: ${fill.id}`)
   }
-  const current = state.legacyPositionReducerBuyExecutionByCycle.get(item.cycleId) ?? {
+  const current = buyExecutionByCycle.get(item.cycleId) ?? {
     fillIds: new Set(),
     quantity: "0",
     quoteQuantity: "0",
@@ -113,7 +124,7 @@ function recordLegacyPositionReducerBuyExecution({ item, fill, state }) {
   }
   const fillIds = new Set(current.fillIds)
   fillIds.add(fill.id)
-  state.legacyPositionReducerBuyExecutionByCycle.set(item.cycleId, Object.freeze({
+  buyExecutionByCycle.set(item.cycleId, Object.freeze({
     fillIds,
     quantity: addDecimal({
       left: current.quantity,
@@ -161,4 +172,100 @@ export function createLegacyPositionReducerOrderOwnership({ order }) {
     clientOrderId: order.clientOrderId,
     ...(order.brokerOrderId === undefined ? {} : { brokerOrderId: order.brokerOrderId }),
   })
+}
+
+
+function resolveExplicitLegacyPositionReducerStrategyId({ explicitStrategyId }) {
+  try {
+    return normalizeStrategyId({ strategyId: explicitStrategyId }) === StrategyId.LEGACY_POSITION_REDUCER
+      ? StrategyId.LEGACY_POSITION_REDUCER
+      : undefined
+  } catch {
+    return undefined
+  }
+}
+
+function hasLegacyPositionReducerRecoveryPurpose({ purpose, cycleId }) {
+  if (purpose === "RECOVERY_BUY") {
+    return true
+  }
+  return (
+    purpose === "RECOVERY_SELL" &&
+    typeof cycleId === "string" &&
+    cycleId.trim().length > 0
+  )
+}
+
+function isLegacyPositionReducerJournalMode({ strategyMode }) {
+  return (
+    strategyMode === "legacy-position-reducer" ||
+    strategyMode === "recovery-seller"
+  )
+}
+
+function getExplicitLegacyPositionReducerStrategyId({ item, matchingOrder }) {
+  return (
+    item?.strategyId ??
+    matchingOrder?.strategyId ??
+    matchingOrder?.ownership?.strategyId
+  )
+}
+
+function getLegacyPositionReducerPurposeEvidence({ item, matchingOrder }) {
+  return {
+    purpose: item?.purpose ?? matchingOrder?.purpose,
+    cycleId:
+      item?.cycleId ??
+      matchingOrder?.cycleId ??
+      matchingOrder?.ownership?.cycleId,
+  }
+}
+
+function hasExplicitStrategyIdentity(strategyId) {
+  return typeof strategyId === "string" && strategyId.trim().length > 0
+}
+
+export function resolveLegacyPositionReducerJournalStrategyId({
+  item,
+  matchingOrder,
+  strategyMode,
+} = {}) {
+  const explicitStrategyId = getExplicitLegacyPositionReducerStrategyId({
+    item,
+    matchingOrder,
+  })
+  if (hasExplicitStrategyIdentity(explicitStrategyId)) {
+    return resolveExplicitLegacyPositionReducerStrategyId({
+      explicitStrategyId,
+    })
+  }
+  const purposeEvidence = getLegacyPositionReducerPurposeEvidence({
+    item,
+    matchingOrder,
+  })
+  const hasRecoveryPurpose =
+    hasLegacyPositionReducerRecoveryPurpose(purposeEvidence)
+  const hasLegacyMode = isLegacyPositionReducerJournalMode({ strategyMode })
+  return hasRecoveryPurpose || hasLegacyMode
+    ? StrategyId.LEGACY_POSITION_REDUCER
+    : undefined
+}
+
+
+export function prepareLegacyPositionReducerJournalReplayItem({ item, matchingOrder, strategyId } = {}) {
+  return {
+    ...item,
+    strategyId,
+    purpose: item.purpose ?? matchingOrder?.purpose,
+    positionId: item.positionId ?? matchingOrder?.positionId ?? matchingOrder?.ownership?.positionId,
+    cycleId: item.cycleId ?? matchingOrder?.cycleId ?? matchingOrder?.ownership?.cycleId,
+  }
+}
+
+
+export function createLegacyPositionReducerRestoredState({ replayState }) {
+  const strategyState = replayState.strategyReplayState.get(StrategyId.LEGACY_POSITION_REDUCER)
+  return {
+    legacyPositionReducerBuyExecutionByCycle: strategyState?.buyExecutionByCycle ?? new Map(),
+  }
 }

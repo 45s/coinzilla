@@ -453,3 +453,33 @@ test("places the canonical strategy label immediately after each trading notific
   }
 })
 
+
+test("formats Grid order lifecycle notifications with canonical Grid ownership", () => {
+  assert.equal(formatHarvesterTelegramNotification({
+    name: "order.submitted",
+    data: {
+      strategyId: "grid",
+      side: "BUY",
+      symbol: "BTCUSDT",
+      price: "70000.00",
+      quantity: "0.001",
+      brokerOrderId: "grid-buy-1",
+    },
+  }), "🟢 [GRID] BUY BTC/USDT ORDER SUBMITTED @ 70000.00 × 0.001\n#grid-buy-1",
+  "Grid submissions must use the canonical strategy label and preserve order identity")
+
+  assert.equal(formatHarvesterTelegramNotification({
+    name: "fill.received",
+    data: {
+      strategyId: "grid",
+      side: "SELL",
+      symbol: "BTCUSDT",
+      fill: {
+        price: "70010.00",
+        quantity: "0.001",
+        tradeId: "grid-fill-1",
+      },
+    },
+  }), "💸 [GRID] FILL RECEIVED · BTC/USDT @ 70010.00 × 0.001\n#grid-fill-1",
+  "Grid fills must be attributed to Grid instead of the unresolved fallback label")
+})

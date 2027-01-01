@@ -57,7 +57,6 @@ async function captureThirdAssetCommissionBaselines({ onCommissionAsset, logger,
 function validateSharedPortfolioWorkflowState({
   sharedState,
   initialPortfolio,
-  initialRecoveryLedgers,
 } = {}) {
   if (sharedState === undefined) {
     return
@@ -68,47 +67,33 @@ function validateSharedPortfolioWorkflowState({
   if (!(sharedState.portfolio instanceof Portfolio)) {
     throw new TypeError("sharedState.portfolio must be a Portfolio")
   }
-  if (!(sharedState.recoveryLedgers instanceof Map)) {
-    throw new TypeError("sharedState.recoveryLedgers must be a Map")
-  }
   if (typeof sharedState.updateQueue?.then !== "function") {
     throw new TypeError("sharedState.updateQueue must be a Promise-like queue")
   }
   if (initialPortfolio !== undefined && initialPortfolio !== sharedState.portfolio) {
     throw new TypeError("initialPortfolio must match sharedState.portfolio")
   }
-  if (initialRecoveryLedgers !== undefined && initialRecoveryLedgers !== sharedState.recoveryLedgers) {
-    throw new TypeError("initialRecoveryLedgers must match sharedState.recoveryLedgers")
-  }
 }
 
 function createPortfolioWorkflowState({
   sharedState,
   initialPortfolio,
-  initialRecoveryLedgers,
 } = {}) {
   validateSharedPortfolioWorkflowState({
     sharedState,
     initialPortfolio,
-    initialRecoveryLedgers,
   })
   if (initialPortfolio !== undefined && !(initialPortfolio instanceof Portfolio)) {
     throw new TypeError("initialPortfolio must be a Portfolio")
   }
-  if (initialRecoveryLedgers !== undefined && !(initialRecoveryLedgers instanceof Map)) {
-    throw new TypeError("initialRecoveryLedgers must be a Map")
-  }
   return sharedState ?? {
     portfolio: initialPortfolio ?? new Portfolio(),
-    recoveryLedgers: new Map(initialRecoveryLedgers ?? []),
     updateQueue: Promise.resolve(),
   }
 }
 
 function validatePortfolioWorkflowCallbacks({
   onOperationalStateExecutionFill,
-  onOperationalStateRecoveryCycleCompleted,
-  onRecoveryCycleCompleted,
   createPortfolioCapabilities,
 } = {}) {
   if (createPortfolioCapabilities !== undefined && typeof createPortfolioCapabilities !== "function") {
@@ -116,12 +101,6 @@ function validatePortfolioWorkflowCallbacks({
   }
   if (onOperationalStateExecutionFill !== undefined && typeof onOperationalStateExecutionFill !== "function") {
     throw new TypeError("onOperationalStateExecutionFill must be a function")
-  }
-  if (onOperationalStateRecoveryCycleCompleted !== undefined && typeof onOperationalStateRecoveryCycleCompleted !== "function") {
-    throw new TypeError("onOperationalStateRecoveryCycleCompleted must be a function")
-  }
-  if (onRecoveryCycleCompleted !== undefined && typeof onRecoveryCycleCompleted !== "function") {
-    throw new TypeError("onRecoveryCycleCompleted must be a function")
   }
 }
 
@@ -176,9 +155,6 @@ export const createPortfolioWorkflow = (input = {}) => {
     logger: input.logger,
     onCommissionAsset: input.onCommissionAsset,
     onOperationalStateExecutionFill: input.onOperationalStateExecutionFill,
-    onOperationalStateRecoveryCycleCompleted: input.onOperationalStateRecoveryCycleCompleted,
-    onRecoveryCycleCompleted: input.onRecoveryCycleCompleted,
-    onOperationalStateRecoveryCycleNotCompleted: input.onOperationalStateRecoveryCycleNotCompleted,
   })
   if (portfolioCapabilities !== undefined &&
       (!portfolioCapabilities || typeof portfolioCapabilities !== "object" || Array.isArray(portfolioCapabilities))) {

@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises"
 import { resolve } from "node:path"
 import { fileURLToPath, pathToFileURL } from "node:url"
 import { validateAppConfig } from "./app-config.js"
-import { resolvePairSpecifications } from "./token-specifications.js"
+import { resolvePairSpecifications, validateTokenSpecifications } from "./token-specifications.js"
 import { validateTelegramApplicationConfig } from "./validate-telegram-config.js"
 
 const DEFAULT_CONFIG_URL = new URL("../../../config/index.js", import.meta.url)
@@ -37,6 +37,8 @@ function resolveLoadOptions(sourceOrOptions) {
     source: options.source ?? DEFAULT_CONFIG_URL,
     tokenSpecificationsPath,
     strategyConfigValidators: options.strategyConfigValidators,
+    shouldResolveMarketSpecification: options.strategyConfigValidators.shouldResolveMarketSpecification ?? (() => true),
+    synchronizeMarketSpecifications: options.synchronizeMarketSpecifications,
   }
 }
 
@@ -71,13 +73,13 @@ async function readTokenSpecifications(specificationPath) {
   }
 
   try {
-    return JSON.parse(source)
+    return validateTokenSpecifications(JSON.parse(source))
   } catch (cause) {
-    throw new Error(`Harvester token specifications at ${specificationPath} are not valid JSON`, { cause })
+    throw new Error(`Harvester token specifications at ${specificationPath} are malformed or not valid JSON`, { cause })
   }
 }
 
-function resolveConfiguredStrategies({ strategies, tokenSpecifications, tokenSpecificationsPath }) {
+function resolveConfiguredStrategies({ strategies, tokenSpecifications, tokenSpecificationsPath, shouldResolveMarketSpecification }) {
   if (!strategies || typeof strategies !== "object" || Array.isArray(strategies)) {
     return strategies
   }
@@ -87,13 +89,28 @@ function resolveConfiguredStrategies({ strategies, tokenSpecifications, tokenSpe
     if (!pairs || typeof pairs !== "object" || Array.isArray(pairs) || Object.keys(pairs).length === 0) {
       continue
     }
+    const knownSymbols = new Set(Object.values(tokenSpecifications)
+      .flatMap((token) => Object.keys(token.markets)))
+    const pairsToResolve = Object.fromEntries(Object.entries(pairs).filter(([symbol, pair]) =>
+      shouldResolveMarketSpecification({
+        strategyId,
+        pair,
+        symbol,
+        knownSymbols,
+      })))
+    if (Object.keys(pairsToResolve).length === 0) {
+      continue
+    }
     try {
       resolvedStrategies[strategyId] = {
         ...strategy,
-        pairs: resolvePairSpecifications({
-          pairs,
-          tokenSpecifications,
-        }),
+        pairs: {
+          ...pairs,
+          ...resolvePairSpecifications({
+            pairs: pairsToResolve,
+            tokenSpecifications,
+          }),
+        },
       }
     } catch (cause) {
       throw new Error(
@@ -105,12 +122,47 @@ function resolveConfiguredStrategies({ strategies, tokenSpecifications, tokenSpe
   return resolvedStrategies
 }
 
+function hasConfiguredPairMap(strategy) {
+  return Boolean(strategy && typeof strategy === "object" && !Array.isArray(strategy) &&
+    strategy.pairs && typeof strategy.pairs === "object" && !Array.isArray(strategy.pairs))
+}
+
+function findMissingConfiguredMarkets({ strategies, tokenSpecifications, shouldResolveMarketSpecification }) {
+  const knownSymbols = new Set()
+  for (const token of Object.values(tokenSpecifications)) {
+    for (const symbol of Object.keys(token.markets)) {
+      knownSymbols.add(symbol)
+    }
+  }
+  const missingSymbols = new Set()
+  for (const [strategyId, strategy] of Object.entries(strategies ?? {})) {
+    if (!hasConfiguredPairMap(strategy)) {
+      continue
+    }
+    for (const [symbol, pair] of Object.entries(strategy.pairs)) {
+      if (!knownSymbols.has(symbol) && shouldResolveMarketSpecification({
+        strategyId,
+        pair,
+        symbol,
+        knownSymbols,
+      })) {
+        missingSymbols.add(symbol)
+      }
+    }
+  }
+  return [...missingSymbols].sort()
+}
+
 /**
- * Load and validate the named appConfig export, enriching strategy pairs from the shared token registry.
+ * Load and validate the named appConfig export, enriching configured strategy pairs
+ * from the shared token registry.
  *
  * The default app config is apps/harvester/config/index.js and the default token
  * registry is apps/harvester/token-specification.json. Precision is resolved
- * by exact market symbol; strategy-owned pair files never duplicate it.
+ * by exact market symbol. Disabled, unknown future Grid presets may omit market
+ * metadata until an operator enables them; other strategy configuration remains
+ * subject to the existing strict market-registry validation. Strategy-owned pair files
+ * never duplicate exchange precision.
  *
  * @param {object|string|URL} [sourceOrOptions] - ESM source or loader options.
  * @returns {Promise<object>} Validated effective application configuration.
@@ -122,13 +174,30 @@ export async function loadAppConfig(sourceOrOptions = {}) {
   const rawConfig = await importAppConfig({
     sourceUrl,
   })
-  const tokenSpecifications = await readTokenSpecifications(resolve(options.tokenSpecificationsPath))
+  let tokenSpecifications = await readTokenSpecifications(resolve(options.tokenSpecificationsPath))
+  const missingSymbols = findMissingConfiguredMarkets({
+    strategies: rawConfig?.strategies,
+    tokenSpecifications,
+    shouldResolveMarketSpecification: options.shouldResolveMarketSpecification,
+  })
+  if (missingSymbols.length > 0) {
+    if (typeof options.synchronizeMarketSpecifications !== "function") {
+      throw new Error(`Missing token specification metadata for configured markets: ${missingSymbols.join(", ")}`)
+    }
+    await options.synchronizeMarketSpecifications({
+      appConfig: rawConfig,
+      missingSymbols,
+      specificationPath: resolve(options.tokenSpecificationsPath),
+    })
+    tokenSpecifications = await readTokenSpecifications(resolve(options.tokenSpecificationsPath))
+  }
   const effectiveConfig = {
     ...rawConfig,
     strategies: resolveConfiguredStrategies({
       strategies: rawConfig?.strategies,
       tokenSpecifications,
       tokenSpecificationsPath: options.tokenSpecificationsPath,
+      shouldResolveMarketSpecification: options.shouldResolveMarketSpecification,
     }),
   }
   validateTelegramApplicationConfig(effectiveConfig)

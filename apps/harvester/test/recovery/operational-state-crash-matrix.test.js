@@ -8,24 +8,24 @@ import { Asset, CanonicalOrder, Commission, Fill, Market, Money, Quantity } from
 import { createPositionId } from "../../src/domain/portfolio/position.js"
 import { Portfolio } from "../../src/domain/portfolio/portfolio.js"
 import { RecoveryLedger } from "../../src/strategies/coin-grabber/conservative/domain/recovery-ledger.js"
-import { createFileOperationalStateStore } from "../../src/infrastructure/operational-state/create-file-store.js"
-import { projectHarvesterOperationalState } from "../../src/infrastructure/operational-state/project-harvester.js"
+import { createFileOperationalStateStore } from "../../src/operational-state/infrastructure/create-file-store.js"
+import { projectHarvesterOperationalState } from "../../src/operational-state/infrastructure/project-harvester.js"
 import { evaluateRecoveryCompletion } from "../../src/strategies/coin-grabber/conservative/domain/recovery-completion.js"
 import { recordConfigurationBaseline } from "../../src/use-cases/record-configuration-baseline.js"
 import { recordProcessStarted } from "../../src/use-cases/record-process-started.js"
 import { recordOrderSubmissionIntent } from "../../src/use-cases/record-order-submission-intent.js"
 import { recordOrderSubmissionOutcome } from "../../src/use-cases/record-order-submission-outcome.js"
-import { createHarvesterStrategySubmissionOwnershipValidator } from "../../src/shared/bootstrap/create-harvester-strategy-submission-ownership-validator.js"
-import { createHarvesterStrategyFactValidators } from "../../src/shared/bootstrap/create-harvester-strategy-fact-validators.js"
-import { createHarvesterJournalReplayAdapters } from "../../src/shared/bootstrap/create-harvester-journal-replay-adapters.js"
-import { createHarvesterOperationalStateProjectors } from "../../src/shared/bootstrap/create-harvester-operational-state-projectors.js"
+import { createHarvesterStrategySubmissionOwnershipValidator } from "../../src/bootstrap/create-harvester-strategy-submission-ownership-validator.js"
+import { createHarvesterStrategyFactValidators } from "../../src/bootstrap/create-harvester-strategy-fact-validators.js"
+import { createHarvesterJournalReplayAdapters } from "../../src/bootstrap/create-harvester-journal-replay-adapters.js"
+import { createHarvesterOperationalStateProjectors } from "../../src/bootstrap/operational-state/create-projectors.js"
 import { recordExecutionFill } from "../../src/use-cases/record-execution-fill.js"
 import { recordOrderCancellationIntent } from "../../src/use-cases/record-order-cancellation-intent.js"
 import { recordOrderCancellationOutcome } from "../../src/use-cases/record-order-cancellation-outcome.js"
 import { recordRecoveryCycleCompleted } from "../../src/strategies/coin-grabber/conservative/use-cases/record-recovery-cycle-completed.js"
 import { recordRecoveryCycleNotCompleted } from "../../src/strategies/coin-grabber/conservative/use-cases/record-recovery-cycle-not-completed.js"
 import { recordSafetyBlockerRaised, recordStrategyMarketControl } from "../../src/use-cases/record-safety-control-facts.js"
-import { restoreHarvesterOperationalState } from "../../src/shared/application/restore-harvester-operational-state.js"
+import { restoreHarvesterOperationalState } from "../../src/operational-state/application/restore-state.js"
 
 const validateStrategySubmissionOwnership = createHarvesterStrategySubmissionOwnershipValidator()
 const strategyFactValidators = createHarvesterStrategyFactValidators()
@@ -33,6 +33,7 @@ const strategyReplayAdapters = createHarvesterJournalReplayAdapters()
 const strategyProjectors = createHarvesterOperationalStateProjectors()
 const projectOperationalState = ({ records } = {}) => projectHarvesterOperationalState({
   records,
+  strategyReplayAdapters,
   validateStrategySubmissionOwnership,
   strategyProjectors,
 })

@@ -357,17 +357,8 @@ test("disconnects when a market price subscription fails", async () => {
   ], "A failed BTCUSDT subscription must clean up the attempted market stream and user-data stream before disconnecting.")
 })
 
-test("unsubscribes earlier markets when a later market subscription fails", async () => {
-  const calls = []
-  const broker = createBroker(calls, {
-    subscribeResultBySymbol: {
-      ETHUSDT: {
-        ok: false,
-        errors: [new Error("stream unavailable")]
-      },
-    },
-  })
-  const config = {
+function createLaterMarketSubscriptionFailureConfig() {
+  return {
     ...appConfig,
     strategies: {
       ...appConfig.strategies,
@@ -378,15 +369,31 @@ test("unsubscribes earlier markets when a later market subscription fails", asyn
           ETHUSDT: {
             enabled: true,
             tradingEnvironment: "both",
-            investment: 100,
-            orderQuantity: 0.1,
-            makerPercent: 0,
-            takerPercent: 0
+            investmentLimit: "100",
+            orderQuantity: "0.1",
+            fees: {
+              makerRate: "0",
+              takerRate: "0",
+            }
           },
         },
       },
     },
   }
+
+}
+
+test("unsubscribes earlier markets when a later market subscription fails", async () => {
+  const calls = []
+  const broker = createBroker(calls, {
+    subscribeResultBySymbol: {
+      ETHUSDT: {
+        ok: false,
+        errors: [new Error("stream unavailable")]
+      },
+    },
+  })
+  const config = createLaterMarketSubscriptionFailureConfig()
   await assert.rejects(
     startHarvesterForTest({
       loadConfig: async () => config,

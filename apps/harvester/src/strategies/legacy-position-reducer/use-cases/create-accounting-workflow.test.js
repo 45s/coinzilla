@@ -203,6 +203,10 @@ function makeTransitionSnapshotInput() {
     marketMetadata: { market },
     pairConfig: {
       sellQuantity: "50",
+      fees: {
+        makerRate: "0",
+        takerRate: "0.001",
+      },
     },
     accountSnapshot: {
       balances: [
@@ -244,7 +248,7 @@ function makeWorkflow({
   })
 }
 
-test("initializes missing shared workflow maps and rejects malformed frozen state", () => {
+test("keeps LPR accounting maps inside its workflow when composing mutable or frozen account state", () => {
   const sharedState = {
     portfolio: new Portfolio(),
     orderRegistry: OrderRegistry.empty(),
@@ -259,9 +263,12 @@ test("initializes missing shared workflow maps and rejects malformed frozen stat
     "legacyPositionReducerCycleStates",
     "legacyPositionReducerCycleOutcomes",
   ]) {
-    assert.equal(sharedState[key] instanceof Map, true, `sharedState.${key} must be initialized as a Map.`)
+    assert.equal(Object.hasOwn(sharedState, key), false,
+      `The generic account state must not acquire the LPR-owned ${key} map.`)
   }
   assert.equal(workflow.getOrderRegistry(), sharedState.orderRegistry)
+  assert.equal(workflow.getOrCreateCycleState({ marketId: market.id }).status, "ACCUMULATING",
+    "The LPR workflow must initialize and use its private cycle-state map.")
 
   const frozenState = Object.freeze({
     portfolio: new Portfolio(),
@@ -269,10 +276,10 @@ test("initializes missing shared workflow maps and rejects malformed frozen stat
     legacyPositions: new Map(),
     updateQueue: Promise.resolve(),
   })
-  assert.throws(
-    () => createLegacyPositionReducerAccountingWorkflow({ sharedState: frozenState }),
-    /sharedState\.legacyPositionReducerBuyExecutionByCycle must be a Map/,
-  )
+  const frozenWorkflow = createLegacyPositionReducerAccountingWorkflow({ sharedState: frozenState })
+  assert.equal(frozenWorkflow.getOrderRegistry(), frozenState.orderRegistry)
+  assert.equal(frozenWorkflow.getOrCreateCycleState({ marketId: market.id }).status, "ACCUMULATING",
+    "The LPR workflow must compose over frozen generic account state without mutating it.")
 })
 
 test("keeps a stable current cycle identity until the cycle is completed", () => {
@@ -1138,12 +1145,64 @@ function makeRecoveryBuyRegistry({ order, targetPositionId = positionId } = {}) 
   })
 }
 
+async function assertMissingLprClientOrderIdFillUsesBrokerIdentity({ order } = {}) {
+  const workflow = createLegacyPositionReducerAccountingWorkflow({
+    initialPortfolio: new Portfolio(),
+    initialOrderRegistry: makeRecoveryBuyRegistry({ order }),
+  })
+  const result = await workflow.applyBuyFill({
+    fill: makeRecoveryBuyFill({
+      tradeId: "rs-buy-fill-missing-client-id",
+      clientOrderId: null,
+      quantity: "1",
+      quoteQuantity: "2",
+    }),
+  })
+  assert.equal(result.ok, true, result.errors?.[0]?.message)
+  assert.equal(result.data.applied, true)
+  assert.equal(result.data.ownership.clientOrderId, order.clientOrderId)
+  assert.equal(workflow.getPortfolio().getPosition({ positionId }).baseQuantity.amount, "1")
+}
+
+async function assertMismatchedLprClientOrderIdIsRejected({ workflow } = {}) {
+  const result = await workflow.applyBuyFill({
+    fill: makeRecoveryBuyFill({
+      tradeId: "rs-buy-fill-wrong-client",
+      clientOrderId: "unowned-client-order",
+      quantity: "1",
+      quoteQuantity: "2",
+    }),
+  })
+  assert.equal(result.ok, false)
+}
+
+
+async function assertLprBuyFillReplayIsIdempotent({ workflow, firstFill } = {}) {
+  const portfolioAfterFills = workflow.getPortfolio()
+  const duplicate = await workflow.applyBuyFill({ fill: firstFill })
+  const replayedWorkflow = createLegacyPositionReducerAccountingWorkflow({
+    initialPortfolio: portfolioAfterFills,
+    initialOrderRegistry: workflow.getOrderRegistry(),
+  })
+  const replayed = await replayedWorkflow.applyBuyFill({ fill: firstFill })
+  assert.equal(duplicate.ok, true, duplicate.errors?.[0]?.message)
+  assert.equal(duplicate.data.applied, false)
+  assert.equal(duplicate.data.duplicate, true)
+  assert.equal(duplicate.data.portfolio, portfolioAfterFills)
+  assert.equal(replayed.ok, true, replayed.errors?.[0]?.message)
+  assert.equal(replayed.data.duplicate, true)
+  assert.equal(replayed.data.portfolio, portfolioAfterFills)
+  return portfolioAfterFills
+}
+
 test("applies LPR BUY fills to the registered Position exactly once and rejects mismatched order identity", async () => {
   const order = makeRecoveryBuyOrder()
   const workflow = createLegacyPositionReducerAccountingWorkflow({
     initialPortfolio: new Portfolio(),
     initialOrderRegistry: makeRecoveryBuyRegistry({ order }),
   })
+  await assertMissingLprClientOrderIdFillUsesBrokerIdentity({ order })
+
   const firstFill = makeRecoveryBuyFill({
     tradeId: "rs-buy-fill-1",
     quantity: "2.5",
@@ -1157,13 +1216,10 @@ test("applies LPR BUY fills to the registered Position exactly once and rejects 
 
   const first = await workflow.applyBuyFill({ fill: firstFill })
   const second = await workflow.applyBuyFill({ fill: secondFill })
-  const portfolioAfterFills = workflow.getPortfolio()
-  const duplicate = await workflow.applyBuyFill({ fill: firstFill })
-  const replayedWorkflow = createLegacyPositionReducerAccountingWorkflow({
-    initialPortfolio: portfolioAfterFills,
-    initialOrderRegistry: workflow.getOrderRegistry(),
+  const portfolioAfterFills = await assertLprBuyFillReplayIsIdempotent({
+    workflow,
+    firstFill,
   })
-  const replayed = await replayedWorkflow.applyBuyFill({ fill: firstFill })
   const mismatched = await workflow.applyBuyFill({
     fill: makeRecoveryBuyFill({
       tradeId: "rs-buy-fill-wrong-broker",
@@ -1173,20 +1229,12 @@ test("applies LPR BUY fills to the registered Position exactly once and rejects 
     }),
   })
   const position = workflow.getPortfolio().getPosition({ positionId })
+  await assertMismatchedLprClientOrderIdIsRejected({ workflow })
 
   assert.equal(first.ok, true, first.errors?.[0]?.message)
   assert.equal(first.data.applied, true)
   assert.equal(second.ok, true, second.errors?.[0]?.message)
   assert.equal(second.data.applied, true)
-  assert.equal(duplicate.ok, true, duplicate.errors?.[0]?.message)
-  assert.equal(duplicate.data.applied, false)
-  assert.equal(duplicate.data.duplicate, true)
-  assert.equal(duplicate.data.portfolio, portfolioAfterFills,
-    "Replaying an identical canonical BUY Fill must preserve the exact Portfolio snapshot.")
-  assert.equal(replayed.ok, true, replayed.errors?.[0]?.message)
-  assert.equal(replayed.data.duplicate, true,
-    "Restoring the Portfolio and OrderRegistry before replay must not account the same Fill twice.")
-  assert.equal(replayed.data.portfolio, portfolioAfterFills)
   assert.equal(position.strategyId, strategyId)
   assert.equal(position.baseQuantity.amount, "5.01")
   assert.equal(position.spent.amount, "10.02",
@@ -1202,7 +1250,7 @@ test("applies LPR BUY fills to the registered Position exactly once and rejects 
 
 function makePendingRecoveryBuyOrder({ clientOrderId = "rs-buy-pending" } = {}) {
   return new CanonicalOrder({
-    clientOrderId,
+    ...(clientOrderId === null ? {} : { clientOrderId }),
     market,
     side: "BUY",
     type: "LIMIT_MAKER",

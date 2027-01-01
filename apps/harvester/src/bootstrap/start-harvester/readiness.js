@@ -1,7 +1,7 @@
 import { BROKER_PORT_METHODS } from "../../application/ports/broker.port.js"
-import { MARKET_DATA_MAX_AGE_MS } from "../../domain/market/is-market-data-fresh.js"
+import { isMarketDataFresh, MARKET_DATA_MAX_AGE_MS } from "../../domain/market/is-market-data-fresh.js"
 import { EXTERNAL_ORDERS_POLICIES } from "../../domain/external-orders-policy.js"
-import { isLegacyPositionReducerStrategyId, normalizeStrategyId } from "../../shared/domain/strategy-ids.js"
+import { isLegacyPositionReducerStrategyId, normalizeStrategyId, StrategyId } from "../../shared/domain/strategy-ids.js"
 import { connectBroker } from "../broker/connect-broker.js"
 import { createHarvesterUserDataState, getHarvesterAccountSafetyBlocker } from "../harvester-runtime-setup.js"
 
@@ -179,13 +179,17 @@ function createHarvesterReadinessConfiguration({ startup } = {}) {
   ])
   const enabledMarkets = startup.enabledSymbols ?? [...configuredMarkets]
   const executionRoutes = Array.isArray(startup.executionRoutes) ? startup.executionRoutes : []
-  const hasOnlyLegacyPositionReducerRoutes = executionRoutes.length > 0 &&
-    executionRoutes.every((route) => isLegacyPositionReducerStrategyId(route.strategyId))
-  const marketSnapshotRequired = !hasOnlyLegacyPositionReducerRoutes
-  const conservativeMarkets = marketSnapshotRequired
-    ? enabledMarkets.filter((symbol) =>
-      !isLegacyPositionReducerStrategyId(startup.marketPriceStrategyIds?.[symbol]))
-    : []
+  // Conservative operator snapshots are not authoritative for Grid-only or LPR-only routes.
+  const conservativeRouteSymbols = new Set(executionRoutes.length === 0
+    ? Object.keys(startup.pairs ?? {})
+    : executionRoutes
+      .filter((route) =>
+        normalizeStrategyId({ strategyId: route.strategyId }) === StrategyId.COIN_GRABBER)
+      .map((route) => route.symbol)
+      .filter((symbol) => typeof symbol === "string"))
+  const conservativeMarkets = enabledMarkets.filter((symbol) =>
+    conservativeRouteSymbols.has(symbol))
+  const marketSnapshotRequired = conservativeMarkets.length > 0
   return Object.freeze({
     validated: typeof startup.configurationFingerprint === "string" &&
       startup.configurationFingerprint.length > 0,
@@ -238,7 +242,23 @@ function createHarvesterReadinessUserData({ resources } = {}) {
   })
 }
 
-function createInitialStrategyMarketReadiness({ symbol, intake, resources } = {}) {
+function createInitialStrategyMarketReadiness({
+  symbol,
+  intake,
+  resources,
+  now,
+} = {}) {
+  const currentTime = typeof now === "function" ? now() : Date.now()
+  const priceTimestamp = Number.isSafeInteger(intake.lastPriceTimestamp)
+    ? intake.lastPriceTimestamp
+    : null
+  const priceAgeMs = priceTimestamp === null
+    ? null
+    : currentTime - priceTimestamp
+  const priceFresh = priceTimestamp !== null && isMarketDataFresh({
+    timestamp: priceTimestamp,
+    now: currentTime,
+  })
   return {
     symbol,
     eventDelivery: {
@@ -260,7 +280,11 @@ function createInitialStrategyMarketReadiness({ symbol, intake, resources } = {}
       reasonCode: "EVALUATION_NOT_STARTED",
     },
     inputSummary: {
-      priceFresh: intake.hasFreshWebSocketPrice === true || intake.initialPriceSeeded === true,
+      priceFresh,
+      priceTimestamp,
+      priceAgeMs,
+      priceMaxAgeMs: MARKET_DATA_MAX_AGE_MS,
+      priceSource: intake.lastPriceSource ?? null,
       bookFresh: intake.hasFreshWebSocketBook === true,
       accountReady: resources.userDataState.ready === true,
       reconciliationComplete: resources.userDataState.requiresReconciliation !== true,
@@ -308,6 +332,7 @@ function createStrategyMarketReadiness({ route, strategyId, resources, marketRea
     symbol: route.symbol,
     intake,
     resources,
+    now: startup.now,
   })
   const market = state
     ? {
@@ -325,11 +350,17 @@ function createStrategyMarketReadiness({ route, strategyId, resources, marketRea
   const blockedByExternalOrders = externalOrdersPolicy === EXTERNAL_ORDERS_POLICIES.BLOCK &&
     marketInput.unownedOrderObserved === true
   const blockedByMarketData = intake.marketPriceSubscriptionReady !== true
+  const blockedByFreshPrice = market.inputSummary.priceFresh !== true
+  market.blockedByFreshPrice = blockedByFreshPrice
 
-  if (blockedByExternalOrders || blockedByMarketData) {
-    const reasonCode = blockedByExternalOrders
-      ? "EXTERNAL_ORDERS_POLICY_BLOCK"
-      : "MARKET_DATA_SUBSCRIPTION_NOT_READY"
+  if (blockedByExternalOrders || blockedByMarketData || blockedByFreshPrice) {
+    let reasonCode = "MARKET_PRICE_NOT_FRESH"
+    if (blockedByMarketData) {
+      reasonCode = "MARKET_DATA_SUBSCRIPTION_NOT_READY"
+    }
+    if (blockedByExternalOrders) {
+      reasonCode = "EXTERNAL_ORDERS_POLICY_BLOCK"
+    }
     applyStrategyMarketReadinessBlock({
       market,
       reasonCode,

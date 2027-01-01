@@ -5,10 +5,15 @@ import { subscribeToMarketData } from "./subscribe-to-market-data.js"
 const test = (...args) => nodeTest(`[subscribe-to-market-data.test.js] ${args[0]}`, ...args.slice(1))
 
 function createBrokerFixture({ calls,
+  sourceIdentity,
   subscribeForPrices,
   subscribeForBookTicker,
   getPrices }) {
   return {
+    providerInstanceId: sourceIdentity.providerInstanceId,
+    providerType: sourceIdentity.providerType,
+    accountId: sourceIdentity.accountId,
+    environment: sourceIdentity.environment,
     subscribeForPrices: async (input) => {
       calls.push(`subscribe-price:${input.symbol}`)
       return subscribeForPrices
@@ -52,6 +57,26 @@ function createMarketProcessors({ calls,
   }
 }
 
+function resolveFixtureSourceIdentity({
+  marketDataProviderIdentities,
+  marketDataEnvironment,
+}) {
+  return marketDataProviderIdentities?.BTCUSDT ?? {
+    providerInstanceId: "binance-testnet-primary",
+    providerType: "binance",
+    accountId: "account-primary",
+    environment: marketDataEnvironment ?? "testnet",
+  }
+}
+
+function createFixtureSubscriptions() {
+  return {
+    subscriptions: [],
+    bookSubscriptions: [],
+    marketPriceIntake: new Map(),
+  }
+}
+
 const createFixture = ({
   tradingEnabled = false,
   pairs = { BTCUSDT: { enabled: true,
@@ -70,13 +95,17 @@ const createFixture = ({
 } = {}) => {
   const calls = []
   const events = []
-  const subscriptions = []
-  const bookSubscriptions = []
-  const marketPriceIntake = new Map()
-  const broker = createBrokerFixture({ calls,
+  const { subscriptions, bookSubscriptions, marketPriceIntake } = createFixtureSubscriptions()
+  const broker = createBrokerFixture({
+    calls,
+    sourceIdentity: resolveFixtureSourceIdentity({
+      marketDataProviderIdentities,
+      marketDataEnvironment,
+    }),
     subscribeForPrices,
     subscribeForBookTicker,
-    getPrices })
+    getPrices,
+  })
   const processors = createMarketProcessors({ calls,
     processMarketPrice,
     processMarketBook })

@@ -103,7 +103,7 @@ export function makeCase({
     name,
     priority: "P0",
     authority: [
-      "apps/harvester/docs/domain/legacy-position-reducer-domain-specification.md",
+      "apps/harvester/docs/strategies/lpr/legacy-position-reducer-domain-specification.md",
       "issue-1780: RS-001 authorization and custody",
     ],
     layer,

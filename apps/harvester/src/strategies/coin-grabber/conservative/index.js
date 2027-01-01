@@ -39,3 +39,21 @@ export {
 export { createConservativeOperationalStateProjector } from "./infrastructure/project-operational-state.js"
 export { validateConservativeConfiguration, selectConservativePairsForTradingMode } from "./infrastructure/validate-config.js"
 export { completeConservativeFilledRecoverySell, markConservativeRecoverySellPending } from "./use-cases/complete-filled-recovery-sell.js"
+
+export { restoreConservativeOrderCancellationState } from "./use-cases/restore-journal-state.js"
+
+export { resolveConservativeJournalStrategyId } from "./use-cases/restore-journal-state.js"
+
+export { createConservativeOrderRestorationState, createConservativeOrderRestorationResult } from "./use-cases/restore-journal-state.js"
+
+export { createConservativeRestoredState } from "./use-cases/restore-journal-state.js"
+
+export { validateConservativeRecoveryCycleEvaluations, getConservativeStrategyPausedMarkets } from "./use-cases/restore-journal-state.js"
+
+export {
+  handleRecoveryCompletedEvent,
+  handleRecoveryNotCompletedEvent,
+  recordConservativeFullyFilledSell,
+  assertConservativeRecoveryProjectionComplete,
+  createConservativeRecoveryProjection,
+} from "./use-cases/project-journal-recovery-cycles.js"

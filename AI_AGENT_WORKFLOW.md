@@ -7,12 +7,12 @@ This document owns branch, commit, PR, synchronization, handoff, CI-verification
 ## Task start and delivery summary
 
 1. Understand the requested outcome, scope, acceptance criteria, ownership and safety constraints. For non-trivial work, create or adopt one GitHub Issue as the live task contract.
-2. Read only the owning domain's instructions/roadmap and standards relevant to the task. Harvester priorities live in [TRADING_FIRST.md](apps/harvester/docs/TRADING_FIRST.md).
+2. Read the owning domain's instructions and only the roadmap sections needed to establish task scope, priorities, dependencies or delivery status. Harvester priorities live in [TRADING_FIRST.md](apps/harvester/docs/operations/trading-first.md).
 3. Create one short-lived branch from the latest `develop`; implement one coherent task in one PR targeting `develop`.
 4. Use test-first development for behavior changes. Include implementation, regression tests and affected living documentation in the same PR.
 5. Use GitHub Actions on the exact PR head as required verification. Local execution is useful when available but is not a prerequisite when supported remote checks can verify the work.
 6. Keep the issue, commits, PR and owning roadmap accurate as scope or verification changes. Synchronize the branch with `develop` before updates and handoff.
-7. Leave the PR open for user review and merge. Never merge, enable auto-merge or target a task PR at `main`.
+7. Leave the PR open for user review and merge. Never merge or enable auto-merge unless the user explicitly instructs you to merge that specific PR; an explicit instruction authorizes the requested merge only after required checks pass and branch protection is respected. Never target a task PR at `main`.
 
 For detailed requirements, follow the relevant sections below. Do not create extra preflight ceremonies, duplicate task logs or status documents when the Issue, branch, PR and canonical docs already provide the needed context.
 
@@ -162,7 +162,7 @@ This restriction exists because GitHub's automatic head-branch deletion is not g
 
 ## 3. Domain ownership
 
-The authoritative domain/path/responsibility map is [DOMAIN_OWNERSHIP.md](docs/engineering/DOMAIN_OWNERSHIP.md). Each task must have one primary owning domain. Read that domain's local `AGENTS.md` and `ROADMAP.md`; local instructions add domain constraints but do not redefine repository-wide policy.
+The authoritative domain/path/responsibility map is [DOMAIN_OWNERSHIP.md](docs/engineering/DOMAIN_OWNERSHIP.md). Each task must have one primary owning domain. Read that domain's local `AGENTS.md`. Read its `ROADMAP.md` only when task scope, priority, dependencies or delivery status require it; local instructions add domain constraints but do not redefine repository-wide policy.
 
 Shared infrastructure is identified in the ownership document. Coordinate changes that cross ownership boundaries rather than silently modifying another domain.
 
@@ -445,3 +445,11 @@ Use this when the branch is badly diverged, polluted by unrelated changes, or it
 - The final PR diff contains only intended task scope; unrelated current-develop behavior and files remain intact.
 - Relevant docs, tests, critical-behavior evidence and roadmap are synchronized.
 - All required checks pass on the exact final head SHA. Leave the PR open for user review; never merge or enable auto-merge.
+
+## Functional ownership and consolidated issue tracking — mandatory
+
+Before creating or implementing a non-trivial task, identify its functional owner using [Domain Ownership](docs/engineering/DOMAIN_OWNERSHIP.md). Search the existing open master issues and use the one matching the behavior's owner. The task issue/PR must link to that master. Do not create parallel issue trees for the same strategy, application, package, or lifecycle. Structure and maintain the master using the mandatory [Functional Backlog Standard](docs/engineering/FUNCTIONAL_BACKLOG_STANDARD.md), including the item-level `DONE`, `TODO`, `VERIFY` and `BLOCKED` statuses and evidence rules.
+
+For a cross-domain request, follow [Cross-domain Requests](docs/engineering/CROSS_DOMAIN_REQUESTS.md): the consumer records the required capability and evidence; the provider owner accepts/defers/rejects it; accepted implementation stays with the provider; consumer integration stays with the consumer. Use explicit ports/public APIs and a composition root. A shared caller or shared persistence mechanism does not make business rules generic.
+
+At completion, update the owning master issue with the verified current state, remaining work, relevant PRs and evidence. Apply the [Functional Backlog Standard](docs/engineering/FUNCTIONAL_BACKLOG_STANDARD.md): mark an item `DONE` only with current proof; use `VERIFY` when proof is missing or contradictory; use `TODO` for evidenced outstanding work; and use `BLOCKED` only for a named dependency with an unblock condition. Close a child issue only after its scope and disposition are represented in the master. Preserve historical issue/PR records and unknown incident outcomes; never close unresolved work as completed just to consolidate the list. If a new independent issue is justified, explain why it cannot be tracked as part of an existing functional backlog.

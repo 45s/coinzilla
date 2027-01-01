@@ -215,17 +215,22 @@ async function prepareOrderEvent({ dependencies, event } = {}) {
     })
   }
   state.registry = update.registry
+  const registeredOrder = getRegisteredOrder({
+    registry: state.registry,
+    order,
+  }) ?? order
   if (update.applied === true) {
     publishOrderUpdatedEvent({
       eventPublisher,
       registry: state.registry,
       previousOrder,
-      order,
+      order: registeredOrder,
       event,
     })
   }
   return {
     order,
+    registeredOrder,
     symbol,
     update,
     previousOrder,
@@ -423,10 +428,23 @@ async function handleOrderStatus({ dependencies, order, symbol, recoveryMode } =
     brokerOrderId: order.brokerOrderId,
     marketId: order.market.id,
   })
-  const adapter = ownership?.strategyId
-    ? dependencies.strategyOrderEventAdapters?.[ownership.strategyId]
-    : dependencies.defaultOrderEventAdapter
-  if (ownership?.strategyId && !adapter) {
+  if (!ownership?.strategyId) {
+    dependencies.logger?.error?.({
+      message: "ORDER_STRATEGY_OWNERSHIP_UNRESOLVED",
+      code: "ORDER_STRATEGY_OWNERSHIP_UNRESOLVED",
+      stage: "ORDER_STATUS_STRATEGY_OWNERSHIP_RESOLUTION",
+      strategyId: null,
+      strategyOwnershipStatus: "UNRESOLVED",
+      reason: "Registered order has no durable strategy owner; no strategy adapter was selected.",
+      symbol,
+      side: order.side,
+      clientOrderId: order.clientOrderId,
+      brokerOrderId: order.brokerOrderId ?? null,
+    })
+    throw new TypeError("Registered order status requires explicit strategy ownership")
+  }
+  const adapter = dependencies.strategyOrderEventAdapters?.[ownership.strategyId]
+  if (!adapter) {
     throw new TypeError(`Strategy-owned order status has no registered strategy adapter: ${ownership.strategyId}`)
   }
   if (typeof adapter?.handleOrderStatus !== "function") {
@@ -455,7 +473,7 @@ async function prepareUserDataEventTransition({
       result: prepared.result,
     }
   }
-  const { order, symbol, update, previousOrder } = prepared
+  const { order, registeredOrder, symbol, update, previousOrder } = prepared
   const recoveryGuard = await handlePreFillRecoveryState({
     dependencies,
     order,
@@ -493,6 +511,7 @@ async function prepareUserDataEventTransition({
   }
   return {
     order,
+    registeredOrder,
     symbol,
     update,
     previousOrder,
@@ -558,7 +577,7 @@ async function processUserDataEventTransition({
     if (prepared.result) {
       return prepared.result
     }
-    const { order, symbol, update, previousOrder } = prepared
+    const { order, registeredOrder, symbol, update, previousOrder } = prepared
     publishOrderLifecycleUpdate({
       dependencies,
       order,
@@ -574,7 +593,7 @@ async function processUserDataEventTransition({
     }
     const statusResult = await handleOrderStatus({
       dependencies,
-      order,
+      order: registeredOrder ?? order,
       symbol,
       recoveryMode,
     })

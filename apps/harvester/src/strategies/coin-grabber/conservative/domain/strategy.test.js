@@ -37,12 +37,15 @@ value: { amount: "5" } },
   },
 }
 const pairConfig = {
+  investmentLimit: "100",
   priceStepPercent: 0.05,
-  orderQuantity: 100,
+  orderQuantity: "100",
   keepQuantity: 1,
   minProfit: 0.01,
-  makerPercent: 0,
-  takerPercent: 0.075,
+  fees: {
+    makerRate: "0",
+    takerRate: "0.00075",
+  },
 }
 const settings = {}
 const marketPrice = { symbol: "DOGEUSDT",
@@ -275,6 +278,7 @@ test("creates the initial BUY below last traded price and rounds down to tick", 
     type: "LIMIT_MAKER",
     price: "0.099",
     quantity: "100",
+    quoteFeeRate: "0",
     reason: "INITIAL_BUY",
   }])
 })
@@ -448,13 +452,13 @@ marketMetadata,
   assert.equal(decision.actions.some((action) => action.side === "BUY"), false)
 })
 
-function assertInvestmentCapScenario({ investment }) {
+function assertInvestmentCapScenario({ investmentLimit }) {
   const { portfolio, recoveryLedger } = makeBoughtState()
   const decision = evaluateConservativeStrategy({
     marketPrice,
     pairConfig: {
       ...pairConfig,
-      investment,
+      investmentLimit,
     },
     settings,
     portfolio,
@@ -482,31 +486,33 @@ function assertInvestmentCapScenario({ investment }) {
 test("keeps recovery SELL eligible while investment limits cannot reopen BUY during an active cycle", () => {
   for (const scenario of [
     {
-      investment: 19.9,
+      investmentLimit: "19.9",
     },
     {
-      investment: 19.901,
+      investmentLimit: "19.901",
       expectedBuy: true,
     },
     {
-      investment: 19.899,
+      investmentLimit: "19.899",
     },
     {
-      investment: 15,
+      investmentLimit: "15",
       expectedBuy: false,
     },
   ]) {
     assertInvestmentCapScenario(scenario)
   }
 })
-test("reserves the higher takerPercent for recovery SELL planning when taker is more expensive", () => {
+test("reserves the higher takerRate for recovery SELL planning when taker is more expensive", () => {
   const { portfolio, recoveryLedger } = makeBoughtState()
   const decision = evaluateConservativeStrategy({
     marketPrice,
     pairConfig: {
       ...pairConfig,
-      makerPercent: 0.1,
-      takerPercent: 0.2,
+      fees: {
+        makerRate: "0.001",
+        takerRate: "0.002",
+      },
     },
     settings,
     portfolio,
@@ -796,7 +802,7 @@ test("keeps recovery SELL eligible without evaluating a new BUY below MIN_NOTION
   const decision = evaluateConservativeStrategy({
     marketPrice,
     pairConfig: { ...pairConfig,
-orderQuantity: 1 },
+orderQuantity: "1" },
     settings,
     portfolio,
     recoveryLedger,
@@ -817,7 +823,7 @@ test("defers a BUY below MIN_QUANTITY without emitting an invalid order", () => 
   const decision = evaluateConservativeStrategy({
     marketPrice,
     pairConfig: { ...pairConfig,
-orderQuantity: 0.5 },
+orderQuantity: "0.5" },
     settings,
     portfolio: new Portfolio(),
     marketMetadata: {
@@ -842,7 +848,7 @@ test("defers a BUY that rounds to zero at the exchange quantity step", () => {
   const decision = evaluateConservativeStrategy({
     marketPrice,
     pairConfig: { ...pairConfig,
-orderQuantity: 0.5 },
+orderQuantity: "0.5" },
     settings,
     portfolio: new Portfolio(),
     marketMetadata,
@@ -1007,7 +1013,7 @@ test("keeps recovery SELL eligible without evaluating a new BUY above MAX_QUANTI
   const decision = evaluateConservativeStrategy({
     marketPrice,
     pairConfig: { ...pairConfig,
-orderQuantity: 100 },
+orderQuantity: "100" },
     settings,
     portfolio,
     recoveryLedger,
@@ -1076,12 +1082,15 @@ test("reconciles actual DOGE fills and keeps the 1.8 DOGE excess as MIN_NOTIONAL
 price: "0.07185",
 timestamp: 100 },
     pairConfig: {
+      investmentLimit: "100",
       priceStepPercent: 0.05,
-      orderQuantity: 400,
+      orderQuantity: "400",
       keepQuantity: 1,
       minProfit: 0.01,
-      makerPercent: 0.1,
-      takerPercent: 0.1,
+      fees: {
+        makerRate: "0.001",
+        takerRate: "0.001",
+      },
     },
     settings: {},
     portfolio,
@@ -1122,12 +1131,15 @@ test("reconciles actual ZRO fills and keeps the 0.04 excess as MIN_NOTIONAL dust
 price: "1.606",
 timestamp: 100 },
     pairConfig: {
+      investmentLimit: "100",
       priceStepPercent: 0.05,
-      orderQuantity: 5,
+      orderQuantity: "5",
       keepQuantity: 0.01,
       minProfit: 0.01,
-      makerPercent: 0.1,
-      takerPercent: 0.1,
+      fees: {
+        makerRate: "0.001",
+        takerRate: "0.001",
+      },
     },
     settings: {},
     portfolio,
@@ -1201,12 +1213,15 @@ function evaluateAdaResidualState({ state, metadata }) {
       timestamp: 100,
     },
     pairConfig: {
+      investmentLimit: "100",
       priceStepPercent: 0.3,
-      orderQuantity: 50,
+      orderQuantity: "50",
       keepQuantity: 0,
       minProfit: 0.05,
-      makerPercent: 0.075,
-      takerPercent: 0.075,
+      fees: {
+        makerRate: "0.00075",
+        takerRate: "0.00075",
+      },
     },
     settings: {},
     portfolio: state.portfolio,
@@ -1517,12 +1532,15 @@ function evaluateIncidentResidual({
       timestamp: 100,
     },
     pairConfig: {
+      investmentLimit: "100",
       priceStepPercent: 0.05,
       orderQuantity,
       keepQuantity,
       minProfit: 0.01,
-      makerPercent: 0.1,
-      takerPercent: 0.1,
+      fees: {
+        makerRate: "0.001",
+        takerRate: "0.001",
+      },
     },
     settings: {},
     portfolio,
@@ -1558,7 +1576,7 @@ function evaluateDogeIncidentResidualAtFilters({ quantityIncrement, minQuantity,
     symbol: "DOGEUSDT",
     price: "0.05719",
     keepQuantity: 1,
-    orderQuantity: 400,
+    orderQuantity: "400",
     portfolio,
     recoveryLedger,
     incidentMarketMetadata,
@@ -1587,7 +1605,7 @@ test("sells the fee-reserved 1.7 DOGE quantity from the incident 2.8 DOGE residu
     symbol: "DOGEUSDT",
     price: "0.05719",
     keepQuantity: 1,
-    orderQuantity: 400,
+    orderQuantity: "400",
     portfolio,
     recoveryLedger,
     incidentMarketMetadata: sellableMetadata,
@@ -1656,7 +1674,7 @@ test("classifies the incident 2.8 DOGE residual as dust only with explicit minim
     symbol: "DOGEUSDT",
     price: "0.05719",
     keepQuantity: 1,
-    orderQuantity: 400,
+    orderQuantity: "400",
     portfolio,
     recoveryLedger,
     incidentMarketMetadata: metadata,
@@ -1693,7 +1711,7 @@ test("sells the fee-reserved 0.004 ZRO quantity from the incident 0.015 ZRO resi
     symbol: "ZROUSDT",
     price: "1.092",
     keepQuantity: 0.01,
-    orderQuantity: 5,
+    orderQuantity: "5",
     portfolio,
     recoveryLedger,
     incidentMarketMetadata: metadata,
@@ -1723,7 +1741,7 @@ test("classifies the incident 0.015 ZRO residual as quantity-step dust with expl
     symbol: "ZROUSDT",
     price: "1.092",
     keepQuantity: 0.01,
-    orderQuantity: 5,
+    orderQuantity: "5",
     portfolio,
     recoveryLedger,
     incidentMarketMetadata: metadata,
@@ -1789,4 +1807,28 @@ test("explains successful actions and no-action decisions with their actual elig
   for (const decision of [buyDecision, sellDecision, waitingDecision]) {
     assert.match(decision.reason, /^REASON: /)
   }
+})
+
+
+test("includes the higher ordinary LIMIT fee reserve in the Conservative BUY investment cap", () => {
+  const decision = evaluateConservativeStrategy({
+    marketPrice,
+    pairConfig: {
+      ...pairConfig,
+      investmentLimit: "9.91",
+      fees: {
+        makerRate: "0.001",
+        takerRate: "0.002",
+      },
+    },
+    settings,
+    portfolio: new Portfolio(),
+    marketMetadata: {
+      ...marketMetadata,
+      orderType: "LIMIT",
+    },
+  })
+
+  assert.equal(decision.actions.some((action) => action.side === "BUY"), false,
+    "The 9.9 quote notional plus the 0.002 estimated fee reserve must exceed the 9.91 pair investment cap.")
 })

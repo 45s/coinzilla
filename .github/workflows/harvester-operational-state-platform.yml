@@ -3,7 +3,7 @@ name: Harvester Operational State Platform Tests
 on:
   pull_request:
     paths:
-      - "apps/harvester/src/infrastructure/operational-state/**"
+      - "apps/harvester/src/operational-state/**"
       - "apps/harvester/src/bootstrap/operational-state/**"
       - ".github/workflows/harvester-operational-state-platform.yml"
   workflow_dispatch:
@@ -42,4 +42,4 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Test Operational State startup initialization and verification
-        run: pnpm --filter @coinzilla/harvester exec node --test src/bootstrap/operational-state/prepare-process-operational-state-store.test.js
+        run: pnpm --filter @coinzilla/harvester exec node --test src/bootstrap/operational-state/prepare-process-store.test.js

@@ -1,7 +1,7 @@
 import { createLegacyPositionReducerAccountingError } from "../domain/accounting-error.js"
 
-import { requireNonEmptyString, sha256OperationalStateValue } from "../../../infrastructure/operational-state/operational-state-canonical.js"
-import { MAX_FACT_ID_LENGTH } from "../../../infrastructure/operational-state/helpers/operational-state-fact-schema.js"
+import { MAX_FACT_ID_LENGTH, requireNonEmptyString } from "../../../operational-state/application/durable-fact-identity.js"
+import { sha256Utf8 } from "../../../shared/infrastructure/sha256.js"
 
 function createReconciliationFactId({ factType, marketId, cycleId, sellOrderClientId, sellOrderBrokerOrderId }) {
   const identity = JSON.stringify([
@@ -14,7 +14,7 @@ function createReconciliationFactId({ factType, marketId, cycleId, sellOrderClie
   const prefix = factType === "LEGACY_POSITION_REDUCER_MIXED_SELL_RECONCILED"
     ? "legacy-position-reducer-mixed-sell-reconciled"
     : "recovery-seller-mixed-sell-reconciled"
-  return `${prefix}:${sha256OperationalStateValue(identity)}`
+  return `${prefix}:${sha256Utf8(identity)}`
 }
 
 function validateAssetIdentity({ canonicalData }) {
@@ -93,10 +93,19 @@ function validateIdentity({ canonicalData, factId, factType }) {
   }
 }
 
-function validateAppliedFillIds({ appliedFillIds }) {
+function isZeroFillTerminalReconciliation({ canonicalData }) {
+  return Array.isArray(canonicalData.appliedFillIds) &&
+    canonicalData.appliedFillIds.length === 0 &&
+    canonicalData.accountingApplied === false &&
+    ["CANCELED", "REJECTED", "EXPIRED"].includes(canonicalData.terminalStatus)
+}
+
+function validateAppliedFillIds({ canonicalData }) {
+  const { appliedFillIds } = canonicalData
+  const zeroFillTerminal = isZeroFillTerminalReconciliation({ canonicalData })
   if (
     !Array.isArray(appliedFillIds) ||
-    appliedFillIds.length === 0 ||
+    (appliedFillIds.length === 0 && !zeroFillTerminal) ||
     appliedFillIds.some((fillId) => typeof fillId !== "string" || !fillId.trim() || fillId.length > MAX_FACT_ID_LENGTH) ||
     new Set(appliedFillIds).size !== appliedFillIds.length
   ) {
@@ -139,10 +148,10 @@ export function validateLegacyPositionReducerMixedSellReconciledFact({ factType,
     factId,
     factType,
   })
-  validateAppliedFillIds({ appliedFillIds: canonicalData.appliedFillIds })
+  validateAppliedFillIds({ canonicalData })
   if (
     !["FILLED", "CANCELED", "REJECTED", "EXPIRED"].includes(canonicalData.terminalStatus) ||
-    canonicalData.accountingApplied !== true ||
+    (canonicalData.accountingApplied !== true && !isZeroFillTerminalReconciliation({ canonicalData })) ||
     typeof canonicalData.eligible !== "boolean"
   ) {
     throw createLegacyPositionReducerAccountingError({

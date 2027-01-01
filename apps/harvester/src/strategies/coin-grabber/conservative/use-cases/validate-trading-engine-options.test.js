@@ -131,6 +131,27 @@ nodeTest("rejects invalid optional callbacks and durability settings", () => {
   }
 })
 
+nodeTest("requires both cancellation Operational State callbacks only when the store is enabled", () => {
+  assert.doesNotThrow(() => validateConservativeTradingEngineOptions({
+    ...createValidOptions(),
+    requireOperationalStateCancellationDurability: false,
+  }))
+  assert.throws(
+    () => validateConservativeTradingEngineOptions({
+      ...createValidOptions(),
+      requireOperationalStateCancellationDurability: true,
+    }),
+    /are required when cancellation durability is enabled/,
+  )
+  assert.throws(
+    () => validateConservativeTradingEngineOptions({
+      ...createValidOptions(),
+      requireOperationalStateCancellationDurability: "true",
+    }),
+    /requireOperationalStateCancellationDurability must be a boolean/,
+  )
+})
+
 nodeTest("requires cancellation callback pairs and durable callbacks when durability is enabled", () => {
   assert.throws(
     () => validateConservativeTradingEngineOptions({

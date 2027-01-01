@@ -15,8 +15,8 @@ import { multiplyDecimal, toResult } from "@coinzilla/utils"
 import { AccountSnapshot } from "../../src/domain/account/account-snapshot.js"
 import { Portfolio } from "../../src/domain/portfolio/portfolio.js"
 import { conservativeStrategyPolicy, RecoveryLedger, updateTradingAccounting as applyTradingAccounting } from "../../src/strategies/coin-grabber/conservative/index.js"
-import { createHarvesterTradingEngine } from "../../src/shared/bootstrap/create-harvester-trading-engine.js"
-import { createLatestTransitionEvaluator } from "../../src/shared/bootstrap/create-latest-transition-evaluator.js"
+import { createHarvesterTradingEngine } from "../../src/bootstrap/create-harvester-trading-engine.js"
+import { createLatestTransitionEvaluator } from "../../src/bootstrap/create-latest-transition-evaluator.js"
 import { OrderRegistry } from "../../src/domain/orders/order-registry.js"
 import { makeExecuteStrategyDecision } from "../../src/use-cases/execute-strategy-decision.js"
 import { validateCancellationEligibility } from "../../src/domain/orders/validate-cancellation-eligibility.js"
@@ -218,7 +218,7 @@ function createFixtureBroker({
 
 function createFixtureAppConfig({
   externalOrdersPolicy,
-  orderQuantity = 10,
+  orderQuantity = "10",
 } = {}) {
   return {
     strategies: {
@@ -237,9 +237,11 @@ function createFixtureAppConfig({
             orderQuantity,
             keepQuantity: 1,
             minProfit: 0.01,
-            makerPercent: 0,
-            takerPercent: 0,
-            investment: 1000,
+            fees: {
+              makerRate: "0",
+              takerRate: "0",
+            },
+            investmentLimit: "1000",
           },
         },
       },
@@ -351,6 +353,7 @@ function createFixtureEngine({
       },
     }),
     canTrade,
+    requireOperationalStateCancellationDurability: false,
     hasUnownedOpenOrdersForSymbol,
     hasUnresolvedHarvesterOpenOrdersForSymbol,
     isMarketPriceFresh,
@@ -432,7 +435,7 @@ const createFixture = ({
   getVolatilityData,
   pausedMarkets = [],
   initialOrderRegistry,
-  orderQuantity = 10,
+  orderQuantity = "10",
 } = {}) => {
   const { baseAsset, quoteAsset, market, marketMetadata, accountSnapshot } = createMarketFixture()
   const brokerState = createFixtureBroker({
@@ -1153,7 +1156,7 @@ test("a pre-existing partially filled BUY is reconciled during recovery SELL ack
   const fixture = createFixture({
     deferFirstSell: true,
     deferCancellation: true,
-    orderQuantity: 20,
+    orderQuantity: "20",
   })
   const scenario = await startDeferredRecoveryScenario(fixture)
   const { sellFillEvent } = await completeDeferredRecoverySellCancellation({

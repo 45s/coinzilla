@@ -11,7 +11,7 @@ import {
   createHarvesterOperationalStateCallbacks,
   persistHarvesterProcessStartFromStartup,
   resolveStartupOptionsForProcessRecovery,
-} from "../operational-state/harvester-operational-state-startup.js"
+} from "../operational-state/startup.js"
 
 const LEGACY_POSITION_REDUCER_RUNTIME_ACCEPTANCE_COMPLETE = true
 
@@ -194,6 +194,8 @@ function assembleHarvesterStartupContext({
     runtimeStartedAt,
     runtimeSessionId: dependencies.runtimeSessionId,
     strategyShutdownParticipants: dependencies.strategyShutdownParticipants,
+    gridPairs: resolved.gridPairs,
+    gridRuntimes: new Map(),
     operatorControlLifecycle: startupState.operatorControlLifecycle,
     operationalStateStore: startupState.operationalStateStore,
     legacyPositionReducerStopWorkflow: startupState.legacyPositionReducerStopWorkflow,

@@ -2,6 +2,8 @@ import nodeTest from "node:test"
 import assert from "node:assert/strict"
 import { HARVESTER_EVENT_NAMES } from "../../application/events/event-names.js"
 import { TRADING_ENVIRONMENTS } from "../../domain/trading-environment.js"
+import { BROKER_IDS } from "../../shared/domain/broker-identifiers.js"
+import { StrategyId } from "../../shared/domain/strategy-ids.js"
 import { appConfig as defaultAppConfig } from "../../../config/index.js"
 import { resolveHarvesterOptions } from "./resolve-harvester-options.js"
 import { HarvesterAppConfigValidationError } from "../../domain/configuration/config-validation-error.js"
@@ -48,12 +50,14 @@ function legacyPositionReducerPair(overrides = {}) {
     tradingEnvironment: TRADING_ENVIRONMENTS.BOTH,
     enableVolatilityProtection: false,
     externalOrdersPolicy: "BLOCK",
-    investment: 100,
-    orderQuantity: 5,
+    investmentLimit: "100",
+    orderQuantity: "5",
     minProfit: 1,
     priceStepPercent: 1,
-    makerPercent: 0,
-    takerPercent: 0.1,
+    fees: {
+      makerRate: "0",
+      takerRate: "0.001",
+    },
     pricePrecision: 4,
     quantityPrecision: 4,
     legacyPosition: {
@@ -294,7 +298,7 @@ test("rejects duplicate Conservative strategy routes before selecting runtime pa
         },
       ],
     }),
-    /duplicate CG market/i,
+    /duplicate CG_coinGrabber market/i,
   )
 })
 
@@ -356,7 +360,7 @@ TRADING_MODE: TRADING_ENVIRONMENTS.LIVE } })
 
 test("fingerprints effective per-market settings and publishes the matching enabled-market set", async () => {
   const cfg = config({ enabledSymbols: ["BTCUSDT", "ETHUSDT"] })
-  cfg.strategies.CG_coinGrabber.pairs.BTCUSDT.investment = 100
+  cfg.strategies.CG_coinGrabber.pairs.BTCUSDT.investmentLimit = "100"
   cfg.strategies.CG_coinGrabber.pairs.ETHUSDT.enabled = false
   const fixture = createFixture({ cfg,
 env: { TRADING_MODE: TRADING_ENVIRONMENTS.TESTNET } })
@@ -370,7 +374,7 @@ env: { TRADING_MODE: TRADING_ENVIRONMENTS.TESTNET } })
     "The recorded enabled-market set must match the runtime-selected markets.")
 
   const changedConfig = config({ enabledSymbols: ["BTCUSDT", "ETHUSDT"] })
-  changedConfig.strategies.CG_coinGrabber.pairs.BTCUSDT.investment = 101
+  changedConfig.strategies.CG_coinGrabber.pairs.BTCUSDT.investmentLimit = "101"
   changedConfig.strategies.CG_coinGrabber.pairs.ETHUSDT.enabled = false
   const changed = await resolveHarvesterOptions(createFixture({
     cfg: changedConfig,
@@ -562,6 +566,10 @@ test("retains CG ownership for the legacy single-strategy route", async () => {
 
 test("resolves the configured default LINEA and ARB LPR markets when CG process recovery is disabled", async () => {
   const cfg = structuredClone(defaultAppConfig)
+  cfg.strategies.grid = {
+    enabled: false,
+    pairs: {},
+  }
   cfg.components = {
     ...cfg.components,
     recovery: { enabled: true },
@@ -752,4 +760,59 @@ test("keeps LPR order trace promotion disabled for other DEBUG_LPR_SELL_ORDER va
     assert.equal(result.promoteLprSellOrderTraceToWarn, false,
       "Only the exact value 'enabled' may promote LPR traces to terminal WARN.")
   }
+})
+
+
+test("resolves explicitly enabled Grid markets through their TESTNET execution routes", async () => {
+  const baseConfig = config({ enabledSymbols: ["BTCUSDT"] })
+  const cfg = {
+    ...baseConfig,
+    strategies: {
+      ...baseConfig.strategies,
+      [StrategyId.GRID]: {
+        enabled: true,
+        pairs: {
+          BTCUSDT: {
+            enabled: true,
+            broker: BROKER_IDS.BINANCE,
+            tradingEnvironment: TRADING_ENVIRONMENTS.TESTNET,
+            minRangePrice: 70000,
+            maxRangePrice: 130000,
+            levels: 20,
+            amount: 100,
+            makerFee: 0.001,
+            takerFee: 0.001,
+            precision: 5,
+            pricePrecision: 2,
+            quantityPrecision: 5,
+          },
+        },
+      },
+    },
+  }
+  const fixture = createFixture({
+    cfg,
+    env: { TRADING_MODE: TRADING_ENVIRONMENTS.TESTNET },
+  })
+  const result = await resolveHarvesterOptions({
+    ...fixture.input,
+    executionSymbols: ["BTCUSDT"],
+    executionRoutes: [{
+      strategyId: StrategyId.GRID,
+      symbol: "BTCUSDT",
+    }],
+  })
+
+  assert.deepEqual(Object.keys(result.gridPairs), ["BTCUSDT"],
+    "Only the explicitly routed Grid market must enter the Grid runtime configuration.")
+  assert.equal(result.gridPairs.BTCUSDT.enabled, true,
+    "The enabled pair must remain enabled after environment and route resolution.")
+  assert.equal(result.gridPairs.BTCUSDT.broker, BROKER_IDS.BINANCE,
+    "Grid execution must retain the configured neutral broker selection.")
+  assert.equal(result.gridPairs.BTCUSDT.externalOrdersPolicy, "ignore",
+    "Grid must default to ignoring unrelated manual/external orders.")
+  assert.deepEqual(result.executionRoutes, [{
+    strategyId: StrategyId.GRID,
+    symbol: "BTCUSDT",
+  }], "The provider boundary must receive the canonical Grid execution route.")
 })

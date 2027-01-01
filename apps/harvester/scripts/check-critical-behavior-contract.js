@@ -5,7 +5,7 @@ import { defaultLogger } from "@coinzilla/utils"
 import { runGitCommand } from "../../../scripts/lib/git/run-git-command.js"
 
 const APP_ROOT = fileURLToPath(new URL("../", import.meta.url))
-const CONTRACT_PATH = path.join(APP_ROOT, "docs", "critical-behaviors.json")
+const CONTRACT_PATH = path.join(APP_ROOT, "docs", "testing", "critical-behaviors.json")
 const VALID_RUNTIME_STATUSES = new Set(["active", "offline-only", "disabled-by-design"])
 const VALID_TEST_KINDS = new Set(["normal", "failure", "integration"])
 

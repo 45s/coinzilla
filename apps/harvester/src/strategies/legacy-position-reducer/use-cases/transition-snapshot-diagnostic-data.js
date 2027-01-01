@@ -70,7 +70,7 @@ function createPairSizingDiagnostic({ pairConfig } = {}) {
     orderQuantity: pairConfig?.orderQuantity ?? null,
     sellQuantity: pairConfig?.sellQuantity ?? null,
     priceStepPercent: pairConfig?.priceStepPercent ?? null,
-    investment: pairConfig?.investment ?? null,
+    investmentLimit: pairConfig?.investmentLimit ?? null,
     keepQuantity: pairConfig?.keepQuantity ?? null,
   }
 }
@@ -78,8 +78,8 @@ function createPairSizingDiagnostic({ pairConfig } = {}) {
 function createPairFeeDiagnostic({ pairConfig } = {}) {
   return {
     minProfit: pairConfig?.minProfit ?? null,
-    makerPercent: pairConfig?.makerPercent ?? null,
-    takerPercent: pairConfig?.takerPercent ?? null,
+    makerRate: pairConfig?.fees?.makerRate ?? null,
+    takerRate: pairConfig?.fees?.takerRate ?? null,
     enableVolatilityProtection: pairConfig?.enableVolatilityProtection ?? null,
   }
 }

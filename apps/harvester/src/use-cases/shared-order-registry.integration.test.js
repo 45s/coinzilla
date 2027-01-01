@@ -8,13 +8,13 @@ import {
   TradingRules,
 } from "@coinzilla/entities"
 import { createAccountRuntimeRegistry } from "../application/providers/account-runtime-registry.js"
-import { createLatestTransitionEvaluator } from "../shared/bootstrap/create-latest-transition-evaluator.js"
+import { createLatestTransitionEvaluator } from "../bootstrap/create-latest-transition-evaluator.js"
 import { StrategyId } from "../shared/domain/strategy-ids.js"
 import {
   RecoveryLedger,
   conservativeStrategyPolicy,
 } from "../strategies/coin-grabber/conservative/index.js"
-import { createHarvesterTradingEngine as makeConservativeTradingEngine } from "../shared/bootstrap/create-harvester-trading-engine.js"
+import { createHarvesterTradingEngine as makeConservativeTradingEngine } from "../bootstrap/create-harvester-trading-engine.js"
 import {
   createLegacyPositionReducerAccountingWorkflow,
   createLegacyPositionReducerStopWorkflow,
@@ -52,13 +52,15 @@ const appConfig = {
       pairs: {
         DOGEUSDT: {
           enabled: true,
-          investment: 1000,
-          orderQuantity: 1,
+          investmentLimit: "1000",
+          orderQuantity: "1",
           keepQuantity: 0.1,
           minProfit: 0.01,
           priceStepPercent: 0.05,
-          makerPercent: 0,
-          takerPercent: 0.075,
+          fees: {
+          makerRate: "0",
+          takerRate: "0.075",
+          },
           pricePrecision: 2,
           quantityPrecision: 1,
         },

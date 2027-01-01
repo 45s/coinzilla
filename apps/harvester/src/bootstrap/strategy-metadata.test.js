@@ -20,6 +20,11 @@ const expectedStrategyMetadata = Object.freeze({
     notificationLabel: "[LPR]",
     logMarker: "🟣 [LPR]",
   }),
+  [StrategyId.GRID]: Object.freeze({
+    displayName: "Grid",
+    notificationLabel: "[GRID]",
+    logMarker: "🔷 [GRID]",
+  }),
 })
 
 test("strategy metadata covers every canonical strategy ID without changing identity", () => {
@@ -81,6 +86,7 @@ test("application strategy configuration uses canonical strategy IDs", () => {
 })
 
 test("resolves canonical and historical LPR display names without changing stored identifiers", () => {
+  assert.equal(getStrategyDisplayName({ strategyId: StrategyId.GRID }), "Grid")
   assert.equal(getStrategyDisplayName({ strategyId: "legacy-position-reducer" }), "Legacy Position Reducer")
   assert.equal(getStrategyDisplayName({ strategyId: "RS_recoverySeller" }), "Legacy Position Reducer")
   assert.equal(getStrategyDisplayName({ strategyId: "recovery-seller" }), "Legacy Position Reducer")
@@ -91,6 +97,7 @@ test("resolves canonical strategy labels and historical LPR aliases without chan
   assert.equal(getStrategyNotificationLabel({ strategyId: StrategyId.COIN_GRABBER }), "[CG]")
   assert.equal(getStrategyNotificationLabel({ strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE }), "[GC-A]")
   assert.equal(getStrategyNotificationLabel({ strategyId: StrategyId.LEGACY_POSITION_REDUCER }), "[LPR]")
+  assert.equal(getStrategyNotificationLabel({ strategyId: StrategyId.GRID }), "[GRID]")
   assert.equal(getStrategyNotificationLabel({ strategyId: "RS_recoverySeller" }), "[LPR]")
   assert.equal(getStrategyNotificationLabel({ strategyId: "unknown-strategy" }), null)
 })

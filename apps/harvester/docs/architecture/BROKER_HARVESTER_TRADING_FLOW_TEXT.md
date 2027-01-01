@@ -23,7 +23,7 @@ The broker boundary owns exchange communication and translates exchange-specific
 
 `createCanonicalOrder()` and `createOrder()` belong to the shared Binance client, not the Harvester application port. Harvester submits only through `broker.placeOrder({ order })`.
 
-The historical/live candle methods are required by the Harvester port and forwarded by its Binance adapter ([PR #1019](https://github.com/45s/coinzilla/pull/1019)). The startup sequence composes the candle-history service ([PR #1021](https://github.com/45s/coinzilla/pull/1021)). The service remains a data producer separate from strategy decisions; bootstrap forwards its snapshots to the engine's separate protection state machine and central submission gate ([PR #1041](https://github.com/45s/coinzilla/pull/1041)). See [Volatility Protection](../volatility-protection.md) for the canonical policy.
+The historical/live candle methods are required by the Harvester port and forwarded by its Binance adapter ([PR #1019](https://github.com/45s/coinzilla/pull/1019)). The startup sequence composes the candle-history service ([PR #1021](https://github.com/45s/coinzilla/pull/1021)). The service remains a data producer separate from strategy decisions; bootstrap forwards its snapshots to the engine's separate protection state machine and central submission gate ([PR #1041](https://github.com/45s/coinzilla/pull/1041)). See [Volatility Protection](../strategies/conservative/volatility-protection.md) for the canonical policy.
 
 ### Harvester
 
@@ -56,7 +56,7 @@ The historical/live candle methods are required by the Harvester port and forwar
 
 The candle-history service reports data readiness and metrics; the market-owned protection workflow updates the per-market state machine independently of strategy route ownership. The market protection workflow starts fail-closed while history is unavailable. A ratio at or above the protection threshold enters `PROTECTED` and triggers cancellation only for acknowledged, Harvester-owned active BUYs (OPEN or PARTIALLY_FILLED). The cancellation path reconciles the canonical terminal order and any fills that raced with cancellation; an unresolved order remains active and prevents recovery.
 
-The central submission gate blocks ordinary strategy orders when candle data is not ready, the market is `PROTECTED` or `RECOVERING`, or the latest ratio is at or above the protection threshold. Only an explicitly marked `RECOVERY_SELL` may pass the volatility-specific gate; a SELL side alone is not sufficient. Existing recovery SELLs are not canceled or repriced by volatility protection. Recovery to `NORMAL` requires three distinct completed candles at or below the recovery threshold, ready/fresh data, and resolution of owned-BUY cancellation/fill reconciliation. The warning threshold is diagnostic and does not independently activate protection. All provisional thresholds and exact transition rules are defined in [Volatility Protection](../volatility-protection.md); historical calibration remains open.
+The central submission gate blocks ordinary strategy orders when candle data is not ready, the market is `PROTECTED` or `RECOVERING`, or the latest ratio is at or above the protection threshold. Only an explicitly marked `RECOVERY_SELL` may pass the volatility-specific gate; a SELL side alone is not sufficient. Existing recovery SELLs are not canceled or repriced by volatility protection. Recovery to `NORMAL` requires three distinct completed candles at or below the recovery threshold, ready/fresh data, and resolution of owned-BUY cancellation/fill reconciliation. The warning threshold is diagnostic and does not independently activate protection. All provisional thresholds and exact transition rules are defined in [Volatility Protection](../strategies/conservative/volatility-protection.md); historical calibration remains open.
 
 ### 2. Market price to strategy decision
 
@@ -123,7 +123,7 @@ Sometimes the submission acknowledgement already reports the order as FILLED. In
 - [Harvester broker port](../../src/application/ports/broker.port.js)
 - [Binance broker adapter](../../src/infrastructure/brokers/binance-broker-adapter.js)
 - [Bootstrap composition and subscriptions](../../src/bootstrap/start-harvester.js)
-- [Conservative Trading Engine](../../src/shared/bootstrap/create-harvester-trading-engine.js)
+- [Conservative Trading Engine](../../src/bootstrap/create-harvester-trading-engine.js)
 - [Market-price use case](../../src/use-cases/process-market-price.js)
 - [Trading accounting use case](../../src/strategies/coin-grabber/conservative/use-cases/update-trading-accounting.js)
 - [Volatility protection state machine](../../src/domain/market/volatility-protection-state.js)

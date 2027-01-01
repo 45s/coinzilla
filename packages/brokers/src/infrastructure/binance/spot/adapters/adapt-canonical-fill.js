@@ -1,6 +1,13 @@
 import { Asset, Commission, Fill, Market, Money, Quantity } from "@coinzilla/entities"
 import { normalizeBinanceId } from "./normalize-binance-id.js"
 
+function normalizeClientOrderId(value) {
+  if (typeof value !== "string" || !value.trim()) {
+    throw new TypeError("Binance client order ID must be a non-empty string")
+  }
+  return value
+}
+
 function createAsset(code) {
   if (typeof code !== "string" || !code.trim()) {
     throw new TypeError("Binance fill asset code should be a non-empty string")
@@ -94,6 +101,9 @@ export function adaptCanonicalFill({ trade, market } = {}) {
   return new Fill({
     tradeId: normalizeBinanceId(trade.id, "trade ID"),
     brokerOrderId: normalizeBinanceId(trade.orderId, "order ID"),
+    ...(trade.clientOrderId === undefined || trade.clientOrderId === null ? {} : {
+      clientOrderId: normalizeClientOrderId(trade.clientOrderId),
+    }),
     market,
     side: trade.isBuyer ? "BUY" : "SELL",
     price: new Money({ amount: trade.price,

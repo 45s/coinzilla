@@ -3,7 +3,10 @@ import nodeTest from "node:test"
 
 import { StrategyId } from "../../../../shared/domain/strategy-ids.js"
 
-import { createConservativeShutdownParticipant } from "./create-shutdown-participant.js"
+import {
+  createConservativeShutdownParticipant,
+  createMarketFailure,
+} from "./create-shutdown-participant.js"
 
 const test = (...args) => {
   const [name, ...testArgs] = args
@@ -315,6 +318,43 @@ function createParticipant({ engine,
     },
   })
 }
+
+test("preserves detailed market safety evidence in the process-wide failed-market record", () => {
+  const marketSafetyDiagnostics = Object.freeze({
+    recoverySellCoverage: Object.freeze({
+      resultOk: false,
+      covered: false,
+      failureReason: "MARKET_PRICE_REFRESH_TIMEOUT",
+    }),
+  })
+  const failure = createMarketFailure({
+    symbol: "DOGEUSDT",
+    result: {
+      ok: false,
+      blockers: ["RECOVERY_SELL_COVERAGE:MARKET_PRICE_REFRESH_TIMEOUT"],
+      marketSafetyDiagnostics,
+      shutdownSafetyRevision: 42,
+      marketRevision: 17,
+      failure: {
+        failureCode: "MARKET_PRICE_REFRESH_TIMEOUT",
+        failureReason: "FRESH_PRICE_NOT_RECEIVED",
+      },
+    },
+  })
+
+  assert.deepEqual(failure, {
+    symbol: "DOGEUSDT",
+    blockers: ["RECOVERY_SELL_COVERAGE:MARKET_PRICE_REFRESH_TIMEOUT"],
+    marketSafetyDiagnostics,
+    shutdownSafetyRevision: 42,
+    marketRevision: 17,
+    failure: {
+      failureCode: "MARKET_PRICE_REFRESH_TIMEOUT",
+      failureReason: "FRESH_PRICE_NOT_RECEIVED",
+    },
+  }, "The final process-wide safety error must retain the exact market-level blocker evidence and revisions.")
+})
+
 
 test("activates the BUY gate and starts owned BUY cancellation before draining user data", async () => {
   const calls = []
@@ -1555,8 +1595,12 @@ test("retries a transient per-market owned-BUY cancellation failure within the b
 })
 
 
-test("records correlated DEBUG outcomes for every Conservative shutdown stage", async () => {
-  const records = []
+test("reports correlated shutdown stage progress at INFO and retains DEBUG details", async () => {
+  const records = {
+    debug: [],
+    info: [],
+    warn: [],
+  }
   const engine = createFakeEngine({ symbols: ["DOGEUSDT"] })
   const participant = createConservativeShutdownParticipant({
     engine,
@@ -1564,7 +1608,11 @@ test("records correlated DEBUG outcomes for every Conservative shutdown stage", 
       durable: true }) },
     drainUserDataEvents: async () => {},
     getShutdownBlockers: () => [],
-    logger: { debug: (record) => records.push(record) },
+    logger: {
+      debug: (record) => records.debug.push(record),
+      info: (record) => records.info.push(record),
+      warn: (record) => records.warn.push(record),
+    },
     shutdownCorrelationId: "conservative-shutdown-debug-session",
   })
 
@@ -1572,16 +1620,16 @@ test("records correlated DEBUG outcomes for every Conservative shutdown stage", 
   const result = await participant.waitUntilSafe()
 
   assert.equal(result.ok, true)
-  assert.ok(records.length > 0, "Every executed Conservative shutdown stage must emit a DEBUG diagnostic.")
-  assert.ok(records.some(({ shutdownStage,
-    stageStatus }) =>
+  assert.ok(records.debug.length > 0, "Every executed Conservative shutdown stage must retain DEBUG diagnostics.")
+  assert.ok(records.info.some(({ shutdownStage, stageStatus }) =>
     shutdownStage === "OWNED_ORDER_RECONCILIATION" && stageStatus === "STARTED"))
-  assert.ok(records.some(({ shutdownStage,
-    stageStatus }) =>
-    shutdownStage === "JOURNAL_FLUSH" && stageStatus === "COMPLETED"))
-  assert.ok(records.every(({ diagnosticArea,
-    shutdownCorrelationId,
-    symbol }) =>
+  assert.ok(records.info.some(({ shutdownStage, stageStatus, durationMs }) =>
+    shutdownStage === "JOURNAL_FLUSH" && stageStatus === "COMPLETED" && durationMs >= 0))
+  assert.equal(records.warn.length, 0)
+  const stageInfoRecords = records.info.filter(({ diagnosticEvent }) =>
+    diagnosticEvent === "CONSERVATIVE_SHUTDOWN_STAGE_TRANSITION")
+  assert.ok(stageInfoRecords.length > 0)
+  assert.ok(stageInfoRecords.every(({ diagnosticArea, shutdownCorrelationId, symbol }) =>
     diagnosticArea === "CONSERVATIVE_SHUTDOWN" &&
     shutdownCorrelationId === "conservative-shutdown-debug-session" &&
     typeof symbol === "string"))
@@ -1614,15 +1662,43 @@ function createUnsafeMarketDebugEngine() {
         },
         recoverySellCoverage: {
           covered: false,
-          findings: [{ reason: "STALE_MARKET_PRICE" }],
+          findings: [{
+            reason: "RECOVERY_SELL_UNAVAILABLE",
+            decisionReasonCode: "SELL_EXCHANGE_FILTER_REJECTED",
+            decisionReason: "REASON: SELL notional 3 at price 12 is below minimum 5.",
+            inventoryDisposition: {
+              status: "EXCHANGE_CONSTRAINED_DUST",
+              reason: "MIN_NOTIONAL",
+              evaluatedQuantity: "0.25",
+              evaluatedPrice: "12",
+              evaluatedNotional: "3",
+              minimumNotional: "5",
+            },
+          }],
         },
       }
     },
   })
 }
 
-test("emits actionable DEBUG evidence when a market remains unsafe", async () => {
-  const records = []
+function assertRecoveryFilterEvidence({ diagnostic } = {}) {
+  assert.equal(
+    diagnostic.marketSafetyDiagnostics.recoverySellCoverage.findings[0].decisionReasonCode,
+    "SELL_EXCHANGE_FILTER_REJECTED",
+    "The market safety diagnostic must retain the original strategy decision code.",
+  )
+  assert.equal(
+    diagnostic.marketSafetyDiagnostics.recoverySellCoverage.findings[0].inventoryDisposition.reason,
+    "MIN_NOTIONAL",
+    "The market safety diagnostic must retain the exact exchange-filter disposition.",
+  )
+}
+test("emits operator-visible market blocker evidence when a market remains unsafe", async () => {
+  const records = {
+    debug: [],
+    info: [],
+    error: [],
+  }
   const participant = createConservativeShutdownParticipant({
     engine: createUnsafeMarketDebugEngine(),
     eventPublisher: {
@@ -1634,8 +1710,9 @@ test("emits actionable DEBUG evidence when a market remains unsafe", async () =>
     drainUserDataEvents: async () => {},
     getShutdownBlockers: () => [],
     logger: {
-      debug: (record) => records.push(record),
-      error() {},
+      debug: (record) => records.debug.push(record),
+      info: (record) => records.info.push(record),
+      error: (record) => records.error.push(record),
     },
     shutdownCorrelationId: "ada-shutdown-debug-session",
   })
@@ -1648,7 +1725,7 @@ test("emits actionable DEBUG evidence when a market remains unsafe", async () =>
     "ORDER_SUBMISSION_UNKNOWN",
   )
 
-  const diagnostic = records.find(({ diagnosticEvent }) =>
+  const diagnostic = records.debug.find(({ diagnosticEvent }) =>
     diagnosticEvent === "CONSERVATIVE_SHUTDOWN_MARKET_SAFETY_UNPROVEN")
   assert.ok(diagnostic, "An unsafe market must emit a structured DEBUG evidence record.")
   assert.equal(diagnostic.symbol, "ADAUSDT")
@@ -1661,12 +1738,24 @@ test("emits actionable DEBUG evidence when a market remains unsafe", async () =>
   )
   assert.equal(
     diagnostic.marketSafetyDiagnostics.recoverySellCoverage.findings[0].reason,
-    "STALE_MARKET_PRICE",
+    "RECOVERY_SELL_UNAVAILABLE",
   )
+  assertRecoveryFilterEvidence({ diagnostic })
+  const operatorError = records.error.find(({ diagnosticEvent }) =>
+    diagnosticEvent === "CONSERVATIVE_SHUTDOWN_MARKET_SAFETY_UNPROVEN")
+  assert.ok(operatorError, "The exact market blocker evidence must be visible at ERROR.")
+  assert.equal(operatorError.marketSafetyDiagnostics.pause.reason, "ORDER_SUBMISSION_UNKNOWN")
+  assert.ok(records.info.some(({ shutdownStage, stageStatus }) =>
+    shutdownStage === "SHUTDOWN_SAFETY_AUDIT" && stageStatus === "COMPLETED"),
+  "A completed audit that proves the market unsafe must still show its stage completion.")
 })
 
-test("emits correlated DEBUG failure identity when the safety audit itself fails", async () => {
-  const records = []
+test("emits operator-visible failure identity when the safety audit itself fails", async () => {
+  const records = {
+    debug: [],
+    error: [],
+    warn: [],
+  }
   const engine = createFakeEngine({ symbols: ["ADAUSDT"] })
   engine.auditShutdownSafety = async () => ({
     ok: false,
@@ -1687,8 +1776,9 @@ test("emits correlated DEBUG failure identity when the safety audit itself fails
     drainUserDataEvents: async () => {},
     getShutdownBlockers: () => [],
     logger: {
-      debug: (record) => records.push(record),
-      error() {},
+      debug: (record) => records.debug.push(record),
+      error: (record) => records.error.push(record),
+      warn: (record) => records.warn.push(record),
     },
     shutdownCorrelationId: "ada-audit-failure-session",
   })
@@ -1696,7 +1786,7 @@ test("emits correlated DEBUG failure identity when the safety audit itself fails
   participant.beginShutdown()
   await assert.rejects(participant.waitUntilSafe())
 
-  const diagnostic = records.find(({ diagnosticEvent }) =>
+  const diagnostic = records.debug.find(({ diagnosticEvent }) =>
     diagnosticEvent === "CONSERVATIVE_SHUTDOWN_MARKET_SAFETY_AUDIT_FAILED")
   assert.ok(diagnostic)
   assert.equal(diagnostic.symbol, "ADAUSDT")
@@ -1704,6 +1794,12 @@ test("emits correlated DEBUG failure identity when the safety audit itself fails
   assert.equal(diagnostic.failureCode, "SAFETY_SNAPSHOT_UNAVAILABLE")
   assert.equal(diagnostic.failureReason, "ORDER_STATE_UNAVAILABLE")
   assert.equal(diagnostic.retryable, false)
+  const operatorError = records.error.find(({ diagnosticEvent }) =>
+    diagnosticEvent === "CONSERVATIVE_SHUTDOWN_MARKET_SAFETY_AUDIT_FAILED")
+  assert.ok(operatorError, "The failed audit identity must be visible at ERROR.")
+  assert.equal(operatorError.failureReason, "ORDER_STATE_UNAVAILABLE")
+  assert.ok(records.warn.some(({ shutdownStage, stageStatus }) =>
+    shutdownStage === "SHUTDOWN_SAFETY_AUDIT" && stageStatus === "FAILED"))
 })
 
 test("retries a timed-out fresh-price wait on the next bounded safety pass", async () => {
@@ -2196,4 +2292,187 @@ test("reduces subsequent fresh-price waits to the remaining shutdown deadline", 
   )
   assert.equal(recoveryAttempts, 3, "The successful fresh-price event must trigger a new authoritative recovery reconciliation.")
   assert.equal(participant.isSafeToShutdown(), true, "The market must become safe only after the final reconciliation and coverage proof succeed.")
+})
+
+
+
+test("does not retry a permanent Recovery SELL exchange-filter rejection during signal-driven shutdown", async () => {
+  const calls = []
+  let recoveryAttempts = 0
+  let priceRefreshAttempts = 0
+  const engine = createFakeEngine({
+    calls,
+    symbols: ["DOGEUSDT"],
+  })
+  engine.reconcileRecoverySellsForShutdown = async ({ symbols } = {}) => {
+    recoveryAttempts += 1
+    calls.push(`recovery:${symbols[0]}:${recoveryAttempts}`)
+    return {
+      ok: false,
+      errors: [Object.assign(
+        new Error("Recovery SELL was not submitted: SELL_EXCHANGE_FILTER_REJECTED"),
+        {
+          code: "SHUTDOWN_RECOVERY_REPLACEMENT_NOT_SUBMITTED",
+          reason: "SELL_EXCHANGE_FILTER_REJECTED",
+        },
+      )],
+    }
+  }
+  engine.waitForFreshMarketPrice = async () => {
+    priceRefreshAttempts += 1
+    return {
+      symbol: "DOGEUSDT",
+      price: "0.125",
+      timestamp: 10_000,
+    }
+  }
+  const participant = createParticipant({
+    engine,
+    calls,
+  })
+  participant.beginShutdown()
+  await assert.rejects(
+    participant.waitUntilSafe({ signal: new AbortController().signal }),
+    (error) => {
+      assert.equal(error.code, "CONSERVATIVE_SHUTDOWN_SAFETY_UNPROVEN")
+      assert.match(error.message, /DOGEUSDT/)
+      assert.match(error.message, /SELL_EXCHANGE_FILTER_REJECTED/)
+      return true
+    },
+  )
+  assert.equal(
+    recoveryAttempts,
+    1,
+    "A permanent exchange-filter rejection must fail the market proof immediately instead of repeating the same recovery decision until the outer deadline.",
+  )
+  assert.equal(
+    priceRefreshAttempts,
+    0,
+    "A permanent exchange-filter rejection is not a stale-price condition and must not trigger a price refresh.",
+  )
+  assert.equal(
+    participant.isSafeToShutdown(),
+    false,
+    "A failed Recovery SELL coverage proof must never publish a safe market marker.",
+  )
+})
+
+test("fails closed after the finite signal-driven transient reproof budget is exhausted", async () => {
+  const calls = []
+  let recoveryAttempts = 0
+  const engine = createFakeEngine({
+    calls,
+    symbols: ["DOGEUSDT"],
+  })
+  engine.reconcileRecoverySellsForShutdown = async ({ symbols } = {}) => {
+    recoveryAttempts += 1
+    calls.push(`recovery:${symbols[0]}:${recoveryAttempts}`)
+    return {
+      ok: false,
+      errors: [Object.assign(
+        new Error("Shutdown recovery input is stale: STALE_MARKET_PRICE"),
+        {
+          code: "SHUTDOWN_RECOVERY_INPUT_UNAVAILABLE",
+          reason: "STALE_MARKET_PRICE",
+        },
+      )],
+    }
+  }
+  engine.waitForFreshMarketPrice = async () => {
+    throw Object.assign(
+      new Error("Fresh market-price evidence did not arrive before the shutdown retry deadline."),
+      {
+        code: "MARKET_PRICE_REFRESH_TIMEOUT",
+        timeoutMs: 1_000,
+      },
+    )
+  }
+  const participant = createParticipant({
+    engine,
+    calls,
+    now: () => 10_000 + recoveryAttempts,
+  })
+  const controller = new AbortController()
+
+  participant.beginShutdown()
+  await assert.rejects(
+    participant.waitUntilSafe({ signal: controller.signal }),
+    (error) => {
+      assert.equal(error.code, "CONSERVATIVE_SHUTDOWN_SAFETY_UNPROVEN")
+      assert.match(error.message, /DOGEUSDT/)
+      assert.match(error.message, /MARKET_PRICE_REFRESH_TIMEOUT/)
+      return true
+    },
+    "Signal-driven transient failures must terminate when the finite proof-pass budget is exhausted.",
+  )
+
+  assert.equal(
+    recoveryAttempts,
+    3,
+    "Signal-driven shutdown must make no more than three complete recovery proofs, even when every fresh-price wait times out.",
+  )
+  assert.equal(
+    participant.isSafeToShutdown(),
+    false,
+    "Exhausting the transient reproof budget must never publish a safe shutdown marker.",
+  )
+})
+
+test("reconciles a late partial BUY fill and repeats Recovery SELL coverage before shutdown", async () => {
+  const calls = []
+  const order = {
+    clientOrderId: "late-buy",
+    brokerOrderId: "broker-late-buy",
+    side: "BUY",
+    status: "CANCELED",
+    executedQuantity: { amount: "0" },
+    market: { symbol: "DOGEUSDT" },
+  }
+  const engine = createFakeEngine({
+    calls,
+    symbols: ["DOGEUSDT"],
+  })
+  engine.getOrders = () => [order]
+  engine.getOrderOwnership = () => ({ strategyId: StrategyId.COIN_GRABBER })
+  const reconciledFillAmounts = []
+  engine.reconcileRecoverySellsForShutdown = async () => {
+    reconciledFillAmounts.push(order.executedQuantity.amount)
+    calls.push("recovery")
+    return { ok: true }
+  }
+  let coverageAudits = 0
+  engine.auditShutdownRecoverySellCoverage = async () => {
+    coverageAudits += 1
+    calls.push("coverage")
+    return {
+      ok: true,
+      data: {
+        covered: true,
+        findings: [],
+      },
+    }
+  }
+  const audit = engine.auditShutdownSafety.bind(engine)
+  let safetyAudits = 0
+  engine.auditShutdownSafety = async (options) => {
+    safetyAudits += 1
+    const result = await audit(options)
+    if (safetyAudits === 1) {
+      order.status = "PARTIALLY_FILLED"
+      order.executedQuantity.amount = "0.5"
+      engine.invalidate("DOGEUSDT")
+      result.data.markets[0].blockers = ["LATE_BUY_FILL_INVALIDATED_RECOVERY_COVERAGE"]
+    }
+    return result
+  }
+  const participant = createParticipant({
+    engine,
+    calls,
+  })
+  participant.beginShutdown()
+  await participant.waitUntilSafe({ signal: new AbortController().signal })
+
+  assert.deepEqual(reconciledFillAmounts, ["0", "0.5"], "The second Recovery SELL reconciliation must observe the late partial BUY fill.")
+  assert.equal(coverageAudits, 2, "Coverage must be audited again after the late fill invalidates the first proof.")
+  assert.equal(participant.isSafeToShutdown(), true, "Shutdown is safe only after the post-fill coverage proof succeeds.")
 })

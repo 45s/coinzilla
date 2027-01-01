@@ -1,5 +1,6 @@
 import assert from "node:assert/strict"
 import test from "node:test"
+import { BROKER_IDS } from "../../../shared/domain/broker-identifiers.js"
 import { validateLegacyPositionReducerConfiguration } from "./validate-config.js"
 
 function createPair(overrides = {}) {
@@ -8,12 +9,14 @@ function createPair(overrides = {}) {
     tradingEnvironment: "testnet",
     enableVolatilityProtection: true,
     externalOrdersPolicy: "ignore",
-    orderQuantity: 1,
+    orderQuantity: "1",
     minProfit: 0.2,
     priceStepPercent: 0.3,
-    makerPercent: 0.1,
-    takerPercent: 0.1,
-    investment: 100,
+    fees: {
+      makerRate: "0.001",
+      takerRate: "0.001"
+    },
+    investmentLimit: "100",
     legacyPosition: {
       invested: 100,
       quantity: 100,
@@ -25,7 +28,10 @@ function createPair(overrides = {}) {
   }
 }
 
-function createConfig({ strategy, pairs } = {}) {
+function createConfig({
+  strategy,
+  pairs
+} = {}) {
   return {
     strategies: {
       "legacy-position-reducer": strategy === undefined ? {
@@ -107,12 +113,18 @@ test("rejects malformed pair identity, unsupported environments and external-ord
 
 test("rejects unsupported trading quantities, profitability, price steps, fees and investment", () => {
   for (const overrides of [
-    { orderQuantity: 0 },
+    { orderQuantity: "0" },
     { minProfit: 0 },
     { priceStepPercent: 100 },
-    { makerPercent: 100 },
-    { takerPercent: -0.1 },
-    { investment: 0 },
+    { fees: {
+      makerRate: "1",
+      takerRate: "0.001"
+    } },
+    { fees: {
+      makerRate: "0.001",
+      takerRate: "-0.001"
+    } },
+    { investmentLimit: "0" },
   ]) {
     assert.throws(
       () => validateLegacyPositionReducerConfiguration(createConfig({
@@ -155,4 +167,16 @@ test("rejects invalid pair precision", () => {
       })),
     )
   }
+})
+
+test("accepts known broker selectors and rejects unknown selectors on LPR markets", () => {
+  const config = createConfig()
+  const pair = config.strategies["legacy-position-reducer"].pairs.BTCUSDT
+  pair.broker = BROKER_IDS.BINANCE
+  assert.doesNotThrow(() => validateLegacyPositionReducerConfiguration(config))
+  pair.broker = "bitunix"
+  assert.throws(
+    () => validateLegacyPositionReducerConfiguration(config),
+    /\.broker.*binance/i,
+  )
 })

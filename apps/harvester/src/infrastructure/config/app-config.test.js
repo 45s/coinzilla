@@ -2,6 +2,10 @@ import test from "node:test"
 import assert from "node:assert/strict"
 import { SystemCustomError } from "@coinzilla/utils"
 import {
+  HarvesterFinancialConfigurationError,
+  FINANCIAL_CONFIGURATION_ERROR_CODES,
+} from "../../shared/domain/financial-configuration-error.js"
+import {
   ConfigValidationError,
   resolveRuntimeConfig,
   validateAppConfig,
@@ -9,10 +13,11 @@ import {
 import { EXTERNAL_ORDERS_POLICIES } from "../../domain/external-orders-policy.js"
 import { TRADING_ENVIRONMENTS } from "../../domain/trading-environment.js"
 import { StrategyId } from "../../shared/domain/strategy-ids.js"
+import { BROKER_IDS } from "../../shared/domain/broker-identifiers.js"
 import { OPERATOR_CONTROL_CONFIG } from "../../../config/operator-control.js"
 import { appConfig } from "../../../config/index.js"
 import { loadAppConfig } from "./load-app-config.js"
-import { createHarvesterStrategyConfigValidators } from "../../shared/bootstrap/create-harvester-strategy-config-validators.js"
+import { createHarvesterStrategyConfigValidators } from "../../bootstrap/create-harvester-strategy-config-validators.js"
 
 const strategyConfigValidators = createHarvesterStrategyConfigValidators()
 const validateConfig = (config) => validateAppConfig({
@@ -37,33 +42,42 @@ const createAppConfig = () => ({
           enabled: true,
           tradingEnvironment: TRADING_ENVIRONMENTS.BOTH,
           enableVolatilityProtection: true,
-          investment: 100,
-          orderQuantity: 5,
+          investmentLimit: "100",
+          orderQuantity: "5",
           keepQuantity: 0.01,
           minProfit: 0.01,
           priceStepPercent: 0.05,
           pricePrecision: 3,
           quantityPrecision: 1,
-          makerPercent: 0,
-          takerPercent: 0.1,
+          fees: {
+            makerRate: "0",
+            takerRate: "0.001"
+          },
         },
       },
     },
+    [StrategyId.GRID]: { enabled: false,
+    pairs: {} },
   },
 })
 
 test("exposes stable named trading-environment values", () => {
-  assert.deepEqual(TRADING_ENVIRONMENTS, { BOTH: "both",
+  assert.deepEqual(TRADING_ENVIRONMENTS,
+  { BOTH: "both",
 TESTNET: "testnet",
 LIVE: "live" })
-  assert.equal(Object.isFrozen(TRADING_ENVIRONMENTS), true, "The shared environment constants must not be mutable.")
+  assert.equal(Object.isFrozen(TRADING_ENVIRONMENTS),
+  true,
+  "The shared environment constants must not be mutable.")
 })
 
 test("requires an explicit supported tradingEnvironment on every pair", () => {
   for (const tradingEnvironment of Object.values(TRADING_ENVIRONMENTS)) {
     const config = createAppConfig()
     config.strategies.CG_coinGrabber.pairs.ZROFDUSD.tradingEnvironment = tradingEnvironment
-    assert.equal(validateConfig(config), config, `Each documented pair environment must be accepted explicitly: ${  tradingEnvironment}`)
+    assert.equal(validateConfig(config),
+    config,
+    `Each documented pair environment must be accepted explicitly: ${  tradingEnvironment}`)
   }
   const missingEnvironment = createAppConfig()
   delete missingEnvironment.strategies.CG_coinGrabber.pairs.ZROFDUSD.tradingEnvironment
@@ -72,7 +86,10 @@ test("requires an explicit supported tradingEnvironment on every pair", () => {
     (error) => error instanceof ConfigValidationError && error.path === "strategies.CG_coinGrabber.pairs.ZROFDUSD.tradingEnvironment",
     "A pair without tradingEnvironment must fail instead of receiving an implicit default.",
   )
-  for (const invalidValue of ["production", "TESTNET", "", null]) {
+  for (const invalidValue of ["production",
+  "TESTNET",
+  "",
+  null]) {
     const config = createAppConfig()
     config.strategies.CG_coinGrabber.pairs.ZROFDUSD.tradingEnvironment = invalidValue
     assert.throws(
@@ -85,9 +102,16 @@ test("requires an explicit supported tradingEnvironment on every pair", () => {
 
 test("validates strategy-owned pairs without requiring exchange-mode configuration in JSON", () => {
   const config = createAppConfig()
-  assert.equal(validateConfig(config), config, "Strategy and pair settings must remain valid without a runtime profile block.")
-  assert.equal(Object.hasOwn(config, "runtime"), false, "Exchange selection must not be stored in config/index.js.")
-  assert.equal(config.strategies.CG_coinGrabber.pairs.ZROFDUSD.investment, 100, "The pair investment setting must remain part of strategy configuration.")
+  assert.equal(validateConfig(config),
+  config,
+  "Strategy and pair settings must remain valid without a runtime profile block.")
+  assert.equal(Object.hasOwn(config,
+  "runtime"),
+  false,
+  "Exchange selection must not be stored in config/index.js.")
+  assert.equal(config.strategies.CG_coinGrabber.pairs.ZROFDUSD.investmentLimit,
+  "100",
+  "The pair investment setting must remain part of strategy configuration.")
 })
 
 test("registers GC-aggressive as disabled and rejects early runtime enablement", async () => {
@@ -129,7 +153,8 @@ test("registers GC-aggressive as disabled and rejects early runtime enablement",
 test("accepts disabled process-restart recovery and rejects enabling the unfinished feature", () => {
   const config = createAppConfig()
   config.strategies.CG_coinGrabber.settings.processRecovery = { enabled: false }
-  assert.equal(validateConfig(config), config)
+  assert.equal(validateConfig(config),
+  config)
 
   config.strategies.CG_coinGrabber.settings.processRecovery.enabled = true
   assert.throws(
@@ -150,24 +175,37 @@ test("accepts disabled process-restart recovery and rejects enabling the unfinis
 })
 
 test("composes raw CG strategy settings and resolves precision from the shared token registry", async () => {
-  assert.equal(appConfig.strategies.CG_coinGrabber.settings.processRecovery.enabled, false)
+  assert.equal(appConfig.strategies.CG_coinGrabber.settings.processRecovery.enabled,
+  false)
   for (const pair of Object.values(appConfig.strategies.CG_coinGrabber.pairs)) {
-    assert.equal(Object.hasOwn(pair, "pricePrecision"), false, "Operator strategy config must not duplicate exchange-derived price precision.")
-    assert.equal(Object.hasOwn(pair, "quantityPrecision"), false, "Operator strategy config must not duplicate exchange-derived quantity precision.")
+    assert.equal(Object.hasOwn(pair,
+    "pricePrecision"),
+    false,
+    "Operator strategy config must not duplicate exchange-derived price precision.")
+    assert.equal(Object.hasOwn(pair,
+    "quantityPrecision"),
+    false,
+    "Operator strategy config must not duplicate exchange-derived quantity precision.")
   }
   const effectiveConfig = await loadConfig()
-  assert.equal(validateConfig(effectiveConfig), effectiveConfig, "The runtime configuration must validate after authoritative market precision is resolved.")
+  assert.equal(validateConfig(effectiveConfig),
+  effectiveConfig,
+  "The runtime configuration must validate after authoritative market precision is resolved.")
 })
 
 test("accepts only ignore or block for each pair's external-order policy", () => {
   const config = createAppConfig()
   const pair = config.strategies.CG_coinGrabber.pairs.ZROFDUSD
 
-  assert.equal(validateConfig(config), config, "Omitted policy must retain the default ignore behavior.")
+  assert.equal(validateConfig(config),
+  config,
+  "Omitted policy must retain the default ignore behavior.")
   pair.externalOrdersPolicy = EXTERNAL_ORDERS_POLICIES.IGNORE
-  assert.equal(validateConfig(config), config)
+  assert.equal(validateConfig(config),
+  config)
   pair.externalOrdersPolicy = EXTERNAL_ORDERS_POLICIES.BLOCK
-  assert.equal(validateConfig(config), config)
+  assert.equal(validateConfig(config),
+  config)
   pair.externalOrdersPolicy = "adopt"
   assert.throws(
     () => validateConfig(config),
@@ -182,22 +220,32 @@ test("requires an explicit per-pair volatility protection boolean", () => {
   const config = createAppConfig()
   const pair = config.strategies.CG_coinGrabber.pairs.ZROFDUSD
   delete pair.enableVolatilityProtection
-  assert.throws(() => validateConfig(config), (error) =>
+  assert.throws(() => validateConfig(config),
+  (error) =>
     error instanceof ConfigValidationError &&
     error.path === "strategies.CG_coinGrabber.pairs.ZROFDUSD.enableVolatilityProtection" &&
     error.expected === "a boolean",
   "Every pair must explicitly declare whether volatility protection is enabled.")
   pair.enableVolatilityProtection = false
-  assert.equal(validateConfig(config), config, "An explicit false value must be accepted for an opted-out pair.")
+  assert.equal(validateConfig(config),
+  config,
+  "An explicit false value must be accepted for an opted-out pair.")
   pair.enableVolatilityProtection = true
-  assert.equal(validateConfig(config), config, "An explicit true value must retain protection.")
+  assert.equal(validateConfig(config),
+  config,
+  "An explicit true value must retain protection.")
 })
 
 test("rejects non-boolean per-pair volatility protection values", () => {
-  for (const invalidValue of [null, 0, 1, "false", "true"]) {
+  for (const invalidValue of [null,
+  0,
+  1,
+  "false",
+  "true"]) {
     const config = createAppConfig()
     config.strategies.CG_coinGrabber.pairs.ZROFDUSD.enableVolatilityProtection = invalidValue
-    assert.throws(() => validateConfig(config), (error) =>
+    assert.throws(() => validateConfig(config),
+    (error) =>
       error instanceof ConfigValidationError &&
       error.path === "strategies.CG_coinGrabber.pairs.ZROFDUSD.enableVolatilityProtection" &&
       error.expected === "a boolean",
@@ -208,7 +256,8 @@ test("rejects non-boolean per-pair volatility protection values", () => {
 test("requires a minimum-profit threshold on every pair", () => {
   const config = createAppConfig()
   delete config.strategies.CG_coinGrabber.pairs.ZROFDUSD.minProfit
-  assert.throws(() => validateConfig(config), /pairs.*ZROFDUSD.*minProfit/)
+  assert.throws(() => validateConfig(config),
+  /pairs.*ZROFDUSD.*minProfit/)
 })
 
 test("accepts independent minimum-profit thresholds for each market", () => {
@@ -218,33 +267,48 @@ test("accepts independent minimum-profit thresholds for each market", () => {
   strategyConfig.pairs.ZROFDUSD.minProfit = 0.01
   strategyConfig.pairs.LINKUSDT = {
     ...strategyConfig.pairs.ZROFDUSD,
-    investment: 200,
-    orderQuantity: 2,
+    investmentLimit: "200",
+    orderQuantity: "2",
     keepQuantity: 0,
     minProfit: 0.1,
   }
 
-  assert.equal(validateConfig(config), config)
-  assert.equal(strategyConfig.pairs.ZROFDUSD.minProfit, 0.01)
-  assert.equal(strategyConfig.pairs.LINKUSDT.minProfit, 0.1)
+  assert.equal(validateConfig(config),
+  config)
+  assert.equal(strategyConfig.pairs.ZROFDUSD.minProfit,
+  0.01)
+  assert.equal(strategyConfig.pairs.LINKUSDT.minProfit,
+  0.1)
 })
 
 test("selects Binance TESTNET from TRADING_MODE even when NODE_ENV says production", () => {
   const runtime = resolveRuntimeConfig({ config: createAppConfig(),
 tradingMode: TRADING_ENVIRONMENTS.TESTNET,
 environment: "production" })
-  assert.equal(runtime.brokerName, "binance", "Binance must remain the fixed broker for TESTNET.")
-  assert.equal(runtime.tradingMode, TRADING_ENVIRONMENTS.TESTNET, "TRADING_MODE must select TESTNET independently of NODE_ENV.")
-  assert.equal(runtime.tradingEnabled, true, "Trading must be enabled when TESTNET is explicitly selected.")
+  assert.equal(runtime.brokerName,
+  "binance",
+  "Binance must remain the fixed broker for TESTNET.")
+  assert.equal(runtime.tradingMode,
+  TRADING_ENVIRONMENTS.TESTNET,
+  "TRADING_MODE must select TESTNET independently of NODE_ENV.")
+  assert.equal(runtime.tradingEnabled,
+  true,
+  "Trading must be enabled when TESTNET is explicitly selected.")
 })
 
 test("selects Binance LIVE from TRADING_MODE even when NODE_ENV says development", () => {
   const runtime = resolveRuntimeConfig({ config: createAppConfig(),
 tradingMode: TRADING_ENVIRONMENTS.LIVE,
 environment: "development" })
-  assert.equal(runtime.brokerName, "binance", "Binance must remain the fixed broker for LIVE.")
-  assert.equal(runtime.tradingMode, TRADING_ENVIRONMENTS.LIVE, "TRADING_MODE must select LIVE independently of NODE_ENV.")
-  assert.equal(runtime.tradingEnabled, true, "Selecting LIVE must enable real order execution.")
+  assert.equal(runtime.brokerName,
+  "binance",
+  "Binance must remain the fixed broker for LIVE.")
+  assert.equal(runtime.tradingMode,
+  TRADING_ENVIRONMENTS.LIVE,
+  "TRADING_MODE must select LIVE independently of NODE_ENV.")
+  assert.equal(runtime.tradingEnabled,
+  true,
+  "Selecting LIVE must enable real order execution.")
 })
 
 test("fails startup when TRADING_MODE is missing", () => {
@@ -258,7 +322,11 @@ test("fails startup when TRADING_MODE is missing", () => {
 })
 
 test("rejects every TRADING_MODE value except exact testnet and live", () => {
-  for (const tradingMode of ["", "TESTNET", "production", " live", "live "]) {
+  for (const tradingMode of ["",
+  "TESTNET",
+  "production",
+  " live",
+  "live "]) {
     assert.throws(
       () => resolveRuntimeConfig({ config: createAppConfig(),
 tradingMode }),
@@ -292,6 +360,21 @@ test("exposes structured Harvester app configuration validation diagnostics", ()
       error.context.configPath === "appConfig" &&
       error.message.startsWith("Invalid app config"),
     "Invalid application configuration must expose a Harvester-owned error name, stable code, safe path context, and must not masquerade as a generic TypeError.",
+  )
+})
+
+
+test("preserves the typed financial configuration cause when adding the strategy pair path", () => {
+  const config = createAppConfig()
+  config.strategies.CG_coinGrabber.pairs.ZROFDUSD.fees.makerRate = "not-a-decimal"
+  assert.throws(
+    () => validateConfig(config),
+    (error) => error instanceof ConfigValidationError &&
+      error.path === "strategies.CG_coinGrabber.pairs.ZROFDUSD" &&
+      error.cause instanceof HarvesterFinancialConfigurationError &&
+      error.cause.code === FINANCIAL_CONFIGURATION_ERROR_CODES.INVALID_FEE_RATE &&
+      error.cause.context.field === "fees.makerRate",
+    "The application-config boundary must retain the typed financial validation cause and its exact field context.",
   )
 })
 
@@ -359,7 +442,8 @@ test("validates explicit multi-account provider instance configuration", () => {
       },
     ],
   }
-  assert.equal(validateConfig(config), config)
+  assert.equal(validateConfig(config),
+  config)
 })
 
 test("rejects duplicate provider instance IDs and account scopes", () => {
@@ -383,14 +467,16 @@ test("rejects duplicate provider instance IDs and account scopes", () => {
       },
     ],
   }
-  assert.throws(() => validateConfig(config), (error) =>
+  assert.throws(() => validateConfig(config),
+  (error) =>
     error instanceof ConfigValidationError && error.path === "brokers.instances")
 
   config.brokers.instances[1] = {
     ...provider,
     providerInstanceId: "binanceTestnetAlias",
   }
-  assert.throws(() => validateConfig(config), (error) =>
+  assert.throws(() => validateConfig(config),
+  (error) =>
     error instanceof ConfigValidationError && error.path === "brokers.instances")
 })
 
@@ -409,7 +495,8 @@ test("rejects provider credentials stored directly in application configuration"
       },
     }],
   }
-  assert.throws(() => validateConfig(config), (error) =>
+  assert.throws(() => validateConfig(config),
+  (error) =>
     error instanceof ConfigValidationError && error.path === "brokers.instances[0].apiKey")
 })
 
@@ -440,7 +527,8 @@ test("rejects credential environment variable reuse across provider accounts", (
       },
     ],
   }
-  assert.throws(() => validateConfig(config), (error) =>
+  assert.throws(() => validateConfig(config),
+  (error) =>
     error instanceof ConfigValidationError && error.path === "brokers.instances[1].credentials")
 })
 
@@ -454,7 +542,8 @@ test("validates explicit execution-routing schema and rejects duplicate strategy
       providerInstanceId: "binance-testnet-primary",
     }],
   }
-  assert.equal(validateConfig(config), config)
+  assert.equal(validateConfig(config),
+  config)
 
   config.executionRouting.routes.push({ ...config.executionRouting.routes[0] })
   assert.throws(
@@ -482,7 +571,8 @@ test("rejects malformed execution routes and non-boolean provider required flags
   for (const route of invalidRoutes) {
     const config = createAppConfig()
     config.executionRouting = { routes: [route] }
-    assert.throws(() => validateConfig(config), ConfigValidationError)
+    assert.throws(() => validateConfig(config),
+    ConfigValidationError)
   }
 
   const config = createAppConfig()
@@ -517,10 +607,18 @@ test("validates the pre-launch trading-history API component selection", () => {
   )
   const config = createAppConfig()
   config.components = { tradingHistoryApi: { enabled: true } }
-  assert.equal(validateConfig(config), config, "An explicitly enabled local API component must be accepted.")
+  assert.equal(validateConfig(config),
+  config,
+  "An explicitly enabled local API component must be accepted.")
   config.components.tradingHistoryApi.enabled = false
-  assert.equal(validateConfig(config), config, "An explicitly disabled local API component must be accepted.")
-  for (const invalidValue of [null, 0, 1, "false", "true"]) {
+  assert.equal(validateConfig(config),
+  config,
+  "An explicitly disabled local API component must be accepted.")
+  for (const invalidValue of [null,
+  0,
+  1,
+  "false",
+  "true"]) {
     config.components.tradingHistoryApi.enabled = invalidValue
     assert.throws(
       () => validateConfig(config),
@@ -544,7 +642,9 @@ test("validates the pre-launch trading-history API component selection", () => {
 test("validates the explicit recovery Operation Store component selection", () => {
   const config = createAppConfig()
   config.components = { recoveryOperationStore: { enabled: false } }
-  assert.equal(validateConfig(config), config, "The process-recovery workflows must accept an explicit disabled setting.")
+  assert.equal(validateConfig(config),
+  config,
+  "The process-recovery workflows must accept an explicit disabled setting.")
 
   config.components.recoveryOperationStore.enabled = "false"
   assert.throws(
@@ -561,14 +661,19 @@ test("registers and validates the canonical Legacy Position Reducer configuratio
   const effectiveConfig = await loadConfig()
   const lprConfig = effectiveConfig.strategies[StrategyId.LEGACY_POSITION_REDUCER]
 
-  assert.equal(lprConfig.enabled, true, "The configured LPR strategy must remain explicitly enabled.")
+  assert.equal(lprConfig.enabled,
+  true,
+  "The configured LPR strategy must remain explicitly enabled.")
   assert.deepEqual(
     Object.keys(lprConfig.pairs).sort(),
-    ["ADAUSDT", "ARBUSDT", "LINEAUSDT"],
+    ["ADAUSDT",
+    "ARBUSDT",
+    "LINEAUSDT"],
     "The rename must preserve the existing operator-authorized markets.",
   )
   assert.equal(
-    Object.hasOwn(effectiveConfig.strategies, "RS_recoverySeller"),
+    Object.hasOwn(effectiveConfig.strategies,
+    "RS_recoverySeller"),
     false,
     "The default configuration must not publish the former strategy identity.",
   )
@@ -581,9 +686,15 @@ test("registers and validates the canonical Legacy Position Reducer configuratio
 
 
 test("validates explicit persistence component names independently", () => {
-  assert.equal(appConfig.components.recoveryOperationStore.enabled, false, "The Operational State Store component must remain independently disabled by default.")
-  assert.equal(appConfig.components.localTradingHistory.enabled, false, "SQLite trading history must be paused by default.")
-  assert.equal(appConfig.components.ledger.enabled, true, "MongoDB Ledger must remain independently enabled by default.")
+  assert.equal(appConfig.components.recoveryOperationStore.enabled,
+  false,
+  "The Operational State Store component must remain independently disabled by default.")
+  assert.equal(appConfig.components.localTradingHistory.enabled,
+  false,
+  "SQLite trading history must be paused by default.")
+  assert.equal(appConfig.components.ledger.enabled,
+  true,
+  "MongoDB Ledger must remain independently enabled by default.")
 
   const config = createAppConfig()
   config.components = {
@@ -591,7 +702,9 @@ test("validates explicit persistence component names independently", () => {
     localTradingHistory: { enabled: false },
     ledger: { enabled: true },
   }
-  assert.equal(validateConfig(config), config, "The recovery Operation Store, local trading history, and Ledger components must validate independently.")
+  assert.equal(validateConfig(config),
+  config,
+  "The recovery Operation Store, local trading history, and Ledger components must validate independently.")
 
   config.components.localTradingHistory.enabled = "false"
   assert.throws(
@@ -609,5 +722,53 @@ test("validates explicit persistence component names independently", () => {
       error.path === "components.recovery" &&
       error.expected === "a supported component",
     "The ambiguous legacy recovery component name must not remain accepted.",
+  )
+})
+
+
+test("registers Grid disabled by default and validates complete market settings", () => {
+  const config = createAppConfig()
+  assert.equal(config.strategies[StrategyId.GRID].enabled, false)
+  assert.deepEqual(config.strategies[StrategyId.GRID].pairs, {})
+  assert.equal(validateConfig(config), config)
+
+  const enabledWithoutMarkets = createAppConfig()
+  enabledWithoutMarkets.strategies[StrategyId.GRID].enabled = true
+  assert.throws(
+    () => validateConfig(enabledWithoutMarkets),
+    (error) => error instanceof ConfigValidationError &&
+      error.path === `strategies.${StrategyId.GRID}.pairs`,
+    "Grid must have at least one explicitly enabled market before activation",
+  )
+
+  const configuredMarket = createAppConfig()
+  configuredMarket.strategies[StrategyId.GRID] = {
+    enabled: true,
+    pairs: {
+      TESTUSDT: {
+        enabled: true,
+        broker: BROKER_IDS.BINANCE,
+        tradingEnvironment: TRADING_ENVIRONMENTS.TESTNET,
+        minRangePrice: "0.05",
+        maxRangePrice: "0.1",
+        levels: 10,
+        investmentLimit: "100",
+        fees: {
+          makerRate: "0.001",
+          takerRate: "0.001",
+        },
+        pricePrecision: 2,
+        quantityPrecision: 5,
+      },
+    },
+  }
+  assert.equal(validateConfig(configuredMarket), configuredMarket)
+
+  configuredMarket.strategies[StrategyId.GRID].pairs.TESTUSDT.sizePrecision = 0.5
+  assert.throws(
+    () => validateConfig(configuredMarket),
+    (error) => error instanceof ConfigValidationError &&
+      error.path === `strategies.${StrategyId.GRID}.pairs.TESTUSDT.sizePrecision`,
+    "Grid must reject operator-supplied sizePrecision; quantity precision belongs to token specifications.",
   )
 })

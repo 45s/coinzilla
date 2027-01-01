@@ -10,6 +10,7 @@ function createCallLedger() {
     revoked: [],
     reauthorization: [],
     replacements: [],
+    profiles: [],
   }
 }
 
@@ -75,6 +76,7 @@ ownerId }],
     getRefreshToken: () => "stored-refresh-token",
     replaceRefreshToken: (input) => calls.replacements.push(input),
     markReauthorizationRequired: (input) => calls.reauthorization.push(input),
+    updateChannelProfile: (input) => calls.profiles.push(input),
     disconnect: (input) => input.status === "revoked",
     ...overrides,
   }
@@ -102,6 +104,16 @@ overrides: overrides.accounts })
       oauthTransactions,
       googleOAuth,
       accounts,
+      youtubeApi: {
+        async fetchMyChannelProfile(input) {
+          calls.profiles.push(input)
+          return {
+            youtubeChannelId: "channel-1",
+            channelTitle: "Channel One",
+            avatarUrl: "https://yt3.example/avatar.jpg",
+          }
+        },
+      },
       redirectUri: "http://localhost:4300/api/v1/oauth/callback",
     }),
   }
@@ -132,6 +144,11 @@ codeVerifier: "pkce-verifier" }])
   assert.deepEqual(calls.identities, [{ accessToken: "access-token" }])
   assert.equal(calls.upserts[0].ownerId, "local-owner")
   assert.equal(calls.upserts[0].refreshToken, "refresh-token")
+  assert.deepEqual(calls.upserts[0].channelProfile, {
+    youtubeChannelId: "channel-1",
+    channelTitle: "Channel One",
+    avatarUrl: "https://yt3.example/avatar.jpg",
+  }, "OAuth must persist the authenticated YouTube channel profile with the linked Google account.")
   await assert.rejects(
     useCases.completeAuthorization({ state,
 code: "replay" }),
@@ -189,6 +206,29 @@ expiresIn: 3600 })
   }])
 })
 
+test("does not renew refresh-token age when Google refreshes only the short-lived access token", async () => {
+  const { calls, useCases } = createFakes({
+    googleOAuth: {
+      async refreshAccessToken() {
+        return {
+          accessToken: "fresh-access-token",
+          expiresIn: 3600,
+        }
+      },
+    },
+  })
+  const token = await useCases.getAccessToken({
+    ownerId: "owner",
+    accountId: "account-id",
+  })
+  assert.deepEqual(token, {
+    accessToken: "fresh-access-token",
+    expiresIn: 3600,
+  }, "A normal Google refresh operation must return the fresh one-hour access token.")
+  assert.deepEqual(calls.replacements, [],
+    "A response without a replacement refresh token must not rewrite the durable refresh credential or its seven-day age.")
+})
+
 test("marks invalid_grant accounts for reauthorization but preserves credentials on transient failures", async () => {
   const revoked = createFakes({
     googleOAuth: {
@@ -200,7 +240,10 @@ test("marks invalid_grant accounts for reauthorization but preserves credentials
   await assert.rejects(
     revoked.useCases.getAccessToken({ ownerId: "owner",
 accountId: "account-id" }),
-    (error) => error.code === "REAUTHORIZATION_REQUIRED" && !error.message.includes("sensitive"),
+    (error) => error instanceof YouTubeManagerOAuthError
+      && error.code === "REAUTHORIZATION_REQUIRED"
+      && error.cause?.code === "invalid_grant"
+      && !error.message.includes("sensitive"),
   )
   assert.deepEqual(revoked.calls.reauthorization, [{ ownerId: "owner",
 accountId: "account-id" }])
@@ -215,7 +258,9 @@ accountId: "account-id" }])
   await assert.rejects(
     unavailable.useCases.getAccessToken({ ownerId: "owner",
 accountId: "account-id" }),
-    (error) => error.code === "GOOGLE_TEMPORARILY_UNAVAILABLE",
+    (error) => error instanceof YouTubeManagerOAuthError
+      && error.code === "GOOGLE_TEMPORARILY_UNAVAILABLE"
+      && error.cause?.message === "network timeout",
   )
   assert.deepEqual(unavailable.calls.reauthorization, [])
 })
@@ -236,7 +281,9 @@ accountId: "account-id" }), true)
   await assert.rejects(
     failed.useCases.disconnectAccount({ ownerId: "owner",
 accountId: "account-id" }),
-    (error) => error.code === "GOOGLE_REVOCATION_FAILED",
+    (error) => error instanceof YouTubeManagerOAuthError
+      && error.code === "GOOGLE_REVOCATION_FAILED"
+      && error.cause?.message === "provider failure",
   )
 })
 
@@ -277,8 +324,30 @@ test("revokes an unpersisted refresh token when Google identity verification fai
       state: "state-value-012345678901234567890123",
       code: "google-code",
     }),
-    /private userinfo transport detail/,
+    (error) => error instanceof YouTubeManagerOAuthError
+      && error.code === "GOOGLE_ACCOUNT_LINK_FAILED"
+      && error.cause?.message === "private userinfo transport detail",
   )
   assert.deepEqual(calls.upserts, [])
   assert.deepEqual(calls.revoked, [{ token: "refresh-token" }])
+})
+
+test("backfills existing connected accounts with channel metadata using their encrypted refresh token", async () => {
+  const { calls, useCases } = createFakes({
+    accounts: {
+      list: () => [{
+        id: "account-id",
+        status: "connected",
+        youtubeChannelId: null,
+        avatarUrl: null,
+      }],
+    },
+  })
+  await useCases.listAccounts({ ownerId: "local-owner" })
+  assert.ok(
+    calls.profiles.some((entry) => entry.ownerId === "local-owner"
+      && entry.accountId === "account-id"
+      && entry.profile?.youtubeChannelId === "channel-1"),
+    "Existing account profile metadata must be persisted through the owner-scoped repository port.",
+  )
 })

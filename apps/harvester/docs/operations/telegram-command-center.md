@@ -70,7 +70,7 @@ The structured lifecycle includes:
 
 Entries carry the interaction type, action, market symbol when relevant, application query/use-case name, stage, correlation ID, and duration where applicable. Application-operation diagnostics distinguish `applicationOperationInvoked`, `applicationOperationCompleted`, and `stateChanged`. Failures include a classification and, for real exceptions, the original error name/code/message/stack plus nested cause details.
 
-Do not log complete Telegram updates, callback payloads, bot tokens, allowlist IDs, API credentials, or full broker/account/order payloads. Only safe identifiers and the minimum fields needed to diagnose the interaction are logged. See [Harvester logging](../LOGGING.md) for the shared logging contract.
+Do not log complete Telegram updates, callback payloads, bot tokens, allowlist IDs, API credentials, or full broker/account/order payloads. Only safe identifiers and the minimum fields needed to diagnose the interaction are logged. See [Harvester logging](../observability/logging.md) for the shared logging contract.
 
 ## Interpreting failures
 

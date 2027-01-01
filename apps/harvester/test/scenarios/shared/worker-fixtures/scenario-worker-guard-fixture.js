@@ -413,7 +413,7 @@ async function getBlockedPersistenceSourceImports() {
   for (const moduleName of [
     "../../../../../../packages/db/src/index.js",
     "../../../../../../packages/journal/src/index.js",
-    "../../../../src/infrastructure/operational-state/create-file-store.js",
+    "../../../../src/operational-state/infrastructure/create-file-store.js",
   ]) {
     try {
       await import(moduleName)

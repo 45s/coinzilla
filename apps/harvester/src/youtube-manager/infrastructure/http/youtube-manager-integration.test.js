@@ -15,15 +15,14 @@ import { createCommentDraftRepository } from "../persistence/create-comment-draf
 import { createCommentSubmissionRepository } from "../persistence/create-comment-submission-repository.js"
 
 const DASHBOARD_ORIGIN = "http://127.0.0.1:4200"
-const PAIRING_CODE = "integration-pairing-secret-0123456789-abcdef"
 const YOUTUBE_SCOPE = "https://www.googleapis.com/auth/youtube.force-ssl"
 
 function cookiePair({ response }) {
   const cookies = response.headers.getSetCookie()
   const session = cookies.find((cookie) => cookie.startsWith("youtube_manager_session="))
   const csrf = cookies.find((cookie) => cookie.startsWith("youtube_manager_csrf="))
-  assert.ok(session, "Pairing must set an opaque server session cookie.")
-  assert.ok(csrf, "Pairing must set a separate CSRF cookie.")
+  assert.ok(session, "Local session creation must set an opaque server session cookie.")
+  assert.ok(csrf, "Local session creation must set a separate CSRF cookie.")
   return {
     cookie: [session.split(";")[0], csrf.split(";")[0]].join("; "),
     csrfToken: decodeURIComponent(csrf.split(";")[0].split("=")[1]),
@@ -42,16 +41,21 @@ async function createPersistence() {
     keys: { v1: Buffer.alloc(32, 7) },
     activeKeyVersion: "v1",
   })
-  const sessions = createLocalSessionRepository({ database,
-pairingCode: PAIRING_CODE })
+  const sessions = createLocalSessionRepository({
+    database,
+  })
   await sessions.initialize()
   const persistence = {
     database,
     sessions,
-    oauthTransactions: createOAuthTransactionRepository({ database,
-cipher }),
-    accounts: createYoutubeAccountRepository({ database,
-cipher }),
+    oauthTransactions: createOAuthTransactionRepository({
+      database,
+      cipher,
+    }),
+    accounts: createYoutubeAccountRepository({
+      database,
+      cipher,
+    }),
     drafts: createCommentDraftRepository({ database }),
     submissions: createCommentSubmissionRepository({ database }),
   }
@@ -105,9 +109,38 @@ function createGoogleOAuthMock({ redirectUri, revokedToken }) {
   })
 }
 
-function createYoutubeApiMock({ mutationCount }) {
+function createYoutubeApiMock({ mutationCount, editCount }) {
   return createYoutubeDataApi({
     fetchImpl: async (request) => {
+      if (request.url === "https://youtube.googleapis.com/youtube/v3/channels?part=snippet&mine=true") {
+        assert.equal(request.method, "GET", "OAuth profile enrichment must be read-only.")
+        assert.equal(request.headers.get("authorization"), "Bearer ephemeral-google-access-token", "Channel lookup must use the newly authorized access token.")
+        return new Response(JSON.stringify({
+          items: [{
+            id: "youtube-channel-1",
+            snippet: {
+              title: "Channel Owner",
+              thumbnails: { medium: { url: "https://yt3.example/channel-owner.jpg" } },
+            },
+          }],
+        }), { status: 200 })
+      }
+      if (request.url === "https://youtube.googleapis.com/youtube/v3/comments?part=snippet") {
+        editCount.value += 1
+        assert.equal(request.method, "PUT", "Editing must use the existing-comment update operation.")
+        assert.equal(
+          request.headers.get("authorization"),
+          "Bearer ephemeral-refreshed-access-token",
+          "The linked account token must authorize the edit.",
+        )
+        const body = JSON.parse(await request.clone().text())
+        assert.equal(body.id, "youtube-comment-1", "The edit must target the persisted YouTube comment ID.")
+        assert.equal(body.snippet.textOriginal, "An edited comment.", "The edit must send the new human-written text.")
+        return new Response(JSON.stringify({
+          id: body.id,
+          snippet: { textOriginal: body.snippet.textOriginal },
+        }), { status: 200 })
+      }
       mutationCount.value += 1
       assert.equal(
         request.url,
@@ -138,7 +171,7 @@ function createHttpServer({ persistence, application }) {
   const { sessions, drafts, submissions } = persistence
   return createYoutubeManagerServer({
     resolveSession: (request) => sessions.resolve(sessionId({ cookie: request.headers.cookie ?? "" })),
-    pairSession: (input) => sessions.pair(input),
+    createSession: () => sessions.createSession(),
     revokeSession: (request) => sessions.revoke(sessionId({ cookie: request.headers.cookie ?? "" })),
     beginOAuthAuthorization: (input) => application.googleAccounts.beginAuthorization(input),
     completeOAuthAuthorization: (input) => application.googleAccounts.completeAuthorization(input),
@@ -151,6 +184,7 @@ function createHttpServer({ persistence, application }) {
     cancelDraft: (input) => drafts.cancel(input),
     submitComment: (input) => application.submissionUseCases.confirmAndSubmit(input),
     listSubmissionHistory: (input) => submissions.list(input),
+    updatePublishedComment: (input) => application.submissionUseCases.updatePublishedComment(input),
     allowedDashboardOrigins: [DASHBOARD_ORIGIN],
   })
 }
@@ -160,6 +194,7 @@ async function createFixture() {
   const application = { googleAccounts: null,
 submissionUseCases: null }
   const mutationCount = { value: 0 }
+  const editCount = { value: 0 }
   const revokedToken = { value: null }
   const { server } = createHttpServer({ persistence,
 application })
@@ -167,18 +202,26 @@ application })
   await once(server, "listening")
   const {port} = server.address()
   const redirectUri = `http://127.0.0.1:${port}/api/v1/youtube-manager/oauth/callback`
-  const googleOAuth = createGoogleOAuthMock({ redirectUri,
-revokedToken })
+  const googleOAuth = createGoogleOAuthMock({
+    redirectUri,
+    revokedToken,
+  })
+  const youtubeApi = createYoutubeApiMock({
+    mutationCount,
+    editCount,
+  })
   application.googleAccounts = createGoogleAccountUseCases({
     oauthTransactions: persistence.oauthTransactions,
     googleOAuth,
     accounts: persistence.accounts,
+    youtubeApi,
     redirectUri,
   })
   application.submissionUseCases = createCommentSubmissionUseCases({
     submissions: persistence.submissions,
+    drafts: persistence.drafts,
     googleAccounts: application.googleAccounts,
-    youtubeApi: createYoutubeApiMock({ mutationCount }),
+    youtubeApi,
   })
   return {
     ...persistence,
@@ -186,6 +229,7 @@ revokedToken })
     baseUrl: `http://127.0.0.1:${port}/api/v1/youtube-manager`,
     redirectUri,
     mutationCount,
+    editCount,
     revokedToken,
   }
 }
@@ -200,24 +244,22 @@ function mutationHeaders({ cookie, csrfToken }) {
   }
 }
 
-async function pairDashboard({ baseUrl }) {
-  const response = await fetch(`${baseUrl}/pairing`, {
-    method: "POST",
+async function createDashboardSession({ baseUrl }) {
+  const response = await fetch(`${baseUrl}/session`, {
     headers: {
       origin: DASHBOARD_ORIGIN,
       "sec-fetch-site": "same-site",
-      "content-type": "application/json",
     },
-    body: JSON.stringify({ pairingCode: PAIRING_CODE }),
   })
-  assert.equal(response.status, 200, "The configured one-time pairing code must establish the local session.")
+  assert.equal(response.status, 200, "A valid local Dashboard origin must establish a browser session without a pairing secret.")
   const paired = cookiePair({ response })
-  assert.equal((await response.json()).authenticated, true, "Successful pairing must authenticate the browser.")
+  assert.equal((await response.json()).authenticated, true, "Successful local session creation must authenticate the browser.")
   const session = await fetch(`${baseUrl}/session`, {
     headers: { origin: DASHBOARD_ORIGIN,
-cookie: paired.cookie },
+      "sec-fetch-site": "same-site",
+      cookie: paired.cookie },
   })
-  assert.equal(session.status, 200, "The paired session must authenticate subsequent requests.")
+  assert.equal(session.status, 200, "The local session must authenticate subsequent requests.")
   return paired
 }
 
@@ -252,6 +294,9 @@ cookie: paired.cookie },
   const [account] = accountBody.accounts
   assert.equal(account.email, "channel@example.com", "The verified Google email must be shown.")
   assert.equal(account.status, "connected", "A persisted refresh token must produce a connected account.")
+  assert.equal(account.youtubeChannelId, "youtube-channel-1", "The account API must expose the linked YouTube channel ID.")
+  assert.equal(account.channelTitle, "Channel Owner", "The account API must expose the channel title.")
+  assert.equal(account.avatarUrl, "https://yt3.example/channel-owner.jpg", "The account API must expose the persisted YouTube channel avatar URL.")
   const serialized = JSON.stringify(accountBody)
   assert.equal(serialized.includes("google-refresh-token-secret"), false, "Refresh tokens must never reach API responses.")
   assert.equal(serialized.includes("ephemeral-google-access-token"), false, "Access tokens must never reach API responses.")
@@ -339,10 +384,10 @@ async function closeFixture({ fixture }) {
   await fixture.database.close()
 }
 
-test("pairs, links, drafts, submits once, records history and revokes credentials", async () => {
+test("creates a local session, links, drafts, submits once, records history and revokes credentials", async () => {
   const fixture = await createFixture()
   try {
-    const paired = await pairDashboard({ baseUrl: fixture.baseUrl })
+    const paired = await createDashboardSession({ baseUrl: fixture.baseUrl })
     const account = await linkGoogleAccount({
       baseUrl: fixture.baseUrl,
       paired,
@@ -361,6 +406,53 @@ account })
 paired,
 account,
 draft })
+  } finally {
+    await closeFixture({ fixture })
+  }
+})
+
+
+test("edits an existing successful comment without inserting a duplicate", async () => {
+  const fixture = await createFixture()
+  try {
+    const paired = await createDashboardSession({ baseUrl: fixture.baseUrl })
+    const account = await linkGoogleAccount({
+      baseUrl: fixture.baseUrl,
+      paired,
+      redirectUri: fixture.redirectUri,
+    })
+    const draft = await createReadyDraft({
+      baseUrl: fixture.baseUrl,
+      paired,
+      account,
+    })
+    await submitOnceAndReplay({
+      baseUrl: fixture.baseUrl,
+      paired,
+      draft,
+      mutationCount: fixture.mutationCount,
+    })
+    const history = await fetch(`${fixture.baseUrl}/submissions?draftId=${draft.id}`, {
+      headers: {
+        origin: DASHBOARD_ORIGIN,
+        cookie: paired.cookie,
+      },
+    })
+    const { submissions } = await history.json()
+    const [submission] = submissions
+    const updated = await fetch(`${fixture.baseUrl}/comments/${submission.id}`, {
+      method: "PATCH",
+      headers: mutationHeaders(paired),
+      body: JSON.stringify({ body: "An edited comment." }),
+    })
+    assert.equal(updated.status, 200, "The authenticated owner must be able to edit a previously successful comment.")
+    assert.equal(
+      (await updated.json()).comment.body,
+      "An edited comment.",
+      "The local record must reflect the successful remote edit.",
+    )
+    assert.equal(fixture.editCount.value, 1, "The exact existing YouTube comment must be updated once.")
+    assert.equal(fixture.mutationCount.value, 1, "Editing must not create a second top-level comment.")
   } finally {
     await closeFixture({ fixture })
   }

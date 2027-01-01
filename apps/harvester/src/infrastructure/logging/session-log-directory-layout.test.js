@@ -6,7 +6,7 @@ import test from "node:test"
 import { EventBus } from "@coinzilla/event-bus"
 import { configureHarvesterLogging } from "./configure-harvester-logging.js"
 import { createHarvesterLogSessionPaths } from "./create-harvester-log-session-paths.js"
-import { prepareOptionalJournal } from "../journal/prepare-optional-journal.js"
+import { prepareOptionalJournal } from "../../journal/infrastructure/prepare-optional-journal.js"
 
 function createLogger() {
   const transports = new Map()

@@ -1,57 +1,20 @@
-import { Market, TradingRules } from "@coinzilla/entities"
-import { compareDecimal, roundDecimalToIncrement } from "@coinzilla/utils"
-
-const REQUIRED_RULE_TYPES = Object.freeze([
-  "PRICE_INCREMENT",
-  "QUANTITY_INCREMENT",
-  "MIN_QUANTITY",
-  "MIN_NOTIONAL",
-])
-
-function readMarketMetadata({ symbol, marketMetadata }) {
-  const { market, tradingRules, supportedOrderTypes, unvalidatedConstraints } = marketMetadata
-  if (!(market instanceof Market)) {
-    throw new TypeError("Market metadata must contain a canonical Market")
-  }
-  if (market.symbol !== symbol.trim().toUpperCase()) {
-    throw new Error(`Market metadata symbol does not match configured pair ${symbol}`)
-  }
-  if (!(tradingRules instanceof TradingRules) || tradingRules.market.id !== market.id) {
-    throw new TypeError("Market metadata must contain TradingRules for the same Market")
-  }
-  if (!Array.isArray(supportedOrderTypes)) {
-    throw new TypeError("Market metadata supportedOrderTypes must be an array")
-  }
-  if (!Array.isArray(unvalidatedConstraints)) {
-    throw new TypeError("Market metadata unvalidatedConstraints must be an array")
-  }
-  return { market,
-tradingRules,
-supportedOrderTypes,
-unvalidatedConstraints }
-}
-
-function readRequiredConstraints({ symbol, tradingRules }) {
-  const constraints = new Map(tradingRules.constraints.map((item) => [item.type, item]))
-  for (const type of REQUIRED_RULE_TYPES) {
-    const constraint = constraints.get(type)
-    if (!constraint || constraint.status !== "SUPPORTED") {
-      throw new Error(`Required exchange trading rule is unavailable: ${type} for ${symbol}`)
-    }
-  }
-  return constraints
-}
+import { normalizeFinancialConfiguration } from "../../shared/domain/financial-configuration.js"
+import { readMarketTradingRules } from "./read-market-trading-rules.js"
+import {
+  compareDecimal,
+  roundDecimalToIncrement
+} from "@coinzilla/utils"
 
 function validatePositivePairSettings({ pairConfig }) {
-  for (const field of ["orderQuantity", "investment"]) {
-    const value = pairConfig[field]
-    if (typeof value !== "number" || !Number.isFinite(value) || value <= 0) {
-      throw new TypeError(`pairConfig.${field} must be a positive finite number`)
-    }
-  }
+  normalizeFinancialConfiguration(pairConfig)
 }
 
-function validateEffectiveOrderQuantity({ symbol, pairConfig, market, constraints }) {
+function validateEffectiveOrderQuantity({
+  symbol,
+  pairConfig,
+  market,
+  constraints
+}) {
   const quantityIncrement = constraints.get("QUANTITY_INCREMENT").value.amount
   const effectiveOrderQuantity = roundDecimalToIncrement({
     value: String(pairConfig.orderQuantity),
@@ -79,9 +42,14 @@ function validateEffectiveOrderQuantity({ symbol, pairConfig, market, constraint
   }
 }
 
-function validateInvestment({ symbol, pairConfig, market, constraints }) {
+function validateInvestment({
+  symbol,
+  pairConfig,
+  market,
+  constraints
+}) {
   if (compareDecimal({
-    left: String(pairConfig.investment),
+    left: String(pairConfig.investmentLimit),
     right: constraints.get("MIN_NOTIONAL").value.amount,
   }) < 0) {
     throw new RangeError(
@@ -90,17 +58,15 @@ function validateInvestment({ symbol, pairConfig, market, constraints }) {
   }
 }
 
-function resolveRequiredOrderType({ symbol, pairConfig, supportedOrderTypes }) {
-  for (const field of ["makerPercent", "takerPercent"]) {
-    const percent = pairConfig[field]
-    if (typeof percent !== "number" ||
-        !Number.isFinite(percent) ||
-        percent < 0 ||
-        percent >= 100) {
-      throw new TypeError(`pairConfig.${field} must be a finite percentage from 0 inclusive to 100 exclusive`)
-    }
-  }
-  const orderType = pairConfig.makerPercent === 0 ? "LIMIT_MAKER" : "LIMIT"
+function resolveRequiredOrderType({
+  symbol,
+  pairConfig,
+  supportedOrderTypes
+}) {
+  const orderType = compareDecimal({
+    left: pairConfig.fees.makerRate,
+    right: "0"
+  }) === 0 ? "LIMIT_MAKER" : "LIMIT"
   if (!supportedOrderTypes.includes(orderType)) {
     throw new Error(`Exchange does not support required ${orderType} orders for ${symbol}`)
   }
@@ -126,10 +92,11 @@ export function validateMarketTradingReadiness({
     throw new TypeError("validateMarketTradingReadiness requires marketMetadata")
   }
 
-  const metadata = readMarketMetadata({ symbol,
-marketMetadata })
-  const constraints = readRequiredConstraints({ symbol,
-tradingRules: metadata.tradingRules })
+  const metadata = readMarketTradingRules({
+    symbol,
+    marketMetadata,
+  })
+  const { constraints } = metadata
   validatePositivePairSettings({ pairConfig })
   validateEffectiveOrderQuantity({
     symbol,

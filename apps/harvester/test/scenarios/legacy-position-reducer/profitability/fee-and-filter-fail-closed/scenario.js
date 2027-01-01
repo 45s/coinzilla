@@ -11,8 +11,10 @@ const sellDecisionInput = Object.freeze({
       ...BASE_SELL_DECISION_INPUT,
       pairConfig: Object.freeze({
         minProfit: 0.01,
-        makerPercent: 0.1,
-        takerPercent: 0.1,
+        fees: Object.freeze({
+          makerRate: "0.001",
+          takerRate: "0.001",
+        }),
       }),
       marketMetadata: Object.freeze({
         ...BASE_SELL_DECISION_INPUT.marketMetadata,
@@ -74,8 +76,10 @@ const sellDecisionInput = Object.freeze({
       ...BASE_SELL_DECISION_INPUT,
       pairConfig: Object.freeze({
         ...BASE_SELL_DECISION_INPUT.pairConfig,
-        makerPercent: 0.1,
-        takerPercent: 0.1,
+        fees: Object.freeze({
+          makerRate: "0.001",
+          takerRate: "0.001",
+        }),
       }),
       marketMetadata: Object.freeze({
         ...BASE_SELL_DECISION_INPUT.marketMetadata,
@@ -86,7 +90,10 @@ const sellDecisionInput = Object.freeze({
       ...BASE_SELL_DECISION_INPUT,
       pairConfig: Object.freeze({
         ...BASE_SELL_DECISION_INPUT.pairConfig,
-        makerPercent: 100,
+        fees: Object.freeze({
+          ...BASE_SELL_DECISION_INPUT.pairConfig.fees,
+          makerRate: "1",
+        }),
       }),
     }),
   ]),
@@ -106,14 +113,14 @@ export const scenario = defineScenario({
   name: "unknown fee assets, unsupported third-asset valuation and unsupported exchange rules fail closed",
   priority: "P0",
   authority: [
-    "apps/harvester/docs/domain/legacy-position-reducer-domain-specification.md",
+    "apps/harvester/docs/strategies/lpr/legacy-position-reducer-domain-specification.md",
     "issue-1780: D.18",
   ],
   layer: "DOMAIN",
   configFields: [
     "RS_PAIR.minProfit",
-    "RS_PAIR.makerPercent",
-    "RS_PAIR.takerPercent",
+    "RS_PAIR.fees.makerRate",
+    "RS_PAIR.fees.takerRate",
   ],
   covers: {
     rules: [
@@ -146,7 +153,7 @@ export const scenario = defineScenario({
     createExpectedSellDecisionStopResult("Legacy Position Reducer fee policy validation failed: Third-asset SELL commission valuation has no approved authoritative quote source; no SELL may be submitted"),
     createExpectedSellDecisionStopResult("Legacy Position Reducer exchange-filter validation failed: Required Legacy Position Reducer exchange filter is unavailable: PRICE_INCREMENT"),
     createExpectedSellDecisionStopResult("Exchange does not support required Legacy Position Reducer LIMIT SELL orders"),
-    createExpectedSellDecisionStopResult("Legacy Position Reducer fee policy validation failed: makerPercent must be from 0 inclusive to 100 exclusive"),
+    createExpectedSellDecisionStopResult("Legacy Position Reducer fee policy validation failed: makerRate must be a fractional fee rate from 0 inclusive to 1 exclusive"),
     ]),
   }),
   mustNot: [

@@ -91,13 +91,14 @@ The canonical workspace thresholds are not changed by this policy. The strict va
 | `max-statements` | Warning, 50 | **Error, 30** |
 | `max-depth` | Error, 4 | **Error, 3** |
 | `max-nested-callbacks` | Error, 3 | **Error, 2** |
+| `max-lines` | Not configured | **Harvester changed production JavaScript: Error, 600 counted lines** |
 
-The strict runner inherits the root `eslint.config.js` using the ESLint API and overlays only these six rule values. It does not maintain a second flat configuration. All canonical plugins, parsers, language options, globals, ignores, file patterns, and unrelated rules remain active. Any warning or error from the effective configuration fails the changed-file gate.
+The strict runner inherits the root `eslint.config.js` using the ESLint API and overlays the six general strict thresholds plus one Harvester-only production module-size rule. It does not maintain a second flat configuration. The `max-lines` rule applies only to changed/new JavaScript under `apps/harvester/`, excluding `*.test.js` and `*.spec.js`; it skips blank/comment lines and does not affect other workspaces. All canonical plugins, parsers, language options, globals, ignores, file patterns, and unrelated rules remain active. Any warning or error from the effective configuration fails the changed-file gate.
 
 ### 7.2 Which files are subject to each policy
 
 - **Workspace policy:** every JavaScript file ESLint processes in the repository, including untouched legacy files. The existing `pnpm lint` command and its zero-warning behavior remain unchanged.
-- **Strict changed-file policy:** every added, modified, copied, or renamed `.js`, `.mjs`, or `.cjs` file in a pull request targeting `develop`. For a rename or copy, ESLint checks the destination path. A modified legacy file is not grandfathered.
+- **Strict changed-file policy:** every added, modified, copied, or renamed `.js`, `.mjs`, or `.cjs` file in a pull request targeting `develop`. For a rename or copy, ESLint checks the destination path. A modified legacy file is not grandfathered. Harvester production JavaScript additionally receives the 600-counted-line module-size ceiling; Harvester test files and unrelated workspaces do not.
 - **Deleted files:** excluded; ESLint must not be asked to lint a path that no longer exists.
 - **Untouched legacy files:** receive only the existing workspace policy until they are changed.
 
@@ -247,7 +248,7 @@ Representative findings from the audit:
 - Complexity: `apps/harvester/scripts/audit-testnet-account.js:138`, `apps/harvester/scripts/calibrate-volatility-thresholds.js:124`, and `apps/harvester/src/bootstrap/shutdown/create-shutdown-handler.js:17` (complexity 20).
 - Function length: `apps/harvester/src/domain/portfolio/portfolio.js:202`, `apps/harvester/src/infrastructure/brokers/bitunix-market-metadata.js:98`, and `apps/harvester/src/infrastructure/telegram/operator/handlers.js:8` (80 counted lines).
 - Statements: `apps/harvester/src/bootstrap/shutdown/create-shutdown-handler.js:584` (43), `packages/utils/src/format-log-content.js:47` (42), and `packages/brokers/src/infrastructure/binance/broker-websocket/tests/user-data-session.recovery.test.js:101` (40).
-- Depth: `apps/harvester/scripts/config-symbol/write-token-specification.js:108`, `apps/harvester/src/application/events/publish-lifecycle-event.js:19`, and `apps/harvester/src/infrastructure/process-lock/acquire-harvester-process-lock.js:119` (depth 4).
+- Depth: `apps/harvester/src/application/events/publish-lifecycle-event.js:19` and `apps/harvester/src/infrastructure/process-lock/acquire-harvester-process-lock.js:119` (depth 4).
 - Nested callbacks: `apps/harvester/scripts/eslint.test.js:53`, `packages/brokers/src/application/user-data-session.test.js:106`, and `packages/entities` tests are representative of the three-level callback pattern.
 
 This is a significant migration burden, particularly for `max-nested-callbacks: 2` and `max-lines-per-function: 60`. It validates the approved progressive strategy: do not refactor hundreds of legacy functions in one campaign. Each file must meet all strict thresholds when it is next modified.

@@ -274,12 +274,12 @@ function createStrategyDecisionInputsWithBalances({ context, balances, pairs } =
     committedBase,
     committedBaseBalance,
     outstandingRecoveryAmount: recoveryLedgerBefore?.outstandingRecoveryAmount ?? "0",
-    investmentLimit: String(pairs[symbol].investment),
+    investmentLimit: String(pairs[symbol].investmentLimit),
     orderQuantity: String(pairs[symbol].orderQuantity),
     keepQuantity: String(pairs[symbol].keepQuantity),
     priceStepPercent: String(pairs[symbol].priceStepPercent),
-    makerPercent: String(pairs[symbol].makerPercent),
-    takerPercent: String(pairs[symbol].takerPercent),
+    makerRate: pairs[symbol].fees.makerRate,
+    takerRate: pairs[symbol].fees.takerRate,
     minProfit: String(pairs[symbol].minProfit),
   }
 }

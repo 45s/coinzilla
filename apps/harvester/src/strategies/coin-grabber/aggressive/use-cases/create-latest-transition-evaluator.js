@@ -209,7 +209,6 @@ function createAggressiveEvaluationInput({
     inventoryBasisLedger: dependencies.getAggressiveInventoryBasisLedger?.({ marketId }),
     marketMetadata: metadata,
     marketRules: createAggressiveMarketRules({ metadata }),
-    feeRate: pairConfig.feeRate ?? dependencies.settings?.feeRate,
     gridState,
     currentMode: gridState?.mode,
     recoveryCycleCompleted: false,

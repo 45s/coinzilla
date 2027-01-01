@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import test from "node:test"
-import { sha256OperationalStateValue } from "../../../infrastructure/operational-state/operational-state-canonical.js"
+import { sha256Utf8 } from "../../../shared/infrastructure/sha256.js"
 import { validateLegacyPositionReducerMixedSellReconciledFact } from "./validate-mixed-sell-reconciled-fact.js"
 import {
   LegacyPositionReducerAccountingError,
@@ -35,7 +35,7 @@ function makeFact({ factType = "LEGACY_POSITION_REDUCER_MIXED_SELL_RECONCILED", 
     : "legacy-position-reducer-mixed-sell-reconciled"
   return {
     factType,
-    factId: `${prefix}:${sha256OperationalStateValue(identity)}`,
+    factId: `${prefix}:${sha256Utf8(identity)}`,
     canonicalData: data,
   }
 }
@@ -47,12 +47,42 @@ test("accepts the canonical durable terminal LPR mixed-SELL accounting boundary"
   )
 })
 
+test("accepts an explicitly unfilled terminal LPR SELL without fabricating fill identities", () => {
+  for (const terminalStatus of ["CANCELED", "REJECTED", "EXPIRED"]) {
+    assert.doesNotThrow(
+      () => validateLegacyPositionReducerMixedSellReconciledFact(makeFact({
+        terminalStatus,
+        appliedFillIds: [],
+        accountingApplied: false,
+      })),
+      `A zero-execution ${terminalStatus} SELL must persist an empty fill set without claiming accounting was applied.`,
+    )
+  }
+})
+
 test("rejects non-terminal, uncommitted, ambiguous and malformed mixed-SELL boundaries", () => {
   for (const changes of [
     { terminalStatus: "OPEN" },
     { accountingApplied: false },
     { eligible: "true" },
-    { appliedFillIds: [] },
+    {
+      appliedFillIds: [],
+      accountingApplied: true,
+    },
+    {
+      appliedFillIds: [],
+      terminalStatus: "FILLED",
+      accountingApplied: false,
+    },
+    {
+      appliedFillIds: [],
+      terminalStatus: "OPEN",
+      accountingApplied: false,
+    },
+    {
+      appliedFillIds: ["fill-1"],
+      accountingApplied: false,
+    },
     { appliedFillIds: ["fill-1", "fill-1"] },
     { appliedFillIds: [""] },
     { unsupported: true },

@@ -3,7 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-12-20
 - **Owners:** Harvester runtime and strategy maintainers
-- **Related:** [ADR-0009](0009-shutdown-requires-terminal-owned-orders.md) (superseded), [JOURNAL_OPERATIONS.md](../../JOURNAL_OPERATIONS.md), [shutdown contract #1186](https://github.com/45s/coinzilla/issues/1186), [implementation PR #2215](https://github.com/45s/coinzilla/pull/2215)
+- **Related:** [ADR-0009](0009-shutdown-requires-terminal-owned-orders.md) (superseded), [JOURNAL_OPERATIONS.md](../../journal/journal-operations.md), [shutdown contract #1186](https://github.com/45s/coinzilla/issues/1186), [implementation PR #2215](https://github.com/45s/coinzilla/pull/2215)
 
 ## Context
 
@@ -47,7 +47,7 @@ The implementation is enforced by:
 - `src/strategies/coin-grabber/conservative/use-cases/create-shutdown-recovery-workflow.js`: strategy-scoped Recovery SELL reconciliation and coverage.
 - `src/strategies/legacy-position-reducer/use-cases/create-shutdown-sell-coverage-workflow.js` and `bootstrap/create-shutdown-participant.js`: owner-scoped recovery-mode reconciliation, canonical account refresh, and LPR sell-plan/Position/cycle coverage proof for enabled LPR markets.
 - `src/shared/application/create-owned-buy-shutdown-workflow.js`: shared owned-BUY cancellation and recovery-mode reconciliation for BUY-owning strategies; it does not generically cancel SELLs.
-- `src/bootstrap/shutdown/lifecycle/prove-strategy-safety.js`: preserves known-owned resting SELLs only when the registered owner participant proves the exact market SAFE_TO_SHUTDOWN; the final registry barrier rejects missing identities, unproven markets and pending participant snapshots.
+- `src/bootstrap/shutdown/lifecycle/prove-strategy-safety.js` orchestrates the final strategy proof, while `src/bootstrap/shutdown/lifecycle/prove-strategy-safety-owned-order-sweep.js` owns the final owned-order snapshot, identity/ownership verification, and terminality barrier. Together they preserve known-owned resting SELLs only when the registered owner participant proves the exact market SAFE_TO_SHUTDOWN; missing identities, unproven markets and pending participant snapshots fail closed.
 - `src/bootstrap/shutdown/lifecycle/prove-strategy-safety.test.js`, `src/strategies/legacy-position-reducer/use-cases/create-shutdown-sell-coverage-workflow.test.js` and `src/strategies/coin-grabber/conservative/bootstrap/create-shutdown-participant.test.js`: regression coverage for owner- and market-specific SELL retention, UNKNOWN LPR SELL reconciliation, cross-strategy isolation, late BUY evidence and incomplete shutdown.
 
 The offline regression suite is the acceptance boundary. No LIVE or TESTNET order mutation, exchange cancellation, or process control is part of this change.

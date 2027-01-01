@@ -3,11 +3,13 @@ import { conservativeStrategyPolicy } from "../../strategies/coin-grabber/conser
 import { createStartupExchangeHistorySynchronizer } from "../history/create-startup-exchange-history-synchronizer.js"
 import { subscribeToMarketData } from "../subscriptions/subscribe-to-market-data.js"
 import { subscribeToUserData } from "../user-data/subscribe-to-user-data.js"
-import { createStartupReadinessBlockedError, runHarvesterStartupReadinessAudit } from "../readiness/startup-readiness-audit.js"
-import { publishInitialUserDataReadiness } from "../operational-state/harvester-operational-state-startup.js"
+import { createStartupReadinessBlockedError,
+runHarvesterStartupReadinessAudit } from "../readiness/startup-readiness-audit.js"
+import { publishInitialUserDataReadiness } from "../operational-state/startup.js"
 import { getHarvesterAccountSafetyBlocker } from "../harvester-runtime-setup.js"
 import { getSafeStartupErrorCode } from "./readiness.js"
-import { createHarvesterPortfolioWorkflow, initializeHarvesterMarketMetadata } from "../../shared/bootstrap/start-harvester-runtime-contexts.js"
+import { createHarvesterPortfolioWorkflow,
+initializeHarvesterMarketMetadata } from "../start-harvester-runtime-contexts.js"
 
 const synchronizeStartupExchangeHistory = createStartupExchangeHistorySynchronizer()
 
@@ -52,9 +54,11 @@ async function startHarvesterUserDataServices({
   } else {
     resources.userDataSubscription = userDataSetup
   }
-  resources.lastReportedUserDataReady = resources.userDataState.ready
   publishInitialUserDataReadiness({
     lastReportedUserDataReady: resources.lastReportedUserDataReady,
+    setLastReportedUserDataReady: (ready) => {
+      resources.lastReportedUserDataReady = ready
+    },
     eventPublisher: startup.eventPublisher,
     brokerName: startup.brokerName,
     userDataState: resources.userDataState,
@@ -79,7 +83,7 @@ async function startHarvesterPreflightServices({ startup,
       portfolio,
       resources,
     })
-    activateTradingEngine()
+    await activateTradingEngine()
     await startup.operatorControlLifecycle.start({
       engine: resources.tradingEngine,
       eventPublisher: startup.eventPublisher,
@@ -110,7 +114,7 @@ async function startHarvesterPreflightServices({ startup,
         },
       })
     } catch (diagnosticError) {
-      startup.logger.error?.({
+      startup.logger?.error?.({
         message: "[HEALTH] Startup readiness diagnostics failed; original startup error is preserved",
         errorName: diagnosticError?.name,
         errorCode: diagnosticError?.code,
@@ -120,7 +124,118 @@ async function startHarvesterPreflightServices({ startup,
   }
 }
 
-async function subscribeHarvesterMarketData({ startup, portfolio, resources, marketDataPairs, freshness } = {}) {
+
+function createGridDispatchDecision({
+  outcome,
+  reasonCode,
+  explanation,
+} = {}) {
+  return {
+    decision: {
+      outcome,
+      action: "NO_ACTION",
+      reasonCode,
+      explanation,
+    },
+  }
+}
+
+async function observeGridMarketPrice({ input, gridRuntime, startup, resources } = {}) {
+  if (!gridRuntime) {
+    return createGridDispatchDecision({
+      outcome: "BLOCKED",
+      reasonCode: "GRID_RUNTIME_NOT_AVAILABLE",
+      explanation: "Grid has an enabled execution route, but its runtime was not composed for this market.",
+    })
+  }
+  if (startup.tradingEnabled !== true) {
+    return createGridDispatchDecision({
+      outcome: "SKIPPED",
+      reasonCode: "GRID_TRADING_DISABLED",
+      explanation: "Grid did not observe the market price because trading is disabled for this process.",
+    })
+  }
+  if (resources.userDataState.ready !== true) {
+    return createGridDispatchDecision({
+      outcome: "WAIT",
+      reasonCode: "GRID_USER_DATA_NOT_READY",
+      explanation: "Grid received the market event before account user-data readiness opened; no order action was attempted.",
+    })
+  }
+  try {
+    const result = await gridRuntime.observePrice({
+      currentPrice: input.priceEvent?.price,
+    })
+    if (result?.decision) {
+      return result
+    }
+    return createGridDispatchDecision({
+      outcome: "BLOCKED",
+      reasonCode: "GRID_RUNTIME_DECISION_NOT_REPORTED",
+      explanation: "Grid runtime returned without reporting the outcome of its market-price observation.",
+    })
+  } catch (error) {
+    startup.logger?.error?.({
+      message: "Grid price observer failed",
+      strategyId: StrategyId.GRID,
+      symbol: input.symbol,
+      reasonCode: "GRID_PRICE_OBSERVER_FAILED",
+      reason: "Grid could not complete its market-price observation; no successful strategy decision was recorded.",
+      error,
+    })
+    return createGridDispatchDecision({
+      outcome: "FAILED",
+      reasonCode: "GRID_PRICE_OBSERVER_FAILED",
+      explanation: "Grid could not complete its market-price observation; inspect the associated runtime error.",
+    })
+  }
+}
+
+/**
+ * Process a market-price event through the shared engine and then the owning Grid runtime.
+ * Preserve the broker's exact decimal string at the Grid boundary.
+ * @param {object} options Market-price processing dependencies.
+ * @returns {Promise<object>} Shared engine processing result.
+ */
+export async function processHarvesterMarketPrice({
+  input = {},
+  portfolio,
+  startup,
+  resources,
+} = {}) {
+  const engineResult = await portfolio.processMarketPrice(input)
+  const gridRuntime = startup.gridRuntimes?.get(input.symbol)
+  const hasGridRoute = startup.executionRoutes?.some((route) =>
+    route.symbol === input.symbol && route.strategyId === StrategyId.GRID) === true
+  if (!gridRuntime && !hasGridRoute) {
+    return engineResult
+  }
+  const gridResult = await observeGridMarketPrice({
+    input,
+    gridRuntime,
+    startup,
+    resources,
+  })
+  startup.logger?.debug?.({
+    message: "Grid market-price decision completed",
+    strategyId: StrategyId.GRID,
+    symbol: input.symbol,
+    ...gridResult.decision,
+  })
+  return {
+    ...engineResult,
+    data: {
+      ...(engineResult?.data ?? {}),
+      grid: gridResult,
+    },
+  }
+}
+
+async function subscribeHarvesterMarketData({ startup,
+portfolio,
+resources,
+marketDataPairs,
+freshness } = {}) {
   const pairs = resolveStrategyMarketDataPairs({
     pairs: marketDataPairs,
     strategyPolicy: conservativeStrategyPolicy,
@@ -137,7 +252,14 @@ async function subscribeHarvesterMarketData({ startup, portfolio, resources, mar
     tradingEnabled: startup.tradingEnabled,
     pairs,
     settings: startup.settings,
-    processMarketPrice: portfolio.processMarketPrice,
+    processMarketPrice: async (input = {}) => {
+      return processHarvesterMarketPrice({
+        input,
+        portfolio,
+        startup,
+        resources,
+      })
+    },
     processMarketBook: (...args) => portfolio.processMarketBook(...args),
     isMarketPriceFresh: freshness.isMarketPriceFresh,
     now: startup.now,
@@ -163,7 +285,12 @@ function getHarvesterMarketDataPairs({ startup } = {}) {
     .filter(([symbol]) => startup.marketDataSymbols.includes(symbol)))
 }
 
-async function reportHarvesterStartupFailure({ startup, resources, accountSnapshots, startupError, component, fallbackCode } = {}) {
+async function reportHarvesterStartupFailure({ startup,
+resources,
+accountSnapshots,
+startupError,
+component,
+fallbackCode } = {}) {
   try {
     await runHarvesterStartupReadinessAudit({
       startup,
@@ -178,7 +305,8 @@ fallbackCode }),
   } catch (diagnosticError) {
     const {logger} = startup
     const writer = logger?.system ?? logger?.error ?? logger?.info
-    writer?.call(logger, {
+    writer?.call(logger,
+    {
       message: "[HEALTH] Startup readiness diagnostics could not complete after the original startup failure.",
       component: "harvester-startup-readiness",
       startupComponent: component,
@@ -192,14 +320,17 @@ fallbackCode }),
   }
 }
 
-async function startHarvesterCandleHistory({ resources, marketDataPairs } = {}) {
+async function startHarvesterCandleHistory({ resources,
+marketDataPairs } = {}) {
   await resources.candleHistoryService.start({
     pairs: marketDataPairs,
     subscriptions: resources.subscriptions,
   })
 }
 
-async function activateHarvesterTrading({ startup, resources, report } = {}) {
+async function activateHarvesterTrading({ startup,
+resources,
+report } = {}) {
   if (startup.tradingEnabled !== true) {
     return
   }
@@ -213,16 +344,22 @@ async function activateHarvesterTrading({ startup, resources, report } = {}) {
     })
   }
   await resources.activateTrading()
-  resources.lastReportedUserDataReady = resources.userDataState.ready
   publishInitialUserDataReadiness({
     lastReportedUserDataReady: resources.lastReportedUserDataReady,
+    setLastReportedUserDataReady: (ready) => {
+      resources.lastReportedUserDataReady = ready
+    },
     eventPublisher: startup.eventPublisher,
     brokerName: startup.brokerName,
     userDataState: resources.userDataState,
   })
 }
 
-async function startHarvesterMarketServices({ startup, portfolio, resources, freshness, accountSnapshots } = {}) {
+async function startHarvesterMarketServices({ startup,
+portfolio,
+resources,
+freshness,
+accountSnapshots } = {}) {
   const marketDataPairs = getHarvesterMarketDataPairs({ startup })
   try {
     await subscribeHarvesterMarketData({
@@ -280,17 +417,19 @@ function resolveStrategyMarketDataPairs({
       hasUnownedOpenOrdersForSymbol,
     }),
     ...executionRoutes
-      .filter((route) => route.strategyId === StrategyId.LEGACY_POSITION_REDUCER)
+      .filter((route) => [StrategyId.LEGACY_POSITION_REDUCER, StrategyId.GRID].includes(route.strategyId))
       .map((route) => route.symbol),
   ])
   const strategyIdsBySymbol = new Map()
   for (const route of executionRoutes) {
     const strategyIds = strategyIdsBySymbol.get(route.symbol) ?? new Set()
     strategyIds.add(route.strategyId)
-    strategyIdsBySymbol.set(route.symbol, strategyIds)
+    strategyIdsBySymbol.set(route.symbol,
+    strategyIds)
   }
   const strategyBlockedMarketSymbols = Object.entries(pairs)
-    .filter(([symbol, pairConfig]) => pairConfig.enabled === true && !marketDataSubscriptionSymbols.has(symbol))
+    .filter(([symbol,
+    pairConfig]) => pairConfig.enabled === true && !marketDataSubscriptionSymbols.has(symbol))
     .map(([symbol]) => symbol)
   if (logger && strategyBlockedMarketSymbols.length > 0) {
     const strategyIds = [...new Set(strategyBlockedMarketSymbols.flatMap((symbol) => [

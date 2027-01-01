@@ -26,6 +26,7 @@ This index is the entry point for maintained repository documentation. The gover
 - [ADR-0003: Explicit multi-provider execution and market-data routing](architecture/decisions/ADR-0003-multi-provider-routing.md)
 - [Multi-provider migration audit and implementation plan](architecture/multi-provider-migration-plan.md) — source-verified audit, capability matrix, persistence assessment and implementation phases for #1339.
 - [Domain ownership](engineering/DOMAIN_OWNERSHIP.md)
+- [Functional Backlog Standard](engineering/FUNCTIONAL_BACKLOG_STANDARD.md) — required structure, item-level statuses, evidence and maintenance rules for functional master issues.
 - [Task workflows](engineering/TASK_WORKFLOWS.md)
 - [AI task standards and verification guide](engineering/AI_TASK_COMPLIANCE_STANDARD.md) — progressive context loading, task-relevant standards discovery, engineering quality and completion verification
 - [Task Preflight validator](../scripts/task-preflight.js) — optional local issue/task-content validation utility
@@ -65,9 +66,9 @@ The AI-agent task brief and repository engineering audit are different historica
 Each active application/package owns its local README, agent instructions, roadmap and documentation index where applicable:
 
 - [Harvester](../apps/harvester/README.md) — trading application guide, including the optional Harvester-hosted YouTube integration
-- [Dashboard](../apps/dashboard/README.md) — Angular operational dashboard foundation
+- [System UI](../apps/system-ui/README.md) — Angular operational system UI foundation
 - [Harvester documentation index](../apps/harvester/docs/README.md)
-- [Harvester Volatility Protection](../apps/harvester/docs/volatility-protection.md) — runtime protection implemented; historical threshold calibration remains open
+- [Harvester Volatility Protection](../apps/harvester/docs/strategies/conservative/volatility-protection.md) — runtime protection implemented; historical threshold calibration remains open
 - [Harvester roadmap](../apps/harvester/ROADMAP.md)
 - [Workspace ownership map](engineering/DOMAIN_OWNERSHIP.md)
 

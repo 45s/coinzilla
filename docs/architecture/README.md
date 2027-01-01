@@ -17,7 +17,7 @@ This directory records cross-cutting architecture principles and decisions for t
 
 ## Authority and change policy
 
-- [Harvester Conservative Domain Specification](../../apps/harvester/docs/domain/CONSERVATIVE_DOMAIN_SPECIFICATION.md) is the sole authority for Conservative trading behavior.
+- [Harvester Conservative Domain Specification](../../apps/harvester/docs/strategies/conservative/conservative-domain-specification.md) is the sole authority for Conservative trading behavior.
 - [Harvester Roadmap](../../apps/harvester/ROADMAP.md) tracks implementation status and planned improvements.
 - Each application owns its strategy-specific rules, workflows, configuration, and runtime composition.
 - Shared entities, broker contracts, event delivery, journal behavior, and utilities remain owned by their respective packages.

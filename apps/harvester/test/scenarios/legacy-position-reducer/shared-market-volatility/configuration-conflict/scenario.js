@@ -16,8 +16,8 @@ export const legacyPositionReducerSharedMarketVolatilityScenario = defineScenari
   name: "same-market CG and LPR volatility protection settings must agree",
   priority: "P0",
   authority: [
-    "apps/harvester/docs/volatility-protection.md",
-    "apps/harvester/docs/domain/legacy-position-reducer-scenario-testing.md#rs-008--cglpr-shared-account-resources-and-concurrency-p0",
+    "apps/harvester/docs/strategies/conservative/volatility-protection.md",
+    "apps/harvester/docs/strategies/lpr/legacy-position-reducer-scenario-testing.md#rs-008--cglpr-shared-account-resources-and-concurrency-p0",
     "issue-1780: RS-008-017-A LPR-only market shared volatility gate",
     "issue-1780: RS-008-017-B shared market volatility configuration",
     "issue-1780: RS-008-017-C disabled volatility protection",

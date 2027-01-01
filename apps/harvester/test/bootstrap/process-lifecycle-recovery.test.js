@@ -6,8 +6,8 @@ import * as shared from "./start-harvester-test-support.js"
 import {
   canonicalStringifyOperationalStateValue,
   digestOperationalStateRecord,
-} from "../../src/infrastructure/operational-state/operational-state-canonical.js"
-import { createManifestCheckpoint } from "../../src/infrastructure/operational-state/record-validation.js"
+} from "../../src/operational-state/infrastructure/canonical.js"
+import { createManifestCheckpoint } from "../../src/operational-state/infrastructure/record-validation.js"
 
 const { mkdtemp, rm, os, path, prepareHarvesterStartupState, resolveHarvesterOptions, createFileOperationalStateStore, recordConfigurationBaseline, recordProcessStarted, recordProcessStopped, testEventPublisher, appConfig, createBroker, binanceEnv, startHarvesterForTest, createPriorProcessHistory } = shared
 const test = (...args) => nodeTest(`[process-lifecycle-recovery.test.js] ${args[0]}`, ...args.slice(1))
@@ -199,13 +199,15 @@ async function createLegacyPositionReducerStartupConfig() {
     legacyPositionReducerPairs: {
       BTCUSDT: {
         enabled: true,
-        investment: 100,
-        orderQuantity: 0.01,
+        investmentLimit: "100",
+        orderQuantity: "0.01",
         sellQuantity: 0.001,
         minProfit: 0.01,
         priceStepPercent: 0.05,
-        makerPercent: 0,
-        takerPercent: 0,
+        fees: {
+          makerRate: "0",
+          takerRate: "0",
+        },
         legacyPosition: {
           invested: 65,
           quantity: 0.001,

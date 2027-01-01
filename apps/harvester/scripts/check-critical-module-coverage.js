@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url"
 import { defaultLogger } from "@coinzilla/utils"
 
 const APP_ROOT = fileURLToPath(new URL("../", import.meta.url))
-const CONTRACT_PATH = path.join(APP_ROOT, "docs", "critical-behaviors.json")
+const CONTRACT_PATH = path.join(APP_ROOT, "docs", "testing", "critical-behaviors.json")
 const METRICS = ["lines", "branches", "functions"]
 
 function parseCoverageRow(tableLine) {

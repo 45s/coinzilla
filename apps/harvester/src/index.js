@@ -7,13 +7,14 @@ import { EventBus } from "@coinzilla/event-bus"
 import { TelegramNotifier } from "@coinzilla/notifiers"
 import { acquireHarvesterProcessLocks } from "./infrastructure/process-lock/acquire-harvester-process-locks.js"
 import { createBinanceBrokerAdapter } from "./infrastructure/brokers/binance-broker-adapter.js"
+import { PROVIDER_TYPES } from "./bootstrap/providers/provider-types.js"
 import { startProviderAccounts } from "./bootstrap/providers/start-provider-accounts.js"
 import { configureTelegramNotifications } from "./bootstrap/notifications/configure-process-telegram-notifications.js"
 import { mapHarvesterProcessStartedData } from "./application/events/lifecycle-event-dtos.js"
 import { defaultLogger } from "@coinzilla/utils"
 import { startHarvester } from "./bootstrap/start-harvester.js"
 import { loadAppConfig } from "./infrastructure/config/load-app-config.js"
-import { createHarvesterStrategyConfigValidators } from "./shared/bootstrap/create-harvester-strategy-config-validators.js"
+import { createHarvesterStrategyConfigValidators } from "././bootstrap/create-harvester-strategy-config-validators.js"
 import { configureHarvesterLogging } from "./infrastructure/logging/configure-harvester-logging.js"
 import { strategyLogMarkers } from "./bootstrap/strategy-metadata.js"
 import { createLedgerConsoleRecordPresentation } from "./ledger/infrastructure/logging/create-ledger-console-presentation.js"
@@ -31,11 +32,12 @@ import {
 } from "./bootstrap/process-startup-resources.js"
 import { publishRuntimeStarted } from "./bootstrap/process-runtime-status.js"
 import { startOptionalTradingHistoryApi } from "./bootstrap/trading-history/start-optional-trading-history-api.js"
-import { startTradingHistoryApi as startTradingHistoryApiDefault } from "./bootstrap/trading-history/start-trading-history-api.js"
+import { startHarvesterLocalApi } from "./bootstrap/start-harvester-local-api.js"
 import { prepareLedgerPersistence as prepareLedgerPersistenceDefault } from "./ledger/infrastructure/prepare-ledger-persistence.js"
 import { createLedgerStoreCoordinator } from "./ledger/infrastructure/ledger-store-coordinator.js"
 import { createLedgerSynchronization } from "./ledger/use-cases/synchronize-ledger.js"
 import { cleanupProcessStartupFailure } from "./infrastructure/process/process-startup-failure-cleanup.js"
+import { synchronizeConfiguredMarketSpecifications } from "./bootstrap/synchronize-configured-market-specifications.js"
 
 
 
@@ -118,7 +120,7 @@ function resolveTradingHistoryApiStarter({ start, override } = {}) {
     return override
   }
   if (start === startHarvester) {
-    return startTradingHistoryApiDefault
+    return startHarvesterLocalApi
   }
   // An injected runtime adapter is a test/embedding boundary, not a request to
   // bind the production HTTP listener as an unrelated process side effect.
@@ -172,24 +174,60 @@ function resolveLedgerSynchronizationFactory({ start } = {}) {
 
 function createProviderAdapterFactories({ options } = {}) {
   return {
-    binance: createBinanceBrokerAdapter,
+    [PROVIDER_TYPES.BINANCE]: createBinanceBrokerAdapter,
     ...(options.providerAdapterFactories ?? {}),
   }
 }
 
+function createDefaultLoadConfig({ options, env, logger }) {
+  return (source) => loadAppConfig({
+    source,
+    strategyConfigValidators: createHarvesterStrategyConfigValidators(),
+    synchronizeMarketSpecifications: ({ appConfig, missingSymbols, specificationPath }) =>
+      synchronizeConfiguredMarketSpecifications({
+        appConfig,
+        env,
+        adapterFactories: createProviderAdapterFactories({ options }),
+        missingSymbols,
+        specificationPath,
+        logger,
+      }),
+  })
+}
+function createPersistenceDependencies(options) {
+  const { start, prepareOverride, prepareLedgerOverride, startApiOverride, logger } = options
+  return {
+    prepareOrderHistoryPersistence: resolveOrderHistoryPersistencePreparer({
+      start,
+      override: prepareOverride,
+      logger,
+    }),
+    prepareLedgerPersistence: resolveLedgerPersistencePreparer({
+      start,
+      override: prepareLedgerOverride,
+    }),
+    createLedgerStoreCoordinator: resolveLedgerStoreCoordinatorFactory({ start }),
+    createLedgerSynchronization: resolveLedgerSynchronizationFactory({ start }),
+    startTradingHistoryApi: resolveTradingHistoryApiStarter({
+      start,
+      override: startApiOverride,
+    }),
+  }
+}
 function createMainDependencies({ options }) {
   const {
-    start = startHarvester,
     logger = defaultLogger,
+    env = process.env,
+    start = startHarvester,
     createEventBus = ({ logger: eventBusLogger } = {}) => new EventBus({ logger: eventBusLogger }),
     createJournalService = createDefaultJournalService,
     acquireProcessLock = acquireHarvesterProcessLocks,
-    loadConfig = (source) => loadAppConfig({
-      source,
-      strategyConfigValidators: createHarvesterStrategyConfigValidators(),
+    loadConfig = createDefaultLoadConfig({
+      options,
+      env,
+      logger,
     }),
     configSource,
-    env = process.env,
     registerSignalHandler = (...args) => process.on(...args),
     closeLogger = async () => {},
     setIntervalFn,
@@ -216,26 +254,17 @@ function createMainDependencies({ options }) {
     clearIntervalFn,
     createTelegramNotifier,
     createOperationalStateStore,
-    prepareOrderHistoryPersistence: resolveOrderHistoryPersistencePreparer({
+    ...createPersistenceDependencies({
       start,
-      override: prepareOverride,
+      prepareOverride,
+      prepareLedgerOverride,
+      startApiOverride,
       logger,
-    }),
-    prepareLedgerPersistence: resolveLedgerPersistencePreparer({
-      start,
-      override: prepareLedgerOverride,
-    }),
-    createLedgerStoreCoordinator: resolveLedgerStoreCoordinatorFactory({ start }),
-    createLedgerSynchronization: resolveLedgerSynchronizationFactory({ start }),
-    startTradingHistoryApi: resolveTradingHistoryApiStarter({
-      start,
-      override: startApiOverride,
     }),
     providerAdapterFactories: createProviderAdapterFactories({ options }),
     processIdentity,
   }
 }
-
 function createInitialProcessResources() {
   return {
     processStartedPublication: Promise.resolve({

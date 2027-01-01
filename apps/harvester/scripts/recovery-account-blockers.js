@@ -10,18 +10,24 @@ import {
   isAuthenticatedLocalOperatorIdentity,
   LOCAL_OPERATOR_ID_PATTERN,
 } from "../src/infrastructure/security/local-operator-identity.js"
-import { projectHarvesterOperationalState } from "../src/infrastructure/operational-state/project-harvester.js"
-import { createFileOperationalStateStore } from "../src/infrastructure/operational-state/create-file-store.js"
-import { resolveOperationalStateDirectory } from "../src/infrastructure/operational-state/resolve-directory.js"
+import { projectHarvesterOperationalState } from "../src/operational-state/infrastructure/project-harvester.js"
+import { createHarvesterJournalReplayAdapters } from "../src/bootstrap/create-harvester-journal-replay-adapters.js"
+import { createFileOperationalStateStore } from "../src/operational-state/infrastructure/create-file-store.js"
+import { resolveOperationalStateDirectory } from "../src/operational-state/infrastructure/resolve-directory.js"
 import { runOfflineAccountBlockerResolution } from "../src/use-cases/resolve-offline-user-data-account-blockers.js"
 import { runOfflineMarketRecovery } from "./recovery-market-context.js"
 
+
+const strategyReplayAdapters = createHarvesterJournalReplayAdapters()
 
 async function runAccountBlockerResolution(options) {
   return runOfflineAccountBlockerResolution({
     ...options,
     reconcileMarket: runOfflineMarketRecovery,
-    projectOperationalState: projectHarvesterOperationalState,
+    projectOperationalState: ({ records } = {}) => projectHarvesterOperationalState({
+      records,
+      strategyReplayAdapters,
+    }),
     isAuthenticatedLocalOperatorIdentity,
   })
 }

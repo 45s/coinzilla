@@ -15,7 +15,7 @@ import { multiplyDecimal, subtractDecimal, toResult } from '@coinzilla/utils';
 import { startHarvester } from '../../src/bootstrap/start-harvester.js';
 import { resolveHarvesterOptions } from '../../src/bootstrap/config/resolve-harvester-options.js';
 import { loadAppConfig } from '../../src/infrastructure/config/load-app-config.js';
-import { createHarvesterStrategyConfigValidators } from "../../src/shared/bootstrap/create-harvester-strategy-config-validators.js";
+import { createHarvesterStrategyConfigValidators } from "../../src/bootstrap/create-harvester-strategy-config-validators.js";
 
 const strategyConfigValidators = createHarvesterStrategyConfigValidators()
 
@@ -250,12 +250,14 @@ function createOrdinaryTradeConfig() {
             tradingEnvironment: 'both',
             enableVolatilityProtection: true,
             priceStepPercent: 0.5,
-            orderQuantity: 10,
+            orderQuantity: "10",
             keepQuantity: 1,
             minProfit: 0.01,
-            makerPercent: 0,
-            takerPercent: 0,
-            investment: 1000,
+            fees: {
+              makerRate: "0",
+              takerRate: "0",
+            },
+            investmentLimit: "1000",
           },
         },
       },
@@ -722,29 +724,33 @@ function createVolatilityTestConfig() {
             enabled: true,
             tradingEnvironment: "both",
             enableVolatilityProtection: true,
-            investment: 100,
-            orderQuantity: 100,
+            investmentLimit: "100",
+            orderQuantity: "100",
             keepQuantity: 1,
             minProfit: 0.01,
             priceStepPercent: 0.05,
             pricePrecision: 3,
             quantityPrecision: 2,
-            makerPercent: 0.1,
-            takerPercent: 0.1,
+            fees: {
+              makerRate: "0.001",
+              takerRate: "0.001",
+            },
           },
           ZROUSDT: {
             enabled: true,
             tradingEnvironment: "both",
             enableVolatilityProtection: true,
-            investment: 100,
-            orderQuantity: 10,
+            investmentLimit: "100",
+            orderQuantity: "10",
             keepQuantity: 0.01,
             minProfit: 0.01,
             priceStepPercent: 0.05,
             pricePrecision: 3,
             quantityPrecision: 2,
-            makerPercent: 0.1,
-            takerPercent: 0.1,
+            fees: {
+              makerRate: "0.001",
+              takerRate: "0.001",
+            },
           },
         },
       },

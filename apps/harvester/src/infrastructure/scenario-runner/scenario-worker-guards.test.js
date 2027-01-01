@@ -18,7 +18,7 @@ function assertGuardedWorkerResults({ result }) {
   assert.deepEqual(result.blockedPersistenceSourceImports, [
     "../../../../../../packages/db/src/index.js",
     "../../../../../../packages/journal/src/index.js",
-    "../../../../src/infrastructure/operational-state/create-file-store.js",
+    "../../../../src/operational-state/infrastructure/create-file-store.js",
   ], "Direct source imports must not bypass production persistence package restrictions.")
   assert.ok(result.blockedModules.includes("@coinzilla/brokers"),
     "HSR must block the production broker package.")

@@ -1,5 +1,5 @@
 import { reconcileJournalAccountSnapshotRecords } from "./reconcile-journal-account-snapshot-records.js"
-import { readHarvesterJournalHistory } from "../src/infrastructure/journal/read-harvester-journal-history.js"
+import { readHarvesterJournalHistory } from "../src/journal/infrastructure/read-harvester-journal-history.js"
 
 const directory = process.argv[2] ?? process.env.HARVESTER_JOURNAL_DIRECTORY ?? "logs"
 const readResult = await readHarvesterJournalHistory({ directory })

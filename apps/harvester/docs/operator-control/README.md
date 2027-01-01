@@ -39,17 +39,17 @@ Pause state is process-lifetime only. Do not promise that a pause survives a pro
 
 Market Pause first blocks new BUY decisions, replacements/repricing and final BUY submissions, then cancels active BUY orders owned by the current Harvester process. Cancellation-racing fills are reconciled and accounted before success is acknowledged. Recovery SELL decisions/submissions, fill accounting and reconciliation continue. Startup-snapshot, manual, external and prior-process orders are not canceled under ADR-0004. If cancellation is unresolved, the BUY gate remains active and the command reports the incomplete outcome; the Command Center does not attempt its own retry or reconciliation. Global and market scopes are independent. The application owns all state transitions and safety decisions. `/status` and `/markets` use application snapshots; `/orders` performs the account-wide open-orders read; `/balances` reads the latest captured account snapshot. These queries are read-only and do not adopt or modify exchange orders.
 
-## Local Dashboard operator workspace
+## Local System UI operator workspace
 
-The Angular Dashboard's Operator workspace is a second, local-only transport over the same Harvester application facade used by Telegram. Its HTTP resources expose read-only status, markets, portfolio/positions, open orders, and balances; command requests map only to the existing market pause/resume and global BUY pause/resume use cases. The browser never calls a broker or exchange directly. The runtime must expose the lifecycle-owned operator facade to the process-level HTTP adapter; the API must not construct a second operator or duplicate command policy. Runtime wiring is tracked in [PR #1654](https://github.com/45s/coinzilla/pull/1654).
+The Angular System UI's Operator workspace is a second, local-only transport over the same Harvester application facade used by Telegram. Its HTTP resources expose read-only status, markets, portfolio/positions, open orders, and balances; command requests map only to the existing market pause/resume and global BUY pause/resume use cases. The browser never calls a broker or exchange directly. The runtime must expose the lifecycle-owned operator facade to the process-level HTTP adapter; the API must not construct a second operator or duplicate command policy. Runtime wiring is tracked in [PR #1654](https://github.com/45s/coinzilla/pull/1654).
 
-**Security boundary:** the Dashboard operator endpoints are unauthenticated only under the user's explicitly approved single-user local-development exception. The listener must bind strictly to `127.0.0.1`, validate the local Dashboard Origin, and must not be exposed through a LAN interface, reverse proxy, container port mapping, or remote host. This is not a production security boundary. Dashboard confirmation is an interaction safeguard, not authentication. Do not deploy or expose these endpoints remotely without a separately reviewed authentication and authorization design.
+**Security boundary:** the System UI operator endpoints are unauthenticated only under the user's explicitly approved single-user local-development exception. The listener must bind strictly to `127.0.0.1`, validate the local System UI Origin, and must not be exposed through a LAN interface, reverse proxy, container port mapping, or remote host. This is not a production security boundary. System UI confirmation is an interaction safeguard, not authentication. Do not deploy or expose these endpoints remotely without a separately reviewed authentication and authorization design.
 
-The Dashboard can request market pause/resume and global BUY pause/resume only. Pause state remains process-lifetime only. Resume removes only the corresponding operator BUY gate; Legacy Position Reducer STOP and all other safety blockers remain authoritative and cannot be cleared by this transport.
+The System UI can request market pause/resume and global BUY pause/resume only. Pause state remains process-lifetime only. Resume removes only the corresponding operator BUY gate; Legacy Position Reducer STOP and all other safety blockers remain authoritative and cannot be cleared by this transport.
 
 ## Separate capability: outbound Telegram notifications
 
-Outbound event notifications are not part of the Command Center. They use the independent `notifications.telegram` policy and `@coinzilla/notifiers` delivery boundary. See [Harvester notification architecture](../architecture.md#operational-notifications) and [Notifiers documentation](../../../../packages/notifiers/README.md).
+Outbound event notifications are not part of the Command Center. They use the independent `notifications.telegram` policy and `@coinzilla/notifiers` delivery boundary. See [Harvester notification architecture](../architecture/overview.md#operational-notifications) and [Notifiers documentation](../../../../packages/notifiers/README.md).
 
 ## CC-4 usability and hardening — merged
 
@@ -61,7 +61,7 @@ The Telegram adapter assigns `telegram:<update_id>` to each inbound interaction 
 
 Callback acknowledgement failure does not advance the polling offset. The same update is retried, and the application operation is not invoked until the confirmation interaction is acknowledged. A failed Telegram response after a completed application operation is distinguishable from a failed application operation through the completion/state-change flags.
 
-Implementation and mocked regression coverage are merged in PR #1215. A live Telegram smoke test remains an operator-controlled verification step; no live pause/resume command is issued by CI. See [Harvester logging](../LOGGING.md) and the [operator runbook](../operations/telegram-command-center.md).
+Implementation and mocked regression coverage are merged in PR #1215. A live Telegram smoke test remains an operator-controlled verification step; no live pause/resume command is issued by CI. See [Harvester logging](../observability/logging.md) and the [operator runbook](../operations/telegram-command-center.md).
 
 ## Ownership
 

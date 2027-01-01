@@ -23,6 +23,17 @@ const strictRules = {
   "max-nested-callbacks": ["error", 2],
 };
 
+const harvesterStrictRules = {
+  "max-lines": [
+    "error",
+    {
+      max: 600,
+      skipBlankLines: true,
+      skipComments: true,
+    },
+  ],
+};
+
 function runGit({ cwd, args }) {
   const result = runGitCommand({
     cwd,
@@ -166,7 +177,7 @@ export async function getChangedFiles({ cwd, baseRef, headRef }) {
 }
 
 /**
- * Extend the canonical root flat configuration with only approved strict thresholds.
+ * Extend canonical workspace rules with strict changed-file and Harvester module-size policies.
  *
  * @param {{ cwd?: string }} input
  * @returns {ESLint}
@@ -177,6 +188,17 @@ export function createStrictESLint({ cwd = repositoryRoot } = {}) {
     overrideConfig: [
       {
         rules: strictRules,
+      },
+      {
+        files: ["apps/harvester/**/*.{js,mjs,cjs}"],
+        // These canonical HSR scenario catalogs are intentionally consolidated; other strict rules still apply.
+        ignores: [
+          "**/*.test.js",
+          "**/*.spec.js",
+          "apps/harvester/test/scenarios/legacy-position-reducer/executors/production-simple-cycle.js",
+          "apps/harvester/test/scenarios/legacy-position-reducer/runtime-scenario.js",
+        ],
+        rules: harvesterStrictRules,
       },
     ],
   });

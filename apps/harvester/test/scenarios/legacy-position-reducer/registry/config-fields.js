@@ -8,6 +8,7 @@ const historicalConfigFieldIds = [
   "RS_PAIR.externalOrdersPolicy",
   "RS_PAIR.orderQuantity",
   "RS_PAIR.investment",
+  "RS_PAIR.investmentLimit",
   "RS_PAIR.sellQuantity",
   "RS_PAIR.legacyPosition.invested",
   "RS_PAIR.legacyPosition.quantity",
@@ -15,6 +16,8 @@ const historicalConfigFieldIds = [
   "RS_PAIR.priceStepPercent",
   "RS_PAIR.makerPercent",
   "RS_PAIR.takerPercent",
+  "RS_PAIR.fees.makerRate",
+  "RS_PAIR.fees.takerRate",
   "RS_MARKET.pricePrecision",
   "RS_MARKET.quantityPrecision",
 ]

@@ -209,12 +209,14 @@ function evaluateNextCycleDecision({ workflow }) {
     },
     pairConfig: {
       priceStepPercent: 1,
-      orderQuantity: 2,
+      orderQuantity: "2",
       keepQuantity: 1,
       minProfit: 0.01,
-      makerPercent: 0,
-      takerPercent: 0,
-      investment: 1000,
+      fees: {
+      makerRate: "0",
+      takerRate: "0",
+      },
+      investmentLimit: "1000",
     },
     settings: {},
     portfolio: workflow.getPortfolio(),

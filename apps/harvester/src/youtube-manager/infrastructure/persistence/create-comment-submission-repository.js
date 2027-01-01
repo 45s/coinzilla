@@ -1,10 +1,20 @@
 import { randomUUID } from "node:crypto"
+import { SystemCustomError } from "@coinzilla/utils"
 
-export class CommentSubmissionError extends Error {
-  constructor({ code, message }) {
-    super(message)
-    this.name = "CommentSubmissionError"
-    this.code = code
+export class CommentSubmissionError extends SystemCustomError {
+  constructor({
+                code,
+                message,
+                cause,
+              }) {
+    super(message, {
+      code,
+      context: {
+        component: "youtube-manager",
+        operation: "comment-submission-persistence",
+      },
+      ...(cause === undefined ? {} : { cause }),
+    })
   }
 }
 
@@ -26,14 +36,19 @@ function mapSubmission(row) {
     status: row.status,
     youtubeCommentId: row.youtubeCommentId,
     errorCode: row.errorCode,
+    errorMessage: row.errorMessage ?? null,
     createdAt: row.createdAt,
     completedAt: row.completedAt,
   })
 }
 
-const SUBMISSION_SELECT = "SELECT id, owner_id AS ownerId, draft_id AS draftId, account_id AS accountId, submission_key AS submissionKey, attempt_number AS attemptNumber, status, youtube_comment_id AS youtubeCommentId, error_code AS errorCode, created_at AS createdAt, completed_at AS completedAt FROM comment_submissions"
+const SUBMISSION_SELECT = "SELECT id, owner_id AS ownerId, draft_id AS draftId, account_id AS accountId, submission_key AS submissionKey, attempt_number AS attemptNumber, status, youtube_comment_id AS youtubeCommentId, error_code AS errorCode, error_message AS errorMessage, created_at AS createdAt, completed_at AS completedAt FROM comment_submissions"
 
-function validateSubmissionInput({ ownerId, draftId, submissionKey }) {
+function validateSubmissionInput({
+                                   ownerId,
+                                   draftId,
+                                   submissionKey,
+                                 }) {
   validateOwner({ ownerId })
   const validDraft = typeof draftId === "string" && draftId.trim() !== ""
   const validKey = typeof submissionKey === "string" && /^[A-Za-z0-9_-]{16,128}$/.test(submissionKey)
@@ -45,7 +60,12 @@ function validateSubmissionInput({ ownerId, draftId, submissionKey }) {
   }
 }
 
-function findExistingSubmission({ transaction, ownerId, draftId, submissionKey }) {
+function findExistingSubmission({
+                                  transaction,
+                                  ownerId,
+                                  draftId,
+                                  submissionKey,
+                                }) {
   const existing = transaction.prepare(`${SUBMISSION_SELECT} WHERE submission_key = ?`).get(submissionKey)
   if (!existing) {return null}
   if (existing.ownerId !== ownerId || existing.draftId !== draftId) {
@@ -58,7 +78,11 @@ function findExistingSubmission({ transaction, ownerId, draftId, submissionKey }
 submission: mapSubmission(existing) })
 }
 
-function loadReadyDraft({ transaction, ownerId, draftId }) {
+function loadReadyDraft({
+                          transaction,
+                          ownerId,
+                          draftId,
+                        }) {
   const draft = transaction.prepare(
     "SELECT d.id, d.account_id AS accountId, d.video_id AS videoId, d.body, a.status AS accountStatus FROM comment_drafts d JOIN youtube_accounts a ON a.id = d.account_id AND a.owner_id = d.owner_id WHERE d.id = ? AND d.owner_id = ? AND d.status = 'ready'",
   ).get(draftId, ownerId)
@@ -77,7 +101,11 @@ function loadReadyDraft({ transaction, ownerId, draftId }) {
   return draft
 }
 
-function assertRetryableSubmission({ transaction, ownerId, draftId }) {
+function assertRetryableSubmission({
+                                     transaction,
+                                     ownerId,
+                                     draftId,
+                                   }) {
   const previous = transaction.prepare(
     "SELECT status FROM comment_submissions WHERE draft_id = ? AND owner_id = ? ORDER BY attempt_number DESC LIMIT 1",
   ).get(draftId, ownerId)
@@ -90,7 +118,12 @@ function assertRetryableSubmission({ transaction, ownerId, draftId }) {
   }
 }
 
-function beginSubmission({ database, ownerId, draftId, submissionKey }) {
+function beginSubmission({
+                           database,
+                           ownerId,
+                           draftId,
+                           submissionKey,
+                         }) {
   validateSubmissionInput({ ownerId,
 draftId,
 submissionKey })
@@ -124,25 +157,42 @@ draftId })
   })
 }
 
-function validateCompletion({ status, youtubeCommentId, errorCode }) {
-  const validStatus = ["succeeded", "failed", "unknown"].includes(status)
-  if (!validStatus) {
+function isValidSubmissionError({
+                                  errorCode,
+                                  errorMessage,
+                                }) {
+  const validCode = errorCode === null
+    || (typeof errorCode === "string" && /^[A-Za-z0-9_.-]{1,64}$/.test(errorCode))
+  const validMessage = errorMessage === null
+    || (typeof errorMessage === "string" && errorMessage.trim() !== "" && errorMessage.length <= 240)
+  return validCode && validMessage
+}
+
+function isValidSubmissionOutcome({
+                                    status,
+                                    youtubeCommentId,
+                                    errorCode,
+                                    errorMessage,
+                                  }) {
+  const hasCommentId = typeof youtubeCommentId === "string"
+    && youtubeCommentId !== "" && youtubeCommentId.length <= 256
+  const successful = status === "succeeded"
+  return (successful ? hasCommentId : youtubeCommentId === null)
+    && isValidSubmissionError({
+                                errorCode,
+                                errorMessage,
+                              })
+    && (!successful || (errorCode === null && errorMessage === null))
+}
+
+function validateCompletion(input) {
+  if (!["succeeded", "failed", "unknown"].includes(input.status)) {
     throw new CommentSubmissionError({
       code: "INVALID_SUBMISSION_STATUS",
       message: "The submission outcome is invalid.",
     })
   }
-  const validCommentId = typeof youtubeCommentId === "string"
-    && youtubeCommentId !== "" && youtubeCommentId.length <= 256
-  if (status === "succeeded" && !validCommentId) {
-    throw new CommentSubmissionError({
-      code: "INVALID_SUBMISSION_RESULT",
-      message: "A successful submission requires a valid YouTube comment ID.",
-    })
-  }
-  const validErrorCode = errorCode === null
-    || (typeof errorCode === "string" && /^[A-Za-z0-9_.-]{1,64}$/.test(errorCode))
-  if (!validErrorCode || (status !== "succeeded" && youtubeCommentId !== null)) {
+  if (!isValidSubmissionOutcome(input)) {
     throw new CommentSubmissionError({
       code: "INVALID_SUBMISSION_RESULT",
       message: "The submission result is invalid.",
@@ -150,15 +200,24 @@ function validateCompletion({ status, youtubeCommentId, errorCode }) {
   }
 }
 
-function completeSubmission({ database, ownerId, submissionId, status, youtubeCommentId = null, errorCode = null }) {
+function completeSubmission({
+                              database,
+                              ownerId,
+                              submissionId,
+                              status,
+                              youtubeCommentId = null,
+                              errorCode = null,
+                              errorMessage = null,
+                            }) {
   validateOwner({ ownerId })
   validateCompletion({ status,
 youtubeCommentId,
-errorCode })
+errorCode,
+errorMessage })
   const timestamp = new Date().toISOString()
   const result = database.prepare(
-    "UPDATE comment_submissions SET status = ?, youtube_comment_id = ?, error_code = ?, completed_at = ? WHERE id = ? AND owner_id = ? AND status = 'pending'",
-  ).run(status, youtubeCommentId, errorCode, timestamp, submissionId, ownerId)
+    "UPDATE comment_submissions SET status = ?, youtube_comment_id = ?, error_code = ?, error_message = ?, completed_at = ? WHERE id = ? AND owner_id = ? AND status = 'pending'",
+  ).run(status, youtubeCommentId, errorCode, errorMessage, timestamp, submissionId, ownerId)
   if (result.changes !== 1) {
     throw new CommentSubmissionError({
       code: "SUBMISSION_NOT_PENDING",
@@ -168,7 +227,11 @@ errorCode })
   return mapSubmission(database.prepare(`${SUBMISSION_SELECT} WHERE id = ? AND owner_id = ?`).get(submissionId, ownerId))
 }
 
-function listSubmissions({ database, ownerId, draftId }) {
+function listSubmissions({
+                           database,
+                           ownerId,
+                           draftId,
+                         }) {
   validateOwner({ ownerId })
   const query = draftId
     ? `${SUBMISSION_SELECT} WHERE owner_id = ? AND draft_id = ? ORDER BY attempt_number DESC`
@@ -182,7 +245,7 @@ function listSubmissions({ database, ownerId, draftId }) {
 function markInterruptedPendingUnknown({ database }) {
   const timestamp = new Date().toISOString()
   const result = database.prepare(
-    "UPDATE comment_submissions SET status = 'unknown', error_code = 'process_interrupted', completed_at = ? WHERE status = 'pending'",
+    "UPDATE comment_submissions SET status = 'unknown', error_code = 'process_interrupted', error_message = 'Harvester stopped before the outcome was recorded. YouTube may have accepted the comment; do not retry automatically.', completed_at = ? WHERE status = 'pending'",
   ).run(timestamp)
   return result.changes
 }
@@ -202,7 +265,10 @@ export function createCommentSubmissionRepository({ database }) {
 ...input }),
     complete: (input) => completeSubmission({ database,
 ...input }),
-    get: ({ ownerId, submissionId }) => {
+    get: ({
+            ownerId,
+            submissionId,
+          }) => {
       validateOwner({ ownerId })
       return mapSubmission(database.prepare(`${SUBMISSION_SELECT} WHERE id = ? AND owner_id = ?`).get(submissionId, ownerId))
     },

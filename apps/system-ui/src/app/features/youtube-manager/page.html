@@ -1,0 +1,150 @@
+<section class="youtube-manager-page">
+  <header class="page-heading">
+    <div class="page-title">
+      <div class="eyebrow">YOUTUBE / ACCOUNT WORKSPACE</div>
+      <h1>YouTube Manager</h1>
+    </div>
+    @if (sessionState() === 'authenticated') {
+      <div class="page-actions">
+        <div class="video-target page-video-target">
+          <div class="video-url-input-wrap">
+            <input
+              id="youtube-video-url"
+              name="videoUrl"
+              type="url"
+              aria-label="YouTube video URL"
+              [value]="videoUrl()"
+              (input)="updateVideoUrl($event)"
+              placeholder="Paste a YouTube video link…"
+              [disabled]="saving()"
+            />
+            @if (videoUrl()) {
+              <button
+                type="button"
+                class="clear-video-url-button"
+                aria-label="Clear video URL"
+                title="Clear video URL"
+                [disabled]="saving()"
+                (click)="clearVideoUrl()"
+              >
+                <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+                  <path d="M4 4l8 8M12 4l-8 8" />
+                </svg>
+              </button>
+            }
+          </div>
+          @if (videoTitleLoading()) {
+            <span class="video-title-preview" role="status">Loading video title…</span>
+          } @else if (videoTitle(); as title) {
+            <span class="video-title-preview" [title]="title">{{ title }}</span>
+          } @else if (videoTitleError()) {
+            <span class="video-title-preview video-title-unavailable">Video title unavailable</span>
+          }
+        </div>
+        <button type="button" class="google-connect-button" aria-label="Connect Google account" title="Connect Google account" [disabled]="saving()" (click)="connectGoogle()">
+          <svg viewBox="0 0 48 48" aria-hidden="true" focusable="false">
+            <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5Z"/>
+            <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.25 5.48-4.72 7.18l7.62 5.91c4.45-4.11 7.14-10.16 7.14-17.56Z"/>
+            <path fill="#FBBC05" d="M10.54 28.59A14.4 14.4 0 0 1 9.75 24c0-1.59.28-3.12.79-4.59l-7.98-6.19A23.9 23.9 0 0 0 0 24c0 3.87.93 7.52 2.56 10.78l7.98-6.19Z"/>
+            <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.9-5.89l-7.62-5.91c-2.12 1.42-4.83 2.26-8.28 2.26-6.26 0-11.57-4.22-13.46-9.94l-7.98 6.19C6.51 42.62 14.62 48 24 48Z"/>
+          </svg>
+        </button>
+      </div>
+    }
+  </header>
+
+  @if (errorMessage(); as error) {
+    <div class="request-error" role="status">{{ error }}</div>
+  }
+  @if (noticeMessage(); as notice) {
+    <div class="request-notice" role="status">{{ notice }}</div>
+  }
+
+  @if (sessionState() === 'checking') {
+    <section class="state-panel" role="status">
+      <span class="loading-mark"></span>
+      <strong>Checking the local YouTube Manager session…</strong>
+    </section>
+  } @else if (sessionState() === 'unavailable') {
+    <section class="state-panel error-state">
+      <strong>Local YouTube Manager unavailable</strong>
+      <p>{{ errorMessage() ?? 'The optional YouTube Manager feature could not be initialized.' }}</p>
+      <p>The feature runs inside Harvester and does not depend on Trading History. Correct the reported reason and retry.</p>
+      <button type="button" class="quiet-button" (click)="initialize()">Retry connection</button>
+    </section>
+  } @else {
+    <section class="accounts-panel">
+      @if (loading() && accounts().length === 0) {
+        <div class="empty-state">Loading connected accounts…</div>
+      } @else if (connectedAccounts().length === 0) {
+        <div class="empty-state">No connected YouTube accounts. Use the Google button above to begin.</div>
+      } @else {
+        <div class="account-comment-grid">
+          @for (account of connectedAccounts(); track account.id) {
+            <article
+              class="account-comment-card"
+              [attr.data-account-id]="account.id"
+              draggable="true"
+              (dragstart)="onAccountDragStart(account.id, $event)"
+              (dragover)="onAccountDragOver($event)"
+              (drop)="onAccountDrop(account.id, $event)"
+              (dragend)="onAccountDragEnd()"
+            >
+              <div class="account-identity">
+                <span class="account-drag-handle" aria-hidden="true" title="Drag to reorder">⠿</span>
+                <span class="account-avatar"><span aria-hidden="true">{{ (account.channelTitle ?? account.displayName ?? account.email ?? 'Y').slice(0, 1).toUpperCase() }}</span>@if (account.avatarUrl) { <img [src]="account.avatarUrl" [alt]="account.channelTitle ?? account.displayName ?? account.email ?? 'YouTube channel avatar'" loading="lazy" decoding="async" referrerpolicy="no-referrer" (error)="$any($event.target).style.display = 'none'" /> }</span>
+                <div class="account-main">
+                  <strong>{{ account.channelTitle ?? account.displayName ?? accountLabel(account) }}</strong>
+                  <span>{{ account.email ?? accountLabel(account) }}</span>
+                </div>
+                @if (refreshTokenHealth(account); as health) {
+                  <div class="account-token-health">
+                    <span
+                      class="account-token-health-fill"
+                      role="progressbar"
+                      aria-label="Google refresh token lifetime"
+                      aria-valuemin="0"
+                      aria-valuemax="100"
+                      [attr.aria-valuenow]="health.remainingPercent"
+                      [class.health-red]="health.color === 'red'"
+                      [class.health-orange]="health.color === 'orange'"
+                      [class.health-lime]="health.color === 'lime'"
+                      [class.health-green]="health.color === 'green'"
+                      [style.width.%]="health.remainingPercent"
+                    ></span>
+                  </div>
+                }
+              </div>
+              <textarea
+                [id]="'youtube-comment-' + account.id"
+                [attr.data-account-comment]="account.id"
+                rows="1"
+                maxlength="10000"
+                [value]="commentBodyForAccount(account.id)"
+                (input)="updateCommentBody(account.id, $event)"
+                placeholder="Write a comment…"
+                [disabled]="saving() || !videoUrl().trim()"
+                [attr.aria-label]="'Comment for ' + accountLabel(account)"
+              ></textarea>
+              @if (existingPublishedComment(account.id)) {
+                <button
+                  type="button"
+                  class="primary-button account-publish-button update-comment-button action-edit"
+                  [disabled]="!canUpdateForAccount(account.id)"
+                  (click)="updatePublishedComment(account.id)"
+                >{{ saving() ? 'Updating…' : 'Edit' }}</button>
+              } @else {
+                <button
+                  type="button"
+                  class="primary-button account-publish-button publish-comment-button action-publish"
+                  [disabled]="!canPublishForAccount(account.id)"
+                  (click)="publishComment(account.id)"
+                >{{ saving() ? 'Publishing…' : 'Publish' }}</button>
+              }
+            </article>
+          }
+        </div>
+      }
+    </section>
+  }
+</section>

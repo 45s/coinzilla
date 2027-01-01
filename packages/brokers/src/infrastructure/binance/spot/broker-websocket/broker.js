@@ -238,10 +238,11 @@ function createExecutedOrderInput({ sourceOrder }) {
   }
 }
 
-function createExecutedFillInput({ sourceFill }) {
+function createExecutedFillInput({ sourceFill, clientOrderId }) {
   return {
     id: sourceFill?.id,
     orderId: sourceFill?.orderId,
+    clientOrderId: sourceFill?.clientOrderId ?? clientOrderId,
     isBuyer: sourceFill?.side === "BUY",
     commission: sourceFill?.commissionAmount,
     commissionAsset: sourceFill?.commissionAsset,
@@ -271,7 +272,10 @@ async function normalizeUserDataExecution({ broker, event, isTrade }) {
 
   const fill = adaptCanonicalFill({
     market,
-    trade: createExecutedFillInput({ sourceFill: event.fill }),
+    trade: createExecutedFillInput({
+      sourceFill: event.fill,
+      clientOrderId: event.clientOrderId ?? event.executedOrder?.clientOrderId,
+    }),
   })
   return { ...event,
     executedOrder,

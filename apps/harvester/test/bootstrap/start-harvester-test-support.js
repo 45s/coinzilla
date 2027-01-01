@@ -6,8 +6,8 @@ import { Asset, Fill, Market, Money, Quantity } from "@coinzilla/entities"
 import { prepareHarvesterStartupState, startHarvester } from "../../src/bootstrap/start-harvester.js"
 import { createBroker } from "./broker-test-support.js"
 import { resolveHarvesterOptions } from "../../src/bootstrap/config/resolve-harvester-options.js"
-import { createHarvesterStrategySubmissionOwnershipValidator } from "../../src/shared/bootstrap/create-harvester-strategy-submission-ownership-validator.js"
-import { createHarvesterStrategyFactValidators } from "../../src/shared/bootstrap/create-harvester-strategy-fact-validators.js"
+import { createHarvesterStrategySubmissionOwnershipValidator } from "../../src/bootstrap/create-harvester-strategy-submission-ownership-validator.js"
+import { createHarvesterStrategyFactValidators } from "../../src/bootstrap/create-harvester-strategy-fact-validators.js"
 import { createLegacyPositionReducerStopWorkflow } from "../../src/strategies/legacy-position-reducer/use-cases/create-stop-workflow.js"
 import { recordConfigurationBaseline } from "../../src/use-cases/record-configuration-baseline.js"
 import { recordProcessStarted } from "../../src/use-cases/record-process-started.js"
@@ -23,7 +23,7 @@ const strategyFactValidators = createHarvesterStrategyFactValidators()
 export function createFileOperationalStateStore(options = {}) {
   let storePromise
   const getStore = () => {
-    storePromise ??= import("../../src/infrastructure/operational-state/create-file-store.js")
+    storePromise ??= import("../../src/operational-state/infrastructure/create-file-store.js")
       .then(({ createFileOperationalStateStore: createStore }) => createStore({
         validateStrategySubmissionOwnership,
         strategyFactValidators,
@@ -95,29 +95,33 @@ export const appConfig = {
           enabled: true,
           tradingEnvironment: "both",
           enableVolatilityProtection: true,
-          investment: 100,
-          orderQuantity: 0.01,
+          investmentLimit: "100",
+          orderQuantity: "0.01",
           keepQuantity: 0.001,
           minProfit: 0.01,
           priceStepPercent: 0.05,
           pricePrecision: 2,
           quantityPrecision: 3,
-          makerPercent: 0,
-          takerPercent: 0,
+          fees: {
+            makerRate: "0",
+            takerRate: "0",
+          },
         },
         ETHUSDT: {
           enabled: false,
           tradingEnvironment: "both",
           enableVolatilityProtection: true,
-          investment: 100,
-          orderQuantity: 0.1,
+          investmentLimit: "100",
+          orderQuantity: "0.1",
           keepQuantity: 0.001,
           minProfit: 0.01,
           priceStepPercent: 0.05,
           pricePrecision: 2,
           quantityPrecision: 3,
-          makerPercent: 0,
-          takerPercent: 0,
+          fees: {
+            makerRate: "0",
+            takerRate: "0",
+          },
         },
       },
     },

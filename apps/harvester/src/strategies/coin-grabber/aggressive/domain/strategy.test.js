@@ -101,8 +101,12 @@ test("is the active Aggressive policy and blocks unsafe initial grid assumptions
   const decision = evaluateAggressiveStrategy({
     marketPrice,
     pairConfig: {
-      makerPercent: 0,
-      orderQuantity: 0.01,
+      fees: {
+        makerRate: "0",
+        takerRate: "0",
+      },
+      orderQuantity: "0.01",
+
     },
     portfolio: new Portfolio(),
   })
@@ -119,7 +123,10 @@ test("exposes the current Position and requires complete SELL plan inputs", () =
   const decision = evaluateAggressiveStrategy({
     marketPrice,
     pairConfig: {
-      makerPercent: 0,
+      fees: {
+        makerRate: "0",
+        takerRate: "0",
+      },
     },
     portfolio,
   })
@@ -144,8 +151,12 @@ test("treats zero active quantity with retained free inventory as no active Posi
   const decision = evaluateAggressiveStrategy({
     marketPrice,
     pairConfig: {
-      makerPercent: 0,
-      orderQuantity: 0.01,
+      fees: {
+        makerRate: "0",
+        takerRate: "0",
+      },
+      orderQuantity: "0.01",
+
     },
     portfolio: portfolioWithFreeInventory,
   })
@@ -171,7 +182,10 @@ test("uses exact decimal active-quantity comparison for Aggressive inventory gat
   const decision = evaluateAggressiveStrategy({
     marketPrice,
     pairConfig: {
-      makerPercent: 0,
+      fees: {
+        makerRate: "0",
+        takerRate: "0",
+      },
     },
     portfolio: zeroQuantityPosition,
   })
@@ -189,7 +203,10 @@ test("does not attribute Conservative inventory to the Aggressive strategy", () 
   const decision = evaluateAggressiveStrategy({
     marketPrice,
     pairConfig: {
-      makerPercent: 0,
+      fees: {
+        makerRate: "0",
+        takerRate: "0",
+      },
     },
     portfolio: conservativePortfolio,
   })
@@ -210,8 +227,12 @@ test("resolves recovery mode from reconciled per-BUY cost basis", () => {
   const decision = evaluateAggressiveStrategy({
     marketPrice,
     pairConfig: {
-      makerPercent: 0,
-      investment: 9,
+      fees: {
+        makerRate: "0",
+        takerRate: "0",
+      },
+      investmentLimit: "9",
+
     },
     portfolio,
     inventoryBasisLedger,
@@ -237,13 +258,16 @@ test("exposes a per-BUY fee-aware SELL plan while keeping execution blocked", ()
   const decision = evaluateAggressiveStrategy({
     marketPrice,
     pairConfig: {
-      makerPercent: 0,
-      investment: 20,
+      fees: {
+        makerRate: "0",
+        takerRate: "0",
+      },
+      investmentLimit: "20",
       minProfit: "1",
+
     },
     portfolio,
     inventoryBasisLedger,
-    feeRate: "0",
     marketRules: {
       priceTickSize: "0.01",
       quantityStepSize: "0.01",
@@ -270,12 +294,16 @@ test("uses the current market price for remaining lot quantity after confirmed p
   const decision = evaluateAggressiveStrategy({
     marketPrice,
     pairConfig: {
-      investment: 20,
+      fees: {
+        makerRate: "0",
+        takerRate: "0",
+      },
+      investmentLimit: "20",
       minProfit: "1",
+
     },
     portfolio,
     inventoryBasisLedger,
-    feeRate: "0",
     marketRules: {
       priceTickSize: "0.01",
       quantityStepSize: "0.01",
@@ -294,8 +322,12 @@ test("fails closed when the per-BUY basis ledger does not reconcile to Portfolio
   const decision = evaluateAggressiveStrategy({
     marketPrice,
     pairConfig: {
-      makerPercent: 0,
-      investment: 100,
+      fees: {
+        makerRate: "0",
+        takerRate: "0",
+      },
+      investmentLimit: "100",
+
     },
     portfolio,
     inventoryBasisLedger: createAggressiveInventoryBasisLedger(),
@@ -309,8 +341,12 @@ test("keeps recovery sticky without authoritative completion", () => {
   const decision = evaluateAggressiveStrategy({
     marketPrice,
     pairConfig: {
-      makerPercent: 0,
-      investment: 100,
+      fees: {
+        makerRate: "0",
+        takerRate: "0",
+      },
+      investmentLimit: "100",
+
     },
     portfolio: new Portfolio(),
     currentMode: "RECOVERY",
@@ -333,15 +369,18 @@ test("exposes one consolidated recovery SELL plan instead of per-BUY grid SELLs"
   const decision = evaluateAggressiveStrategy({
     marketPrice,
     pairConfig: {
-      makerPercent: 0,
-      investment: 9,
+      fees: {
+        makerRate: "0",
+        takerRate: "0",
+      },
+      investmentLimit: "9",
       minProfit: "1",
       keepQuantity: 0,
+
     },
     portfolio,
     inventoryBasisLedger,
     currentMode: "RECOVERY",
-    feeRate: "0",
     marketRules: {
       priceTickSize: "0.01",
       quantityStepSize: "0.01",
@@ -372,15 +411,18 @@ test("blocks a recovery SELL whose reserved quantity rounds to exchange dust", (
   const decision = evaluateAggressiveStrategy({
     marketPrice,
     pairConfig: {
-      makerPercent: 0,
-      investment: 9,
+      fees: {
+        makerRate: "0",
+        takerRate: "0",
+      },
+      investmentLimit: "9",
       minProfit: "1",
       keepQuantity: 0.5,
+
     },
     portfolio,
     inventoryBasisLedger,
     currentMode: "RECOVERY",
-    feeRate: "0",
     marketRules: {
       priceTickSize: "0.01",
       quantityStepSize: "0.01",
@@ -395,7 +437,12 @@ test("requires a Portfolio input", () => {
   assert.throws(
     () => evaluateAggressiveStrategy({
       marketPrice,
-      pairConfig: {},
+      pairConfig: {
+        fees: {
+          makerRate: "0",
+          takerRate: "0",
+        },
+      },
       portfolio: {},
     }),
     /requires a Portfolio/,
@@ -406,11 +453,16 @@ test("exposes GRID BUY plans using the configured priceStepPercent while keeping
   const decision = evaluateAggressiveStrategy({
     marketPrice,
     pairConfig: {
-      investment: 2000,
+      fees: {
+        makerRate: "0.001",
+        takerRate: "0.001",
+      },
+      investmentLimit: "2000",
       orderQuantity: "0.01",
       priceStepPercent: "0.5",
       gridDepth: 3,
       minProfit: "1",
+
     },
     portfolio: new Portfolio(),
     inventoryBasisLedger: createAggressiveInventoryBasisLedger(),
@@ -420,7 +472,6 @@ test("exposes GRID BUY plans using the configured priceStepPercent while keeping
       reservationStateComplete: true,
       occupiedLevels: [],
     },
-    feeRate: "0.001",
     marketRules: {
       priceTickSize: "0.01",
       quantityStepSize: "0.001",
@@ -443,11 +494,16 @@ test("fails closed when the persisted grid reservation state is uncertain", () =
   const decision = evaluateAggressiveStrategy({
     marketPrice,
     pairConfig: {
-      investment: 2000,
+      fees: {
+        makerRate: "0.001",
+        takerRate: "0.001",
+      },
+      investmentLimit: "2000",
       orderQuantity: "0.01",
       priceStepPercent: "0.5",
       gridDepth: 3,
       minProfit: "1",
+
     },
     portfolio: new Portfolio(),
     inventoryBasisLedger: createAggressiveInventoryBasisLedger(),
@@ -457,7 +513,6 @@ test("fails closed when the persisted grid reservation state is uncertain", () =
       reservationStateComplete: false,
       occupiedLevels: [],
     },
-    feeRate: "0.001",
     marketRules: {
       priceTickSize: "0.01",
       quantityStepSize: "0.001",
@@ -474,7 +529,12 @@ test("fails closed when the persisted grid reservation state is uncertain", () =
 test("rejects missing market price and pair configuration", () => {
   assert.throws(() => evaluateAggressiveStrategy({
     marketPrice: null,
-    pairConfig: {},
+    pairConfig: {
+      fees: {
+        makerRate: "0",
+        takerRate: "0",
+      },
+    },
     portfolio: new Portfolio(),
   }), /marketPrice/)
   assert.throws(() => evaluateAggressiveStrategy({
@@ -497,8 +557,13 @@ test("fails closed when inventory lacks a market identity or basis ledger", () =
     marketPrice,
     marketId: "",
     pairConfig: {
-      investment: 20,
+      fees: {
+        makerRate: "0",
+        takerRate: "0",
+      },
+      investmentLimit: "20",
       minProfit: "1",
+
     },
     portfolio,
     inventoryBasisLedger,
@@ -508,8 +573,13 @@ test("fails closed when inventory lacks a market identity or basis ledger", () =
   const missingBasis = evaluateAggressiveStrategy({
     marketPrice,
     pairConfig: {
-      investment: 20,
+      fees: {
+        makerRate: "0",
+        takerRate: "0",
+      },
+      investmentLimit: "20",
       minProfit: "1",
+
     },
     portfolio,
   })
@@ -520,8 +590,13 @@ test("blocks GRID planning when existing priceStepPercent configuration is missi
   const decision = evaluateAggressiveStrategy({
     marketPrice,
     pairConfig: {
-      investment: 2000,
+      fees: {
+        makerRate: "0.001",
+        takerRate: "0.001",
+      },
+      investmentLimit: "2000",
       orderQuantity: "0.01",
+
     },
     portfolio: new Portfolio(),
     gridState: {
@@ -530,7 +605,6 @@ test("blocks GRID planning when existing priceStepPercent configuration is missi
       reservationStateComplete: true,
       occupiedLevels: [],
     },
-    feeRate: "0.001",
     marketRules: {
       priceTickSize: "0.01",
       quantityStepSize: "0.001",
@@ -542,13 +616,14 @@ test("blocks GRID planning when existing priceStepPercent configuration is missi
   assert.ok(decision.blockers.includes("AGGRESSIVE_GRID_CONFIGURATION_REQUIRED"))
 })
 
-test("blocks GRID planning when authoritative fee or exchange rules are missing", () => {
+test("blocks GRID planning when configured fee estimates are missing", () => {
   const decision = evaluateAggressiveStrategy({
     marketPrice,
     pairConfig: {
-      investment: 2000,
+      investmentLimit: "2000",
       orderQuantity: "0.01",
       priceStepPercent: "0.5",
+
     },
     portfolio: new Portfolio(),
     gridState: {
@@ -559,7 +634,38 @@ test("blocks GRID planning when authoritative fee or exchange rules are missing"
     },
   })
   assert.deepEqual(decision.buyPlans, [])
-  assert.ok(decision.blockers.includes("AGGRESSIVE_GRID_MARKET_RULES_REQUIRED"))
+  assert.ok(decision.blockers.includes("AGGRESSIVE_FEE_CONFIGURATION_REQUIRED"))
+})
+
+
+test("blocks GRID planning when authoritative exchange market rules are missing", () => {
+  const decision = evaluateAggressiveStrategy({
+    marketPrice,
+    pairConfig: {
+      investmentLimit: "2000",
+      orderQuantity: "0.01",
+      priceStepPercent: "0.5",
+      gridDepth: 3,
+      fees: {
+        makerRate: "0.001",
+        takerRate: "0.001",
+      },
+
+    },
+    portfolio: new Portfolio(),
+    inventoryBasisLedger: createAggressiveInventoryBasisLedger(),
+    gridState: {
+      gridAnchorPrice: "65000",
+      reservedQuote: "0",
+      reservationStateComplete: true,
+      occupiedLevels: [],
+    },
+  })
+
+  assert.deepEqual(decision.buyPlans, [],
+    "Grid planning must remain empty without authoritative exchange market rules.")
+  assert.ok(decision.blockers.includes("AGGRESSIVE_GRID_MARKET_RULES_REQUIRED"),
+    "Missing market rules must remain distinguishable from missing fee estimates.")
 })
 
 test("blocks per-BUY SELL dust instead of exposing a zero-quantity executable plan", () => {
@@ -574,12 +680,16 @@ test("blocks per-BUY SELL dust instead of exposing a zero-quantity executable pl
   const decision = evaluateAggressiveStrategy({
     marketPrice,
     pairConfig: {
-      investment: 20,
+      fees: {
+        makerRate: "0",
+        takerRate: "0",
+      },
+      investmentLimit: "20",
       minProfit: "1",
+
     },
     portfolio,
     inventoryBasisLedger,
-    feeRate: "0",
     marketRules: {
       priceTickSize: "0.01",
       quantityStepSize: "1",
@@ -593,15 +703,19 @@ test("keeps RECOVERY blocked when Portfolio inventory is empty", () => {
   const decision = evaluateAggressiveStrategy({
     marketPrice,
     pairConfig: {
-      investment: 100,
+      fees: {
+        makerRate: "0",
+        takerRate: "0",
+      },
+      investmentLimit: "100",
       minProfit: "1",
+
     },
     portfolio: new Portfolio(),
     inventoryBasisLedger: createAggressiveInventoryBasisLedger(),
     marketId: "BTCUSDT",
     currentMode: "RECOVERY",
     recoveryCycleCompleted: false,
-    feeRate: "0",
     marketRules: {
       priceTickSize: "0.01",
       quantityStepSize: "0.01",
@@ -624,12 +738,16 @@ test("does not plan a duplicate GC grid SELL for a lot with an active originatin
   const decision = evaluateAggressiveStrategy({
     marketPrice,
     pairConfig: {
-      investment: 20,
+      fees: {
+        makerRate: "0",
+        takerRate: "0",
+      },
+      investmentLimit: "20",
       minProfit: "1",
+
     },
     portfolio,
     inventoryBasisLedger,
-    feeRate: "0",
     marketRules: {
       priceTickSize: "0.01",
       quantityStepSize: "0.01",
@@ -672,12 +790,16 @@ test("blocks GC grid SELL planning when an active SELL lacks originating-lot own
   const decision = evaluateAggressiveStrategy({
     marketPrice,
     pairConfig: {
-      investment: 20,
+      fees: {
+        makerRate: "0",
+        takerRate: "0",
+      },
+      investmentLimit: "20",
       minProfit: "1",
+
     },
     portfolio,
     inventoryBasisLedger,
-    feeRate: "0",
     marketRules: {
       priceTickSize: "0.01",
       quantityStepSize: "0.01",
@@ -704,12 +826,16 @@ test("blocks an active GC grid SELL whose remaining quantity no longer covers it
   const decision = evaluateAggressiveStrategy({
     marketPrice,
     pairConfig: {
-      investment: 20,
+      fees: {
+        makerRate: "0",
+        takerRate: "0",
+      },
+      investmentLimit: "20",
       minProfit: "1",
+
     },
     portfolio,
     inventoryBasisLedger,
-    feeRate: "0",
     marketRules: {
       priceTickSize: "0.01",
       quantityStepSize: "0.01",
@@ -746,12 +872,16 @@ test("blocks an active GC grid SELL whose limit price no longer meets the lot's 
   const decision = evaluateAggressiveStrategy({
     marketPrice,
     pairConfig: {
-      investment: 20,
+      fees: {
+        makerRate: "0",
+        takerRate: "0",
+      },
+      investmentLimit: "20",
       minProfit: "1",
+
     },
     portfolio,
     inventoryBasisLedger,
-    feeRate: "0",
     marketRules: {
       priceTickSize: "0.01",
       quantityStepSize: "0.01",
@@ -776,14 +906,19 @@ test("blocks an active GC grid SELL whose limit price no longer meets the lot's 
     "A financially insufficient SELL must block replacement until its cancellation and fills are reconciled.")
 })
 
-    
+
 test("explains the actual blocker for every no-action aggressive decision", () => {
   const decision = evaluateAggressiveStrategy({
     marketPrice,
     pairConfig: {
-      investment: 2000,
+      fees: {
+        makerRate: "0",
+        takerRate: "0",
+      },
+      investmentLimit: "2000",
       orderQuantity: "0.01",
       priceStepPercent: "0.5",
+
     },
     portfolio: new Portfolio(),
   })
@@ -808,12 +943,16 @@ test("blocks malformed active grid SELL quantity facts instead of treating the l
   const decision = evaluateAggressiveStrategy({
     marketPrice,
     pairConfig: {
-      investment: 20,
+      fees: {
+        makerRate: "0",
+        takerRate: "0",
+      },
+      investmentLimit: "20",
       minProfit: "1",
+
     },
     portfolio,
     inventoryBasisLedger,
-    feeRate: "0",
     marketRules: {
       priceTickSize: "0.01",
       quantityStepSize: "0.01",
@@ -857,12 +996,16 @@ test("blocks duplicate active grid SELL coverage for one originating BUY lot", (
   const decision = evaluateAggressiveStrategy({
     marketPrice,
     pairConfig: {
-      investment: 20,
+      fees: {
+        makerRate: "0",
+        takerRate: "0",
+      },
+      investmentLimit: "20",
       minProfit: "1",
+
     },
     portfolio,
     inventoryBasisLedger,
-    feeRate: "0",
     marketRules: {
       priceTickSize: "0.01",
       quantityStepSize: "0.01",
@@ -886,12 +1029,16 @@ test("blocks active grid SELL orders whose originating BUY lot is absent", () =>
   const decision = evaluateAggressiveStrategy({
     marketPrice,
     pairConfig: {
-      investment: 20,
+      fees: {
+        makerRate: "0",
+        takerRate: "0",
+      },
+      investmentLimit: "20",
       minProfit: "1",
+
     },
     portfolio,
     inventoryBasisLedger,
-    feeRate: "0",
     marketRules: {
       priceTickSize: "0.01",
       quantityStepSize: "0.01",
@@ -926,11 +1073,16 @@ test("explains ready Aggressive SELL plans separately from skipped occupied BUY 
   const decision = evaluateAggressiveStrategy({
     marketPrice,
     pairConfig: {
-      investment: 20,
+      fees: {
+        makerRate: "0",
+        takerRate: "0",
+      },
+      investmentLimit: "20",
       minProfit: "1",
       orderQuantity: "0.01",
       priceStepPercent: "0.5",
       gridDepth: 3,
+
     },
     portfolio,
     inventoryBasisLedger,
@@ -940,7 +1092,6 @@ test("explains ready Aggressive SELL plans separately from skipped occupied BUY 
       reservationStateComplete: true,
       occupiedLevels: [1, 2, 3],
     },
-    feeRate: "0",
     marketRules: {
       priceTickSize: "0.01",
       quantityStepSize: "0.01",
@@ -958,10 +1109,15 @@ test("explains an Aggressive no-plan decision when all grid levels are occupied"
   const decision = evaluateAggressiveStrategy({
     marketPrice,
     pairConfig: {
-      investment: 100,
+      fees: {
+        makerRate: "0",
+        takerRate: "0",
+      },
+      investmentLimit: "100",
       orderQuantity: "0.01",
       priceStepPercent: "0.5",
       gridDepth: 3,
+
     },
     portfolio: new Portfolio(),
     inventoryBasisLedger: createAggressiveInventoryBasisLedger(),
@@ -971,7 +1127,6 @@ test("explains an Aggressive no-plan decision when all grid levels are occupied"
       reservationStateComplete: true,
       occupiedLevels: [1, 2, 3],
     },
-    feeRate: "0",
     marketRules: {
       priceTickSize: "0.01",
       quantityStepSize: "0.01",
@@ -988,10 +1143,15 @@ test("explains an Aggressive no-plan decision when no grid budget remains", () =
   const decision = evaluateAggressiveStrategy({
     marketPrice,
     pairConfig: {
-      investment: 100,
+      fees: {
+        makerRate: "0",
+        takerRate: "0",
+      },
+      investmentLimit: "100",
       orderQuantity: "0.01",
       priceStepPercent: "0.5",
       gridDepth: 3,
+
     },
     portfolio: new Portfolio(),
     inventoryBasisLedger: createAggressiveInventoryBasisLedger(),
@@ -1001,7 +1161,6 @@ test("explains an Aggressive no-plan decision when no grid budget remains", () =
       reservationStateComplete: true,
       occupiedLevels: [],
     },
-    feeRate: "0",
     marketRules: {
       priceTickSize: "0.01",
       quantityStepSize: "0.01",
@@ -1012,4 +1171,84 @@ test("explains an Aggressive no-plan decision when no grid budget remains", () =
 
   assert.equal(decision.reasonCode, "NO_EXECUTABLE_INTENT")
   assert.match(decision.reason, /no uncovered grid level or sellable inventory/)
+})
+
+
+test("reserves the higher configured maker/taker rate for ordinary LIMIT grid BUYs", () => {
+  const decision = evaluateAggressiveStrategy({
+    marketPrice,
+    pairConfig: {
+      investmentLimit: "2000",
+      orderQuantity: "0.01",
+      priceStepPercent: "0.5",
+      gridDepth: 3,
+      minProfit: "1",
+      fees: {
+        makerRate: "0.0001",
+        takerRate: "0.002",
+      },
+
+    },
+    portfolio: new Portfolio(),
+    inventoryBasisLedger: createAggressiveInventoryBasisLedger(),
+    gridState: {
+      gridAnchorPrice: "65000",
+      reservedQuote: "0",
+      reservationStateComplete: true,
+      occupiedLevels: [],
+    },
+    marketRules: {
+      priceTickSize: "0.01",
+      quantityStepSize: "0.001",
+      minQuantity: "0.001",
+      minNotional: "10",
+    },
+  })
+
+  assert.deepEqual(
+    decision.buyPlans.map((plan) => plan.level),
+    [1, 2, 3],
+    "valid standardized fee configuration must permit all three eligible grid levels",
+  )
+  assert.equal(
+    decision.buyPlanSummary.totalReservedQuote,
+    "1934.361",
+    "LIMIT BUY quote reservations must use the higher 0.2% taker estimate, not the lower 0.01% maker estimate",
+  )
+})
+
+test("reserves the higher configured maker/taker rate for ordinary LIMIT grid SELLs", () => {
+  const { portfolio } = new Portfolio().applyFill({
+    fill: buyFill,
+    strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE,
+  })
+  const inventoryBasisLedger = applyAggressiveInventoryFill({
+    ledger: createAggressiveInventoryBasisLedger(),
+    fill: buyFill,
+  }).ledger
+  const decision = evaluateAggressiveStrategy({
+    marketPrice,
+    pairConfig: {
+      investmentLimit: "20",
+      orderQuantity: "0.01",
+      minProfit: "1",
+      fees: {
+        makerRate: "0.0001",
+        takerRate: "0.002",
+      },
+
+    },
+    portfolio,
+    inventoryBasisLedger,
+    marketRules: {
+      priceTickSize: "0.01",
+      quantityStepSize: "0.01",
+    },
+  })
+
+  assert.equal(
+    decision.sellPlans[0].price,
+    "12.27",
+    "LIMIT SELL must reserve the higher taker rate for both fee-adjusted base quantity and net quote proceeds",
+  )
 })

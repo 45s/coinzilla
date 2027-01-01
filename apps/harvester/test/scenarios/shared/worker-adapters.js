@@ -14,6 +14,13 @@ const STRATEGY_BINDINGS = Object.freeze([
     },
   }),
   Object.freeze({
+    strategyId: "grid",
+    execute: async (input = {}) => {
+      const { executeGridScenario } = await import("../grid/runner-adapter.js")
+      return executeGridScenario(input)
+    },
+  }),
+  Object.freeze({
     strategyId: "GC-aggressive",
     execute: async (input = {}) => {
       const { executeAggressiveSubmissionOwnershipScenario } = await import("../aggressive/submission-ownership/executor.js")

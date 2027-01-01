@@ -137,6 +137,29 @@ dashboardOrigin: "http://localhost:4200" }
   })
 })
 
+test("returns OAuth failures to the exact Dashboard origin bound to the consumed state", async () => {
+  await withServer({
+    serverOptions: {
+      allowedDashboardOrigins: [origin, "http://localhost:4200"],
+      completeOAuthAuthorization: async () => {
+        throw Object.assign(new Error("Google authorization was denied."), {
+          code: "OAUTH_ACCESS_DENIED",
+          dashboardOrigin: "http://localhost:4200",
+        })
+      },
+    },
+    run: async (port) => {
+      const response = await fetch(
+        `http://127.0.0.1:${port}/api/v1/youtube-manager/oauth/callback?state=state-value&error=access_denied`,
+        { redirect: "manual" },
+      )
+      assert.equal(response.status, 303)
+      assert.equal(response.headers.get("location"),
+        "http://localhost:4200/?youtubeManager=authorization_failed&youtubeManagerErrorCode=OAUTH_ACCESS_DENIED")
+    },
+  })
+})
+
 test("never redirects OAuth callback to an untrusted origin", async () => {
   await withServer({
     serverOptions: {

@@ -1,5 +1,7 @@
+import { normalizeFinancialConfiguration } from "../../../shared/domain/financial-configuration.js"
 import { EXTERNAL_ORDERS_POLICIES } from "../../../domain/external-orders-policy.js"
 import { TRADING_ENVIRONMENTS } from "../../../domain/trading-environment.js"
+import { BROKER_IDS } from "../../../shared/domain/broker-identifiers.js"
 import { StrategyId } from "../../../shared/domain/strategy-ids.js"
 import {
   fail,
@@ -10,6 +12,7 @@ import {
 } from "../../../domain/configuration/config-validation.js"
 
 const TRADING_ENVIRONMENT_SET = new Set(Object.values(TRADING_ENVIRONMENTS))
+const BROKER_ID_SET = new Set(Object.values(BROKER_IDS))
 
 function validatePairIdentity({ symbol,
   pair,
@@ -26,6 +29,12 @@ function validatePairIdentity({ symbol,
     fail({ path: `${pairPath}.tradingEnvironment`,
       expectation: "testnet, live, or both" })
   }
+  if (pair.broker !== undefined && !BROKER_ID_SET.has(pair.broker)) {
+    fail({
+      path: `${pairPath}.broker`,
+      expectation: [...BROKER_ID_SET].join(" or "),
+    })
+  }
   requireBoolean({ value: pair.enableVolatilityProtection,
     path: `${pairPath}.enableVolatilityProtection` })
   if (pair.externalOrdersPolicy !== undefined &&
@@ -39,10 +48,15 @@ function validatePairIdentity({ symbol,
 
 function validatePairTradingSettings({ pair,
   pairPath }) {
-  requireNumber({ value: pair.orderQuantity,
-    path: `${pairPath}.orderQuantity`,
-    min: 0,
-    exclusiveMin: true })
+  try {
+    normalizeFinancialConfiguration(pair)
+  } catch (error) {
+    fail({
+      path: pairPath,
+      expectation: error.message,
+      cause: error,
+    })
+  }
   requireNumber({ value: pair.minProfit,
     path: `${pairPath}.minProfit`,
     min: 0.01 })
@@ -54,20 +68,6 @@ function validatePairTradingSettings({ pair,
     max: 100,
     exclusiveMax: true,
   })
-  requireNumber({ value: pair.makerPercent,
-    path: `${pairPath}.makerPercent`,
-    min: 0,
-    max: 100,
-    exclusiveMax: true })
-  requireNumber({ value: pair.takerPercent,
-    path: `${pairPath}.takerPercent`,
-    min: 0,
-    max: 100,
-    exclusiveMax: true })
-  requireNumber({ value: pair.investment,
-    path: `${pairPath}.investment`,
-    min: 0,
-    exclusiveMin: true })
 }
 
 function validateLegacyPosition({ pair,

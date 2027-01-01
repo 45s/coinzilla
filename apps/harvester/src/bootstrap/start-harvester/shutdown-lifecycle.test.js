@@ -31,10 +31,12 @@ nodeTest("registers the LPR shutdown participant for configured LPR markets", ()
       ok: true,
       data: {
         covered: true,
-        symbols: [{
-          symbol: "ADAUSDT",
-          covered: true,
-        }],
+        symbols: [
+          {
+            symbol: "ADAUSDT",
+            covered: true,
+          },
+        ],
       },
     }),
   }
@@ -83,4 +85,71 @@ nodeTest("does not add strategy shutdown participants when trading is disabled",
     },
   })
   assert.deepEqual(participants, [existing], "Read-only startup must not create trading strategy shutdown participants.")
+})
+
+function createAllStrategyShutdownParticipants() {
+  const aggressiveParticipant = {
+    strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE,
+    beginShutdown: () => ({ ok: true }),
+    waitUntilSafe: async () => ({ ok: true }),
+    isSafeToShutdown: () => true,
+  }
+  const gridRuntime = {
+    stop: async () => ({ ok: true }),
+    getSnapshot: () => ({
+      symbol: "LINKUSDT",
+      stopped: true,
+      levels: new Map(),
+      submissionUnresolved: false,
+      fillReconciliationPendingCount: 0,
+    }),
+  }
+  return createHarvesterStrategyShutdownParticipants({
+    startup: {
+      tradingEnabled: true,
+      logger: {},
+      eventPublisher: {
+        flush: async () => ({
+          ok: true,
+          durable: true,
+        }),
+      },
+      strategyShutdownParticipants: [aggressiveParticipant],
+      gridRuntimes: new Map([["LINKUSDT", gridRuntime]]),
+    },
+    resources: {
+      tradingEngine: {
+        getLegacyPositionReducerShutdownSymbols: () => ["ADAUSDT"],
+        auditLegacyPositionReducerShutdownSellCoverage: async () => ({
+          ok: true,
+          data: {
+            covered: true,
+            symbols: [
+              {
+                symbol: "ADAUSDT",
+                covered: true,
+              },
+            ],
+          },
+        }),
+      },
+      userDataState: {},
+    },
+    userDataEvents: {
+      drainUserDataEvents: async () => ({ ok: true }),
+    },
+  })
+}
+
+nodeTest("composes every enabled strategy shutdown participant into the shared runtime lifecycle", () => {
+  const participants = createAllStrategyShutdownParticipants()
+  const strategyIds = participants.map((participant) => participant.strategyId)
+
+  assert.deepEqual(strategyIds, [
+    StrategyId.COIN_GRABBER_AGGRESSIVE,
+    StrategyId.GRID,
+    StrategyId.LEGACY_POSITION_REDUCER,
+    StrategyId.COIN_GRABBER,
+  ])
+  assert.equal(new Set(strategyIds).size, strategyIds.length)
 })

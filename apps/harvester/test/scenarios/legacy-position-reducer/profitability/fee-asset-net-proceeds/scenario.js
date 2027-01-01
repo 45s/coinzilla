@@ -31,14 +31,14 @@ export const scenario = defineScenario({
   name: "third-asset SELL fee with a positive but unverified quote amount fails closed",
   priority: "P0",
   authority: [
-    "apps/harvester/docs/domain/legacy-position-reducer-domain-specification.md",
+    "apps/harvester/docs/strategies/lpr/legacy-position-reducer-domain-specification.md",
     "issue-1780: D.12",
   ],
   layer: "DOMAIN",
   configFields: [
     "RS_PAIR.minProfit",
-    "RS_PAIR.makerPercent",
-    "RS_PAIR.takerPercent",
+    "RS_PAIR.fees.makerRate",
+    "RS_PAIR.fees.takerRate",
   ],
   covers: {
     rules: [

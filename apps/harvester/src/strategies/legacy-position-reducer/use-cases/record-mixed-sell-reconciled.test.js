@@ -2,10 +2,10 @@ import assert from "node:assert/strict"
 import test from "node:test"
 import { Asset, CanonicalOrder, Fill, Market, Money, Quantity } from "@coinzilla/entities"
 import { StrategyId } from "../../../shared/domain/strategy-ids.js"
-import { validateFactData } from "../../../infrastructure/operational-state/fact-validation.js"
-import { validateFactInput } from "../../../infrastructure/operational-state/record-validation.js"
+import { validateFactData } from "../../../operational-state/infrastructure/fact-validation.js"
+import { validateFactInput } from "../../../operational-state/infrastructure/record-validation.js"
 import { recordLegacyPositionReducerMixedSellReconciled } from "./record-mixed-sell-reconciled.js"
-import { createHarvesterStrategyFactValidators } from "../../../shared/bootstrap/create-harvester-strategy-fact-validators.js"
+import { createHarvesterStrategyFactValidators } from "../../../bootstrap/create-harvester-strategy-fact-validators.js"
 
 const strategyFactValidators = createHarvesterStrategyFactValidators()
 
@@ -169,6 +169,15 @@ test("persists a durable boundary for an explicitly unfilled terminal LPR SELL",
   assert.deepEqual(appended.data.appliedFillIds, [], "The durable boundary must preserve the empty canonical fill set.")
   assert.equal(appended.data.accountingApplied, false, "An unfilled order must not claim accounting was applied.")
   assert.equal(appended.data.terminalStatus, "CANCELED", "The durable boundary must retain the broker's terminal status.")
+  assert.equal(
+    validateFactInput({
+      fact: appended,
+      runtimeSessionId: "lpr-zero-fill-reconciliation-test-session",
+      strategyFactValidators,
+    }).factType,
+    "LEGACY_POSITION_REDUCER_MIXED_SELL_RECONCILED",
+    "The exact zero-fill fact emitted by the production writer must pass the registered durable fact validator.",
+  )
 })
 
 test("does not persist a terminal boundary for incomplete or foreign accounting evidence", async () => {

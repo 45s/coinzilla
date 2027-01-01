@@ -3,8 +3,16 @@ import assert from "node:assert/strict"
 import { Asset, Market, Money, Quantity, TradingRules } from "@coinzilla/entities"
 import { HARVESTER_EVENT_NAMES } from "../../application/events/event-names.js"
 import { loadMarketMetadata } from "./load-market-metadata.js"
+import { validateMarketTradingReadiness } from "../../domain/market/validate-market-trading-readiness.js"
 
 const test = (...args) => nodeTest(`[load-market-metadata.test.js] ${args[0]}`, ...args.slice(1))
+
+function loadConservativeMarketMetadata(options) {
+  return loadMarketMetadata({
+    ...options,
+    validateMarketReadiness: validateMarketTradingReadiness,
+  })
+}
 
 const createMetadata = (symbol = "BTCUSDT") => {
   const baseAsset = new Asset({ id: "asset:BTC",
@@ -50,7 +58,7 @@ test("loads every configured market and validates/emits trading rules only for e
   const events = []
   const marketMetadata = new Map()
 
-  await loadMarketMetadata({
+  await loadConservativeMarketMetadata({
     broker: {
       getSymbolFilters: async ({ symbol }) => {
         calls.push(symbol)
@@ -61,10 +69,12 @@ data: responses.get(symbol) }
     pairs: {
       BTCUSDT: { enabled: true,
 enableVolatilityProtection: true,
-orderQuantity: 0.01,
-investment: 100,
-makerPercent: 0,
-takerPercent: 0.1 },
+orderQuantity: "0.01",
+investmentLimit: "100",
+fees: {
+  makerRate: "0",
+  takerRate: "0.001",
+}, },
       ETHUSDT: { enabled: false,
 enableVolatilityProtection: true },
     },
@@ -87,7 +97,7 @@ enableVolatilityProtection: true },
 
 test("fails startup when exchange metadata cannot be loaded for a configured market", async () => {
   await assert.rejects(
-    loadMarketMetadata({
+    loadConservativeMarketMetadata({
       broker: { getSymbolFilters: async () => ({ ok: false,
 errors: [new Error("exchange metadata unavailable")] }) },
       pairs: { BTCUSDT: { enabled: true } },
@@ -104,7 +114,7 @@ test("rejects mismatched market symbols before storing metadata", async () => {
   const marketMetadata = new Map()
   const traceEntries = []
   await assert.rejects(
-    loadMarketMetadata({
+    loadConservativeMarketMetadata({
       broker: { getSymbolFilters: async () => ({ ok: true,
 data: createMetadata("ETHUSDT") }) },
       pairs: { BTCUSDT: { enabled: false } },
@@ -133,16 +143,18 @@ sourceFilterType: "PERCENT_PRICE" },
   const traceEntries = []
   const events = []
 
-  await loadMarketMetadata({
+  await loadConservativeMarketMetadata({
     broker: { getSymbolFilters: async () => ({ ok: true,
 data: metadata }) },
     pairs: {
       BTCUSDT: {
         enabled: true,
-        orderQuantity: 0.01,
-        investment: 100,
-        makerPercent: 0,
-        takerPercent: 0.1,
+        orderQuantity: "0.01",
+        investmentLimit: "100",
+        fees: {
+        makerRate: "0",
+        takerRate: "0.001",
+        },
       },
     },
     marketMetadata,
@@ -162,3 +174,24 @@ data: metadata }) },
   )
 })
 
+
+
+test("requires an explicit strategy-owned readiness validator", async () => {
+  await assert.rejects(
+    loadMarketMetadata({
+      broker: {
+        getSymbolFilters: async () => {
+          throw new Error("Metadata loading must not start before a strategy policy is supplied.")
+        },
+      },
+      pairs: {},
+      marketMetadata: new Map(),
+      eventPublisher: {
+        publish: () => ({ ok: true }),
+      },
+      logger: {},
+    }),
+    /requires a strategy-owned validateMarketReadiness callback/,
+    "The generic metadata loader must never silently apply Conservative financial rules to another strategy.",
+  )
+})
