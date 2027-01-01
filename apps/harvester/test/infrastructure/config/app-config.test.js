@@ -49,7 +49,10 @@ const validConfig = {
         DOGEUSDT: createPair(),
         SOLFDUSD: createPair(),
         ZROUSDT: createPair({ minProfit: 0.01 }),
-        ZROFDUSD: createPair({ minProfit: 0.01, makerRate: "0" }),
+        ZROFDUSD: createPair({
+          minProfit: 0.01,
+          makerRate: "0",
+        }),
       },
     },
   },
