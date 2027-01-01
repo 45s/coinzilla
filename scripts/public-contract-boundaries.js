@@ -2,32 +2,43 @@ import { extractModuleImports } from "./module-import-analysis.js"
 import { createModuleDependencyGraph } from "./module-dependency-graph.js"
 import { resolveRelativeModuleImport } from "./module-import-resolution.js"
 
-const normalizePath = (value) => value.replaceAll("\\", "/").replace(/\/$/, "")
+const normalizePath = (value) => value.replaceAll("\\", "/").replace(/\\/$/, "")
 
-const findOwner = (file, contexts) => contexts
+const compareContextSpecificity = (...args) => {
+  const [left, right] = args
+  const leftLength = Math.max(...left.sourceRoots.map((root) => normalizePath(root).length))
+  const rightLength = Math.max(...right.sourceRoots.map((root) => normalizePath(root).length))
+  return rightLength - leftLength
+}
+
+const findOwner = ({ file, contexts }) => contexts
   .filter((context) => context.sourceRoots.some((root) => {
     const normalizedRoot = normalizePath(root)
     return file === normalizedRoot || file.startsWith(`${normalizedRoot}/`)
   }))
-  .sort((left, right) => {
-    const leftLength = Math.max(...left.sourceRoots.map((root) => normalizePath(root).length))
-    const rightLength = Math.max(...right.sourceRoots.map((root) => normalizePath(root).length))
-    return rightLength - leftLength
-  })[0]
+  .sort(compareContextSpecificity)[0]
 
-/**
- * Reject imports crossing bounded-context ownership unless the resolved target
- * is explicitly declared as a public entrypoint by its owning context.
- *
- * Contexts must provide id, sourceRoots and publicEntrypoints repository paths.
- */
-export function findPrivateBoundedContextImportViolations({ modules, contexts, workspaces = [] }) {
-  const graph = createModuleDependencyGraph({ modules })
+const createViolation = ({
+  file,
+  specifier,
+  target,
+  sourceContext,
+  targetContext,
+  rule,
+}) => ({
+  file,
+  import: specifier,
+  target,
+  sourceContext: sourceContext.id,
+  targetContext: targetContext.id,
+  rule,
+})
+
+const findRelativeContextViolations = ({ graph, contexts }) => {
   const violations = []
-
   for (const edge of graph.edges) {
-    const sourceContext = findOwner(edge.from, contexts)
-    const targetContext = findOwner(edge.to, contexts)
+    const sourceContext = findOwner({ file: edge.from, contexts })
+    const targetContext = findOwner({ file: edge.to, contexts })
     if (!sourceContext || !targetContext || sourceContext.id === targetContext.id) {
       continue
     }
@@ -37,47 +48,86 @@ export function findPrivateBoundedContextImportViolations({ modules, contexts, w
     if (publicEntrypoints.has(normalizePath(edge.to))) {
       continue
     }
-    violations.push({
+    violations.push(createViolation({
       file: edge.from,
-      import: edge.specifier,
+      specifier: edge.specifier,
       target: edge.to,
-      sourceContext: sourceContext.id,
-      targetContext: targetContext.id,
+      sourceContext,
+      targetContext,
       rule: `context ${sourceContext.id} must import context ${targetContext.id} through a declared public entrypoint`,
-    })
+    }))
   }
+  return violations
+}
 
-  const workspaceByPackage = new Map(
-    workspaces.map((workspace) => [workspace.package, workspace]),
-  )
-  const sourceFiles = graph.nodes
+const findUnresolvedRelativeImportViolations = ({ modules, sourceFiles, contexts }) => {
+  const violations = []
   for (const module of modules) {
     const file = normalizePath(module.file)
-    const sourceContext = findOwner(file, contexts)
+    const sourceContext = findOwner({ file, contexts })
     if (!sourceContext) {
       continue
     }
-    for (const { specifier } of extractModuleImports({ file, source: module.source })) {
-      if (specifier.startsWith(".") &&
-          (!specifier.match(/\.[a-z0-9]+$/i) || specifier.endsWith(".js")) &&
-          !resolveRelativeModuleImport({
-            importerPath: file,
-            specifier,
-            sourceFiles,
-          })) {
-        violations.push({
-          file,
-          import: specifier,
-          target: "<unresolved relative import>",
-          sourceContext: sourceContext.id,
-          targetContext: "unknown",
-          rule: `context ${sourceContext.id} contains an unresolved relative import that cannot be verified against ownership or public contracts`,
-        })
+    const imports = extractModuleImports({
+      file,
+      source: module.source,
+    })
+    for (const { specifier } of imports) {
+      const hasJavaScriptExtension = /\\.js$/i.test(specifier)
+      const hasAnyExtension = /\\.[a-z0-9]+$/i.test(specifier)
+      if (!specifier.startsWith(".") || (hasAnyExtension && !hasJavaScriptExtension)) {
         continue
       }
-      const workspace = [...workspaceByPackage.values()]
-        .find((candidate) => specifier === candidate.package ||
-          specifier.startsWith(`${candidate.package}/`))
+      const target = resolveRelativeModuleImport({
+        importerPath: file,
+        specifier,
+        sourceFiles,
+      })
+      if (target) {
+        continue
+      }
+      violations.push(createViolation({
+        file,
+        specifier,
+        target: "<unresolved relative import>",
+        sourceContext,
+        targetContext: { id: "unknown" },
+        rule: `context ${sourceContext.id} contains an unresolved relative import that cannot be verified against ownership or public contracts`,
+      }))
+    }
+  }
+  return violations
+}
+
+const findWorkspaceForSpecifier = ({ specifier, workspaces }) => workspaces.find((workspace) =>
+  specifier === workspace.package ||
+  specifier.startsWith(`${workspace.package}/`))
+
+const getExpectedWorkspaceEntrypoints = ({ specifier, workspace }) => {
+  const subpath = specifier.slice(workspace.package.length).replace(/^\\/+/, "")
+  if (!subpath) {
+    return [`${workspace.path}/src/index.js`]
+  }
+  return [
+    `${workspace.path}/src/${subpath}.js`,
+    `${workspace.path}/src/${subpath}/index.js`,
+  ]
+}
+
+const findWorkspacePackageImportViolations = ({ modules, contexts, workspaces }) => {
+  const violations = []
+  for (const module of modules) {
+    const file = normalizePath(module.file)
+    const sourceContext = findOwner({ file, contexts })
+    if (!sourceContext) {
+      continue
+    }
+    const imports = extractModuleImports({
+      file,
+      source: module.source,
+    })
+    for (const { specifier } of imports) {
+      const workspace = findWorkspaceForSpecifier({ specifier, workspaces })
       if (!workspace || workspace.id === sourceContext.workspace) {
         continue
       }
@@ -86,31 +136,59 @@ export function findPrivateBoundedContextImportViolations({ modules, contexts, w
       if (!targetContext) {
         continue
       }
-      const subpath = specifier.slice(workspace.package.length).replace(/^\/+/, "")
-      const expectedEntrypoints = subpath
-        ? [
-          `${workspace.path}/src/${subpath}.js`,
-          `${workspace.path}/src/${subpath}/index.js`,
-        ]
-        : [`${workspace.path}/src/index.js`]
+      const expectedEntrypoints = getExpectedWorkspaceEntrypoints({
+        specifier,
+        workspace,
+      })
       const isPublic = expectedEntrypoints.some((entrypoint) =>
         targetContext.publicEntrypoints.includes(normalizePath(entrypoint)))
       if (isPublic) {
         continue
       }
-      violations.push({
+      violations.push(createViolation({
         file,
-        import: specifier,
+        specifier,
         target: expectedEntrypoints.join(" or "),
-        sourceContext: sourceContext.id,
-        targetContext: targetContext.id,
+        sourceContext,
+        targetContext,
         rule: `context ${sourceContext.id} must import workspace ${workspace.package} through a declared public entrypoint`,
-      })
+      }))
     }
   }
+  return violations
+}
 
-  return violations.sort((left, right) =>
-    left.file.localeCompare(right.file) ||
+const compareViolations = (...args) => {
+  const [left, right] = args
+  return left.file.localeCompare(right.file) ||
     left.import.localeCompare(right.import) ||
-    left.target.localeCompare(right.target))
+    left.target.localeCompare(right.target)
+}
+
+/**
+ * Reject imports crossing bounded-context ownership unless the resolved target
+ * is explicitly declared as a public entrypoint by its owning context.
+ *
+ * Contexts must provide id, sourceRoots and publicEntrypoints repository paths.
+ */
+export function findPrivateBoundedContextImportViolations({
+  modules,
+  contexts,
+  workspaces = [],
+}) {
+  const graph = createModuleDependencyGraph({ modules })
+  const violations = [
+    ...findRelativeContextViolations({ graph, contexts }),
+    ...findUnresolvedRelativeImportViolations({
+      modules,
+      sourceFiles: graph.nodes,
+      contexts,
+    }),
+    ...findWorkspacePackageImportViolations({
+      modules,
+      contexts,
+      workspaces,
+    }),
+  ]
+  return violations.sort(compareViolations)
 }
