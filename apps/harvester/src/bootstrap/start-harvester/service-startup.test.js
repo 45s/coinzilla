@@ -5,6 +5,7 @@ import {
   activateHarvesterTrading,
   getHarvesterMarketDataPairs,
   resolveStrategyMarketDataPairs,
+  processHarvesterMarketPrice,
 } from "./service-startup.js"
 
 nodeTest("limits market data pairs to the startup's explicit market data symbols", () => {
@@ -115,8 +116,6 @@ nodeTest("does not activate trading when trading is disabled", async () => {
   assert.equal(activationCalls, 0, "A read-only startup must not activate trading.")
 })
 
-
-import { processHarvesterMarketPrice } from "./service-startup.js"
 
 nodeTest("preserves exact decimal market prices when dispatching events to Grid", async () => {
   const calls = []
