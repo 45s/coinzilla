@@ -130,7 +130,7 @@ test("rejects invalid range, level count and investmentLimit", () => {
   })), /positive level count/)
   assert.throws(() => validateGridConfiguration(createConfig({
     pair: createPair({ investmentLimit: "0" }),
-  })), /positive quote-asset sizing amount/)
+  })), /positive total quote-asset investmentLimit/)
 })
 
 test("rejects invalid exchange precision values and operator-owned legacy precision", () => {

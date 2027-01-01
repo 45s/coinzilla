@@ -11,31 +11,24 @@ function getOrderIdentity(order) {
   return order?.brokerOrderId ?? order?.orderId ?? order?.id
 }
 
-function validateOrderFinancialValues({ context, price, quantity }) {
+function validateOrderFinancialValue({ context, value, field }) {
   try {
     assertDecimalString({
-      value: price,
-      field: "price",
-    })
-    assertDecimalString({
-      value: quantity,
-      field: "quantity",
+      value,
+      field,
     })
   } catch {
     throw createGridCalculationError({
       code: GRID_CALCULATION_ERROR_CODES.INVALID_ORDER_PRICE,
       message: "Grid order price and quantity must be exact decimal strings",
       context: {
-        field: "price",
+        field,
         symbol: context.settings.symbol,
       },
     })
   }
   return compareDecimal({
-    left: price,
-    right: "0",
-  }) > 0 && compareDecimal({
-    left: quantity,
+    left: value,
     right: "0",
   }) > 0
 }
@@ -76,6 +69,13 @@ function validateOrderRequest({ context, side, price, quantity, level }) {
         symbol: context.settings.symbol,
       },
     })
+  }
+  if (!validateOrderFinancialValue({
+    context,
+    value: resolvedQuantity,
+    field: "quantity",
+  })) {
+    return false
   }
   return true
 }
