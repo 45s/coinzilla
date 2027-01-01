@@ -351,6 +351,19 @@ function resolveConservativeMarketReadiness({ startup, symbol, marketMetadata } 
   })
 }
 
+function resolveLegacyPositionReducerMarketReadiness({ startup, symbol, marketMetadata } = {}) {
+  const strategy = startup.appConfig?.strategies?.[StrategyId.LEGACY_POSITION_REDUCER]
+  const pairConfig = startup.legacyPositionReducerPairs?.[symbol]
+  if (strategy?.enabled === false || !pairConfig || pairConfig.enabled === false) {
+    return undefined
+  }
+  return validateMarketTradingReadiness({
+    symbol,
+    pairConfig,
+    marketMetadata,
+  })
+}
+
 function validateConfiguredMarketReadiness({ startup, symbol, pairConfig, marketMetadata } = {}) {
   const gridMetadata = resolveGridMarketReadiness({
     startup,
@@ -362,11 +375,16 @@ function validateConfiguredMarketReadiness({ startup, symbol, pairConfig, market
     symbol,
     marketMetadata,
   })
-  return conservativeMetadata ?? gridMetadata ?? validateMarketTradingReadiness({
+  const legacyMetadata = resolveLegacyPositionReducerMarketReadiness({
+    startup,
     symbol,
-    pairConfig,
     marketMetadata,
   })
+  const validatedMetadata = conservativeMetadata ?? gridMetadata ?? legacyMetadata
+  if (!validatedMetadata) {
+    throw new TypeError(`No strategy-owned market-readiness validator is registered for enabled market ${symbol}`)
+  }
+  return validatedMetadata
 }
 
 async function initializeHarvesterMarketMetadata({ startup,
