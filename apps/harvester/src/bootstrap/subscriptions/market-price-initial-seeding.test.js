@@ -36,6 +36,8 @@ test("seeds an enabled subscribed market and marks its initial price", async () 
   assert.deepEqual(await seedMissingInitialPrices({ context,
     reportPriceError() {} }), [])
   assert.equal(intake.initialPriceSeeded, true)
+  assert.equal(intake.lastPriceTimestamp, 100)
+  assert.equal(intake.lastPriceSource, "INITIAL_SEED")
 })
 
 test("skips disabled, unsubscribed and already-fresh websocket markets", async () => {
