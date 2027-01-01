@@ -212,3 +212,19 @@ test("keeps named Telegram notification profile identifiers immutable", () => {
     "Notification profile identifiers must be exposed as an immutable named constant object.",
   );
 });
+
+
+test("allows globally disabled Aggressive Coin Grabber presets without activating the deferred runtime", () => {
+  const config = structuredClone(validConfig);
+  strategy(config).enabled = false;
+  config.strategies["GC-aggressive"] = {
+    enabled: false,
+    pairs: {
+      FUTUREUSDT: {
+        enabled: true,
+      },
+    },
+  };
+  assert.equal(validateConfig(config), config,
+    "An inactive Aggressive strategy preset must not block independently enabled strategies.");
+});
