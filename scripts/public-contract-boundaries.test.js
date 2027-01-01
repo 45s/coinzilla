@@ -53,3 +53,59 @@ test("allows private imports within the same bounded context", () => {
     ],
   }), [])
 })
+
+
+test("uses the most specific owner for nested context source roots", () => {
+  const nestedContexts = [
+    {
+      id: "application",
+      sourceRoots: ["apps/example/src"],
+      publicEntrypoints: ["apps/example/src/index.js"],
+    },
+    {
+      id: "billing",
+      sourceRoots: ["apps/example/src/billing"],
+      publicEntrypoints: ["apps/example/src/billing/index.js"],
+    },
+    {
+      id: "catalog",
+      sourceRoots: ["apps/example/src/catalog"],
+      publicEntrypoints: ["apps/example/src/catalog/index.js"],
+    },
+  ]
+  const violations = findPrivateBoundedContextImportViolations({
+    contexts: nestedContexts,
+    modules: [
+      { file: "apps/example/src/catalog/index.js", source: 'import "../billing/domain/policy.js"' },
+      { file: "apps/example/src/billing/index.js", source: "export const api = true" },
+      { file: "apps/example/src/billing/domain/policy.js", source: "export const policy = true" },
+    ],
+  })
+
+  assert.equal(violations.length, 1)
+  assert.equal(violations[0].sourceContext, "catalog")
+  assert.equal(violations[0].targetContext, "billing")
+})
+
+test("rejects composition imports that bypass another context's public entrypoint", () => {
+  const compositionContexts = [
+    {
+      id: "composition",
+      sourceRoots: ["apps/example/src/composition"],
+      publicEntrypoints: ["apps/example/src/composition/index.js"],
+    },
+    ...contexts,
+  ]
+  const violations = findPrivateBoundedContextImportViolations({
+    contexts: compositionContexts,
+    modules: [
+      { file: "apps/example/src/composition/index.js", source: 'import "../orders/domain/policy.js"' },
+      { file: "apps/example/src/orders/domain/policy.js", source: "export const policy = true" },
+      { file: "apps/example/src/orders/index.js", source: "export const api = true" },
+    ],
+  })
+
+  assert.equal(violations.length, 1)
+  assert.equal(violations[0].sourceContext, "composition")
+  assert.equal(violations[0].targetContext, "orders")
+})
