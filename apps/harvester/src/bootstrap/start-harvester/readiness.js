@@ -179,6 +179,7 @@ function createHarvesterReadinessConfiguration({ startup } = {}) {
   ])
   const enabledMarkets = startup.enabledSymbols ?? [...configuredMarkets]
   const executionRoutes = Array.isArray(startup.executionRoutes) ? startup.executionRoutes : []
+  // Conservative operator snapshots are not authoritative for Grid-only or LPR-only routes.
   const conservativeRouteSymbols = new Set(executionRoutes.length === 0
     ? Object.keys(startup.pairs ?? {})
     : executionRoutes
