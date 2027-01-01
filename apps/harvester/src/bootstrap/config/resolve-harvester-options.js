@@ -348,6 +348,36 @@ function hasEnabledStrategyMarkets({ strategyConfig } = {}) {
     Object.values(strategyConfig.pairs ?? {}).some((pair) => pair?.enabled === true)
 }
 
+function assertEnabledStrategyExecutionRoutes({
+  legacyPositionReducerStrategyConfig,
+  gridStrategyConfig,
+  executionRoutes,
+  executionSymbols,
+  resolvedPairs,
+} = {}) {
+  const requiredStrategies = [
+    {
+      label: "LPR",
+      strategyConfig: legacyPositionReducerStrategyConfig,
+      pairs: resolvedPairs.legacyPositionReducerPairs,
+    },
+    {
+      label: "Grid",
+      strategyConfig: gridStrategyConfig,
+      pairs: resolvedPairs.gridPairs,
+    },
+  ]
+  for (const strategy of requiredStrategies) {
+    if (!hasEnabledStrategyMarkets({ strategyConfig: strategy.strategyConfig })) {
+      continue
+    }
+    if ((executionRoutes === undefined && executionSymbols === undefined) ||
+        Object.keys(strategy.pairs ?? {}).length === 0) {
+      throw new Error(`Enabled ${strategy.label} markets require explicit strategy/market execution routes`)
+    }
+  }
+}
+
 function createResolvedHarvesterRuntime({
   configuredAppConfig,
   env,
@@ -365,12 +395,6 @@ function createResolvedHarvesterRuntime({
   const gridStrategyConfig = configuredAppConfig.strategies?.[StrategyId.GRID]
   const effectiveExecutionRoutes = executionRoutes
   const effectiveExecutionSymbols = executionSymbols
-  if (hasEnabledStrategyMarkets({ strategyConfig: legacyPositionReducerStrategyConfig }) && effectiveExecutionRoutes === undefined && effectiveExecutionSymbols === undefined) {
-    throw new Error("Enabled LPR markets require explicit strategy/market execution routes")
-  }
-  if (hasEnabledStrategyMarkets({ strategyConfig: gridStrategyConfig }) && effectiveExecutionRoutes === undefined && effectiveExecutionSymbols === undefined) {
-    throw new Error("Enabled Grid markets require explicit strategy/market execution routes")
-  }
   const resolvedPairs = resolveConservativeRuntimePairs({
     strategyConfig,
     legacyPositionReducerStrategyConfig,
@@ -379,14 +403,13 @@ function createResolvedHarvesterRuntime({
     executionSymbols: effectiveExecutionSymbols,
     executionRoutes: effectiveExecutionRoutes,
   })
-  if (hasEnabledStrategyMarkets({ strategyConfig: legacyPositionReducerStrategyConfig }) &&
-      Object.keys(resolvedPairs.legacyPositionReducerPairs).length === 0) {
-    throw new Error("Enabled LPR markets require explicit strategy/market execution routes")
-  }
-  if (hasEnabledStrategyMarkets({ strategyConfig: gridStrategyConfig }) &&
-      Object.keys(resolvedPairs.gridPairs).length === 0) {
-    throw new Error("Enabled Grid markets require explicit strategy/market execution routes")
-  }
+  assertEnabledStrategyExecutionRoutes({
+    legacyPositionReducerStrategyConfig,
+    gridStrategyConfig,
+    executionRoutes: effectiveExecutionRoutes,
+    executionSymbols: effectiveExecutionSymbols,
+    resolvedPairs,
+  })
   const appConfig = createEffectiveAppConfig({
     configuredAppConfig,
     strategyConfig,
