@@ -213,6 +213,37 @@ nodeTest("skips stale books and does not resume paused markets", async () => {
 })
 
 
+nodeTest("keeps a valid fresh book accepted when deferred CG-C evaluation throws", async () => {
+  const state = {
+    books: new Map(),
+    deferredEvaluations: new Set(["DOGEFDUSD"]),
+    paused: new Set(),
+  }
+  const evaluationError = new Error("Deferred CG-C evaluation failed unexpectedly")
+  const processBookTicker = createMarketBookTransitionHandler({
+    state,
+    isMarketBookFresh: () => true,
+    evaluateLatestTransition: async () => {
+      throw evaluationError
+    },
+  })
+
+  const result = await processBookTicker({
+    symbol: "DOGEFDUSD",
+    bookTicker: createBookTicker({
+      symbol: "DOGEFDUSD",
+      bestBidPrice: "0.099",
+      bestAskPrice: "0.100",
+    }),
+  })
+
+  assert.equal(result.ok, true, "A valid fresh book must remain accepted when deferred evaluation throws.")
+  assert.equal(result.data.updated, true, "Book acceptance must not depend on deferred evaluation completion.")
+  assert.equal(result.data.evaluation.ok, false, "The thrown evaluation failure must remain visible in its own result.")
+  assert.equal(result.data.evaluation.errors[0], evaluationError, "The original deferred evaluation error must be preserved.")
+  assert.equal(state.books.get("DOGEFDUSD").bestBidPrice, "0.099", "A failed evaluation must not delete the accepted market book.")
+})
+
 nodeTest("keeps a valid fresh book accepted when its deferred CG-C evaluation fails", async () => {
   const state = {
     books: new Map(),
