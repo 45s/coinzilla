@@ -326,7 +326,7 @@ test("validates event envelopes and safely defaults malformed data", () => {
   assert.throws(() => formatHarvesterTelegramNotification([]), TypeError, "An array is not a valid notification envelope.")
   assert.throws(() => formatHarvesterTelegramNotification({ name: 1 }), /event.name/, "The formatter must reject a notification whose name is not a string.")
   assert.equal(formatHarvesterTelegramNotification({ name: "bot.started",
-data: [] }), "🚀 BOT STARTED", "Malformed array data must safely default to the selected bot-started message.")
+data: [] }), "🚀 BOT STARTED · UNKNOWN BROKER · UNKNOWN ENVIRONMENT", "Malformed array data must not invent broker or environment identity.")
 })
 
 test("omits unavailable broker mode and preserves failed shutdown details", () => {
