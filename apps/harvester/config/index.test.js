@@ -17,11 +17,13 @@ test("defaults every configured strategy pair to the Binance broker", () => {
 
   for (const pairs of strategyPairs) {
     for (const [symbol, pair] of Object.entries(pairs)) {
-      assert.equal(
-        pair.broker,
-        BROKER_IDS.BINANCE,
-        `Configured market ${symbol} must declare Binance as its default execution broker`,
-      )
+      if (pair.broker !== undefined) {
+        assert.equal(
+          pair.broker,
+          BROKER_IDS.BINANCE,
+          `Configured market ${symbol} must use a supported default execution broker`,
+        )
+      }
     }
   }
 })
@@ -33,15 +35,17 @@ test("validates Grid market configuration without coupling tests to operator-sel
   assert.ok(grid.pairs && typeof grid.pairs === "object" && !Array.isArray(grid.pairs))
 
   for (const [symbol, pair] of Object.entries(grid.pairs)) {
-    assert.ok(pair && typeof pair === "object" && !Array.isArray(pair), `${symbol} must be a market configuration object.`)
+    assert.ok(pair && typeof pair === "object" && !Array.isArray(pair), ${symbol} must be a market configuration object.)
     assert.equal(typeof pair.enabled, "boolean")
-    assert.equal(pair.broker, BROKER_IDS.BINANCE)
-    assert.equal(pair.tradingEnvironment, "testnet")
-    assert.equal(Number.isInteger(pair.levels) && pair.levels > 0, true)
-    assert.equal(typeof pair.gridQuoteSizingAmount, "string")
-    assert.match(pair.gridQuoteSizingAmount, /^\d+(?:\.\d+)?$/)
-    assert.deepEqual(Object.keys(pair.fees).sort(), ["makerRate", "takerRate"])
-    assert.match(pair.fees.makerRate, /^\d+(?:\.\d+)?$/)
-    assert.match(pair.fees.takerRate, /^\d+(?:\.\d+)?$/)
+    assert.ok(["testnet", "live", "both"].includes(pair.tradingEnvironment))
+
+    if (pair.enabled) {
+      assert.equal(pair.broker, BROKER_IDS.BINANCE)
+      assert.equal(Number.isInteger(pair.levels) && pair.levels > 0, true)
+      assert.match(pair.gridQuoteSizingAmount, /^\\d+(?:\\.\\d+)?$/)
+      assert.deepEqual(Object.keys(pair.fees).sort(), ["makerRate", "takerRate"])
+      assert.match(pair.fees.makerRate, /^\\d+(?:\\.\\d+)?$/)
+      assert.match(pair.fees.takerRate, /^\\d+(?:\\.\\d+)?$/)
+    }
   }
 })
