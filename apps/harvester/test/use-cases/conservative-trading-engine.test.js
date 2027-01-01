@@ -932,7 +932,7 @@ test("price-first DOGEFDUSD startup accepts its first book and submits the defer
     symbol,
     priceEvent: {
       symbol,
-      price: "0.0995",
+      price: "0.1005",
       timestamp: 1,
     },
   })
@@ -943,9 +943,9 @@ test("price-first DOGEFDUSD startup accepts its first book and submits the defer
     symbol,
     bookTicker: {
       symbol,
-      bestBidPrice: "0.099",
+      bestBidPrice: "0.100",
       bestBidQuantity: "100",
-      bestAskPrice: "0.100",
+      bestAskPrice: "0.102",
       bestAskQuantity: "120",
       timestamp: 1,
     },
