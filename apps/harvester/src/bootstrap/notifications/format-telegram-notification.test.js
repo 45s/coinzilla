@@ -305,7 +305,7 @@ message: "manual order detected" }, /⚠️ ACCOUNT SAFETY · ZRO\/FDUSD · unow
       category: "account-open-orders-blocked",
       externalOrderOnly: false,
       message: "Account-wide open-orders audit is BLOCKED (1 open order(s)). ACCOUNT_OPEN_ORDERS_CAPTURE_FAILED",
-    }, /🚨 ACCOUNT SAFETY · n\/a · account-open-orders-blocked · Account-wide open-orders audit is BLOCKED/],
+    }, /🚨 ACCOUNT SAFETY · N\/A · account-open-orders-blocked · Account-wide open-orders audit is BLOCKED/],
   ]
 
   for (const [name, data, expected] of examples) {
