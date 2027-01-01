@@ -215,7 +215,8 @@
         "pnpm --filter @coinzilla/harvester test"
       ],
       "publicEntrypoints": [
-        "apps/harvester/src/journal/application/index.js"
+        "apps/harvester/src/journal/application/index.js",
+        "apps/harvester/src/journal/infrastructure/prepare-optional-journal.js"
       ]
     },
     {
@@ -243,6 +244,9 @@
         "apps/harvester/src/ledger/infrastructure/logging/create-ledger-console-presentation.js",
         "apps/harvester/src/ledger/infrastructure/prepare-ledger-persistence.js",
         "apps/harvester/src/ledger/infrastructure/resolve-required-ledger-stores.js",
+        "apps/harvester/src/ledger/infrastructure/subscribe-live-ledger-executions.js",
+        "apps/harvester/src/ledger/use-cases/get-exchange-account-positions.js",
+        "apps/harvester/src/ledger/use-cases/ledger-queries.js",
         "apps/harvester/src/ledger/use-cases/synchronize-ledger.js"
       ]
     },
@@ -672,6 +676,8 @@
         "apps/harvester/src/domain/market/read-market-trading-rules.js",
         "apps/harvester/src/domain/market/validate-market-trading-readiness.js",
         "apps/harvester/src/domain/market/volatility-protection-state.js",
+        "apps/harvester/src/domain/order-history/order-history-errors.js",
+        "apps/harvester/src/domain/order-history/order-history-transition.js",
         "apps/harvester/src/domain/orders/allocate-order-commitments.js",
         "apps/harvester/src/domain/orders/order-ownership.js",
         "apps/harvester/src/domain/orders/order-registry.js",
@@ -685,13 +691,21 @@
         "apps/harvester/src/index.js",
         "apps/harvester/src/infrastructure/brokers/binance-broker-adapter.js",
         "apps/harvester/src/infrastructure/http/is-local-system-ui-origin.js",
+        "apps/harvester/src/infrastructure/logging/create-console-record-presentation.js",
+        "apps/harvester/src/infrastructure/logging/create-harvester-log-session-paths.js",
+        "apps/harvester/src/infrastructure/logging/describe-process-error.js",
         "apps/harvester/src/infrastructure/security/local-operator-identity.js",
+        "apps/harvester/src/persistence/infrastructure/architecture/persistence-config.js",
         "apps/harvester/src/persistence/infrastructure/architecture/persistence-health.js",
+        "apps/harvester/src/persistence/infrastructure/architecture/persistence-lifecycle.js",
+        "apps/harvester/src/persistence/infrastructure/architecture/persistence-registry.js",
+        "apps/harvester/src/persistence/infrastructure/resolve-harvester-database-filename.js",
         "apps/harvester/src/use-cases/collect-owned-order-snapshots.js",
         "apps/harvester/src/use-cases/create-market-metadata-cache.js",
         "apps/harvester/src/use-cases/create-market-price-transition-handler.js",
         "apps/harvester/src/use-cases/errors/operator-buy-cancellation-incomplete-error.js",
         "apps/harvester/src/use-cases/execute-strategy-decision.js",
+        "apps/harvester/src/use-cases/fetch-account-trade-history.js",
         "apps/harvester/src/use-cases/publish-strategy-decision.js",
         "apps/harvester/src/use-cases/reconcile-owned-orders.js",
         "apps/harvester/src/use-cases/reconcile-recovered-market-state.js",
@@ -700,6 +714,8 @@
         "apps/harvester/src/use-cases/strategy-account-balance-context.js",
         "apps/harvester/src/use-cases/strategy-order-commitments.js",
         "apps/harvester/src/use-cases/submission-failure-handling.js",
+        "apps/harvester/src/use-cases/synchronize-account-history/helpers/resolve-broker-history-capabilities.js",
+        "apps/harvester/src/use-cases/synchronize-account-history/index.js",
         "apps/harvester/src/use-cases/volatility-protection-workflow.js"
       ]
     }
