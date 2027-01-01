@@ -59,12 +59,11 @@ export function findPrivateBoundedContextImportViolations({ modules, contexts, w
       const workspace = [...workspaceByPackage.values()]
         .find((candidate) => specifier === candidate.package ||
           specifier.startsWith(`${candidate.package}/`))
-      if (!workspace) {
+      if (!workspace || workspace.id === sourceContext.workspace) {
         continue
       }
       const targetContext = contexts.find((context) =>
-        context.workspace === workspace.id &&
-        context.id !== sourceContext.id)
+        context.workspace === workspace.id)
       if (!targetContext) {
         continue
       }
