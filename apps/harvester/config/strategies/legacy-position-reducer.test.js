@@ -86,6 +86,7 @@ test("declares the approved LINEAUSDT Legacy Position Reducer configuration and 
 
 function createEnabledLegacyPositionReducerConfig() {
   const config = structuredClone(appConfig)
+  config.strategies[StrategyId.GRID] = { enabled: false, pairs: {} }
   for (const pair of Object.values(config.strategies.CG_coinGrabber.pairs)) {
     pair.pricePrecision = 3
     pair.quantityPrecision = 2
