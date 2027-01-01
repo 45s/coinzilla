@@ -54,3 +54,24 @@ test("unavailable Ledger storage reports diagnostics through the persistence com
   assert.equal(status.diagnostic.errorName, "Error")
   assert.equal(status.diagnostic.errorCode, "503")
 })
+
+
+test("disabled Ledger storage uses stable fallback diagnostics", async () => {
+  const result = unavailable({
+    code: "LEDGER_MONGODB_HEALTH_CHECK_FAILED",
+    state: "disabled",
+    providerName: null,
+    operation: null,
+    cause: {
+      code: " ",
+      message: "provider disabled",
+    },
+  })
+  const status = await result.getStorageStatus()
+
+  assert.equal(result.health.provider, "mongodb")
+  assert.equal(status.configured, false)
+  assert.equal(status.failedOperation, "initialize")
+  assert.equal(status.diagnostic.errorName, "Error")
+  assert.equal(status.diagnostic.errorCode, "LEDGER_MONGODB_HEALTH_CHECK_FAILED")
+})
