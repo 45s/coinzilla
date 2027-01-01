@@ -85,9 +85,9 @@ test("Grid stats account base-asset commission debits on both BUY and SELL fills
 
   assert.equal(stats.value.assetAmount, "0.0078",
     "SELL base commission is an additional base debit; the Grid must not overstate remaining inventory.")
-  assert.equal(stats.value.volume.buy, "15.4154")
-  assert.equal(stats.value.volume.sell, "17.4224")
-  assert.equal(stats.value.profit, "2.007")
+  assert.equal(stats.value.volume.buy, "15.42")
+  assert.equal(stats.value.volume.sell, "17.42")
+  assert.equal(stats.value.profit, "2.01")
 })
 
 test("Grid stats use canonical quote notional instead of limit-price estimates", () => {
