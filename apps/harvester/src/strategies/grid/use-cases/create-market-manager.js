@@ -214,88 +214,154 @@ function resolveTransitionBuyPrice({
   return previousLevel.buyPrice
 }
 
-function createPriceObserver({ context,
-placeOrder,
-processPendingFilledOrders,
-start }) {
-  return async function observePrice({ currentPrice } = {}) {
-    const skip = resolvePriceObservationSkip({ context, currentPrice })
-    if (skip) {
-      return createPriceObservationResult({
-        outcome: skip.reasonCode === "GRID_TRADING_NOT_READY" ? "WAIT" : "SKIPPED",
-        action: "NO_ACTION",
-        ...skip,
-      })
-    }
-    if (!isPriceWithinGridRange({ context, currentPrice })) {
-      context.logger.warn({
-        message: "Grid price outside configured range",
-        symbol: context.settings.symbol,
-        price: currentPrice,
-        reasonCode: "GRID_PRICE_OUTSIDE_CONFIGURED_RANGE",
-        reason: "Grid retained its current levels because the observed market price is outside the configured range.",
-      })
-      return createPriceObservationResult({
-        outcome: "WAIT",
-        action: "NO_ACTION",
-        reasonCode: "GRID_PRICE_OUTSIDE_CONFIGURED_RANGE",
-        explanation: "Grid retained its current levels because the observed market price is outside the configured range.",
-      })
-    }
-    context.currentPrice = currentPrice
-    const startResult = await startIfWarm({ context, start })
-    if (startResult) {
-      if (startResult.started === true) {
-        return createPriceObservationResult({
-          outcome: "ACCEPTED",
-          action: "START_INITIAL_BUYS",
-          reasonCode: "GRID_INITIAL_BUY_LEVELS_SUBMITTED",
-          explanation: `Grid submitted ${startResult.initialBuyLevels} initial BUY levels after its startup delay.`,
-          initialBuyLevels: startResult.initialBuyLevels,
-        })
-      }
-      const waitingForStartup = startResult.reason === "grid-startup-delay"
-      return createPriceObservationResult({
-        outcome: waitingForStartup ? "WAIT" : "BLOCKED",
-        action: "NO_ACTION",
-        reasonCode: waitingForStartup
-          ? "GRID_STARTUP_DELAY"
-          : "GRID_INITIAL_ORDER_SUBMISSION_NOT_ACKNOWLEDGED",
-        explanation: waitingForStartup
-          ? "Grid has a valid price and is waiting for its configured startup delay before submitting initial BUY levels."
-          : "Grid stopped initial level placement because the broker did not acknowledge the next BUY order.",
-        initialBuyLevels: startResult.initialBuyLevels ?? 0,
-      })
-    }
-    await processPendingFilledOrders()
-    const buyPrice = resolveTransitionBuyPrice({ context, currentPrice })
-    if (buyPrice === undefined) {
+function createGridStartDecision({ startResult } = {}) {
+  if (!startResult) {
+    return null
+  }
+  if (startResult.started === true) {
+    if (startResult.alreadyRunning === true) {
       return createPriceObservationResult({
         outcome: "NO_ACTION",
         action: "NO_ACTION",
-        reasonCode: "GRID_NO_LEVEL_TRANSITION",
-        explanation: "Grid observed a fresh in-range price; no unoccupied prior BUY level is eligible for a replacement order.",
-      })
-    }
-    const submission = await placeOrder({
-      side: "BUY",
-      price: buyPrice,
-    })
-    if (!submission || submission.deferred === true || submission.rejected === true) {
-      return createPriceObservationResult({
-        outcome: submission?.rejected === true ? "BLOCKED" : "WAIT",
-        action: "NO_ACTION",
-        reasonCode: "GRID_TRANSITION_BUY_NOT_ACKNOWLEDGED",
-        explanation: "Grid identified an eligible level transition, but the replacement BUY was not acknowledged; the level remains eligible for safe retry.",
+        reasonCode: "GRID_ALREADY_RUNNING",
+        explanation: "Grid is already running; the current market event does not start a second initial order batch.",
       })
     }
     return createPriceObservationResult({
       outcome: "ACCEPTED",
-      action: "PLACE_TRANSITION_BUY",
-      reasonCode: "GRID_TRANSITION_BUY_SUBMITTED",
-      explanation: `Grid submitted a replacement BUY at ${buyPrice} for the observed level transition.`,
+      action: "START_INITIAL_BUYS",
+      reasonCode: "GRID_INITIAL_BUY_LEVELS_SUBMITTED",
+      explanation: `Grid submitted ${startResult.initialBuyLevels} initial BUY levels after its startup delay.`,
+      initialBuyLevels: startResult.initialBuyLevels,
     })
   }
+  const waitingReasonCodes = {
+    "grid-startup-delay": "GRID_STARTUP_DELAY",
+    "trading-not-ready": "GRID_TRADING_NOT_READY",
+    "market-price-unavailable": "GRID_MARKET_PRICE_UNAVAILABLE",
+  }
+  const reasonCode = waitingReasonCodes[startResult.reason] ??
+    "GRID_INITIAL_ORDER_SUBMISSION_NOT_ACKNOWLEDGED"
+  const stopping = startResult.reason === "runtime-stopping"
+  const waiting = startResult.deferred === true || reasonCode !== "GRID_INITIAL_ORDER_SUBMISSION_NOT_ACKNOWLEDGED"
+  return createPriceObservationResult({
+    outcome: stopping ? "SKIPPED" : waiting ? "WAIT" : "BLOCKED",
+    action: "NO_ACTION",
+    reasonCode: stopping ? "GRID_RUNTIME_STOPPING" : reasonCode,
+    explanation: stopping
+      ? "Grid stopped the initial BUY batch because runtime shutdown was requested."
+      : waiting
+        ? "Grid did not start initial BUY placement because its startup or strategy readiness prerequisite is not satisfied."
+        : "Grid stopped initial level placement because the broker did not acknowledge the next BUY order.",
+    initialBuyLevels: startResult.initialBuyLevels ?? 0,
+  })
+}
+
+async function processGridLevelTransition({
+  context,
+  currentPrice,
+  placeOrder,
+  processPendingFilledOrders,
+} = {}) {
+  await processPendingFilledOrders()
+  const buyPrice = resolveTransitionBuyPrice({
+    context,
+    currentPrice,
+  })
+  if (buyPrice === undefined) {
+    return createPriceObservationResult({
+      outcome: "NO_ACTION",
+      action: "NO_ACTION",
+      reasonCode: "GRID_NO_LEVEL_TRANSITION",
+      explanation: "Grid observed a fresh in-range price; no unoccupied prior BUY level is eligible for a replacement order.",
+    })
+  }
+  const submission = await placeOrder({
+    side: "BUY",
+    price: buyPrice,
+  })
+  if (!submission || submission.deferred === true || submission.rejected === true) {
+    return createPriceObservationResult({
+      outcome: submission?.rejected === true ? "BLOCKED" : "WAIT",
+      action: "NO_ACTION",
+      reasonCode: "GRID_TRANSITION_BUY_NOT_ACKNOWLEDGED",
+      explanation: "Grid identified an eligible level transition, but the replacement BUY was not acknowledged; the level remains eligible for safe retry.",
+    })
+  }
+  return createPriceObservationResult({
+    outcome: "ACCEPTED",
+    action: "PLACE_TRANSITION_BUY",
+    reasonCode: "GRID_TRANSITION_BUY_SUBMITTED",
+    explanation: `Grid submitted a replacement BUY at ${buyPrice} for the observed level transition.`,
+  })
+}
+
+async function observeGridPrice({
+  context,
+  currentPrice,
+  placeOrder,
+  processPendingFilledOrders,
+  start,
+} = {}) {
+  const skip = resolvePriceObservationSkip({
+    context,
+    currentPrice,
+  })
+  if (skip) {
+    return createPriceObservationResult({
+      outcome: skip.reasonCode === "GRID_TRADING_NOT_READY" ? "WAIT" : "SKIPPED",
+      action: "NO_ACTION",
+      ...skip,
+    })
+  }
+  if (!isPriceWithinGridRange({
+    context,
+    currentPrice,
+  })) {
+    context.logger.warn({
+      message: "Grid price outside configured range",
+      symbol: context.settings.symbol,
+      price: currentPrice,
+      reasonCode: "GRID_PRICE_OUTSIDE_CONFIGURED_RANGE",
+      reason: "Grid retained its current levels because the observed market price is outside the configured range.",
+    })
+    return createPriceObservationResult({
+      outcome: "WAIT",
+      action: "NO_ACTION",
+      reasonCode: "GRID_PRICE_OUTSIDE_CONFIGURED_RANGE",
+      explanation: "Grid retained its current levels because the observed market price is outside the configured range.",
+    })
+  }
+  context.currentPrice = currentPrice
+  const startResult = await startIfWarm({
+    context,
+    start,
+  })
+  const startDecision = createGridStartDecision({ startResult })
+  if (startDecision) {
+    return startDecision
+  }
+  return processGridLevelTransition({
+    context,
+    currentPrice,
+    placeOrder,
+    processPendingFilledOrders,
+  })
+}
+
+function createPriceObserver({
+  context,
+  placeOrder,
+  processPendingFilledOrders,
+  start,
+}) {
+  return ({ currentPrice } = {}) => observeGridPrice({
+    context,
+    currentPrice,
+    placeOrder,
+    processPendingFilledOrders,
+    start,
+  })
 }
 export function createGridMarketManager({ context,
 placeOrder,
