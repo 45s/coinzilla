@@ -7877,9 +7877,19 @@
           "kind": "integration"
         },
         {
+          "path": "src/bootstrap/subscriptions/market-price-intake.test.js",
+          "name": "does not mark a valid price event fresh when the engine explicitly skips processing",
+          "kind": "failure"
+        },
+        {
           "path": "src/bootstrap/subscriptions/market-price-initial-seeding.test.js",
           "name": "seeds an enabled subscribed market and marks its initial price",
           "kind": "integration"
+        },
+        {
+          "path": "src/bootstrap/subscriptions/market-price-initial-seeding.test.js",
+          "name": "keeps an explicitly skipped initial price seed blocked and reports the reason",
+          "kind": "failure"
         },
         {
           "path": "src/bootstrap/subscriptions/market-price-initial-seeding.test.js",
