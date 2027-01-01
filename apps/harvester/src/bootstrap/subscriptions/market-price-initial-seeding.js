@@ -64,6 +64,21 @@ async function getInitialMarketPriceEvent({ broker,
   return priceEvent
 }
 
+function createInitialPriceProcessingErrors({ processed, symbol } = {}) {
+  if (processed?.errors?.length) {
+    return processed.errors
+  }
+  const skipped = processed?.ok === true && processed.data?.skipped === true
+  const message = skipped
+    ? `Initial market-price processing was skipped for ${symbol}: ${processed.data.reason ?? "the engine did not accept the event"}`
+    : `Initial market-price processing did not confirm acceptance for ${symbol}`
+  return [new MarketPriceSeedError({
+    message,
+    code: MARKET_PRICE_SEED_ERROR_CODES.INITIAL_PRICE_PROCESSING_NOT_ACCEPTED,
+    symbol,
+  })]
+}
+
 async function processInitialMarketPrice({ context,
   reportPriceError,
   symbol,
@@ -92,18 +107,10 @@ async function processInitialMarketPrice({ context,
     priceFresh: true,
   })
   if (processed?.ok !== true || processed.data?.skipped === true) {
-    const skipped = processed?.ok === true && processed.data?.skipped === true
-    const errors = processed?.errors?.length
-      ? processed.errors
-      : [new MarketPriceSeedError({
-        message: skipped
-          ? `Initial market-price processing was skipped for ${symbol}: ${processed.data.reason ?? "the engine did not accept the event"}`
-          : `Initial market-price processing did not confirm acceptance for ${symbol}`,
-        code: MARKET_PRICE_SEED_ERROR_CODES.INITIAL_PRICE_PROCESSING_NOT_ACCEPTED,
-        symbol,
-      })]
-    reportPriceError({ symbol,
-      errors })
+    reportPriceError({
+      symbol,
+      errors: createInitialPriceProcessingErrors({ processed, symbol }),
+    })
     return false
   }
   intakeState.initialPriceSeeded = true
