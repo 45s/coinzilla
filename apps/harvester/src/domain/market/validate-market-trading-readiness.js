@@ -1,64 +1,9 @@
 import { normalizeFinancialConfiguration } from "../../shared/domain/financial-configuration.js"
-import {
-  Market,
-  TradingRules
-} from "@coinzilla/entities"
+import { readMarketTradingRules } from "./read-market-trading-rules.js"
 import {
   compareDecimal,
   roundDecimalToIncrement
 } from "@coinzilla/utils"
-
-const REQUIRED_RULE_TYPES = Object.freeze([
-  "PRICE_INCREMENT",
-  "QUANTITY_INCREMENT",
-  "MIN_QUANTITY",
-  "MIN_NOTIONAL",
-])
-
-function readMarketMetadata({
-  symbol,
-  marketMetadata
-}) {
-  const {
-    market,
-    tradingRules,
-    supportedOrderTypes,
-    unvalidatedConstraints
-  } = marketMetadata
-  if (!(market instanceof Market)) {
-    throw new TypeError("Market metadata must contain a canonical Market")
-  }
-  if (market.symbol !== symbol.trim().toUpperCase()) {
-    throw new Error(`Market metadata symbol does not match configured pair ${symbol}`)
-  }
-  if (!(tradingRules instanceof TradingRules) || tradingRules.market.id !== market.id) {
-    throw new TypeError("Market metadata must contain TradingRules for the same Market")
-  }
-  if (!Array.isArray(supportedOrderTypes)) {
-    throw new TypeError("Market metadata supportedOrderTypes must be an array")
-  }
-  if (!Array.isArray(unvalidatedConstraints)) {
-    throw new TypeError("Market metadata unvalidatedConstraints must be an array")
-  }
-  return { market,
-tradingRules,
-supportedOrderTypes,
-unvalidatedConstraints }
-}
-
-function readRequiredConstraints({
-  symbol,
-  tradingRules
-}) {
-  const constraints = new Map(tradingRules.constraints.map((item) => [item.type, item]))
-  for (const type of REQUIRED_RULE_TYPES) {
-    const constraint = constraints.get(type)
-    if (!constraint || constraint.status !== "SUPPORTED") {
-      throw new Error(`Required exchange trading rule is unavailable: ${type} for ${symbol}`)
-    }
-  }
-  return constraints
-}
 
 function validatePositivePairSettings({ pairConfig }) {
   normalizeFinancialConfiguration(pairConfig)
@@ -147,10 +92,11 @@ export function validateMarketTradingReadiness({
     throw new TypeError("validateMarketTradingReadiness requires marketMetadata")
   }
 
-  const metadata = readMarketMetadata({ symbol,
-marketMetadata })
-  const constraints = readRequiredConstraints({ symbol,
-tradingRules: metadata.tradingRules })
+  const metadata = readMarketTradingRules({
+    symbol,
+    marketMetadata,
+  })
+  const { constraints } = metadata
   validatePositivePairSettings({ pairConfig })
   validateEffectiveOrderQuantity({
     symbol,

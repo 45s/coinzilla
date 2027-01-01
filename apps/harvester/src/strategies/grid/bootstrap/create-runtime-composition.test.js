@@ -1,5 +1,6 @@
 import assert from "node:assert/strict"
 import test from "node:test"
+import { Asset, Market, Money, Quantity, TradingRules } from "@coinzilla/entities"
 import { compareDecimal, multiplyDecimal } from "@coinzilla/utils"
 import { BROKER_IDS } from "../../../shared/domain/broker-identifiers.js"
 import { TRADING_ENVIRONMENTS } from "../../../domain/trading-environment.js"
@@ -22,9 +23,85 @@ const GRID_PAIR = Object.freeze({
     makerRate: "0.001",
     takerRate: "0.001",
   },
-  pricePrecision: 2,
-  quantityPrecision: 5,
 })
+
+function createScenarioTradingRules({
+  market,
+  baseAsset,
+  quoteAsset,
+  priceIncrement,
+  quantityIncrement,
+}) {
+  return new TradingRules({
+    market,
+    constraints: [
+      {
+        type: "PRICE_INCREMENT",
+        status: "SUPPORTED",
+        value: new Money({
+          amount: priceIncrement,
+          asset: quoteAsset,
+        }),
+      },
+      {
+        type: "QUANTITY_INCREMENT",
+        status: "SUPPORTED",
+        value: new Quantity({
+          amount: quantityIncrement,
+          asset: baseAsset,
+        }),
+      },
+      {
+        type: "MIN_QUANTITY",
+        status: "SUPPORTED",
+        value: new Quantity({
+          amount: quantityIncrement,
+          asset: baseAsset,
+        }),
+      },
+      {
+        type: "MIN_NOTIONAL",
+        status: "SUPPORTED",
+        value: new Money({
+          amount: "5",
+          asset: quoteAsset,
+        }),
+      },
+    ],
+  })
+}
+
+function createScenarioMarketMetadata({
+  priceIncrement = "0.01",
+  quantityIncrement = "0.00001",
+} = {}) {
+  const baseAsset = new Asset({
+    id: "asset:BTC",
+    code: "BTC",
+  })
+  const quoteAsset = new Asset({
+    id: "asset:USDT",
+    code: "USDT",
+  })
+  const market = new Market({
+    venue: "binance",
+    symbol: "BTCUSDT",
+    baseAsset,
+    quoteAsset,
+  })
+  return {
+    market,
+    tradingRules: createScenarioTradingRules({
+      market,
+      baseAsset,
+      quoteAsset,
+      priceIncrement,
+      quantityIncrement,
+    }),
+    supportedOrderTypes: ["LIMIT"],
+    unvalidatedConstraints: [],
+  }
+}
 
 function createScenarioLogger() {
   return {
@@ -49,7 +126,13 @@ function createScenarioStartup() {
   }
 }
 
-function createScenarioEngine({ orders, positionId, reconciliationResult, reconciliations }) {
+function createScenarioEngine({
+  orders,
+  positionId,
+  reconciliationResult,
+  reconciliations,
+  marketMetadata = createScenarioMarketMetadata(),
+}) {
   const ownershipByClientId = new Map(orders.map((order) => [
     order.clientOrderId,
     {
@@ -69,7 +152,7 @@ function createScenarioEngine({ orders, positionId, reconciliationResult, reconc
       return reconciliationResult ?? { ok: true }
     },
     getPausedMarkets: () => [],
-    getCurrentMarketMetadata: () => ({}),
+    getCurrentMarketMetadata: () => marketMetadata,
     submitStrategyDecision: async () => ({
       ok: true,
       data: {
@@ -121,7 +204,7 @@ function createFixture({ orders = [], positionId, reconciliationResult } = {}) {
   }
 }
 
-function createRuntimeGridSettingsId({ pair, tradingMode }) {
+function createRuntimeGridSettingsId({ pair, tradingMode, marketMetadata }) {
   const startup = createScenarioStartup()
   startup.gridPairs.BTCUSDT = pair
   startup.tradingMode = tradingMode
@@ -139,6 +222,7 @@ function createRuntimeGridSettingsId({ pair, tradingMode }) {
     engine: createScenarioEngine({
       orders: [],
       reconciliations: [],
+      marketMetadata,
     }),
   })
   return startup.gridSettingsIds.get("BTCUSDT")
@@ -284,11 +368,11 @@ test("isolates Grid order restoration by effective trading mode and exchange pri
     tradingMode: TRADING_ENVIRONMENTS.LIVE,
   })
   const alternatePricePrecisionSettingsId = createRuntimeGridSettingsId({
-    pair: {
-      ...pair,
-      pricePrecision: 1,
-    },
+    pair,
     tradingMode: TRADING_ENVIRONMENTS.TESTNET,
+    marketMetadata: createScenarioMarketMetadata({
+      priceIncrement: "0.1",
+    }),
   })
 
   assert.notEqual(
@@ -348,12 +432,11 @@ test("fails startup when the neutral engine cannot reconcile restored Grid order
     (error) => error === failure,
   )
 })
-test("includes token-derived quantity precision in the stable Grid settings identity", () => {
+test("includes exchange-derived quantity precision in the stable Grid settings identity", () => {
   const standard = createFixture()
   const alternateStartup = createScenarioStartup()
   alternateStartup.gridPairs.BTCUSDT = {
     ...GRID_PAIR,
-    quantityPrecision: 4,
   }
   createGridRuntimeComposition({
     startup: alternateStartup,
@@ -368,6 +451,9 @@ test("includes token-derived quantity precision in the stable Grid settings iden
     engine: createScenarioEngine({
       orders: [],
       reconciliations: [],
+      marketMetadata: createScenarioMarketMetadata({
+        quantityIncrement: "0.0001",
+      }),
     }),
   })
   assert.notEqual(

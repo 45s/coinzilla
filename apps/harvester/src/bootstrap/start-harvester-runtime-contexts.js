@@ -9,7 +9,7 @@ import {
   GC_AGGRESSIVE_RUNTIME_ACCEPTANCE_COMPLETE,
 } from "../../config/strategies/gc-aggressive.js"
 import { createStrategyLogger } from "../application/logging/create-strategy-logger.js"
-import { createGridRuntimeComposition, createGridSubmissionPolicy } from "../strategies/grid/index.js"
+import { createGridRuntimeComposition, createGridSubmissionPolicy, validateGridMarketTradingReadiness } from "../strategies/grid/index.js"
 import { HARVESTER_EVENT_NAMES } from "../application/events/event-names.js"
 import { mapUserDataReadinessChangedData } from "../application/events/user-data-readiness-event-dto.js"
 import { publishLifecycleEvent } from "../application/events/publish-lifecycle-event.js"
@@ -325,12 +325,86 @@ function createHarvesterTradingEngineActivator({ startup,
   }
 }
 
+function resolveGridMarketReadiness({ startup, symbol, marketMetadata } = {}) {
+  const strategy = startup.appConfig?.strategies?.[StrategyId.GRID]
+  const pairConfig = startup.gridPairs?.[symbol]
+  if (strategy?.enabled === false || pairConfig?.enabled !== true) {
+    return undefined
+  }
+  return validateGridMarketTradingReadiness({
+    symbol,
+    pairConfig,
+    marketMetadata,
+  })
+}
+
+function resolveConservativeMarketReadiness({ startup, symbol, marketMetadata } = {}) {
+  const strategy = startup.appConfig?.strategies?.[StrategyId.COIN_GRABBER]
+  const pairConfig = strategy?.pairs?.[symbol]
+  if (strategy?.enabled === false || pairConfig?.enabled !== true) {
+    return undefined
+  }
+  return validateMarketTradingReadiness({
+    symbol,
+    pairConfig,
+    marketMetadata,
+  })
+}
+
+function resolveLegacyPositionReducerMarketReadiness({ startup, symbol, marketMetadata } = {}) {
+  const strategy = startup.appConfig?.strategies?.[StrategyId.LEGACY_POSITION_REDUCER]
+  const pairConfig = startup.legacyPositionReducerPairs?.[symbol]
+  if (strategy?.enabled === false || !pairConfig || pairConfig.enabled === false) {
+    return undefined
+  }
+  return validateMarketTradingReadiness({
+    symbol,
+    pairConfig,
+    marketMetadata,
+  })
+}
+
+function validateConfiguredMarketReadiness({ startup, symbol, marketMetadata } = {}) {
+  const gridMetadata = resolveGridMarketReadiness({
+    startup,
+    symbol,
+    marketMetadata,
+  })
+  const conservativeMetadata = resolveConservativeMarketReadiness({
+    startup,
+    symbol,
+    marketMetadata,
+  })
+  const legacyMetadata = resolveLegacyPositionReducerMarketReadiness({
+    startup,
+    symbol,
+    marketMetadata,
+  })
+  const validatedMetadata = [
+    gridMetadata,
+    conservativeMetadata,
+    legacyMetadata,
+  ].filter(Boolean)
+  if (validatedMetadata.length === 0) {
+    throw new TypeError(`No strategy-owned market-readiness validator is registered for enabled market ${symbol}`)
+  }
+
+  // A symbol can be owned by more than one strategy. Run every owner's policy
+  // against the same raw exchange facts, then retain the union of their
+  // strategy-specific metadata (notably Grid's exchange-derived precision).
+  return Object.freeze(Object.assign({}, ...validatedMetadata))
+}
+
 async function initializeHarvesterMarketMetadata({ startup,
 portfolio,
 resources } = {}) {
   await loadMarketMetadata({
     broker: resources.broker,
     pairs: startup.pairs,
+    validateMarketReadiness: (input) => validateConfiguredMarketReadiness({
+      startup,
+      ...input,
+    }),
     marketMetadata: portfolio.marketMetadata,
     eventPublisher: startup.eventPublisher,
     logger: startup.logger,

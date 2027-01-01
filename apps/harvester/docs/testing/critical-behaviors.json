@@ -7835,7 +7835,9 @@
         "src/strategies/coin-grabber/conservative/domain/evaluate-buy-decision.js",
         "src/strategies/coin-grabber/conservative/domain/strategy-decision-reasons.js",
         "src/bootstrap/subscriptions/market-data-logging.js",
-        "src/bootstrap/subscriptions/market-data-routing-error.js"
+        "src/bootstrap/subscriptions/market-data-routing-error.js",
+        "src/bootstrap/market/load-market-metadata.js",
+        "src/bootstrap/start-harvester-runtime-contexts.js"
       ],
       "runtimeStatus": "active",
       "integrationRequired": true,
@@ -7982,6 +7984,11 @@
         {
           "path": "src/bootstrap/notifications/subscribe-harvester-telegram-notifications.test.js",
           "name": "maps Harvester lifecycle, broker, order, execution, and account events into actionable Telegram events",
+          "kind": "integration"
+        },
+        {
+          "path": "src/bootstrap/start-harvester-runtime-contexts.test.js",
+          "name": "validates Grid startup metadata with Grid budget and levels instead of CG/LPR orderQuantity",
           "kind": "integration"
         }
       ]
@@ -8395,7 +8402,8 @@
         "src/bootstrap/strategy-metadata.js",
         "src/bootstrap/notifications/format-telegram-notification.js",
         "src/bootstrap/notifications/subscribe-harvester-telegram-notifications.js",
-        "src/strategies/grid/use-cases/commission-accounting.js"
+        "src/strategies/grid/use-cases/commission-accounting.js",
+        "src/strategies/grid/domain/market-readiness.js"
       ],
       "integrationRequired": true,
       "tests": [
@@ -8752,6 +8760,26 @@
         {
           "path": "src/strategies/grid/use-cases/create-fill-manager.test.js",
           "name": "retains a filled Grid order when SELL commissions exceed gross proceeds",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/grid/domain/market-readiness.test.js",
+          "name": "validates Grid level orders with its total investment budget and LIMIT order contract",
+          "kind": "normal"
+        },
+        {
+          "path": "src/strategies/grid/domain/market-readiness.test.js",
+          "name": "rejects a Grid market when the exchange does not support LIMIT orders",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/grid/domain/market-readiness.test.js",
+          "name": "rejects a Grid budget that leaves an initial level below exchange MIN_NOTIONAL",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/grid/domain/market-readiness.test.js",
+          "name": "rejects Grid quantities that do not align with the authoritative exchange quantity increment",
           "kind": "failure"
         }
       ],
@@ -14955,6 +14983,24 @@
     },
     {
       "path": "src/strategies/grid/use-cases/commission-accounting.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/bootstrap/market/load-market-metadata.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/grid/domain/market-readiness.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,

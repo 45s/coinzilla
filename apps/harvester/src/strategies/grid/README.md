@@ -26,7 +26,7 @@ strategy identity and does not reuse or modify Coin Grabber Aggressive logic.
 
 ## Harvester integration
 
-Grid is composed by Harvester from configuration. It uses the neutral broker
+Grid is composed by Harvester from configuration. Startup derives price/quantity precision from exchange filters and validates generated level prices and quantities against exchange increments, quantity/notional limits, and the required LIMIT order type using Grid's own total-budget contract; it does not require CG/LPR fields such as `orderQuantity`, `keepQuantity`, `priceStepPercent`, or `minProfit`. Markets shared with another strategy are validated independently against each owning strategy's policy. It uses the neutral broker
 through the shared strategy decision workflow; it does not call broker
 placeOrder/cancelOrder directly.
 
