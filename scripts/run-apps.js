@@ -29,7 +29,7 @@ if (!selected.every((name) => Object.hasOwn(commands, name))) {
 
 const systemUiSetting = process.env.SYSTEM_UI_ENABLED
 if (systemUiSetting !== undefined && systemUiSetting !== "" && systemUiSetting !== "true" && systemUiSetting !== "false") {
-  process.stderr.write('Invalid SYSTEM_UI_ENABLED: expected exactly "true" or "false".\\n')
+  process.stderr.write('Invalid SYSTEM_UI_ENABLED: expected exactly "true" or "false".\n')
   process.exit(1)
 }
 
@@ -38,7 +38,7 @@ if (systemUiSetting === "false") {
   const disabledCommands = selected.filter((name) => frontendCommands.has(name))
   selected = selected.filter((name) => !frontendCommands.has(name))
   if (disabledCommands.length > 0) {
-    process.stdout.write("System UI startup/build skipped: SYSTEM_UI_ENABLED=false\\n")
+    process.stdout.write("System UI startup/build skipped: SYSTEM_UI_ENABLED=false\n")
   }
   if (selected.length === 0) {
     process.exit(0)
