@@ -28,7 +28,7 @@ if (!selected.every((name) => Object.hasOwn(commands, name))) {
 }
 
 const systemUiSetting = process.env.SYSTEM_UI_ENABLED
-if (systemUiSetting !== undefined && systemUiSetting !== "true" && systemUiSetting !== "false") {
+if (systemUiSetting !== undefined && systemUiSetting !== "" && systemUiSetting !== "true" && systemUiSetting !== "false") {
   process.stderr.write('Invalid SYSTEM_UI_ENABLED: expected exactly "true" or "false".\\n')
   process.exit(1)
 }
