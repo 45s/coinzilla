@@ -343,6 +343,11 @@ function publishConfigurationEvidence({
   })
 }
 
+function hasEnabledStrategyMarkets({ strategyConfig } = {}) {
+  return strategyConfig?.enabled === true &&
+    Object.values(strategyConfig.pairs ?? {}).some((pair) => pair?.enabled === true)
+}
+
 function createResolvedHarvesterRuntime({
   configuredAppConfig,
   env,
@@ -360,10 +365,10 @@ function createResolvedHarvesterRuntime({
   const gridStrategyConfig = configuredAppConfig.strategies?.[StrategyId.GRID]
   const effectiveExecutionRoutes = executionRoutes
   const effectiveExecutionSymbols = executionSymbols
-  if (legacyPositionReducerStrategyConfig?.enabled === true && effectiveExecutionRoutes === undefined && effectiveExecutionSymbols === undefined) {
+  if (hasEnabledStrategyMarkets({ strategyConfig: legacyPositionReducerStrategyConfig }) && effectiveExecutionRoutes === undefined && effectiveExecutionSymbols === undefined) {
     throw new Error("Enabled LPR markets require explicit strategy/market execution routes")
   }
-  if (gridStrategyConfig?.enabled === true && effectiveExecutionRoutes === undefined && effectiveExecutionSymbols === undefined) {
+  if (hasEnabledStrategyMarkets({ strategyConfig: gridStrategyConfig }) && effectiveExecutionRoutes === undefined && effectiveExecutionSymbols === undefined) {
     throw new Error("Enabled Grid markets require explicit strategy/market execution routes")
   }
   const resolvedPairs = resolveConservativeRuntimePairs({
@@ -374,6 +379,14 @@ function createResolvedHarvesterRuntime({
     executionSymbols: effectiveExecutionSymbols,
     executionRoutes: effectiveExecutionRoutes,
   })
+  if (hasEnabledStrategyMarkets({ strategyConfig: legacyPositionReducerStrategyConfig }) &&
+      Object.keys(resolvedPairs.legacyPositionReducerPairs).length === 0) {
+    throw new Error("Enabled LPR markets require explicit strategy/market execution routes")
+  }
+  if (hasEnabledStrategyMarkets({ strategyConfig: gridStrategyConfig }) &&
+      Object.keys(resolvedPairs.gridPairs).length === 0) {
+    throw new Error("Enabled Grid markets require explicit strategy/market execution routes")
+  }
   const appConfig = createEffectiveAppConfig({
     configuredAppConfig,
     strategyConfig,
