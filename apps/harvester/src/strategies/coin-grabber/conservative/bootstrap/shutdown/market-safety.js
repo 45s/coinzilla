@@ -209,6 +209,15 @@ function createMarketSafetyUnprovenResult({
   return {
     ok: false,
     blockers: marketBlockers,
+    ...(marketSnapshot?.diagnostics === undefined
+      ? {}
+      : { marketSafetyDiagnostics: marketSnapshot.diagnostics }),
+    ...(safety.data.revision === undefined
+      ? {}
+      : { shutdownSafetyRevision: safety.data.revision }),
+    ...(marketSnapshot?.revision === undefined
+      ? {}
+      : { marketRevision: marketSnapshot.revision }),
   }
 }
 
