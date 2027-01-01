@@ -115,6 +115,7 @@ function createDefaultBuyDecisionEvaluator({ capture }) {
 
 function createRuntimeEvaluator({
   capture,
+  now,
   stopStateOverride,
   buyAdmissionBlocked,
   buyAdmissionBlockedReason,
@@ -137,6 +138,7 @@ function createRuntimeEvaluator({
   getSellPlanPreviewInput,
 }) {
   return createLegacyPositionReducerRuntimeEvaluator({
+    now,
     legacyPositionReducerWorkflow: createRuntimeWorkflow({
       capture,
       portfolio,
@@ -201,6 +203,7 @@ function createRuntime({
   activeOrders,
   recoveryPosition,
   getSellPlanPreviewInput,
+  now,
   portfolioOverride,
 } = {}) {
   const capture = {}
@@ -228,6 +231,7 @@ function createRuntime({
     activeOrders,
     recoveryPosition,
     getSellPlanPreviewInput,
+    now,
   })
   return {
     evaluate,
