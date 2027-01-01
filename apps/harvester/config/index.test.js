@@ -8,7 +8,7 @@ test("keeps local SQLite Trading History opt-in independently from MongoDB Ledge
   assert.equal(appConfig.components.ledger.enabled, true)
 })
 
-test("defaults every configured strategy pair to the Binance broker", () => {
+test("validates explicitly configured strategy brokers", () => {
   const strategyPairs = [
     appConfig.strategies.CG_coinGrabber.pairs,
     appConfig.strategies["legacy-position-reducer"].pairs,
@@ -35,7 +35,7 @@ test("validates Grid market configuration without coupling tests to operator-sel
   assert.ok(grid.pairs && typeof grid.pairs === "object" && !Array.isArray(grid.pairs))
 
   for (const [symbol, pair] of Object.entries(grid.pairs)) {
-    assert.ok(pair && typeof pair === "object" && !Array.isArray(pair), ${symbol} must be a market configuration object.)
+    assert.ok(pair && typeof pair === "object" && !Array.isArray(pair), `${symbol} must be a market configuration object.`)
     assert.equal(typeof pair.enabled, "boolean")
     assert.ok(["testnet", "live", "both"].includes(pair.tradingEnvironment))
 
