@@ -80,10 +80,8 @@ test("wraps SELL policy exceptions with the typed LPR policy error", async () =>
 })
 
 
-test("creates and submits a profitable SELL action through final authorization", async () => {
-  const logs = []
-  let submittedInput
-  const marketInput = {
+function createProfitableSellInput() {
+  return {
     ...input,
     marketPrice: {
       symbol: "ADAUSDT",
@@ -100,7 +98,10 @@ test("creates and submits a profitable SELL action through final authorization",
       },
     },
   }
-  const snapshot = {
+}
+
+function createSellSnapshot() {
+  return {
     cycleState: {
       cycleId: "cycle-1",
       positionId: "position-1",
@@ -108,13 +109,18 @@ test("creates and submits a profitable SELL action through final authorization",
     stopState: { status: "RUNNING" },
     planInput: {},
   }
+}
+
+test("creates and submits a profitable SELL action through final authorization", async () => {
+  const logs = []
+  let submittedInput
 
   const result = await evaluateLegacyPositionReducerSellTransition({
     logger: {
       debug: (record) => logs.push(record),
     },
-    input: marketInput,
-    snapshot,
+    input: createProfitableSellInput(),
+    snapshot: createSellSnapshot(),
     evaluateSellDecision: () => ({
       decision: {
         outcome: "SUBMIT",
