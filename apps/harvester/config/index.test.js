@@ -27,7 +27,7 @@ test("defaults every configured strategy pair to the Binance broker", () => {
 })
 
 
-test("provides disabled Grid presets with approved maker/taker fees and preserved sizing", () => {
+test("enables only the HYPE TESTNET Grid preset with approved fees and preserved sizing", () => {
   const { grid } = appConfig.strategies
   assert.equal(grid.enabled, true, "Grid is enabled for the HYPE TESTNET trial.")
   assert.deepEqual(Object.keys(grid.pairs).sort(), ["BTCUSDT", "ETHUSDT", "HYPEUSDT"])
