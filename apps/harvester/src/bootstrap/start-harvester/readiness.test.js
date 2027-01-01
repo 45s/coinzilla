@@ -238,6 +238,44 @@ strategyId: "legacy-position-reducer" },
 
 
 
+nodeTest("blocks a Grid market until an initial or WebSocket price is accepted", () => {
+  const resources = createHarvesterRuntimeResources()
+  resources.tradingEngine = {}
+  resources.userDataState.ready = true
+  resources.marketPriceIntake.set("HYPEUSDT", {
+    marketPriceSubscriptionReady: true,
+    initialPriceSeeded: false,
+    hasFreshWebSocketPrice: false,
+  })
+
+  const [strategy] = createHarvesterStrategyReadinessInputs({
+    startup: {
+      executionRoutes: [{
+        symbol: "HYPEUSDT",
+        strategyId: StrategyId.GRID,
+      }],
+      gridPairs: {
+        HYPEUSDT: {
+          externalOrdersPolicy: "ignore",
+        },
+      },
+    },
+    resources,
+    marketReadinessInputs: {
+      HYPEUSDT: {
+        externalOrdersPolicy: "ignore",
+        unownedOrderObserved: false,
+      },
+    },
+  })
+
+  const [market] = strategy.markets
+  assert.equal(market.status, "BLOCKED")
+  assert.equal(market.blockedByFreshPrice, true)
+  assert.equal(market.inputSummary.priceFresh, false)
+  assert.equal(market.decision.reasonCode, "MARKET_PRICE_NOT_FRESH")
+})
+
 nodeTest("uses explicit LPR external-order policies ahead of shared Conservative policies", () => {
   const resources = createHarvesterRuntimeResources()
   resources.tradingEngine = {}
