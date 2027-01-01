@@ -254,7 +254,15 @@ function createGridStartDecision({ startResult } = {}) {
     explanation = "Grid stopped the initial BUY batch because runtime shutdown was requested."
   } else if (waiting) {
     outcome = "WAIT"
-    explanation = "Grid did not start initial BUY placement because its startup or strategy readiness prerequisite is not satisfied."
+    if (startResult.reason === "grid-startup-delay") {
+      explanation = "Grid has a valid price and is waiting for its configured startup delay before submitting initial BUY levels."
+    } else if (startResult.reason === "trading-not-ready") {
+      explanation = "Grid has a valid price but its strategy-specific trading readiness gate is closed."
+    } else if (startResult.reason === "market-price-unavailable") {
+      explanation = "Grid cannot start initial BUY placement because no valid current market price is available."
+    } else {
+      explanation = "Grid initial BUY placement is deferred because the submission gate has not acknowledged the next order."
+    }
   }
   return createPriceObservationResult({
     outcome,
