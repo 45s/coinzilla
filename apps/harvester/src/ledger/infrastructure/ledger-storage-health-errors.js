@@ -1,6 +1,6 @@
 import { SystemCustomError } from "@coinzilla/utils"
 
-const HEALTH_COLLECTION = "ledger_health_probes"
+export const HEALTH_COLLECTION = "ledger_health_probes"
 const HEALTH_CLEANUP_TIMEOUT_MS = 4_000
 const LEDGER_COLLECTIONS = Object.freeze([
   ["orders", "ledger_orders"],
@@ -39,7 +39,7 @@ class LedgerStorageHealthProbeError extends SystemCustomError {
   }
 }
 
-function normalizeDiagnosticCode(value) {
+export function normalizeDiagnosticCode(value) {
   if (typeof value === "string" && value.trim()) {
     return value
   }
@@ -55,7 +55,7 @@ function redactDiagnosticText(value) {
     .replace(/((?:password|passwd|pwd|token|secret)=)[^&\s]+/gi, "$1[REDACTED]")
 }
 
-function describeErrorChain(error) {
+export function describeErrorChain(error) {
   const pending = [error]
   const chain = []
   while (pending.length > 0 && chain.length < 10) {
@@ -87,7 +87,7 @@ export function describeProcessError(error) {
   }
 }
 
-function logHealthFailure({ logger, error, operation, databaseName, latencyMs, providerName = "mongodb" } = {}) {
+export function logHealthFailure({ logger, error, operation, databaseName, latencyMs, providerName = "mongodb" } = {}) {
   try {
     logger?.error?.({
       message: `Ledger ${providerName === "mongodb" ? "MongoDB" : "SQLite"} CRUD health probe failed`,
@@ -104,7 +104,7 @@ function logHealthFailure({ logger, error, operation, databaseName, latencyMs, p
   }
 }
 
-function logHealthSuccess({ logger, databaseName, latencyMs, collections, providerName = "mongodb" } = {}) {
+export function logHealthSuccess({ logger, databaseName, latencyMs, collections, providerName = "mongodb" } = {}) {
   try {
     logger?.info?.({
       message: `Ledger ${providerName === "mongodb" ? "MongoDB" : "SQLite"} CRUD health probe succeeded`,
@@ -138,7 +138,7 @@ function createCleanupFailure({ probeError, cleanupError, providerName = "mongod
   })
 }
 
-function createHealthProbeFailure({ operation, cause, providerName }) {
+export function createHealthProbeFailure({ operation, cause, providerName }) {
   return new LedgerStorageHealthProbeError({
     operation,
     cause,
@@ -146,7 +146,7 @@ function createHealthProbeFailure({ operation, cause, providerName }) {
   })
 }
 
-function throwHealthProbeFailures({ probeError, cleanupError, providerName }) {
+export function throwHealthProbeFailures({ probeError, cleanupError, providerName }) {
   const error = createCleanupFailure({
     probeError,
     cleanupError,
