@@ -179,7 +179,17 @@ function resolveExecutionRouteSymbols({
     ...gridExecutionSymbols,
   ])]
   if (routeSymbols.length === 0) {
-    throw new Error("This provider account has no enabled strategy execution routes")
+    const hasEnabledStrategy = [...strategyConfigs.values()].some((config) => config?.enabled === true)
+    if (hasEnabledStrategy) {
+      throw new Error("This provider account has no enabled strategy execution routes")
+    }
+    return {
+      conservativeExecutionSymbols: [],
+      legacyPositionReducerExecutionSymbols: [],
+      gridExecutionSymbols: [],
+      executionSymbols: [],
+      executionRoutes: [],
+    }
   }
   return {
     conservativeExecutionSymbols,
