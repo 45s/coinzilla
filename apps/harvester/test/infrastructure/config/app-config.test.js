@@ -39,10 +39,10 @@ quantityPrecision: 0 },
 quantityPrecision: 1 },
 };
 for (const [symbol, pair] of Object.entries(strategy(validConfig).pairs)) {
-  Object.assign(pair, marketPrecision[symbol] ?? { pricePrecision: 3, quantityPrecision: 2 });
+  Object.assign(pair, marketPrecision[symbol] ?? {\n    pricePrecision: 3,\n    quantityPrecision: 2,\n  });
 }
 for (const [symbol, pair] of Object.entries(validConfig.strategies["legacy-position-reducer"].pairs)) {
-  Object.assign(pair, marketPrecision[symbol]);
+  Object.assign(pair, marketPrecision[symbol] ?? {\n    pricePrecision: 3,\n    quantityPrecision: 2,\n  });
 }
 
 test('accepts nested CG_coinGrabber config and preserves mode toggles', () => {
