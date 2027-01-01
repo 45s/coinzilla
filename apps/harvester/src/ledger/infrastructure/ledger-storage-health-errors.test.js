@@ -61,10 +61,10 @@ test("combines probe and cleanup failures without losing either cause", () => {
   const probeError = new Error("probe failed")
   const cleanupError = new Error("cleanup failed")
 
-  assert.equal(throwHealthProbeFailures({
+  assert.throws(() => throwHealthProbeFailures({
     probeError: null,
     cleanupError,
-  }), undefined)
+  }), (error) => error === cleanupError)
   assert.throws(() => throwHealthProbeFailures({
     probeError,
     cleanupError: null,
