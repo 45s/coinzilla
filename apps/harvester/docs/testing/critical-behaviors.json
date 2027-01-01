@@ -7987,6 +7987,11 @@
           "path": "src/bootstrap/notifications/subscribe-harvester-telegram-notifications.test.js",
           "name": "maps Harvester lifecycle, broker, order, execution, and account events into actionable Telegram events",
           "kind": "integration"
+        },
+        {
+          "path": "src/bootstrap/start-harvester-runtime-contexts.test.js",
+          "name": "validates Grid startup metadata with Grid budget and levels instead of CG/LPR orderQuantity",
+          "kind": "integration"
         }
       ]
     },
@@ -8757,6 +8762,26 @@
         {
           "path": "src/strategies/grid/use-cases/create-fill-manager.test.js",
           "name": "retains a filled Grid order when SELL commissions exceed gross proceeds",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/grid/domain/market-readiness.test.js",
+          "name": "validates Grid level orders with its total investment budget and LIMIT order contract",
+          "kind": "normal"
+        },
+        {
+          "path": "src/strategies/grid/domain/market-readiness.test.js",
+          "name": "rejects a Grid market when the exchange does not support LIMIT orders",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/grid/domain/market-readiness.test.js",
+          "name": "rejects a Grid budget that leaves an initial level below exchange MIN_NOTIONAL",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/grid/domain/market-readiness.test.js",
+          "name": "rejects Grid quantities that do not align with the authoritative exchange quantity increment",
           "kind": "failure"
         }
       ],
