@@ -8620,6 +8620,11 @@
         },
         {
           "path": "src/strategies/grid/use-cases/resolve-grid-submission-result.test.js",
+          "name": "uses the shared reason as the fallback code and explanation for a deferred Grid submission",
+          "kind": "normal"
+        },
+        {
+          "path": "src/strategies/grid/use-cases/resolve-grid-submission-result.test.js",
           "name": "preserves the shared submission gate reason and explanation when Grid is deferred",
           "kind": "normal"
         },
