@@ -106,10 +106,16 @@ function logMarketPriceProcessingResult({
   })
 }
 
-function updateMarketPriceIntakeAfterProcessing({ processed, freshWebSocketPriceEvent, intakeState } = {}) {
+function updateMarketPriceIntakeAfterProcessing({
+  processed,
+  freshWebSocketPriceEvent,
+  intakeState,
+  sourcedPriceEvent,
+} = {}) {
   if (processed.ok && freshWebSocketPriceEvent) {
     intakeState.hasFreshWebSocketPrice = true
     intakeState.initialPriceSeeded = false
+    intakeState.lastPriceTimestamp = sourcedPriceEvent.timestamp
   }
 }
 
@@ -182,6 +188,7 @@ errors: processed.errors })
       processed,
       freshWebSocketPriceEvent,
       intakeState,
+      sourcedPriceEvent,
     })
     return processed
   } catch (error) {
