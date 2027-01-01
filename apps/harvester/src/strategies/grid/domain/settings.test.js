@@ -72,7 +72,7 @@ test("reserves the larger configured maker/taker fee in every Grid BUY size", ()
     takerRate: "0.001",
     reservedRate: "0.001",
   })
-  assert.equal(unreserved.positionSize, "1.00")
+  assert.equal(unreserved.positionSize, "1")
   assert.equal(settings.positionSize, "0.99",
     "BUY quantity must reserve the worst-case configured commission before rounding to market precision.")
 })
