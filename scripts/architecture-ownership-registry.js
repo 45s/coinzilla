@@ -473,6 +473,23 @@ const validateContextEntries = ({ registry, root, workspaceIds, workspaceById, e
         errors.push(`Context ${context.id} must declare a non-empty ${field} array`)
       }
     }
+    if (!Array.isArray(context.publicEntrypoints)) {
+      errors.push(`Context ${context.id} must declare publicEntrypoints as an array`)
+    } else {
+      for (const entrypoint of context.publicEntrypoints) {
+        if (!isRepositoryPath(entrypoint)) {
+          errors.push(`Context ${context.id} has an invalid public entrypoint path: ${entrypoint}`)
+          continue
+        }
+        if (!context.sourceRoots.some((sourceRoot) => entrypoint.startsWith(`${sourceRoot}/`))) {
+          errors.push(`Context ${context.id} public entrypoint is outside its source roots: ${entrypoint}`)
+        }
+        const absoluteEntrypoint = resolve(root, entrypoint)
+        if (!existsSync(absoluteEntrypoint) || !statSync(absoluteEntrypoint).isFile()) {
+          errors.push(`Context ${context.id} references missing public entrypoint: ${entrypoint}`)
+        }
+      }
+    }
   }
   for (const workspaceId of workspaceIds) {
     if (!contextWorkspaces.has(workspaceId)) {
