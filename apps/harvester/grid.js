@@ -16,10 +16,8 @@ const DEFAULT_GRID_PAIR = Object.freeze({
   enableVolatilityProtection: false,
 })
 
-// HYPEUSDT is not yet registered in token-specification.json. Keep Grid inactive
-// until authoritative Binance TESTNET price/quantity precision is available.
 export const GRID_CONFIG = Object.freeze({
-  enabled: false,
+  enabled: true,
   pairs: Object.freeze({
     BTCUSDT: Object.freeze({
       ...DEFAULT_GRID_PAIR,
@@ -36,7 +34,7 @@ export const GRID_CONFIG = Object.freeze({
     HYPEUSDT: Object.freeze({
       ...DEFAULT_GRID_PAIR,
       gridQuoteSizingAmount: "500",
-      enabled: false,
+      enabled: true,
       minRangePrice: "63",
       maxRangePrice: "73",
     }),

@@ -58,14 +58,14 @@ larger rate because a GTC LIMIT order can execute as maker or taker.
 | --- | ---: | ---: | ---: | --- |
 | BTCUSDT | 70,000–130,000 | 20 | 500 USDT | No |
 | ETHUSDT | 1,500–5,000 | 20 | 700 USDT | No |
-| HYPEUSDT | 63–73 | 20 | 500 USDT | No |
+| HYPEUSDT | 63–73 | 20 | 500 USDT | Yes |
 
 All three presets use Binance TESTNET and the approved 0.1% maker / 0.1% taker
-fee policy. Grid and all three pairs remain disabled in the current operator
-configuration. In particular, HYPEUSDT is not present in the current
-`token-specification.json`; enabling it before verified Binance TESTNET
-price/quantity precision is registered makes configuration loading fail closed.
-Once that metadata is added, enable the Grid strategy and HYPE pair explicitly. Enabling Grid does not bypass normal Harvester trading
+fee policy. Grid is enabled for the HYPEUSDT TESTNET trial; BTCUSDT and ETHUSDT
+remain disabled. HYPEUSDT now has the complete generated market specification
+in `token-specification.json`, including exact increments, min/max price and
+quantity, notional limits, supported order types, and explicitly unvalidated
+exchange constraints. Enabling Grid does not bypass normal Harvester trading
 mode, account readiness, market freshness, operator gates or safety checks.
 
 Each enabled pair requires:
