@@ -58,6 +58,8 @@ function createGridInitialOrderSubmissionFailure({ submission, submittedOrders }
     reason: rejected
       ? "initial-order-submission-rejected"
       : submission?.reason ?? "initial-order-submission-not-acknowledged",
+    reasonCode: submission?.reasonCode ?? null,
+    submissionExplanation: submission?.reason ?? null,
     brokerReasonCode: submission?.error?.code ?? null,
     brokerReason: submission?.error?.message ?? null,
     initialBuyLevels: submittedOrders,
@@ -238,6 +240,11 @@ function resolveGridStartFailureReasonCode({ startResult } = {}) {
   if (startResult.rejected === true) {
     return "GRID_INITIAL_ORDER_SUBMISSION_REJECTED"
   }
+  if (typeof startResult.reasonCode === "string" && startResult.reasonCode.length > 0) {
+    return startResult.reasonCode.startsWith("GRID_")
+      ? startResult.reasonCode
+      : `GRID_SUBMISSION_${startResult.reasonCode}`
+  }
   const waitingReasonCodes = {
     "grid-startup-delay": "GRID_STARTUP_DELAY",
     "trading-not-ready": "GRID_TRADING_NOT_READY",
@@ -280,6 +287,10 @@ function resolveGridStartFailureExplanation({ startResult, outcome } = {}) {
   }
   if (startResult.reason === "market-price-unavailable") {
     return "Grid cannot start initial BUY placement because no valid current market price is available."
+  }
+  if (typeof startResult.submissionExplanation === "string" &&
+      startResult.submissionExplanation.length > 0) {
+    return `Grid initial BUY placement was deferred by the submission gate: ${startResult.submissionExplanation}`
   }
   return "Grid initial BUY placement is deferred because the submission gate has not acknowledged the next order."
 }
@@ -349,11 +360,23 @@ function createGridTransitionSubmissionDecision({ submission, buyPrice } = {}) {
     })
   }
   if (!submission || submission.deferred === true) {
+    const submissionReasonCode = submission?.reasonCode
+    const reasonCode = typeof submissionReasonCode === "string" &&
+      submissionReasonCode.length > 0
+      ? submissionReasonCode.startsWith("GRID_")
+        ? submissionReasonCode
+        : `GRID_SUBMISSION_${submissionReasonCode}`
+      : "GRID_TRANSITION_BUY_NOT_ACKNOWLEDGED"
+    const submissionReason = submission?.reason
+    const explanation = typeof submissionReason === "string" &&
+      submissionReason.length > 0
+      ? `Grid replacement BUY at ${buyPrice} was deferred by the submission gate: ${submissionReason}`
+      : "Grid identified an eligible level transition, but the replacement BUY was not acknowledged; the level remains eligible for safe retry."
     return createPriceObservationResult({
       outcome: "WAIT",
       action: "NO_ACTION",
-      reasonCode: "GRID_TRANSITION_BUY_NOT_ACKNOWLEDGED",
-      explanation: "Grid identified an eligible level transition, but the replacement BUY was not acknowledged; the level remains eligible for safe retry.",
+      reasonCode,
+      explanation,
     })
   }
   return createPriceObservationResult({
