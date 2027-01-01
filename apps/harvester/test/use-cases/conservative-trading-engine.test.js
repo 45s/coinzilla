@@ -47,15 +47,25 @@ resolve,
 reject }
 }
 
-function createMarketFixture() {
-  const baseAsset = new Asset({ id: "asset-zro",
-code: "ZRO" });
-  const quoteAsset = new Asset({ id: "asset-usdt",
-code: "USDT" });
-  const market = new Market({ venue: "binance",
-symbol: "ZROUSDT",
-baseAsset,
-quoteAsset });
+function createMarketFixture({
+  symbol = "ZROUSDT",
+  baseCode = "ZRO",
+  quoteCode = "USDT",
+} = {}) {
+  const baseAsset = new Asset({
+    id: `asset-${baseCode.toLowerCase()}`,
+    code: baseCode,
+  });
+  const quoteAsset = new Asset({
+    id: `asset-${quoteCode.toLowerCase()}`,
+    code: quoteCode,
+  });
+  const market = new Market({
+    venue: "binance",
+    symbol,
+    baseAsset,
+    quoteAsset,
+  });
   const tradingRules = new TradingRules({
     market,
     constraints: [
@@ -219,6 +229,7 @@ function createFixtureBroker({
 function createFixtureAppConfig({
   externalOrdersPolicy,
   orderQuantity = "10",
+  symbol = "ZROUSDT",
 } = {}) {
   return {
     strategies: {
@@ -229,7 +240,7 @@ function createFixtureAppConfig({
           aggressive: { enabled: false },
         },
         pairs: {
-          ZROUSDT: {
+          [symbol]: {
             enabled: true,
             enableVolatilityProtection: true,
             ...(externalOrdersPolicy === undefined ? {} : { externalOrdersPolicy }),
@@ -436,8 +447,15 @@ const createFixture = ({
   pausedMarkets = [],
   initialOrderRegistry,
   orderQuantity = "10",
+  symbol = "ZROUSDT",
+  baseCode = "ZRO",
+  quoteCode = "USDT",
 } = {}) => {
-  const { baseAsset, quoteAsset, market, marketMetadata, accountSnapshot } = createMarketFixture()
+  const { baseAsset, quoteAsset, market, marketMetadata, accountSnapshot } = createMarketFixture({
+    symbol,
+    baseCode,
+    quoteCode,
+  })
   const brokerState = createFixtureBroker({
     market,
     marketMetadata,
@@ -451,6 +469,7 @@ const createFixture = ({
   const appConfig = createFixtureAppConfig({
     externalOrdersPolicy,
     orderQuantity,
+    symbol,
   })
   const engine = createFixtureEngine({
     broker: brokerState.broker,
@@ -860,35 +879,49 @@ test("PENDING orders remain explicitly uncancellable", () => {
   assert.match(result.errors[0].message, /not cancellable/)
 })
 
-test("deferred strategy evaluation resumes without another market-price tick", async () => {
-  const fixture = createFixture({ initiallyReady: false })
+test("price-first DOGEFDUSD startup accepts its first book and submits the deferred BUY after activation", async () => {
+  const fixture = createFixture({
+    initiallyReady: false,
+    symbol: "DOGEFDUSD",
+    baseCode: "DOGE",
+    quoteCode: "FDUSD",
+    orderQuantity: "400",
+  })
   const { engine, submittedIntents, setReady } = fixture
+  const symbol = "DOGEFDUSD"
 
   const deferred = await engine.processMarketPrice({
-    symbol: "ZROUSDT",
-    priceEvent: { symbol: "ZROUSDT",
-price: "1",
-timestamp: 1 },
+    symbol,
+    priceEvent: {
+      symbol,
+      price: "0.0995",
+      timestamp: 1,
+    },
   })
   assert.equal(deferred.data.reason, "TRADING_NOT_READY")
   assert.equal(submittedIntents.length, 0)
 
-  setReady({ value: true })
-  await engine.processBookTicker({
-    symbol: "ZROUSDT",
+  const acceptedBook = await engine.processBookTicker({
+    symbol,
     bookTicker: {
-      symbol: "ZROUSDT",
-      bestBidPrice: "0.5",
-      bestBidQuantity: "1",
-      bestAskPrice: "1.5",
-      bestAskQuantity: "1",
+      symbol,
+      bestBidPrice: "0.099",
+      bestBidQuantity: "100",
+      bestAskPrice: "0.100",
+      bestAskQuantity: "120",
       timestamp: 1,
     },
   })
+  assert.equal(acceptedBook.ok, true)
+  assert.equal(acceptedBook.data.updated, true)
+  assert.equal(acceptedBook.data.evaluation.data.reason, "TRADING_NOT_READY")
+  assert.equal(submittedIntents.length, 0, "No BUY may be submitted before account readiness opens.")
+
+  setReady({ value: true })
   const resumed = await engine.resumeDeferredEvaluations()
 
   assert.equal(resumed.ok, true)
-  assert.equal(submittedIntents.filter(({ side }) => side === "BUY").length, 1)
+  assert.equal(submittedIntents.filter(({ side }) => side === "BUY").length, 1, "The deferred DOGEFDUSD BUY must reach the simulated broker after activation.")
 })
 
 function createScenarioOrder({ fixture, intent, brokerOrderId }) {
