@@ -83,13 +83,14 @@ test("preserves an explicit unknown-outcome marker even without a canonical code
   )
 })
 
-test("returns a definite rejection when the engine supplies no error details", () => {
-  const result = resolveGridSubmissionResult({
-    ok: false,
-  })
-
-  assert.equal(result.rejected, true)
-  assert.equal(result.error.message, "Grid order submission was not acknowledged")
+test("retains an unknown outcome when the engine supplies no rejection evidence", () => {
+  assert.throws(
+    () => resolveGridSubmissionResult({
+      ok: false,
+    }),
+    (error) => error.outcomeUnknown === true &&
+      error.code === "HARVESTER_GRID_ORDER_SUBMISSION_OUTCOME_UNKNOWN",
+  )
 })
 
 test("returns the broker-acknowledged Grid order", () => {
