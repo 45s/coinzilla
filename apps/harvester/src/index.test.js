@@ -581,7 +581,8 @@ test("composes exactly one EventBus and injects the best-effort publisher into b
       data: { broker: "none",
         strategyMode: "conservative",
         enabledMarkets: [],
-        tradingEnabled: false },
+        tradingEnabled: false,
+        tradingMode: "testnet" },
     },
     event,
   ], "the existing runtime-start event and caller-published events must retain their order after process provenance is added")
@@ -638,6 +639,7 @@ async function assertProcessLifecycleEvents({ result, eventBus, events, handlers
     strategyMode: "conservative",
     enabledMarkets: ["BTCUSDT"],
     tradingEnabled: true,
+    tradingMode: "testnet",
   })
   await handlers.SIGTERM()
   await eventBus.flush()

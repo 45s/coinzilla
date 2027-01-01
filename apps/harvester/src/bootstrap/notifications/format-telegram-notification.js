@@ -238,9 +238,16 @@ const formatters = Object.freeze({
     value: data.error?.message ?? data.message ?? data.reason,
   })}`,
   "account.safety_alert": ({ data }) => {
-    const icon = accountSafetyIcon(data.category)
+    const externalOrderOnly = data.category === "account-open-orders-blocked" &&
+      data.externalOrderOnly === true
+    const icon = externalOrderOnly ? "⚠️" : accountSafetyIcon(data.category)
     if (data.category === "user-data-readiness-blocked") {
       return `${icon} USER-DATA READINESS BLOCKED · ${text({
+    value: data.message ?? data.reason,
+  })}`
+    }
+    if (externalOrderOnly) {
+      return `${icon} OPEN-ORDER OWNERSHIP AUDIT · ${text({
     value: data.message ?? data.reason,
   })}`
     }
@@ -253,7 +260,15 @@ const formatters = Object.freeze({
     value: data.message ?? data.reason,
   })}`
   },
-  "bot.started": () => `${NOTIFICATION_ICONS.botStarted} BOT STARTED`,
+  "bot.started": ({ data }) => `${NOTIFICATION_ICONS.botStarted} BOT STARTED · ${text({
+    value: data.broker,
+    fallback: "UNKNOWN BROKER",
+    maxLength: 64,
+  }).toUpperCase()} · ${text({
+    value: data.tradingMode,
+    fallback: "UNKNOWN ENVIRONMENT",
+    maxLength: 24,
+  }).toUpperCase()}`,
   "bot.stopped": ({ data }) => {
     const reason = data.reason ?? data.message
     const outcome = data.outcome && data.outcome !== "completed" ? data.outcome : null

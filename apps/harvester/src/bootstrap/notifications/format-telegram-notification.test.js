@@ -80,9 +80,16 @@ const CANONICAL_STRATEGY_NOTIFICATION_EXAMPLES = Object.freeze([
   ])
 
 const ACTIVE_OPERATIONAL_NOTIFICATION_EXAMPLES = Object.freeze([
-    { event: { name: "bot.started",
-data: {} },
-expectedMessage: "🚀 BOT STARTED" },
+    {
+      event: {
+        name: "bot.started",
+        data: {
+          broker: "binance",
+          tradingMode: "testnet",
+        },
+      },
+      expectedMessage: "🚀 BOT STARTED · BINANCE · TESTNET",
+    },
     { event: { name: "bot.stopped",
 data: {} },
 expectedMessage: "🔒 BOT STOPPED" },
@@ -255,8 +262,13 @@ tradingMode: "testnet" } }, "🟩 BROKER CONNECTED · BINANCE · TESTNET"],
     [{ name: "broker.disconnected",
 data: { broker: "binance",
 outcome: "success" } }, "💤 BINANCE DISCONNECTED · success"],
-    [{ name: "bot.started",
-data: {} }, "🚀 BOT STARTED"],
+    [{
+      name: "bot.started",
+      data: {
+        broker: "binance",
+        tradingMode: "live",
+      },
+    }, "🚀 BOT STARTED · BINANCE · LIVE"],
     [{ name: "bot.stopped",
 data: { reason: "SIGINT" } }, "🔒 BOT STOPPED · SIGINT"],
     [{ name: "bot.stopped",
@@ -284,9 +296,16 @@ message: "connection refused" }, /🛠️ BOT STARTUP FAILED · broker-connect �
     ["account.safety_alert", { symbol: "ZROFDUSD",
 category: "unowned-order",
 message: "manual order detected" }, /⚠️ ACCOUNT SAFETY · ZRO\/FDUSD · unowned-order · manual order detected/],
-    ["account.safety_alert", { symbol: "ZROFDUSD",
-category: "account-open-orders-blocked",
-message: "audit blocked" }, /🚨 ACCOUNT SAFETY · ZRO\/FDUSD · account-open-orders-blocked · audit blocked/],
+    ["account.safety_alert", {
+      category: "account-open-orders-blocked",
+      externalOrderOnly: true,
+      message: "Ownership audit found unowned external orders (UNOWNED_OPEN_ORDERS:20). Account snapshot markets: ADAUSDT, ARBUSDT, DOGEUSDT, LINEAUSDT, LINKUSDT. Per-market external-order policy governs submissions; external orders remain untouched.",
+    }, /⚠️ OPEN-ORDER OWNERSHIP AUDIT · Ownership audit found unowned external orders/],
+    ["account.safety_alert", {
+      category: "account-open-orders-blocked",
+      externalOrderOnly: false,
+      message: "Account-wide open-orders audit is BLOCKED (1 open order(s)). ACCOUNT_OPEN_ORDERS_CAPTURE_FAILED",
+    }, /🚨 ACCOUNT SAFETY · N\/A · account-open-orders-blocked · Account-wide open-orders audit is BLOCKED/],
   ]
 
   for (const [name, data, expected] of examples) {
@@ -326,7 +345,7 @@ test("validates event envelopes and safely defaults malformed data", () => {
   assert.throws(() => formatHarvesterTelegramNotification([]), TypeError, "An array is not a valid notification envelope.")
   assert.throws(() => formatHarvesterTelegramNotification({ name: 1 }), /event.name/, "The formatter must reject a notification whose name is not a string.")
   assert.equal(formatHarvesterTelegramNotification({ name: "bot.started",
-data: [] }), "🚀 BOT STARTED", "Malformed array data must safely default to the selected bot-started message.")
+data: [] }), "🚀 BOT STARTED · UNKNOWN BROKER · UNKNOWN ENVIRONMENT", "Malformed array data must not invent broker or environment identity.")
 })
 
 test("omits unavailable broker mode and preserves failed shutdown details", () => {

@@ -40,7 +40,10 @@ errors: [new Error("notification event publish rejected")] }
 }
 
 const SOURCE_EVENTS = [
-  [HARVESTER_EVENT_NAMES.STARTED, {}],
+  [HARVESTER_EVENT_NAMES.STARTED, {
+    broker: "binance",
+    tradingMode: "testnet",
+  }],
   [HARVESTER_EVENT_NAMES.STOPPED, { reason: "NORMAL",
 outcome: "clean" }],
   [HARVESTER_EVENT_NAMES.STARTUP_FAILED, { stage: "BROKER",
@@ -169,7 +172,7 @@ blockReasons: ["EXTERNAL_ORDERS"] }],
   [HARVESTER_EVENT_NAMES.ACCOUNT_OPEN_ORDERS_CAPTURED, { readiness: "BLOCKED",
 orders: [{ symbol: "ADAUSDT" }, { symbol: "ADAUSDT" }],
 orderCount: 2,
-blockReasons: ["UNOWNED"] }],
+blockReasons: ["UNOWNED_OPEN_ORDERS:2"] }],
   [HARVESTER_EVENT_NAMES.ACCOUNT_OPEN_ORDERS_CAPTURED, { readiness: "BLOCKED",
 orders: [{ symbol: "ADAUSDT" }, { symbol: "BTCUSDT" }],
 orderCount: 2,
@@ -196,7 +199,17 @@ test("maps Harvester lifecycle, broker, order, execution, and account events int
 
   assert.ok(eventBus.published.length >= 25, "Actionable source events must be translated and published.")
   assert.equal(eventBus.published.every((event) => event.source === "harvester"), true)
-  assert.ok(eventBus.published.some((event) => event.data.category === "account-open-orders-blocked"))
+  const started = eventBus.published.find((event) => event.name === "bot.started")
+  assert.deepEqual(started?.data, {
+    broker: "binance",
+    tradingMode: "testnet",
+  }, "BOT STARTED must retain validated broker and exchange environment.")
+  const openOrdersAudit = eventBus.published.find((event) =>
+    event.data.category === "account-open-orders-blocked" && event.data.externalOrderOnly === true)
+  assert.match(openOrdersAudit?.data.message ?? "", /Per-market external-order policy governs submissions; external orders remain untouched/, "The external-only audit alert must not imply a global trading block.")
+  const incompleteOpenOrdersAudit = eventBus.published.find((event) =>
+    event.data.category === "account-open-orders-blocked" && event.data.externalOrderOnly === false)
+  assert.match(incompleteOpenOrdersAudit?.data.message ?? "", /Account-wide open-orders audit is BLOCKED/, "A non-external audit blocker must retain the account safety warning.")
   assert.ok(eventBus.published.some((event) => event.data.category === "user-data-reconnected-reconciliation-pending"))
   assert.ok(eventBus.published.some((event) => event.data.strategyId === "legacy-position-reducer"))
   assert.ok(eventBus.published.some((event) =>
@@ -262,10 +275,13 @@ test("delivers BOT STARTED before order-submitted notifications emitted during p
   assert.deepEqual(delivered, [], "Order notifications must wait until startup has been announced")
   await startedHandler({
     name: "bot.started",
-    data: {},
+    data: {
+      broker: "binance",
+      tradingMode: "testnet",
+    },
   })
 
-  assert.equal(delivered[0], "🚀 BOT STARTED", "BOT STARTED must be delivered before startup-time order submissions")
+  assert.equal(delivered[0], "🚀 BOT STARTED · BINANCE · TESTNET", "BOT STARTED must identify the exchange environment and precede startup-time order submissions")
   assert.equal(delivered.length, 2, "The deferred order notification must be delivered exactly once")
   assert.match(delivered[1], /\[GRID\] BUY DOGE\/USDT ORDER SUBMITTED/)
   await bridge.close()
