@@ -90,7 +90,7 @@ test("market-price evaluation updates strategy health and emits sanitized diagno
     message === "Market price evaluated"))
 })
 
-test("records independent Grid and Conservative decisions for a shared market", () => {
+function recordIndependentSharedMarketDecisions() {
   const intakeState = {}
   const routes = [
     {
@@ -102,7 +102,25 @@ test("records independent Grid and Conservative decisions for a shared market", 
       strategyId: StrategyId.GRID,
     },
   ]
-
+  const processed = {
+    ok: true,
+    data: {
+      decision: {
+        outcome: "SKIPPED",
+        action: "NO_ACTION",
+        reasonCode: "NO_CONSERVATIVE_EXECUTION_ROUTE",
+        explanation: "No Conservative execution route exists for this market.",
+      },
+      grid: {
+        decision: {
+          outcome: "WAIT",
+          action: "NO_ACTION",
+          reasonCode: "GRID_STARTUP_DELAY",
+          explanation: "Grid has a valid price and is waiting for its configured startup delay.",
+        },
+      },
+    },
+  }
   recordStrategyMarketEvent({
     executionRoutes: routes,
     symbol: "HYPEUSDT",
@@ -116,41 +134,21 @@ test("records independent Grid and Conservative decisions for a shared market", 
     },
     symbol: "HYPEUSDT",
     priceEvent: { price: "63.12" },
-    processed: {
-      ok: true,
-      data: {
-        decision: {
-          outcome: "SKIPPED",
-          action: "NO_ACTION",
-          reasonCode: "NO_CONSERVATIVE_EXECUTION_ROUTE",
-          explanation: "No Conservative execution route exists for this market.",
-        },
-        grid: {
-          decision: {
-            outcome: "WAIT",
-            action: "NO_ACTION",
-            reasonCode: "GRID_STARTUP_DELAY",
-            explanation: "Grid has a valid price and is waiting for its configured startup delay.",
-          },
-        },
-      },
-    },
+    processed,
     executionRoutes: routes,
     intakeState,
     now: () => 1001,
     durationMs: 3,
   })
+  return intakeState.strategyHealth
+}
 
-  assert.equal(
-    intakeState.strategyHealth[StrategyId.COIN_GRABBER].decision.reasonCode,
-    "NO_CONSERVATIVE_EXECUTION_ROUTE",
-  )
-  assert.equal(
-    intakeState.strategyHealth[StrategyId.GRID].decision.reasonCode,
-    "GRID_STARTUP_DELAY",
-  )
-  assert.equal(
-    intakeState.strategyHealth[StrategyId.GRID].decision.reason,
-    "Grid has a valid price and is waiting for its configured startup delay.",
-  )
+test("records independent Grid and Conservative decisions for a shared market", () => {
+  const health = recordIndependentSharedMarketDecisions()
+
+  assert.equal(health[StrategyId.COIN_GRABBER].decision.reasonCode,
+    "NO_CONSERVATIVE_EXECUTION_ROUTE")
+  assert.equal(health[StrategyId.GRID].decision.reasonCode, "GRID_STARTUP_DELAY")
+  assert.equal(health[StrategyId.GRID].decision.reason,
+    "Grid has a valid price and is waiting for its configured startup delay.")
 })
