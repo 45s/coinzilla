@@ -1151,7 +1151,8 @@
         "src/strategies/coin-grabber/conservative/domain/assert-terminal-recovery-sell-order.js",
         "src/use-cases/strategy-account-balance-context.js",
         "src/shared/application/recovery-sell-cancellation-command.js",
-        "src/shared/application/recovery-sell-cancellation-application.js"
+        "src/shared/application/recovery-sell-cancellation-application.js",
+        "src/bootstrap/portfolio/create-strategy-portfolio-capabilities-factory.js"
       ],
       "tests": [
         {
@@ -1328,6 +1329,11 @@
           "path": "src/strategies/coin-grabber/conservative/use-cases/update-trading-accounting.test.js",
           "name": "keeps the ADA trace accounting and realized P&L stable across duplicate delivery",
           "kind": "integration"
+        },
+        {
+          "path": "src/bootstrap/portfolio/create-strategy-portfolio-capabilities-factory.test.js",
+          "name": "portfolio capability composition exposes its public bootstrap factory",
+          "kind": "normal"
         }
       ],
       "runtimeStatus": "active",
@@ -15330,6 +15336,15 @@
     },
     {
       "path": "src/strategies/legacy-position-reducer/use-cases/transition-sell-eligibility.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/bootstrap/portfolio/create-strategy-portfolio-capabilities-factory.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,
