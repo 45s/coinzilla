@@ -266,7 +266,7 @@ function readGridMarketMetadata({ symbol, marketMetadata }) {
 }
 
 function readDecimalPrecision({ symbol, field, increment }) {
-  if (typeof increment !== "string" || !/^\\d+(?:\\.\\d+)?$/.test(increment)) {
+  if (typeof increment !== "string" || !/^\d+(?:\.\d+)?$/.test(increment)) {
     return fail({
       code: GRID_MARKET_READINESS_ERROR_CODES.INVALID_METADATA,
       symbol,

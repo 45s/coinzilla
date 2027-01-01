@@ -87,8 +87,6 @@ function createPair(overrides = {}) {
     maxRangePrice: "73",
     levels: 20,
     investmentLimit: "500",
-    pricePrecision: 2,
-    quantityPrecision: 3,
     fees: {
       makerRate: "0.001",
       takerRate: "0.001",
@@ -106,6 +104,8 @@ test("validates Grid level orders with its total investment budget and LIMIT ord
   assert.equal(result.market, market)
   assert.equal(result.orderType, "LIMIT")
   assert.equal(result.tradingRules.constraints.length, 5)
+  assert.equal(result.pricePrecision, 2)
+  assert.equal(result.quantityPrecision, 3)
 })
 
 test("rejects a Grid market when the exchange does not support LIMIT orders", () => {
