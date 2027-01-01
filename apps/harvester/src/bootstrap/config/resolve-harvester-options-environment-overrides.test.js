@@ -11,6 +11,7 @@ import { TRADING_ENVIRONMENTS } from "../../domain/trading-environment.js"
 test("loads environment-disabled strategies before metadata resolution and composes an LPR-only provider", async () => {
   const env = {
     TRADING_MODE: TRADING_ENVIRONMENTS.TESTNET,
+    TELEGRAM_ENABLED: "false",
     HARVESTER_CG_CONSERVATIVE_ENABLED: "false",
     HARVESTER_GRID_ENABLED: "false",
     HARVESTER_LPR_ENABLED: "true",
@@ -18,6 +19,10 @@ test("loads environment-disabled strategies before metadata resolution and compo
   }
   const appConfig = await loadAppConfig({
     env,
+    transformConfig: (config) => applyHarvesterComponentEnvironmentOverrides({
+      config,
+      env,
+    }),
     strategyConfigValidators: createHarvesterStrategyConfigValidators(),
   })
 
@@ -58,6 +63,7 @@ test("loads environment-disabled strategies before metadata resolution and compo
 test("excludes disabled strategy markets when the provider supplies only a flat symbol list", async () => {
   const env = {
     TRADING_MODE: TRADING_ENVIRONMENTS.TESTNET,
+    TELEGRAM_ENABLED: "false",
     HARVESTER_CG_CONSERVATIVE_ENABLED: "false",
     HARVESTER_GRID_ENABLED: "false",
     HARVESTER_LPR_ENABLED: "true",
@@ -85,6 +91,7 @@ test("excludes disabled strategy markets when the provider supplies only a flat 
 test("removes an explicitly disabled Grid route while preserving an enabled CG route", async () => {
   const env = {
     TRADING_MODE: TRADING_ENVIRONMENTS.TESTNET,
+    TELEGRAM_ENABLED: "false",
     HARVESTER_GRID_ENABLED: "false",
     HARVESTER_CG_CONSERVATIVE_ENABLED: "true",
   }
