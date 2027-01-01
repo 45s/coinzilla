@@ -210,7 +210,10 @@ test("preserves arbitrary disabled Grid presets and resolves known disabled mark
         maxRangePrice: "2",
         levels: 20,
         gridQuoteSizingAmount: "100",
-        fees: { makerRate: "0.001", takerRate: "0.001" },
+        fees: {
+          makerRate: "0.001",
+          takerRate: "0.001",
+        },
       },
     },
   }
