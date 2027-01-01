@@ -82,6 +82,7 @@ const validateWorkspaceManifest = ({ workspace, root, errors }) => {
       workspace,
       scripts: manifest.scripts ?? {},
       errors,
+      publicEntrypointOwners,
     })
   } catch (error) {
     errors.push(`Workspace ${workspace.id} package manifest is not valid JSON: ${error.message}`)
@@ -427,7 +428,7 @@ const validateContextSourceOwnership = ({ context, workspaceById, sourceRootOwne
   }
 }
 
-const validateContextPublicEntrypoints = ({ context, root, errors }) => {
+const validateContextPublicEntrypoints = ({ context, root, errors, publicEntrypointOwners }) => {
   const { id, publicEntrypoints, sourceRoots } = context
   if (!Array.isArray(publicEntrypoints)) {
     errors.push(`Context ${id} must declare publicEntrypoints as an array`)
@@ -440,6 +441,12 @@ const validateContextPublicEntrypoints = ({ context, root, errors }) => {
     }
     const isOwned = sourceRoots.some((sourceRoot) =>
       entrypoint.startsWith(`${sourceRoot}/`))
+    const existingOwner = publicEntrypointOwners.get(entrypoint)
+    if (existingOwner && existingOwner !== id) {
+      errors.push(`Public entrypoint ${entrypoint} is owned by both ${existingOwner} and ${id}`)
+    } else {
+      publicEntrypointOwners.set(entrypoint, id)
+    }
     if (!isOwned) {
       errors.push(`Context ${id} public entrypoint is outside its source roots: ${entrypoint}`)
     }
@@ -452,6 +459,7 @@ const validateContextPublicEntrypoints = ({ context, root, errors }) => {
 
 const validateContextEntries = ({ registry, root, workspaceIds, workspaceById, errors }) => {
   const contextIds = new Set()
+  const publicEntrypointOwners = new Map()
   const contextWorkspaces = new Set()
   const sourceRootOwners = new Map()
   for (const context of registry.contexts) {
