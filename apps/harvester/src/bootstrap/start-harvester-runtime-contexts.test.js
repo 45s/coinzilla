@@ -365,6 +365,35 @@ nodeTest("validates Grid startup metadata with Grid budget and levels instead of
 })
 
 
+function createSharedGridReadinessStartup({ gridPair, conservativePair }) {
+  return {
+    portfolio: {
+      marketMetadata: new Map(),
+      legacyPositionReducerMarketMetadata: new Map(),
+      legacyPositionReducerWorkflow: {
+        initializeLegacyPositions: async ({ records }) => {
+          assert.deepEqual(records, [])
+          return { ok: true }
+        },
+      },
+    },
+    startup: {
+      pairs: { HYPEUSDT: gridPair },
+      gridPairs: { HYPEUSDT: gridPair },
+      legacyPositionReducerPairs: {},
+      appConfig: {
+        strategies: {
+          CG_coinGrabber: { enabled: true, pairs: { HYPEUSDT: conservativePair } },
+          grid: { enabled: true },
+        },
+      },
+      eventPublisher: { publish: () => ({ ok: true }) },
+      logger: {},
+      now: () => 1234,
+    },
+  }
+}
+
 nodeTest("validates both Grid and Conservative policies when they share one market", async () => {
   const gridPair = {
     enabled: true,
@@ -374,10 +403,7 @@ nodeTest("validates both Grid and Conservative policies when they share one mark
     maxRangePrice: "73",
     levels: 20,
     investmentLimit: "500",
-    fees: {
-      makerRate: "0.001",
-      takerRate: "0.001",
-    },
+    fees: { makerRate: "0.001", takerRate: "0.001" },
   }
   const conservativePair = {
     enabled: true,
@@ -386,54 +412,25 @@ nodeTest("validates both Grid and Conservative policies when they share one mark
     keepQuantity: 0,
     minProfit: 0.01,
     priceStepPercent: 0.3,
-    fees: {
-      makerRate: "0.001",
-      takerRate: "0.001",
-    },
+    fees: { makerRate: "0.001", takerRate: "0.001" },
   }
-  const portfolio = {
-    marketMetadata: new Map(),
-    legacyPositionReducerMarketMetadata: new Map(),
-    legacyPositionReducerWorkflow: {
-      initializeLegacyPositions: async ({ records }) => {
-        assert.deepEqual(records, [])
-        return { ok: true }
-      },
-    },
-  }
-  const startup = {
-    pairs: { HYPEUSDT: gridPair },
-    gridPairs: { HYPEUSDT: gridPair },
-    legacyPositionReducerPairs: {},
-    appConfig: {
-      strategies: {
-        CG_coinGrabber: {
-          enabled: true,
-          pairs: { HYPEUSDT: conservativePair },
-        },
-        grid: { enabled: true },
-      },
-    },
-    eventPublisher: { publish: () => ({ ok: true }) },
-    logger: {},
-    now: () => 1234,
-  }
+  const { portfolio, startup } = createSharedGridReadinessStartup({
+    gridPair,
+    conservativePair,
+  })
 
   await initializeHarvesterMarketMetadata({
     startup,
     portfolio,
     resources: {
       broker: {
-        getSymbolFilters: async () => ({
-          ok: true,
-          data: createGridMarketMetadata(),
-        }),
+        getSymbolFilters: async () => ({ ok: true, data: createGridMarketMetadata() }),
       },
     },
   })
 
   const metadata = portfolio.marketMetadata.get("HYPEUSDT")
-  assert.equal(metadata.orderType, "LIMIT", "Conservative's selected order type must remain available.")
-  assert.equal(metadata.pricePrecision, 2, "Grid must retain exchange-derived price precision.")
-  assert.equal(metadata.quantityPrecision, 3, "Grid must retain exchange-derived quantity precision.")
+  assert.equal(metadata.orderType, "LIMIT")
+  assert.equal(metadata.pricePrecision, 2)
+  assert.equal(metadata.quantityPrecision, 3)
 })
