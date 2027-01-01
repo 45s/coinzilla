@@ -171,8 +171,8 @@
       "sourceRoots": [
         "apps/harvester/src/strategies/coin-grabber/aggressive",
         "apps/harvester/src/strategies/coin-grabber/conservative",
-        "apps/harvester/src/strategies/legacy-position-reducer",
-        "apps/harvester/src/strategies/grid"
+        "apps/harvester/src/strategies/grid",
+        "apps/harvester/src/strategies/legacy-position-reducer"
       ],
       "publicContracts": [
         "strategy public index.js entrypoints",
@@ -237,7 +237,14 @@
       "verification": [
         "pnpm --filter @coinzilla/harvester test"
       ],
-      "publicEntrypoints": []
+      "publicEntrypoints": [
+        "apps/harvester/src/ledger/application/ports/ledger-history-cursor-repository.js",
+        "apps/harvester/src/ledger/infrastructure/ledger-store-coordinator.js",
+        "apps/harvester/src/ledger/infrastructure/logging/create-ledger-console-presentation.js",
+        "apps/harvester/src/ledger/infrastructure/prepare-ledger-persistence.js",
+        "apps/harvester/src/ledger/infrastructure/resolve-required-ledger-stores.js",
+        "apps/harvester/src/ledger/use-cases/synchronize-ledger.js"
+      ]
     },
     {
       "id": "harvester-operational-state",
@@ -313,31 +320,6 @@
       ]
     },
     {
-      "id": "harvester-composition",
-      "workspace": "harvester",
-      "layer": "composition",
-      "sourceRoots": [
-        "apps/harvester/src/bootstrap",
-        "apps/harvester/src"
-      ],
-      "publicContracts": [
-        "strategy public entrypoints",
-        "bounded-context application ports"
-      ],
-      "documentation": [
-        "apps/harvester/docs/architecture"
-      ],
-      "tests": [
-        "apps/harvester/test/architecture/layer-dependency-direction.test.js"
-      ],
-      "verification": [
-        "pnpm --filter @coinzilla/harvester test"
-      ],
-      "publicEntrypoints": [
-        "apps/harvester/src/index.js"
-      ]
-    },
-    {
       "id": "harvester-shared-domain",
       "workspace": "harvester",
       "layer": "shared-contracts",
@@ -357,15 +339,22 @@
         "pnpm --filter @coinzilla/harvester test"
       ],
       "publicEntrypoints": [
+        "apps/harvester/src/shared/application/create-owned-buy-shutdown-workflow.js",
         "apps/harvester/src/shared/application/create-owned-order-shutdown-workflow.js",
         "apps/harvester/src/shared/application/create-recovery-sell-cancellation-workflow.js",
         "apps/harvester/src/shared/application/create-submission-gate.js",
         "apps/harvester/src/shared/application/get-strategy-evaluation-gate.js",
+        "apps/harvester/src/shared/application/recovery-sell-cancellation-application.js",
+        "apps/harvester/src/shared/application/recovery-sell-cancellation-command.js",
+        "apps/harvester/src/shared/application/recovery-sell-canonical-order.js",
+        "apps/harvester/src/shared/application/recovery-sell-stale-order-reconciliation.js",
         "apps/harvester/src/shared/domain/broker-identifiers.js",
         "apps/harvester/src/shared/domain/durable-fact-decimal-validation.js",
+        "apps/harvester/src/shared/domain/financial-configuration-error.js",
         "apps/harvester/src/shared/domain/financial-configuration.js",
         "apps/harvester/src/shared/domain/initial-buy-price.js",
         "apps/harvester/src/shared/domain/orders/recovery-sell-cancellation-error.js",
+        "apps/harvester/src/shared/domain/orders/strategy-submission-ownership.js",
         "apps/harvester/src/shared/domain/strategy-ids.js",
         "apps/harvester/src/shared/infrastructure/sha256.js"
       ]
@@ -635,15 +624,19 @@
         "infrastructure"
       ],
       "sourceRoots": [
-        "apps/harvester/src/domain",
+        "apps/harvester/src",
         "apps/harvester/src/application",
-        "apps/harvester/src/use-cases",
+        "apps/harvester/src/bootstrap",
+        "apps/harvester/src/domain",
+        "apps/harvester/src/infrastructure",
         "apps/harvester/src/persistence",
-        "apps/harvester/src/infrastructure"
+        "apps/harvester/src/use-cases"
       ],
       "publicContracts": [
         "Harvester process-level application ports",
-        "host orchestration use cases and infrastructure adapters"
+        "host orchestration use cases and infrastructure adapters",
+        "Harvester host application composition entrypoint",
+        "domain and application services consumed by strategy and runtime contexts"
       ],
       "documentation": [
         "apps/harvester/docs/domain/README.md",
@@ -689,6 +682,8 @@
         "apps/harvester/src/domain/portfolio/position.js",
         "apps/harvester/src/domain/time/is-canonical-non-negative-safe-integer.js",
         "apps/harvester/src/domain/trading-environment.js",
+        "apps/harvester/src/index.js",
+        "apps/harvester/src/infrastructure/brokers/binance-broker-adapter.js",
         "apps/harvester/src/infrastructure/http/is-local-system-ui-origin.js",
         "apps/harvester/src/infrastructure/security/local-operator-identity.js",
         "apps/harvester/src/use-cases/collect-owned-order-snapshots.js",
