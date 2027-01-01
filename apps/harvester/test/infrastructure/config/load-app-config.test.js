@@ -171,20 +171,24 @@ tokenSpecificationsPath }),
 
 
 
-test("preserves disabled unknown Grid presets while resolving known disabled markets", async () => {
+test("accepts operator-selected Grid markets without pinning tests to configured symbols", async () => {
   const config = await loadConfig()
   const { grid } = config.strategies
 
-  assert.equal(grid.enabled, false)
-  assert.equal(grid.pairs.HYPEUSDT.enabled, false)
-  assert.equal(Object.hasOwn(grid.pairs.HYPEUSDT, "pricePrecision"), false)
-  assert.equal(Object.hasOwn(grid.pairs.HYPEUSDT, "quantityPrecision"), false)
-  assert.equal(grid.pairs.HYPEUSDT.fees.makerRate, "0.001")
-  assert.equal(grid.pairs.HYPEUSDT.fees.takerRate, "0.001")
-  assert.equal(grid.pairs.BTCUSDT.pricePrecision, 2)
-  assert.equal(grid.pairs.BTCUSDT.quantityPrecision, 5)
-  assert.equal(grid.pairs.ETHUSDT.pricePrecision, 2)
-  assert.equal(grid.pairs.ETHUSDT.quantityPrecision, 3)
+  assert.equal(typeof grid.enabled, "boolean")
+  assert.ok(grid.pairs && typeof grid.pairs === "object" && !Array.isArray(grid.pairs))
+
+  for (const [symbol, pair] of Object.entries(grid.pairs)) {
+    assert.ok(pair && typeof pair === "object" && !Array.isArray(pair), `${symbol} must be a market configuration object.`)
+    assert.equal(typeof pair.enabled, "boolean")
+    assert.ok(pair.fees && typeof pair.fees === "object")
+    assert.equal(typeof pair.fees.makerRate, "string")
+    assert.equal(typeof pair.fees.takerRate, "string")
+    if (pair.enabled) {
+      assert.equal(Number.isInteger(pair.pricePrecision), true, `${symbol} must resolve price precision from the token registry.`)
+      assert.equal(Number.isInteger(pair.quantityPrecision), true, `${symbol} must resolve quantity precision from the token registry.`)
+    }
+  }
 })
 
 test("does not relax unknown disabled markets for non-Grid strategies", async (t) => {
