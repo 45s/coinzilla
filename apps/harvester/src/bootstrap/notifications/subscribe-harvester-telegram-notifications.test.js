@@ -204,8 +204,12 @@ test("maps Harvester lifecycle, broker, order, execution, and account events int
     broker: "binance",
     tradingMode: "testnet",
   }, "BOT STARTED must retain validated broker and exchange environment.")
-  const openOrdersAudit = eventBus.published.find((event) => event.data.category === "account-open-orders-blocked")
-  assert.match(openOrdersAudit?.data.message ?? "", /Per-market external-order policy governs submissions; external orders remain untouched/, "The audit alert must not imply a global trading block.")
+  const openOrdersAudit = eventBus.published.find((event) =>
+    event.data.category === "account-open-orders-blocked" && event.data.externalOrderOnly === true)
+  assert.match(openOrdersAudit?.data.message ?? "", /Per-market external-order policy governs submissions; external orders remain untouched/, "The external-only audit alert must not imply a global trading block.")
+  const incompleteOpenOrdersAudit = eventBus.published.find((event) =>
+    event.data.category === "account-open-orders-blocked" && event.data.externalOrderOnly === false)
+  assert.match(incompleteOpenOrdersAudit?.data.message ?? "", /Account-wide open-orders audit is BLOCKED/, "A non-external audit blocker must retain the account safety warning.")
   assert.ok(eventBus.published.some((event) => event.data.category === "user-data-reconnected-reconciliation-pending"))
   assert.ok(eventBus.published.some((event) => event.data.strategyId === "legacy-position-reducer"))
   assert.ok(eventBus.published.some((event) =>
