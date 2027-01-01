@@ -163,7 +163,10 @@ export function requiresOperationalStateStore({ appConfig, env = process.env } =
 export async function prepareProcessOperationalStateStore({
   appConfig, env = process.env, runtimeSessionId, createOperationalStateStore = createFileOperationalStateStore,
 } = {}) {
-  if (!requiresOperationalStateStore({ appConfig, env })) {
+  if (!requiresOperationalStateStore({
+    appConfig,
+    env,
+  })) {
     return undefined
   }
   assertStoreDependencies({
