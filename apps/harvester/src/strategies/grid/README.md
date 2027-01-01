@@ -55,7 +55,7 @@ Grid-specific readiness, out-of-range prices, unchanged/invalid prices, no
 eligible level transition, initial-level submission, replacement submission,
 and unacknowledged submissions. Shared Conservative evaluator results are not
 used as Grid decisions. A configured Grid route without a composed Grid runtime
-is reported as blocked rather than inheriting another strategy's status.
+is reported as blocked rather than inheriting another strategy's status. Grid-only markets are not required to have a Conservative engine snapshot; Grid startup validates its own authoritative exchange metadata.
 
 ## Configuration
 
