@@ -94,6 +94,7 @@ function resolveConfiguredStrategies({ strategies, tokenSpecifications, tokenSpe
     const pairsToResolve = Object.fromEntries(Object.entries(pairs).filter(([symbol, pair]) =>
       shouldResolveMarketSpecification({
         strategyId,
+        strategyEnabled: strategy.enabled,
         pair,
         symbol,
         knownSymbols,
@@ -142,6 +143,7 @@ function findMissingConfiguredMarkets({ strategies, tokenSpecifications, shouldR
     for (const [symbol, pair] of Object.entries(strategy.pairs)) {
       if (!knownSymbols.has(symbol) && shouldResolveMarketSpecification({
         strategyId,
+        strategyEnabled: strategy.enabled,
         pair,
         symbol,
         knownSymbols,
