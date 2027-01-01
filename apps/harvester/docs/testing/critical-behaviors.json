@@ -40,7 +40,6 @@
     "src/domain/portfolio/",
     "src/index.js",
     "src/infrastructure/brokers/",
-    "src/infrastructure/config/apply-component-environment-overrides.js",
     "src/infrastructure/config/load-app-config.js",
     "src/infrastructure/config/token-specifications.js",
     "src/infrastructure/config/write-token-specifications-atomically.js",
@@ -8990,7 +8989,7 @@
       "id": "OPTIONAL_COMPONENT_DEPLOYMENT_SELECTION",
       "title": "Environment-only deployment switches independently disable strategies and optional System UI modules without bypassing durable startup safety",
       "sourceModules": [
-        "src/infrastructure/config/apply-component-environment-overrides.js",
+        "src/bootstrap/config/apply-harvester-component-environment-overrides.js",
         "src/infrastructure/config/load-app-config.js",
         "src/bootstrap/config/resolve-harvester-options.js",
         "src/bootstrap/config/resolve-execution-route-symbols.js",
@@ -9005,37 +9004,37 @@
       "integrationRequired": false,
       "tests": [
         {
-          "path": "src/infrastructure/config/apply-component-environment-overrides.test.js",
+          "path": "src/bootstrap/config/apply-harvester-component-environment-overrides.test.js",
           "name": "each strategy switch disables only its own strategy",
           "kind": "normal"
         },
         {
-          "path": "src/infrastructure/config/apply-component-environment-overrides.test.js",
+          "path": "src/bootstrap/config/apply-harvester-component-environment-overrides.test.js",
           "name": "true never enables a strategy disabled by its owning configuration",
           "kind": "normal"
         },
         {
-          "path": "src/infrastructure/config/apply-component-environment-overrides.test.js",
+          "path": "src/bootstrap/config/apply-harvester-component-environment-overrides.test.js",
           "name": "SU API switch disables only the shared UI-facing listener",
           "kind": "normal"
         },
         {
-          "path": "src/infrastructure/config/apply-component-environment-overrides.test.js",
+          "path": "src/bootstrap/config/apply-harvester-component-environment-overrides.test.js",
           "name": "invalid component switch values fail with a stable configuration error",
           "kind": "failure"
         },
         {
-          "path": "src/infrastructure/config/apply-component-environment-overrides.test.js",
+          "path": "src/bootstrap/config/apply-harvester-component-environment-overrides.test.js",
           "name": "validates YouTube Manager switch before application startup",
           "kind": "failure"
         },
         {
-          "path": "src/infrastructure/config/apply-component-environment-overrides.test.js",
+          "path": "src/bootstrap/config/apply-harvester-component-environment-overrides.test.js",
           "name": "true does not force-enable the shared System UI API listener",
           "kind": "normal"
         },
         {
-          "path": "src/infrastructure/config/apply-component-environment-overrides.test.js",
+          "path": "src/bootstrap/config/apply-harvester-component-environment-overrides.test.js",
           "name": "validates the YouTube Manager switch before configuration loading continues",
           "kind": "failure"
         },
@@ -9450,6 +9449,15 @@
     },
     {
       "path": "src/bootstrap/account/snapshot.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/bootstrap/config/apply-harvester-component-environment-overrides.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,
@@ -10795,15 +10803,6 @@
         "lines": 88.4,
         "branches": 85.14,
         "functions": 94.12
-      }
-    },
-    {
-      "path": "src/infrastructure/config/apply-component-environment-overrides.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
       }
     },
     {
