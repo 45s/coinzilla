@@ -364,7 +364,7 @@ function resolveLegacyPositionReducerMarketReadiness({ startup, symbol, marketMe
   })
 }
 
-function validateConfiguredMarketReadiness({ startup, symbol, pairConfig, marketMetadata } = {}) {
+function validateConfiguredMarketReadiness({ startup, symbol, marketMetadata } = {}) {
   const gridMetadata = resolveGridMarketReadiness({
     startup,
     symbol,
