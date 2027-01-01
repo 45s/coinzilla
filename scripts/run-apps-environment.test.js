@@ -40,9 +40,15 @@ function runLauncher({ requested, env } = {}) {
 
 test("SYSTEM_UI_ENABLED=false excludes System UI from composite production startup", (t) => {
   const directory = mkdtempSync(join(tmpdir(), "coinzilla-app-launcher-"))
-  t.after(() => rmSync(directory, { recursive: true, force: true }))
+  t.after(() => rmSync(directory, {
+    recursive: true,
+    force: true,
+  }))
   const env = createFakePackageManagerEnvironment({ directory })
-  const result = runLauncher({ requested: "app:prod", env })
+  const result = runLauncher({
+    requested: "app:prod",
+    env,
+  })
 
   assert.equal(result.status, 0, "Harvester must still start when the optional frontend is disabled.")
   assert.match(result.stdout, /System UI startup\/build skipped: SYSTEM_UI_ENABLED=false/,
@@ -57,7 +63,10 @@ test("SYSTEM_UI_ENABLED=false makes explicit System UI production commands a no-
   const directory = mkdtempSync(join(tmpdir(), "coinzilla-app-launcher-"))
   t.after(() => rmSync(directory, { recursive: true, force: true }))
   const env = createFakePackageManagerEnvironment({ directory })
-  const result = runLauncher({ requested: "system-ui:prod", env })
+  const result = runLauncher({
+    requested: "system-ui:prod",
+    env,
+  })
 
   assert.equal(result.status, 0, "An intentionally disabled optional build must exit successfully.")
   assert.match(result.stdout, /System UI startup\/build skipped: SYSTEM_UI_ENABLED=false/)
