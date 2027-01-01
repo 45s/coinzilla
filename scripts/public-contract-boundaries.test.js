@@ -109,3 +109,68 @@ test("rejects composition imports that bypass another context's public entrypoin
   assert.equal(violations[0].sourceContext, "composition")
   assert.equal(violations[0].targetContext, "orders")
 })
+
+
+test("allows workspace package imports through their declared root entrypoints", () => {
+  const packageContexts = [
+    {
+      id: "orders",
+      workspace: "orders",
+      sourceRoots: ["apps/example/src/orders"],
+      publicEntrypoints: ["apps/example/src/orders/index.js"],
+    },
+    {
+      id: "inventory",
+      workspace: "inventory",
+      sourceRoots: ["packages/inventory/src"],
+      publicEntrypoints: ["packages/inventory/src/index.js"],
+    },
+  ]
+  const violations = findPrivateBoundedContextImportViolations({
+    contexts: packageContexts,
+    workspaces: [
+      { id: "orders", path: "apps/example", package: "@example/orders" },
+      { id: "inventory", path: "packages/inventory", package: "@example/inventory" },
+    ],
+    modules: [
+      { file: "apps/example/src/orders/index.js", source: 'import "@example/inventory"' },
+      { file: "packages/inventory/src/index.js", source: "export const api = true" },
+    ],
+  })
+
+  assert.deepEqual(violations, [])
+})
+
+test("rejects workspace package subpath imports that are not declared public", () => {
+  const packageContexts = [
+    {
+      id: "orders",
+      workspace: "orders",
+      sourceRoots: ["apps/example/src/orders"],
+      publicEntrypoints: ["apps/example/src/orders/index.js"],
+    },
+    {
+      id: "inventory",
+      workspace: "inventory",
+      sourceRoots: ["packages/inventory/src"],
+      publicEntrypoints: ["packages/inventory/src/index.js"],
+    },
+  ]
+  const violations = findPrivateBoundedContextImportViolations({
+    contexts: packageContexts,
+    workspaces: [
+      { id: "orders", path: "apps/example", package: "@example/orders" },
+      { id: "inventory", path: "packages/inventory", package: "@example/inventory" },
+    ],
+    modules: [
+      { file: "apps/example/src/orders/index.js", source: 'import "@example/inventory/domain/policy"' },
+      { file: "packages/inventory/src/index.js", source: "export const api = true" },
+      { file: "packages/inventory/src/domain/policy.js", source: "export const policy = true" },
+    ],
+  })
+
+  assert.equal(violations.length, 1)
+  assert.equal(violations[0].sourceContext, "orders")
+  assert.equal(violations[0].targetContext, "inventory")
+  assert.equal(violations[0].import, "@example/inventory/domain/policy")
+})
