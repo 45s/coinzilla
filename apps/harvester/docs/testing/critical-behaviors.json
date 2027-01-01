@@ -15240,6 +15240,15 @@
         "branches": 80,
         "functions": 80
       }
+    },
+    {
+      "path": "src/bootstrap/process-runtime-status.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
     }
   ],
   "runtimeScope": {
