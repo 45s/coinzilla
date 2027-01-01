@@ -117,7 +117,6 @@ function createGridSubmissionPort({
           type: order.type,
           quantity: order.quantity,
           price: order.price,
-          quoteFeeRate: settings.fees.reservedRate,
           strategyId: StrategyId.GRID,
           positionId: settings.settingsId,
           purpose: order.side === "BUY" ? "GRID_BUY" : "GRID_SELL",

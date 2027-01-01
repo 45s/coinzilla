@@ -444,8 +444,6 @@ test("submits initial Grid BUYs through the neutral strategy decision engine aft
       quantity: "1.99800",
     },
   ], "Each initial BUY must use its own level's investmentLimit / levels budget and price.")
-  assert.ok(submitted.every((order) => order.quoteFeeRate === "0.001"),
-    "The shared order-commitment gate must reserve the configured worst-case Grid fee.")
   assert.equal(runtime.getSnapshot().levels.get("11").orders.length, 1)
   assert.equal(runtime.getSnapshot().levels.get("10").orders.length, 1)
 })
