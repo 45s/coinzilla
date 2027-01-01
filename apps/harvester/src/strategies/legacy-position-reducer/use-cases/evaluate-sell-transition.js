@@ -40,7 +40,7 @@ function handleBlockedSellDecision({ logger, input, sellDecision }) {
       "The SELL policy returned no executable SELL action.",
     explanation: sellDecision.decision?.explanation ?? null,
   })
-  return sellDecision.decision?.outcome === "SUBMIT" ? undefined : sellDecision
+  return sellDecision
 }
 
 function evaluateSellWithErrorContext({ evaluateSellDecision, snapshot, input }) {
