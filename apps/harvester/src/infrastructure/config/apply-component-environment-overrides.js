@@ -22,6 +22,7 @@ const STRATEGY_SWITCHES = Object.freeze([
 ])
 
 const API_SWITCH = "HARVESTER_SU_API_ENABLED"
+const YOUTUBE_MANAGER_SWITCH = "HARVESTER_YOUTUBE_MANAGER_ENABLED"
 
 export class HarvesterComponentConfigurationError extends SystemCustomError {
   constructor({ setting, actual } = {}) {
@@ -53,6 +54,69 @@ export function resolveOptionalComponentEnvironmentSwitch({ env, setting } = {})
   })
 }
 
+function disableStrategy({ strategy, setting, mode } = {}) {
+  if (!strategy || typeof strategy !== "object" || Array.isArray(strategy)) {
+    throw new HarvesterComponentConfigurationError({
+      setting,
+      actual: "owning strategy configuration is missing",
+    })
+  }
+  if (!mode) {
+    return {
+      ...strategy,
+      enabled: false,
+    }
+  }
+  const settings = strategy.settings ?? {}
+  return {
+    ...strategy,
+    enabled: false,
+    settings: {
+      ...settings,
+      [mode]: {
+        ...(settings[mode] ?? {}),
+        enabled: false,
+      },
+    },
+  }
+}
+
+function applyStrategyEnvironmentOverrides({ strategies, env } = {}) {
+  const resolvedStrategies = { ...strategies }
+  for (const { setting, strategyId, mode } of STRATEGY_SWITCHES) {
+    if (resolveOptionalComponentEnvironmentSwitch({ env, setting }) !== false) {
+      continue
+    }
+    resolvedStrategies[strategyId] = disableStrategy({
+      strategy: resolvedStrategies[strategyId],
+      setting,
+      mode,
+    })
+  }
+  return resolvedStrategies
+}
+
+function resolveComponentOverrides({ config, env } = {}) {
+  resolveOptionalComponentEnvironmentSwitch({
+    env,
+    setting: YOUTUBE_MANAGER_SWITCH,
+  })
+  const apiEnabled = resolveOptionalComponentEnvironmentSwitch({
+    env,
+    setting: API_SWITCH,
+  })
+  if (apiEnabled !== false) {
+    return config.components
+  }
+  return {
+    ...(config.components ?? {}),
+    tradingHistoryApi: {
+      ...(config.components?.tradingHistoryApi ?? {}),
+      enabled: false,
+    },
+  }
+}
+
 /**
  * Apply disable-only deployment switches before metadata resolution and app-config validation.
  * A true value permits the owning configuration; it never enables a config-disabled component.
@@ -61,64 +125,11 @@ export function applyHarvesterComponentEnvironmentOverrides({ config, env = proc
   if (!config || typeof config !== "object" || Array.isArray(config)) {
     throw new TypeError("config must be an application configuration object")
   }
-
-  const strategies = { ...(config.strategies ?? {}) }
-  for (const { setting, strategyId, mode } of STRATEGY_SWITCHES) {
-    if (resolveOptionalComponentEnvironmentSwitch({ env, setting }) !== false) {
-      continue
-    }
-    const strategy = strategies[strategyId]
-    if (!strategy || typeof strategy !== "object" || Array.isArray(strategy)) {
-      throw new HarvesterComponentConfigurationError({
-        setting,
-        actual: "owning strategy configuration is missing",
-      })
-    }
-    if (mode) {
-      const settings = strategy.settings ?? {}
-      strategies[strategyId] = {
-        ...strategy,
-        enabled: false,
-        settings: {
-          ...settings,
-          [mode]: {
-            ...(settings[mode] ?? {}),
-            enabled: false,
-          },
-        },
-      }
-    } else if (strategyId === StrategyId.COIN_GRABBER_AGGRESSIVE) {
-      strategies[strategyId] = {
-        ...strategy,
-        enabled: false,
-      }
-    } else {
-      strategies[strategyId] = {
-        ...strategy,
-        enabled: false,
-      }
-    }
-  }
-
-  resolveOptionalComponentEnvironmentSwitch({
+  const strategies = applyStrategyEnvironmentOverrides({
+    strategies: config.strategies ?? {},
     env,
-    setting: "HARVESTER_YOUTUBE_MANAGER_ENABLED",
   })
-
-  const apiEnabled = resolveOptionalComponentEnvironmentSwitch({
-    env,
-    setting: API_SWITCH,
-  })
-  const components = apiEnabled === false
-    ? {
-      ...(config.components ?? {}),
-      tradingHistoryApi: {
-        ...(config.components?.tradingHistoryApi ?? {}),
-        enabled: false,
-      },
-    }
-    : config.components
-
+  const components = resolveComponentOverrides({ config, env })
   return {
     ...config,
     strategies,
