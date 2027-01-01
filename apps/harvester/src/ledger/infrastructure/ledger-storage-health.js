@@ -41,7 +41,7 @@ class LedgerStorageHealthProbeError extends SystemCustomError {
   }
 }
 
-function unavailable({
+export function unavailable({
   code,
   state,
   databaseName = null,
@@ -131,7 +131,7 @@ function describeErrorChain(error) {
   return Object.freeze(chain)
 }
 
-function describeProcessError(error) {
+export function describeProcessError(error) {
   const [description] = describeErrorChain(error)
   return description ?? {
     name: "Error",
@@ -518,7 +518,7 @@ async function runStorageHealthProbe({ database, deadline, providerName, onOpera
   })
 }
 
-function createStorageStatusReader({
+export function createStorageStatusReader({
   database,
   databaseName,
   timeoutMs,
