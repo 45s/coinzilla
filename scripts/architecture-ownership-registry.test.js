@@ -292,3 +292,26 @@ test("rejects public entrypoints outside owned roots or missing from source", (t
   assert.ok(violations.some((value) => value.includes("outside its source roots")))
   assert.ok(violations.some((value) => value.includes("references missing public entrypoint")))
 })
+
+
+test("rejects public entrypoints claimed by multiple bounded contexts", (t) => {
+  const root = createFixture({
+    ...validRegistry,
+    contexts: [
+      ...validRegistry.contexts,
+      {
+        ...validRegistry.contexts[0],
+        id: "nested-context",
+        sourceRoots: ["app/src"],
+      },
+    ],
+  })
+  t.after(() => rmSync(root, {
+    recursive: true,
+    force: true,
+  }))
+  assert.ok(
+    findArchitectureRegistryViolations({ root }).some((value) =>
+      value.includes("Public entrypoint app/src/domain/index.js is owned by both")),
+  )
+})
