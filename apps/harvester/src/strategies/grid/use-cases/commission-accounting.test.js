@@ -41,13 +41,28 @@ test("returns exact zero commissions when the canonical fill has none", () => {
 test("rejects unsupported, negative, malformed commissions and invalid quote notional", () => {
   const invalidFills = [
     createFill({
-      commissions: [{ amount: { asset: { id: "BNB" }, amount: "0.01" } }],
+      commissions: [{
+        amount: {
+          asset: { id: "BNB" },
+          amount: "0.01",
+        },
+      }],
     }),
     createFill({
-      commissions: [{ amount: { asset: { id: "HYPE" }, amount: "-0.01" } }],
+      commissions: [{
+        amount: {
+          asset: { id: "HYPE" },
+          amount: "-0.01",
+        },
+      }],
     }),
     createFill({
-      commissions: [{ amount: { asset: { id: "USDT" }, amount: "not-a-decimal" } }],
+      commissions: [{
+        amount: {
+          asset: { id: "USDT" },
+          amount: "not-a-decimal",
+        },
+      }],
     }),
     createFill({ quoteQuantity: "0" }),
   ]
