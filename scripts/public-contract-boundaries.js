@@ -182,7 +182,10 @@ const findWorkspacePackageImportViolations = ({
   const availableFiles = new Set(sourceFiles.map(normalizePath))
   for (const module of modules) {
     const file = normalizePath(module.file)
-    const sourceContext = findOwner({ file, contexts })
+    const sourceContext = findOwner({
+      file,
+      contexts,
+    })
     if (!sourceContext) {
       continue
     }
@@ -191,7 +194,10 @@ const findWorkspacePackageImportViolations = ({
       source: module.source,
     })
     for (const { specifier } of imports) {
-      const workspace = findWorkspaceForSpecifier({ specifier, workspaces })
+      const workspace = findWorkspaceForSpecifier({
+        specifier,
+        workspaces,
+      })
       if (!workspace) {
         continue
       }
