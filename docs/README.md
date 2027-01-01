@@ -26,6 +26,8 @@ This index is the entry point for maintained repository documentation. The gover
 - [ADR-0003: Explicit multi-provider execution and market-data routing](architecture/decisions/ADR-0003-multi-provider-routing.md)
 - [Multi-provider migration audit and implementation plan](architecture/multi-provider-migration-plan.md) — source-verified audit, capability matrix, persistence assessment and implementation phases for #1339.
 - [Domain ownership](engineering/DOMAIN_OWNERSHIP.md)
+- [Architecture ownership registry](../architecture/README.md) — source-of-truth rules and update guidance
+- [Machine-readable ownership registry](../architecture/ownership-registry.json) — workspace/context owners, public contracts, documentation and verification entry points
 - [Functional Backlog Standard](engineering/FUNCTIONAL_BACKLOG_STANDARD.md) — required structure, item-level statuses, evidence and maintenance rules for functional master issues.
 - [Task workflows](engineering/TASK_WORKFLOWS.md)
 - [AI task standards and verification guide](engineering/AI_TASK_COMPLIANCE_STANDARD.md) — progressive context loading, task-relevant standards discovery, engineering quality and completion verification

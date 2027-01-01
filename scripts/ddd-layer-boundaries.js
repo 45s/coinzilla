@@ -15,7 +15,24 @@ const compareViolations = (...args) => {
     left.target.localeCompare(right.target)
 }
 
-const findForbiddenExternalImportViolations = ({ modules, getLayer, forbiddenImportSpecifiers }) => {
+const hasActiveDocumentedException = ({ exceptions, file, specifier, target, sourceLayer, targetLayer }) => {
+  const today = new Date().toISOString().slice(0, 10)
+  return exceptions.some((exception) =>
+    exception && typeof exception === "object" &&
+    exception.file === file &&
+    exception.import === specifier &&
+    exception.target === target &&
+    exception.sourceLayer === sourceLayer &&
+    exception.targetLayer === targetLayer &&
+    typeof exception.owner === "string" &&
+    typeof exception.reason === "string" &&
+    typeof exception.trackingIssue === "string" &&
+    typeof exception.expiresOn === "string" &&
+    exception.expiresOn >= today,
+  )
+}
+
+const findForbiddenExternalImportViolations = ({ modules, getLayer, forbiddenImportSpecifiers, exceptions }) => {
   const violations = []
 
   for (const module of modules) {
@@ -32,16 +49,27 @@ const findForbiddenExternalImportViolations = ({ modules, getLayer, forbiddenImp
       const forbiddenSpecifier = forbiddenSpecifiers.find((candidate) =>
         specifier === candidate || specifier.startsWith(`${candidate}/`),
       )
-      if (forbiddenSpecifier) {
-        violations.push({
-          file,
-          import: specifier,
-          target: specifier,
-          sourceLayer,
-          targetLayer: "external",
-          rule: `${sourceLayer} must not import ${forbiddenSpecifier}`,
-        })
+      if (!forbiddenSpecifier) {
+        continue
       }
+      if (hasActiveDocumentedException({
+        exceptions,
+        file,
+        specifier,
+        target: specifier,
+        sourceLayer,
+        targetLayer: "external",
+      })) {
+        continue
+      }
+      violations.push({
+        file,
+        import: specifier,
+        target: specifier,
+        sourceLayer,
+        targetLayer: "external",
+        rule: `${sourceLayer} must not import ${forbiddenSpecifier}`,
+      })
     }
   }
 
@@ -56,6 +84,7 @@ const findForbiddenExternalImportViolations = ({ modules, getLayer, forbiddenImp
  *   layerRoots: Record<string, string>,
  *   forbiddenDependencies: Record<string, string[]>,
  *   forbiddenImportSpecifiers?: Record<string, string[]>,
+ *   exceptions?: Array<{file: string, import: string, target: string, sourceLayer: string, targetLayer: string, owner: string, reason: string, trackingIssue: string, expiresOn: string}>,
  * }} options
  * @returns {Array<{file: string, import: string, target: string, sourceLayer: string, targetLayer: string, rule: string}>}
  */
@@ -64,6 +93,7 @@ export function findDddLayerDependencyViolations({
   layerRoots,
   forbiddenDependencies,
   forbiddenImportSpecifiers = {},
+  exceptions = [],
 }) {
   const normalizedRoots = Object.entries(layerRoots).flatMap(([layer, roots]) =>
     (Array.isArray(roots) ? roots : [roots]).map((root) => ({
@@ -80,6 +110,7 @@ export function findDddLayerDependencyViolations({
     modules,
     getLayer,
     forbiddenImportSpecifiers,
+    exceptions,
   })
 
   for (const edge of graph.edges) {
@@ -87,6 +118,16 @@ export function findDddLayerDependencyViolations({
     const targetLayer = getLayer(edge.to)
     if (!sourceLayer || !targetLayer ||
         !forbiddenDependencies[sourceLayer]?.includes(targetLayer)) {
+      continue
+    }
+    if (hasActiveDocumentedException({
+      exceptions,
+      file: edge.from,
+      specifier: edge.specifier,
+      target: edge.to,
+      sourceLayer,
+      targetLayer,
+    })) {
       continue
     }
     violations.push({

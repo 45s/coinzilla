@@ -6,8 +6,11 @@ import { fileURLToPath } from "node:url";
 import { describe, it } from "node:test";
 
 const scriptDirectory = dirname(fileURLToPath(import.meta.url));
-const appRoot = resolve(scriptDirectory, "../src/app");
-const featureRoot = resolve(appRoot, "features");
+const repositoryRoot = resolve(scriptDirectory, "../../..");
+const ownershipRegistry = JSON.parse(readFileSync(join(repositoryRoot, "architecture/ownership-registry.json"), "utf8"));
+const architecturePolicy = ownershipRegistry.architecturePolicies.systemUi;
+const appRoot = resolve(repositoryRoot, architecturePolicy.sourceRoot);
+const featureRoot = resolve(repositoryRoot, architecturePolicy.featureRoot);
 
 function collectTypeScriptFiles({ directory }) {
   const entries = readdirSync(directory, { withFileTypes: true });
@@ -43,24 +46,8 @@ function readTypeScriptSource({ filePath }) {
   );
 }
 
-const RUNTIME_GLOBALS = new Set([
-  "window", "document", "navigator", "localStorage", "sessionStorage",
-  "Window", "Document", "Storage", "Crypto", "crypto", "Clipboard", "HTMLElement",
-  "MessageEvent", "CloseEvent", "Event", "EventTarget", "AbortController", "Blob", "File", "FileReader",
-  "FormData", "Request", "Response", "Headers", "URL",
-  "WebSocket", "EventSource", "XMLHttpRequest", "MutationObserver",
-  "requestAnimationFrame", "cancelAnimationFrame", "fetch",
-  "setTimeout", "clearTimeout", "setInterval", "clearInterval",
-]);
-
-const PRESENTATION_RUNTIME_GLOBALS = new Set([
-  "window", "document", "navigator", "localStorage", "sessionStorage",
-  "Storage", "crypto", "Crypto", "Clipboard", "Blob", "File", "FileReader",
-  "FormData", "Request", "Response", "Headers", "URL",
-  "WebSocket", "MessageEvent", "CloseEvent", "EventSource", "XMLHttpRequest",
-  "MutationObserver", "requestAnimationFrame", "cancelAnimationFrame",
-  "fetch", "setTimeout", "clearTimeout", "setInterval", "clearInterval",
-]);
+const RUNTIME_GLOBALS = new Set(architecturePolicy.runtimeGlobals);
+const PRESENTATION_RUNTIME_GLOBALS = new Set(architecturePolicy.presentationRuntimeGlobals);
 
 function hasDecorator({ sourceFile, decoratorName }) {
   let found = false;
@@ -122,19 +109,12 @@ function findPresentationViolations({ filePath, sourceFile }) {
 }
 
 function getModuleLayer({ filePath, sourceFile }) {
-  const relativePath = relative(resolve(scriptDirectory, "../src/app"), filePath);
+  const relativePath = relative(appRoot, filePath);
   const segments = relativePath.split(sep);
-  if (segments.includes("domain")) {
-    return "domain";
-  }
-  if (segments.includes("application")) {
-    return "application";
-  }
-  if (segments.includes("core")) {
-    return "core";
-  }
-  if (segments.includes("platform") || segments.includes("infrastructure") || segments.includes("adapters")) {
-    return "infrastructure";
+  for (const [layer, directoryNames] of Object.entries(architecturePolicy.layerDirectoryNames)) {
+    if (segments.some((segment) => directoryNames.includes(segment))) {
+      return layer;
+    }
   }
   if (hasDecorator({
     sourceFile,
@@ -213,28 +193,17 @@ function createLayerMap({ sourceByPath }) {
 }
 
 function isFrameworkIndependentLayer(layer) {
-  return ["domain", "application", "core", "contracts"].includes(layer);
+  return architecturePolicy.frameworkIndependentLayers.includes(layer);
 }
 
 function isFrameworkSpecifier(specifier) {
-  return specifier.startsWith("@angular/") || specifier === "rxjs" || specifier.startsWith("rxjs/");
+  return architecturePolicy.frameworkPackagePrefixes.some((prefix) =>
+    specifier === prefix || specifier.startsWith(`${prefix}/`),
+  );
 }
 
 function getForbiddenDependencyLayers(layer) {
-  switch (layer) {
-    case "domain":
-      return ["application", "infrastructure", "presentation"];
-    case "application":
-      return ["infrastructure", "presentation"];
-    case "core":
-      return ["application", "infrastructure", "presentation"];
-    case "contracts":
-      return ["infrastructure", "presentation"];
-    case "infrastructure":
-      return ["presentation"];
-    default:
-      return [];
-  }
+  return architecturePolicy.forbiddenDependencies[layer] ?? [];
 }
 
 function findModuleImportViolations({ filePath, sourceFile, layers }) {
