@@ -94,16 +94,12 @@ test("book intake records a fresh accepted book when deferred CG-C evaluation fa
   assert.equal(result.data.evaluation.errors[0], evaluationError, "Bootstrap must preserve the deferred evaluation failure for diagnostics.")
 })
 
-test("accepts the first book when the first price already deferred CG-C evaluation", async () => {
-  let canTrade = false
+function createPriceFirstReadinessFixture() {
+  const account = { ready: false }
   const symbol = "DOGEFDUSD"
   const engineState = {
     books: new Map(),
-    prices: new Map([[symbol, {
-      symbol,
-      price: "0.0995",
-      timestamp: 100,
-    }]]),
+    prices: new Map([[symbol, { symbol, price: "0.0995", timestamp: 100 }]]),
     deferredEvaluations: new Set(),
     paused: new Set(),
     shutdownBuyGate: false,
@@ -112,55 +108,43 @@ test("accepts the first book when the first price already deferred CG-C evaluati
     state: engineState,
     hasBlockingOpenOrdersForSymbol: () => false,
     isStopping: () => false,
-    canTrade: () => canTrade,
+    canTrade: () => account.ready,
     isMarketPriceFresh: () => true,
   }
-  const initialEvaluation = getEvaluationGateResult({
-    dependencies,
-    symbol,
-  })
-  assert.equal(initialEvaluation.data.reason, "TRADING_NOT_READY", "The first price must defer evaluation while account readiness is closed.")
-  assert.equal(engineState.deferredEvaluations.has(symbol), true, "The deferred market must be registered for reevaluation.")
+  return { account, symbol, engineState, dependencies }
+}
 
-  const intakeState = state()
+test("accepts the first book when the first price already deferred CG-C evaluation", async () => {
+  const { account, symbol, engineState, dependencies } = createPriceFirstReadinessFixture()
+  const initial = getEvaluationGateResult({ dependencies, symbol })
+  assert.equal(initial.data.reason, "TRADING_NOT_READY")
+  assert.equal(engineState.deferredEvaluations.has(symbol), true)
+
   const processMarketBook = createMarketBookTransitionHandler({
     state: engineState,
     isMarketBookFresh: () => true,
-    evaluateLatestTransition: async (input) => getEvaluationGateResult({
-      dependencies,
-      ...input,
-    }),
+    evaluateLatestTransition: async (input) => getEvaluationGateResult({ dependencies, ...input }),
   })
+  const intakeState = state()
   const handler = createBookTickerHandler({
-    symbol,
-    sourceIdentity: identity,
-    isStopped: () => false,
-    processMarketBook,
-    logger,
-    intakeState,
+    symbol, sourceIdentity: identity, isStopped: () => false,
+    processMarketBook, logger, intakeState,
   })
-  const bookResult = await handler({
-    symbol,
-    bestBidPrice: "0.099",
-    bestBidQuantity: "100",
-    bestAskPrice: "0.100",
-    bestAskQuantity: "120",
-    timestamp: 100,
+  const result = await handler({
+    symbol, bestBidPrice: "0.099", bestBidQuantity: "100",
+    bestAskPrice: "0.100", bestAskQuantity: "120", timestamp: 100,
   })
 
-  assert.equal(bookResult.ok, true, "A fresh first book must be accepted even when its deferred evaluation is not yet permitted.")
-  assert.equal(bookResult.data.updated, true, "The accepted-book outcome must remain independent from evaluation.")
-  assert.equal(bookResult.data.evaluation.data.reason, "TRADING_NOT_READY", "The blocked evaluation outcome must remain observable.")
-  assert.equal(intakeState.hasFreshWebSocketBook, true, "Bootstrap must record the accepted book so startup readiness can progress.")
-  assert.equal(engineState.books.has(symbol), true, "The accepted book must remain in canonical engine state.")
+  assert.equal(result.ok, true)
+  assert.equal(result.data.updated, true)
+  assert.equal(result.data.evaluation.data.reason, "TRADING_NOT_READY")
+  assert.equal(intakeState.hasFreshWebSocketBook, true)
+  assert.equal(engineState.books.has(symbol), true)
 
-  canTrade = true
-  const resumedEvaluation = getEvaluationGateResult({
-    dependencies,
-    symbol,
-  })
-  assert.equal(resumedEvaluation.marketPrice, engineState.prices.get(symbol), "The deferred evaluation must become eligible once the global account gate opens.")
-  assert.equal(engineState.deferredEvaluations.has(symbol), false, "Successful reevaluation must clear the deferred market.")
+  account.ready = true
+  const resumed = getEvaluationGateResult({ dependencies, symbol })
+  assert.equal(resumed.marketPrice, engineState.prices.get(symbol))
+  assert.equal(engineState.deferredEvaluations.has(symbol), false)
 })
 
 test("price handler records fresh events, reports rejected results and catches thrown processors", async () => {
