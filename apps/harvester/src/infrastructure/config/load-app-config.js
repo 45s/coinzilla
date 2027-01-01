@@ -119,6 +119,17 @@ function resolveConfiguredStrategies({ strategies, tokenSpecifications, tokenSpe
   return resolvedStrategies
 }
 
+function hasConfiguredPairMap(strategy) {
+  return Boolean(strategy && typeof strategy === "object" && !Array.isArray(strategy) &&
+    strategy.pairs && typeof strategy.pairs === "object" && !Array.isArray(strategy.pairs))
+}
+
+function isUnknownDisabledGridPreset({ strategyId, pair, symbol, knownSymbols }) {
+  return strategyId === StrategyId.GRID &&
+    pair?.enabled !== true &&
+    !knownSymbols.has(symbol)
+}
+
 function findMissingConfiguredMarkets({ strategies, tokenSpecifications }) {
   const knownSymbols = new Set()
   for (const token of Object.values(tokenSpecifications)) {
@@ -128,14 +139,16 @@ function findMissingConfiguredMarkets({ strategies, tokenSpecifications }) {
   }
   const missingSymbols = new Set()
   for (const [strategyId, strategy] of Object.entries(strategies ?? {})) {
-    if (!strategy || typeof strategy !== "object" || Array.isArray(strategy) ||
-        !strategy.pairs || typeof strategy.pairs !== "object" || Array.isArray(strategy.pairs)) {
+    if (!hasConfiguredPairMap(strategy)) {
       continue
     }
     for (const [symbol, pair] of Object.entries(strategy.pairs)) {
-      const isUnknownDisabledGridPreset = strategyId === StrategyId.GRID &&
-        pair?.enabled !== true && !knownSymbols.has(symbol)
-      if (!knownSymbols.has(symbol) && !isUnknownDisabledGridPreset) {
+      if (!knownSymbols.has(symbol) && !isUnknownDisabledGridPreset({
+        strategyId,
+        pair,
+        symbol,
+        knownSymbols,
+      })) {
         missingSymbols.add(symbol)
       }
     }

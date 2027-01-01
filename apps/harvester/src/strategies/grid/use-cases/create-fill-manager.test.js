@@ -560,6 +560,40 @@ test("fails closed when a Grid fill commission is charged in an unpriced third a
     "the source fill must remain owned while its commission cannot be valued")
 })
 
+async function assertInvalidGridFillEvidence(fill) {
+  const context = createContext()
+  const ownedOrder = {
+    id: `buy-${fill.id}`,
+    side: "BUY",
+    price: "11",
+  }
+  context.levelsInfo.get("11").orders.push(ownedOrder)
+  const manager = createGridFillManager({
+    context,
+    placeOrder: async () => {
+      throw new Error("A replacement must not be submitted with invalid fill accounting evidence")
+    },
+  })
+
+  await assert.rejects(
+    manager.observeOrder({
+      executedOrder: {
+        symbol: "TESTUSDT",
+        status: "FILLED",
+        side: "BUY",
+        orderId: ownedOrder.id,
+        executedQuantity: { amount: "1" },
+      },
+      fill,
+    }),
+    (error) => error instanceof GridCalculationError
+      && (error.code === GRID_CALCULATION_ERROR_CODES.INVALID_ORDER_COMMISSION ||
+        error.code === GRID_CALCULATION_ERROR_CODES.INVALID_ORDER_QUANTITY),
+  )
+  assert.equal(context.levelsInfo.get("11").orders[0], ownedOrder,
+    "The source order must remain owned when fill accounting evidence is invalid.")
+}
+
 test("rejects negative Grid commissions and invalid canonical quote notionals", async () => {
   const invalidFills = [
     {
@@ -600,37 +634,7 @@ test("rejects negative Grid commissions and invalid canonical quote notionals", 
   ]
 
   for (const fill of invalidFills) {
-    const context = createContext()
-    const ownedOrder = {
-      id: `buy-${fill.id}`,
-      side: "BUY",
-      price: "11",
-    }
-    context.levelsInfo.get("11").orders.push(ownedOrder)
-    const manager = createGridFillManager({
-      context,
-      placeOrder: async () => {
-        throw new Error("A replacement must not be submitted with invalid fill accounting evidence")
-      },
-    })
-
-    await assert.rejects(
-      manager.observeOrder({
-        executedOrder: {
-          symbol: "TESTUSDT",
-          status: "FILLED",
-          side: "BUY",
-          orderId: ownedOrder.id,
-          executedQuantity: { amount: "1" },
-        },
-        fill,
-      }),
-      (error) => error instanceof GridCalculationError
-        && (error.code === GRID_CALCULATION_ERROR_CODES.INVALID_ORDER_COMMISSION ||
-          error.code === GRID_CALCULATION_ERROR_CODES.INVALID_ORDER_QUANTITY),
-    )
-    assert.equal(context.levelsInfo.get("11").orders[0], ownedOrder,
-      "The source order must remain owned when fill accounting evidence is invalid.")
+    await assertInvalidGridFillEvidence(fill)
   }
 })
 

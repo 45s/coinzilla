@@ -156,14 +156,22 @@ orderKey }) {
   return undefined
 }
 
+function resolveGridAccountingValue({ accumulatedValue, orderValue }) {
+  return accumulatedValue ?? orderValue?.amount ?? orderValue
+}
+
 function resolveGridFilledOrderAccounting({ executedOrder, accumulated }) {
   const accounting = {
-    quantity: accumulated?.quantity ?? executedOrder.executedQuantity?.amount ??
-      executedOrder.executedQuantity ?? executedOrder.quantity?.amount ?? executedOrder.quantity,
+    quantity: resolveGridAccountingValue({
+      accumulatedValue: accumulated?.quantity,
+      orderValue: executedOrder.executedQuantity ?? executedOrder.quantity,
+    }),
     commission: accumulated?.commission ?? executedOrder.commission ?? "0",
     quoteCommission: accumulated?.quoteCommission ?? executedOrder.quoteCommission ?? "0",
-    quoteQuantity: accumulated?.quoteQuantity ?? executedOrder.quoteQuantity?.amount ??
-      executedOrder.quoteQuantity,
+    quoteQuantity: resolveGridAccountingValue({
+      accumulatedValue: accumulated?.quoteQuantity,
+      orderValue: executedOrder.quoteQuantity,
+    }),
   }
   if (Object.values(accounting).some((value) => typeof value !== "string")) {
     throw createGridCalculationError({

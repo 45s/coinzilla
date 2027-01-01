@@ -343,6 +343,68 @@ function resolveMinimumPriceIncrement(pricePrecision) {
     : `0.${"0".repeat(pricePrecision - 1)}1`
 }
 
+function logGridBuyCommissionEvidence({ side, commission, quoteCommission, executedOrder, logger }) {
+  if (side !== "BUY") {
+    return
+  }
+  const hasBaseCommission = compareDecimal({
+    left: commission,
+    right: "0",
+  }) > 0
+  const hasQuoteCommission = compareDecimal({
+    left: quoteCommission,
+    right: "0",
+  }) > 0
+  if (hasBaseCommission || hasQuoteCommission) {
+    logger.warn({
+      why: `${executedOrder.orderId} BUY fill includes commission; applying actual base debit and quote-cost evidence`,
+      executedOrder,
+    })
+  }
+}
+
+function resolveGridBuyCost({ price, quantity, quoteQuantity, quoteCommission, feeRate }) {
+  const grossBuyCost = quoteQuantity ?? multiplyDecimal({
+    left: price,
+    right: quantity,
+  })
+  const estimatedBuyFee = multiplyDecimal({
+    left: grossBuyCost,
+    right: feeRate,
+  })
+  const buyFee = maxDecimal({
+    left: estimatedBuyFee,
+    right: quoteCommission,
+  })
+  return addDecimal({
+    left: grossBuyCost,
+    right: buyFee,
+  })
+}
+
+function resolveMinimumProfitableGridSellPrice({ totalBuyCost, adjustedQuantity, feeRate, pricePrecision }) {
+  const sellFeeRetention = subtractDecimal({
+    left: "1",
+    right: feeRate,
+  })
+  const netSellableQuantity = multiplyDecimal({
+    left: adjustedQuantity,
+    right: sellFeeRetention,
+  })
+  const breakEvenPrice = divideDecimal({
+    left: totalBuyCost,
+    right: netSellableQuantity,
+    scale: pricePrecision,
+    rounding: DECIMAL_ROUNDING_MODES.HALF_UP,
+  })
+  // One additional market tick ensures the planned SELL is strictly profitable,
+  // rather than merely equal to rounded break-even.
+  return addDecimal({
+    left: breakEvenPrice,
+    right: resolveMinimumPriceIncrement(pricePrecision),
+  })
+}
+
 function calculateReplacementPrice({
   side,
   commission,
@@ -362,54 +424,25 @@ function calculateReplacementPrice({
   if (side !== "BUY") {
     return boundaryBuyPrice ?? buyPrice
   }
-  if (compareDecimal({
-    left: commission,
-    right: "0",
-  }) > 0 ||
-      compareDecimal({
-      left: quoteCommission,
-      right: "0",
-    }) > 0) {
-    logger.warn({
-      why: `${executedOrder.orderId} BUY fill includes commission; applying actual base debit and quote-cost evidence`,
-      executedOrder,
-    })
-  }
-  const grossBuyCost = quoteQuantity ?? multiplyDecimal({
-    left: price,
-    right: quantity,
+  logGridBuyCommissionEvidence({
+    side,
+    commission,
+    quoteCommission,
+    executedOrder,
+    logger,
   })
-  const estimatedBuyFee = multiplyDecimal({
-    left: grossBuyCost,
-    right: feeRate,
+  const totalBuyCost = resolveGridBuyCost({
+    price,
+    quantity,
+    quoteQuantity,
+    quoteCommission,
+    feeRate,
   })
-  const buyFee = maxDecimal({
-    left: estimatedBuyFee,
-    right: quoteCommission,
-  })
-  const totalBuyCost = addDecimal({
-    left: grossBuyCost,
-    right: buyFee,
-  })
-  const sellFeeRetention = subtractDecimal({
-    left: "1",
-    right: feeRate,
-  })
-  const netSellableQuantity = multiplyDecimal({
-    left: adjustedQuantity,
-    right: sellFeeRetention,
-  })
-  const breakEvenPrice = divideDecimal({
-    left: totalBuyCost,
-    right: netSellableQuantity,
-    scale: pricePrecision,
-    rounding: DECIMAL_ROUNDING_MODES.HALF_UP,
-  })
-  // One additional market tick ensures the planned SELL is strictly profitable,
-  // rather than merely equal to rounded break-even.
-  const minimumProfitablePrice = addDecimal({
-    left: breakEvenPrice,
-    right: resolveMinimumPriceIncrement(pricePrecision),
+  const minimumProfitablePrice = resolveMinimumProfitableGridSellPrice({
+    totalBuyCost,
+    adjustedQuantity,
+    feeRate,
+    pricePrecision,
   })
   return maxDecimal({
     left: sellPrice,
@@ -417,16 +450,11 @@ function calculateReplacementPrice({
   })
 }
 
-/** Farmzilla parity: opposite side at the paired level; deduct base commission. */
-export function calculateGridReplacementOrder({
-  executedOrder,
-  settings,
-  logger = { warn() {} },
-} = {}) {
-  const validated = validateReplacementInput({
-    executedOrder,
-    settings,
-  })
+/**
+ * Require an explicit validated fee reserve before calculating a replacement.
+ * Missing policy must never silently become a zero-fee trade.
+ */
+function resolveGridFeeRate(settings) {
   const feeRate = settings.fees?.reservedRate
   try {
     assertDecimalString({
@@ -458,6 +486,20 @@ export function calculateGridReplacementOrder({
       },
     })
   }
+  return feeRate
+}
+
+/** Farmzilla parity: opposite side at the paired level; deduct base commission. */
+export function calculateGridReplacementOrder({
+  executedOrder,
+  settings,
+  logger = { warn() {} },
+} = {}) {
+  const validated = validateReplacementInput({
+    executedOrder,
+    settings,
+  })
+  const feeRate = resolveGridFeeRate(settings)
   const adjustedQuantity = calculateNetQuantity({
     side: validated.side,
     quantity: validated.quantity,

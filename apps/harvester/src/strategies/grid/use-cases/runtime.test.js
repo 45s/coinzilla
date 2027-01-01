@@ -21,6 +21,28 @@ function createCanonicalGridFill({ id, quantity = "1", price = "11" }) {
   }
 }
 
+function createAggregatedGridFill({ id, quantity, commission }) {
+  return {
+    id,
+    market: { baseAsset: { id: "BASE" } },
+    quantity: { amount: String(quantity) },
+    quoteQuantity: {
+      amount: multiplyDecimal({
+        left: "11",
+        right: String(quantity),
+      }),
+    },
+    price: { amount: "11" },
+    commissions: [{
+      amount: {
+        asset: { id: "BASE" },
+        amount: String(commission),
+      },
+    }],
+    commissionStatus: "COMPLETE",
+  }
+}
+
 function fixture({ submitLimitOrder, cancelOwnedOrders } = {}) {
   const settings = createGridSettings({
     minRangePrice: "10",
@@ -318,25 +340,6 @@ test("aggregates unique partial fills and base commissions before paired replace
   await runtime.observePrice({ currentPrice: "12" })
   await runtime.start()
   const [buy] = submitted
-  const fill = ({ id, quantity, commission }) => ({
-    id,
-    market: { baseAsset: { id: "BASE" } },
-    quantity: { amount: String(quantity) },
-    quoteQuantity: {
-      amount: multiplyDecimal({
-        left: "11",
-        right: String(quantity),
-      }),
-    },
-    price: { amount: "11" },
-    commissions: [{
-      amount: {
-        asset: { id: "BASE" },
-        amount: String(commission),
-      },
-    }],
-    commissionStatus: "COMPLETE",
-  })
   const partial = {
     symbol: "TESTUSDT",
     status: "PARTIALLY_FILLED",
@@ -346,7 +349,7 @@ test("aggregates unique partial fills and base commissions before paired replace
   }
   await runtime.observeOrder({
     executedOrder: partial,
-    fill: fill({
+    fill: createAggregatedGridFill({
       id: "trade-1",
       quantity: "0.4",
       commission: "0.004",
@@ -354,7 +357,7 @@ test("aggregates unique partial fills and base commissions before paired replace
   })
   await runtime.observeOrder({
     executedOrder: partial,
-    fill: fill({
+    fill: createAggregatedGridFill({
       id: "trade-1",
       quantity: "0.4",
       commission: "0.004",
@@ -365,7 +368,7 @@ test("aggregates unique partial fills and base commissions before paired replace
       ...partial,
       status: "FILLED",
     },
-    fill: fill({
+    fill: createAggregatedGridFill({
       id: "trade-2",
       quantity: "0.6",
       commission: "0.006",
