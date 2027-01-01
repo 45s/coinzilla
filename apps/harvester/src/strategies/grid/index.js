@@ -11,3 +11,5 @@ export { createGridSubmissionPolicy } from "./use-cases/create-submission-policy
 export { createGridOrderEventAdapter } from "./use-cases/create-order-event-adapter.js"
 
 export { createGridRuntimeComposition } from "./bootstrap/create-runtime-composition.js"
+
+export { validateGridMarketTradingReadiness } from "./domain/market-readiness.js"
