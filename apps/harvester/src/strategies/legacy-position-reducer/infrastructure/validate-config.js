@@ -134,7 +134,10 @@ export function validateLegacyPositionReducerConfiguration(config) {
   requireRecord({ value: strategy.pairs,
     path: `${path}.pairs` })
   const pairs = Object.entries(strategy.pairs)
-  if (strategy.enabled && pairs.length === 0) {
+  if (!strategy.enabled) {
+    return
+  }
+  if (pairs.length === 0) {
     fail({ path: `${path}.pairs`,
       expectation: "at least one explicitly authorized market when LPR is enabled" })
   }
@@ -142,7 +145,7 @@ export function validateLegacyPositionReducerConfiguration(config) {
     validatePair({ symbol,
       pair })
   }
-  if (strategy.enabled && !pairs.some(([, pair]) => pair.enabled)) {
+  if (!pairs.some(([, pair]) => pair.enabled)) {
     fail({ path: `${path}.pairs`,
       expectation: "at least one enabled Legacy Position Reducer market" })
   }

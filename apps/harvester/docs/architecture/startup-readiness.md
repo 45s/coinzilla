@@ -65,6 +65,9 @@ This is deliberately not a new Broker API capability or provider health callback
 - Existing PREFLIGHT, order-submission, cancellation, RECOVERY and CLOSING durability contracts remain authoritative.
 - Transport reconnection does not clear application reconciliation.
 - A fresh accepted market price received while the global trading gate is closed is queued without consuming a strategy evaluation. After the existing gate opens, activation awaits the deferred replay to drain; a market-specific pause is not converted into a global deferred replay.
+- A passing startup `market.price` check may be backed by either a fresh `INITIAL_SEED` or an accepted fresh `WEBSOCKET` event. Do not interpret `market.price: PASS` alone as proof that the Binance price WebSocket callback reached the strategy; inspect the reported source and event-received evidence.
+- A valid fresh first book is accepted into canonical market state and bootstrap intake evidence independently of any deferred strategy evaluation. A `TRADING_NOT_READY` or other evaluation result cannot undo book acceptance. This must hold whether the first price or first book arrives first; after the startup report opens the existing global gate, deferred evaluation resumes through the normal engine path.
+- A successful book-ticker subscription acknowledgement confirms only the route. The startup `market.book` check passes only after a valid fresh book has been accepted; an acknowledgement alone must never be treated as book data.
 - Price/book subscription acknowledgement is not live-data readiness.
 - Volatility inputs unavailable or invalid remain protected/blocked according to the existing volatility contract.
 - Existing shutdown cleanup remains the owner of subscription, operator and broker teardown.

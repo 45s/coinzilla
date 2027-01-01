@@ -94,6 +94,7 @@ function resolveConfiguredStrategies({ strategies, tokenSpecifications, tokenSpe
     const pairsToResolve = Object.fromEntries(Object.entries(pairs).filter(([symbol, pair]) =>
       shouldResolveMarketSpecification({
         strategyId,
+        strategyEnabled: strategy.enabled,
         pair,
         symbol,
         knownSymbols,
@@ -142,6 +143,7 @@ function findMissingConfiguredMarkets({ strategies, tokenSpecifications, shouldR
     for (const [symbol, pair] of Object.entries(strategy.pairs)) {
       if (!knownSymbols.has(symbol) && shouldResolveMarketSpecification({
         strategyId,
+        strategyEnabled: strategy.enabled,
         pair,
         symbol,
         knownSymbols,
@@ -160,8 +162,9 @@ function findMissingConfiguredMarkets({ strategies, tokenSpecifications, shouldR
  * The default app config is apps/harvester/config/index.js and the default token
  * registry is apps/harvester/token-specification.json. Precision is resolved
  * by exact market symbol. Disabled, unknown future Grid presets may omit market
- * metadata until an operator enables them; other strategy configuration remains
- * subject to the existing strict market-registry validation. Strategy-owned pair files
+ * metadata until an operator enables them. Globally disabled strategies are
+ * inactive: their retained pair presets do not trigger market metadata resolution.
+ * Enabled strategies retain strict market-registry validation. Strategy-owned pair files
  * never duplicate exchange precision.
  *
  * @param {object|string|URL} [sourceOrOptions] - ESM source or loader options.
