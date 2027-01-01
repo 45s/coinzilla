@@ -1,5 +1,8 @@
 import assert from "node:assert/strict"
 import test from "node:test"
+import { mkdtempSync, rmSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
 
 import { resolveLedgerProvider } from "./resolve-ledger-provider.js"
 
@@ -7,13 +10,15 @@ const profile = {
   required: false,
 }
 
-test("resolves the isolated SQLite Ledger provider for an explicit trading mode", async () => {
+test("resolves the isolated SQLite Ledger provider for an explicit trading mode", async (t) => {
+  const directory = mkdtempSync(join(tmpdir(), "coinzilla-ledger-provider-"))
+  t.after(() => rmSync(directory, { recursive: true, force: true }))
   let providerSelection
 
   const result = await resolveLedgerProvider({
     profile,
     providerName: "sqlite",
-    env: {},
+    env: { HARVESTER_DATABASE_DIRECTORY: directory },
     tradingMode: "testnet",
     persistenceComposition: {
       createProvider: ({ profileName, factories }) => {
