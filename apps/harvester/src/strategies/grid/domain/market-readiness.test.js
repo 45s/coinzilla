@@ -38,7 +38,7 @@ function createMetadata({ supportedOrderTypes = ["LIMIT"] } = {}) {
           type: "PRICE_INCREMENT",
           status: "SUPPORTED",
           value: new Money({
-            amount: "0.01",
+            amount: "0.01000000",
             asset: quoteAsset,
           }),
         },
@@ -46,7 +46,7 @@ function createMetadata({ supportedOrderTypes = ["LIMIT"] } = {}) {
           type: "QUANTITY_INCREMENT",
           status: "SUPPORTED",
           value: new Quantity({
-            amount: "0.001",
+            amount: "0.00100000",
             asset: baseAsset,
           }),
         },
@@ -54,7 +54,7 @@ function createMetadata({ supportedOrderTypes = ["LIMIT"] } = {}) {
           type: "MIN_QUANTITY",
           status: "SUPPORTED",
           value: new Quantity({
-            amount: "0.001",
+            amount: "0.00100000",
             asset: baseAsset,
           }),
         },
@@ -146,7 +146,7 @@ test("rejects Grid quantities that do not align with the authoritative exchange 
         type: "PRICE_INCREMENT",
         status: "SUPPORTED",
         value: new Money({
-          amount: "0.01",
+          amount: "0.01000000",
           asset: quoteAsset,
         }),
       },

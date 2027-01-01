@@ -416,12 +416,11 @@ test("fails startup when the neutral engine cannot reconcile restored Grid order
     (error) => error === failure,
   )
 })
-test("includes token-derived quantity precision in the stable Grid settings identity", () => {
+test("includes exchange-derived quantity precision in the stable Grid settings identity", () => {
   const standard = createFixture()
   const alternateStartup = createScenarioStartup()
   alternateStartup.gridPairs.BTCUSDT = {
     ...GRID_PAIR,
-    quantityPrecision: 4,
   }
   createGridRuntimeComposition({
     startup: alternateStartup,
@@ -436,6 +435,9 @@ test("includes token-derived quantity precision in the stable Grid settings iden
     engine: createScenarioEngine({
       orders: [],
       reconciliations: [],
+      marketMetadata: createScenarioMarketMetadata({
+        quantityIncrement: "0.0001",
+      }),
     }),
   })
   assert.notEqual(
