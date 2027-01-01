@@ -269,3 +269,23 @@ test("rejects source roots shared by multiple bounded contexts", (t) => {
     ),
   )
 })
+
+
+test("rejects public entrypoints outside owned roots or missing from source", (t) => {
+  const root = createFixture({
+    ...validRegistry,
+    contexts: [
+      {
+        ...validRegistry.contexts[0],
+        publicEntrypoints: ["app/src/missing/index.js"],
+      },
+    ],
+  })
+  t.after(() => rmSync(root, {
+    recursive: true,
+    force: true,
+  }))
+  const violations = findArchitectureRegistryViolations({ root })
+  assert.ok(violations.some((value) => value.includes("outside its source roots")))
+  assert.ok(violations.some((value) => value.includes("references missing public entrypoint")))
+})
