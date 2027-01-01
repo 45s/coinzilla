@@ -135,8 +135,14 @@ const getExpectedWorkspaceEntrypoints = ({ specifier, workspace }) => {
   ]
 }
 
-const findWorkspacePackageImportViolations = ({ modules, contexts, workspaces }) => {
+const findWorkspacePackageImportViolations = ({
+  modules,
+  contexts,
+  workspaces,
+  sourceFiles,
+}) => {
   const violations = []
+  const availableFiles = new Set(sourceFiles.map(normalizePath))
   for (const module of modules) {
     const file = normalizePath(module.file)
     const sourceContext = findOwner({
@@ -155,27 +161,28 @@ const findWorkspacePackageImportViolations = ({ modules, contexts, workspaces })
         specifier,
         workspaces,
       })
-      if (!workspace || workspace.id === sourceContext.workspace) {
-        continue
-      }
-      const targetContext = contexts.find((context) =>
-        context.workspace === workspace.id)
-      if (!targetContext) {
+      if (!workspace) {
         continue
       }
       const expectedEntrypoints = getExpectedWorkspaceEntrypoints({
         specifier,
         workspace,
-      })
-      const isPublic = expectedEntrypoints.some((entrypoint) =>
-        targetContext.publicEntrypoints.includes(normalizePath(entrypoint)))
-      if (isPublic) {
+      }).map(normalizePath)
+      const target = expectedEntrypoints.find((entrypoint) =>
+        availableFiles.has(entrypoint))
+      const targetContext = target
+        ? findOwner({ file: target, contexts })
+        : undefined
+      if (!target || !targetContext || sourceContext.id === targetContext.id) {
+        continue
+      }
+      if (targetContext.publicEntrypoints.map(normalizePath).includes(target)) {
         continue
       }
       violations.push(createViolation({
         file,
         specifier,
-        target: expectedEntrypoints.join(" or "),
+        target,
         sourceContext,
         targetContext,
         rule: `context ${sourceContext.id} must import workspace ${workspace.package} through a declared public entrypoint`,
@@ -218,6 +225,7 @@ export function findPrivateBoundedContextImportViolations({
       modules,
       contexts,
       workspaces,
+      sourceFiles: graph.nodes,
     }),
   ]
   return violations.sort(compareViolations)
