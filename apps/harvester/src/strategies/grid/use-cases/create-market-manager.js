@@ -68,10 +68,16 @@ placeOrder }) {
       price: candidates[index],
     })
     if (!submission || submission.deferred === true || submission.rejected === true) {
+      const rejected = submission?.rejected === true
       return {
         started: false,
-        deferred: true,
-        reason: submission?.reason ?? "initial-order-submission-not-acknowledged",
+        deferred: !rejected,
+        rejected,
+        reason: rejected
+          ? "initial-order-submission-rejected"
+          : submission?.reason ?? "initial-order-submission-not-acknowledged",
+        brokerReasonCode: submission?.error?.code ?? null,
+        brokerReason: submission?.error?.message ?? null,
         initialBuyLevels: submittedOrders,
       }
     }
@@ -240,11 +246,14 @@ function createGridStartDecision({ startResult } = {}) {
     "trading-not-ready": "GRID_TRADING_NOT_READY",
     "market-price-unavailable": "GRID_MARKET_PRICE_UNAVAILABLE",
   }
-  const reasonCode = waitingReasonCodes[startResult.reason] ??
-    "GRID_INITIAL_ORDER_SUBMISSION_NOT_ACKNOWLEDGED"
+  const rejected = startResult.rejected === true
+  const reasonCode = rejected
+    ? "GRID_INITIAL_ORDER_SUBMISSION_REJECTED"
+    : waitingReasonCodes[startResult.reason] ??
+      "GRID_INITIAL_ORDER_SUBMISSION_NOT_ACKNOWLEDGED"
   const stopping = startResult.reason === "runtime-stopping"
-  const waiting = startResult.deferred === true ||
-    reasonCode !== "GRID_INITIAL_ORDER_SUBMISSION_NOT_ACKNOWLEDGED"
+  const waiting = !rejected && (startResult.deferred === true ||
+    reasonCode !== "GRID_INITIAL_ORDER_SUBMISSION_NOT_ACKNOWLEDGED")
   let outcome = "BLOCKED"
   let resolvedReasonCode = reasonCode
   let explanation = "Grid stopped initial level placement because the broker did not acknowledge the next BUY order."
@@ -252,6 +261,12 @@ function createGridStartDecision({ startResult } = {}) {
     outcome = "SKIPPED"
     resolvedReasonCode = "GRID_RUNTIME_STOPPING"
     explanation = "Grid stopped the initial BUY batch because runtime shutdown was requested."
+  } else if (rejected) {
+    const brokerReason = startResult.brokerReason ?? "the broker rejected the initial BUY order"
+    const brokerReasonCode = startResult.brokerReasonCode
+      ? ` (${startResult.brokerReasonCode})`
+      : ""
+    explanation = `Grid initial BUY submission was rejected${brokerReasonCode}: ${brokerReason}.`
   } else if (waiting) {
     outcome = "WAIT"
     if (startResult.reason === "grid-startup-delay") {
