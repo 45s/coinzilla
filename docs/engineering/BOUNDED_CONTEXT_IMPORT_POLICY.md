@@ -15,8 +15,10 @@ one of that context's source roots before using it as an allow-list.
 ## Enforcement requirements
 
 - Resolve relative imports to repository files before evaluating ownership.
-- Resolve package imports through the owning workspace's declared package
-  entrypoint/exports; do not infer public access from a package name alone.
+- Resolve workspace package imports through the owning workspace and its
+  declared public entrypoint paths. Root package imports are allowed only when
+  the package root entrypoint is registered; package subpaths must be declared
+  explicitly rather than inferred from a package name.
 - Permit same-context internal imports.
 - Permit cross-context imports only when the resolved target is a declared
   public entrypoint.
@@ -36,7 +38,9 @@ one of that context's source roots before using it as an allow-list.
    validation.
 5. A missing entrypoint is rejected by registry validation.
 6. Nested relative paths and index-file resolution cannot bypass the policy.
-7. A composition root may import public contracts but not private internals.
+7. Workspace package root imports are accepted only through registered entrypoints;
+   undeclared package subpaths are rejected.
+8. A composition root may import public contracts but not private internals.
 
 ## Completion evidence
 
