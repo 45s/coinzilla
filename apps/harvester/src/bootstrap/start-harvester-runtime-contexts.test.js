@@ -319,8 +319,6 @@ nodeTest("validates Grid startup metadata with Grid budget and levels instead of
       makerRate: "0.001",
       takerRate: "0.001",
     },
-    pricePrecision: 2,
-    quantityPrecision: 3,
   }
   const portfolio = {
     marketMetadata: new Map(),
@@ -364,4 +362,78 @@ nodeTest("validates Grid startup metadata with Grid budget and levels instead of
   const metadata = portfolio.marketMetadata.get("HYPEUSDT")
   assert.equal(metadata.market.symbol, "HYPEUSDT", "Grid startup must retain canonical metadata for its configured market.")
   assert.equal(metadata.orderType, "LIMIT", "Grid readiness must validate the LIMIT order type it actually submits.")
+})
+
+
+nodeTest("validates both Grid and Conservative policies when they share one market", async () => {
+  const gridPair = {
+    enabled: true,
+    broker: "binance",
+    tradingEnvironment: "testnet",
+    minRangePrice: "63",
+    maxRangePrice: "73",
+    levels: 20,
+    investmentLimit: "500",
+    fees: {
+      makerRate: "0.001",
+      takerRate: "0.001",
+    },
+  }
+  const conservativePair = {
+    enabled: true,
+    investmentLimit: "500",
+    orderQuantity: "0.1",
+    keepQuantity: 0,
+    minProfit: 0.01,
+    priceStepPercent: 0.3,
+    fees: {
+      makerRate: "0.001",
+      takerRate: "0.001",
+    },
+  }
+  const portfolio = {
+    marketMetadata: new Map(),
+    legacyPositionReducerMarketMetadata: new Map(),
+    legacyPositionReducerWorkflow: {
+      initializeLegacyPositions: async ({ records }) => {
+        assert.deepEqual(records, [])
+        return { ok: true }
+      },
+    },
+  }
+  const startup = {
+    pairs: { HYPEUSDT: gridPair },
+    gridPairs: { HYPEUSDT: gridPair },
+    legacyPositionReducerPairs: {},
+    appConfig: {
+      strategies: {
+        CG_coinGrabber: {
+          enabled: true,
+          pairs: { HYPEUSDT: conservativePair },
+        },
+        GRID: { enabled: true },
+      },
+    },
+    eventPublisher: { publish: () => ({ ok: true }) },
+    logger: {},
+    now: () => 1234,
+  }
+
+  await initializeHarvesterMarketMetadata({
+    startup,
+    portfolio,
+    resources: {
+      broker: {
+        getSymbolFilters: async () => ({
+          ok: true,
+          data: createGridMarketMetadata(),
+        }),
+      },
+    },
+  })
+
+  const metadata = portfolio.marketMetadata.get("HYPEUSDT")
+  assert.equal(metadata.orderType, "LIMIT", "Conservative's selected order type must remain available.")
+  assert.equal(metadata.pricePrecision, 2, "Grid must retain exchange-derived price precision.")
+  assert.equal(metadata.quantityPrecision, 3, "Grid must retain exchange-derived quantity precision.")
 })
