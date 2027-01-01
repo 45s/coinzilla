@@ -123,18 +123,23 @@ async function verifyProcessStore({ store, directory } = {}) {
   )
 }
 
-function hasEnabledLegacyPositionReducerMarket({ legacyPositionReducerConfig } = {}) {
-  return legacyPositionReducerConfig?.enabled === true &&
-    Object.values(legacyPositionReducerConfig.pairs ?? {}).some((pairConfig) => pairConfig?.enabled === true)
+function hasEnabledLegacyPositionReducerMarket({
+  legacyPositionReducerConfig,
+  disabledByEnvironment = false,
+} = {}) {
+  const strategyCanHaveDurableFacts = legacyPositionReducerConfig?.enabled === true || disabledByEnvironment
+  return strategyCanHaveDurableFacts &&
+    Object.values(legacyPositionReducerConfig?.pairs ?? {}).some((pairConfig) => pairConfig?.enabled === true)
 }
 
 /**
  * Determine whether the configured runtime requires the ADR-0001 Operational State Store.
+ * Environment-disabled LPR retains the store requirement while configured LPR markets remain enabled, so durable STOP/process-boundary facts are still verified.
  *
  * @param {{appConfig: object}} input
  * @returns {boolean}
  */
-export function requiresOperationalStateStore({ appConfig } = {}) {
+export function requiresOperationalStateStore({ appConfig, env = process.env } = {}) {
   // Process-restart restoration is optional; enabled LPR still requires
   // durable STOP and process-boundary facts independently of that capability.
   const recoveryOperationStoreEnabled = appConfig?.components?.recoveryOperationStore?.enabled !== false
@@ -142,13 +147,14 @@ export function requiresOperationalStateStore({ appConfig } = {}) {
     appConfig?.strategies?.[StrategyId.COIN_GRABBER]?.settings?.processRecovery?.enabled === true
   const legacyPositionReducerEnabled = hasEnabledLegacyPositionReducerMarket({
     legacyPositionReducerConfig: appConfig?.strategies?.[StrategyId.LEGACY_POSITION_REDUCER],
+    disabledByEnvironment: env.HARVESTER_LPR_ENABLED === "false",
   })
   return processRecoveryEnabled || legacyPositionReducerEnabled
 }
 
 /**
  * Prepare and verify the process-owned ADR-0001 store when CG process recovery
- * is enabled or an enabled Legacy Position Reducer market requires durable STOP facts.
+ * is enabled or configured LPR markets require durable STOP facts. An environment-disabled LPR still requires verification of those facts.
  *
  * Telegram-only operator control does not create or require this store.
  * Startup initializes only a missing or empty ledger directory, verifies an
