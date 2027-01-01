@@ -178,6 +178,13 @@ nodeTest("uses a safe fallback startup code when an error code is not canonical"
   }), "BROKER_TIMEOUT")
 })
 
+function assertPreservedPriceTimestampDiagnostics(market) {
+  assert.equal(market.inputSummary.priceTimestamp, 1_700_000_000_000)
+  assert.equal(market.inputSummary.priceAgeMs, 10)
+  assert.equal(market.inputSummary.priceMaxAgeMs, 5_000)
+  assert.equal(market.inputSummary.priceSource, "WEBSOCKET")
+}
+
 nodeTest("reports every strategy route and preserves market-scoped external-order blockers", () => {
   const resources = createHarvesterRuntimeResources()
   resources.tradingEngine = {}
@@ -240,10 +247,7 @@ strategyId: "legacy-position-reducer" },
   assert.equal(strategies.length, 2)
   assert.equal(strategies[0].markets[0].evaluation.count, 2)
   assert.equal(strategies[0].markets[0].decision.reasonCode, "NO_EXECUTABLE_INTENT")
-  assert.equal(strategies[0].markets[0].inputSummary.priceTimestamp, 1_700_000_000_000)
-  assert.equal(strategies[0].markets[0].inputSummary.priceAgeMs, 10)
-  assert.equal(strategies[0].markets[0].inputSummary.priceMaxAgeMs, 5_000)
-  assert.equal(strategies[0].markets[0].inputSummary.priceSource, "WEBSOCKET")
+  assertPreservedPriceTimestampDiagnostics(strategies[0].markets[0])
   assert.equal(strategies[1].markets[0].status, "BLOCKED")
   assert.equal(strategies[1].markets[0].decision.reasonCode, "EXTERNAL_ORDERS_POLICY_BLOCK")
 })
