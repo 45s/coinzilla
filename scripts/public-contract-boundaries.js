@@ -1,3 +1,4 @@
+import { extractModuleImports } from "./module-import-analysis.js"
 import { createModuleDependencyGraph } from "./module-dependency-graph.js"
 
 const normalizePath = (value) => value.replaceAll("\\", "/").replace(/\/$/, "")
@@ -19,7 +20,7 @@ const findOwner = (file, contexts) => contexts
  *
  * Contexts must provide id, sourceRoots and publicEntrypoints repository paths.
  */
-export function findPrivateBoundedContextImportViolations({ modules, contexts }) {
+export function findPrivateBoundedContextImportViolations({ modules, contexts, workspaces = [] }) {
   const graph = createModuleDependencyGraph({ modules })
   const violations = []
 
@@ -43,6 +44,51 @@ export function findPrivateBoundedContextImportViolations({ modules, contexts })
       targetContext: targetContext.id,
       rule: `context ${sourceContext.id} must import context ${targetContext.id} through a declared public entrypoint`,
     })
+  }
+
+  const workspaceByPackage = new Map(
+    workspaces.map((workspace) => [workspace.package, workspace]),
+  )
+  for (const module of modules) {
+    const file = normalizePath(module.file)
+    const sourceContext = findOwner(file, contexts)
+    if (!sourceContext) {
+      continue
+    }
+    for (const { specifier } of extractModuleImports({ file, source: module.source })) {
+      const workspace = [...workspaceByPackage.values()]
+        .find((candidate) => specifier === candidate.package ||
+          specifier.startsWith(`${candidate.package}/`))
+      if (!workspace) {
+        continue
+      }
+      const targetContext = contexts.find((context) =>
+        context.workspace === workspace.id &&
+        context.id !== sourceContext.id)
+      if (!targetContext) {
+        continue
+      }
+      const subpath = specifier.slice(workspace.package.length).replace(/^\/+/, "")
+      const expectedEntrypoints = subpath
+        ? [
+          `${workspace.path}/src/${subpath}.js`,
+          `${workspace.path}/src/${subpath}/index.js`,
+        ]
+        : [`${workspace.path}/src/index.js`]
+      const isPublic = expectedEntrypoints.some((entrypoint) =>
+        targetContext.publicEntrypoints.includes(normalizePath(entrypoint)))
+      if (isPublic) {
+        continue
+      }
+      violations.push({
+        file,
+        import: specifier,
+        target: expectedEntrypoints.join(" or "),
+        sourceContext: sourceContext.id,
+        targetContext: targetContext.id,
+        rule: `context ${sourceContext.id} must import workspace ${workspace.package} through a declared public entrypoint`,
+      })
+    }
   }
 
   return violations.sort((left, right) =>
