@@ -121,6 +121,7 @@ const validLifecycle = {
   strategyMode: "read-only",
   enabledMarkets: ["ZROUSDT", "BTCUSDT"],
   tradingEnabled: false,
+  tradingMode: "testnet",
 }
 
 test("exports stable names and source for the initial operational lifecycle contract", () => {
@@ -178,9 +179,15 @@ test("maps application-start facts to an allowlisted plain DTO", () => {
     strategyMode: "read-only",
     enabledMarkets: ["ZROUSDT", "BTCUSDT"],
     tradingEnabled: false,
+    tradingMode: "testnet",
   })
   assert.equal("apiKey" in result.data, false)
   assert.equal("account" in result.data, false)
+})
+
+test("rejects missing or unsupported trading mode in the started lifecycle event", () => {
+  assert.equal(mapHarvesterStartedData({ ...validLifecycle, tradingMode: undefined }).ok, false)
+  assert.equal(mapHarvesterStartedData({ ...validLifecycle, tradingMode: "development" }).ok, false)
 })
 
 test("maps validated configuration without copying full configuration or credentials", () => {
