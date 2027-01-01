@@ -496,7 +496,11 @@ const validateContextEntries = ({ registry, root, workspaceIds, workspaceById, e
         errors.push(`Context ${context.id} must declare a non-empty ${field} array`)
       }
     }
-    validateContextPublicEntrypoints({ context, root, errors })
+    validateContextPublicEntrypoints({
+      context,
+      root,
+      errors,
+    })
   }
   for (const workspaceId of workspaceIds) {
     if (!contextWorkspaces.has(workspaceId)) {
