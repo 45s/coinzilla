@@ -139,6 +139,39 @@ const getExpectedWorkspaceEntrypoints = ({ specifier, workspace }) => {
   ]
 }
 
+const resolveWorkspaceImportTarget = ({ expectedEntrypoints, availableFiles, contexts }) => {
+  const target = expectedEntrypoints.find((entrypoint) =>
+    availableFiles.has(entrypoint))
+  return {
+    target,
+    targetContext: target
+      ? findOwner({
+          file: target,
+          contexts,
+        })
+      : undefined,
+  }
+}
+
+const createWorkspaceImportViolation = ({
+  file,
+  specifier,
+  expectedEntrypoints,
+  sourceContext,
+  target,
+  targetContext,
+  workspace,
+}) => createViolation({
+  file,
+  specifier,
+  target: target ?? expectedEntrypoints.join(" or "),
+  sourceContext,
+  targetContext: targetContext ?? { id: "unknown" },
+  rule: target
+    ? `context ${sourceContext.id} must import workspace ${workspace.package} through a declared public entrypoint`
+    : `context ${sourceContext.id} contains an unresolved workspace import that cannot be verified against public contracts`,
+})
+
 const findWorkspacePackageImportViolations = ({
   modules,
   contexts,
@@ -149,10 +182,7 @@ const findWorkspacePackageImportViolations = ({
   const availableFiles = new Set(sourceFiles.map(normalizePath))
   for (const module of modules) {
     const file = normalizePath(module.file)
-    const sourceContext = findOwner({
-      file,
-      contexts,
-    })
+    const sourceContext = findOwner({ file, contexts })
     if (!sourceContext) {
       continue
     }
@@ -161,10 +191,7 @@ const findWorkspacePackageImportViolations = ({
       source: module.source,
     })
     for (const { specifier } of imports) {
-      const workspace = findWorkspaceForSpecifier({
-        specifier,
-        workspaces,
-      })
+      const workspace = findWorkspaceForSpecifier({ specifier, workspaces })
       if (!workspace) {
         continue
       }
@@ -172,29 +199,26 @@ const findWorkspacePackageImportViolations = ({
         specifier,
         workspace,
       }).map(normalizePath)
-      const target = expectedEntrypoints.find((entrypoint) =>
-        availableFiles.has(entrypoint))
-      const targetContext = target
-        ? findOwner({
-            file: target,
-            contexts,
-          })
-        : undefined
+      const targetDetails = resolveWorkspaceImportTarget({
+        expectedEntrypoints,
+        availableFiles,
+        contexts,
+      })
+      const { target, targetContext } = targetDetails
       if (target && targetContext?.id === sourceContext.id) {
         continue
       }
       if (target && targetContext?.publicEntrypoints.map(normalizePath).includes(target)) {
         continue
       }
-      violations.push(createViolation({
+      violations.push(createWorkspaceImportViolation({
         file,
         specifier,
-        target: target ?? expectedEntrypoints.join(" or "),
+        expectedEntrypoints,
         sourceContext,
-        targetContext: targetContext ?? { id: "unknown" },
-        rule: target
-          ? `context ${sourceContext.id} must import workspace ${workspace.package} through a declared public entrypoint`
-          : `context ${sourceContext.id} contains an unresolved workspace import that cannot be verified against public contracts`,
+        target,
+        targetContext,
+        workspace,
       }))
     }
   }
