@@ -214,6 +214,32 @@ test("returns an explicit reason when Grid is blocked by its own readiness gate"
   assert.match(result.decision.explanation, /strategy-specific trading readiness gate is closed/)
 })
 
+test("reports a broker rejection as a blocked initial Grid submission", async () => {
+  const context = createContext({
+    stats: {
+      runningTimeInSeconds: 11,
+    },
+  })
+  const manager = createGridMarketManager({
+    context,
+    placeOrder: async () => ({
+      rejected: true,
+      error: {
+        code: "PERCENT_PRICE_BY_SIDE",
+        message: "Price is outside the exchange side-specific price band.",
+      },
+    }),
+    processPendingFilledOrders: async () => {},
+  })
+
+  const result = await manager.observePrice({ currentPrice: "63.12" })
+
+  assert.equal(result.decision.outcome, "BLOCKED")
+  assert.equal(result.decision.reasonCode, "GRID_INITIAL_ORDER_SUBMISSION_REJECTED")
+  assert.match(result.decision.explanation, /PERCENT_PRICE_BY_SIDE/)
+  assert.match(result.decision.explanation, /side-specific price band/)
+})
+
 test("returns an explicit no-action decision for an in-range price without an eligible level transition", async () => {
   const context = createContext()
   context.running = true
