@@ -32,6 +32,7 @@ const frontendCommands = new Set(["client", "system-ui", "client:prod", "system-
 const frontendSelected = selected.some((name) => frontendCommands.has(name))
 if (frontendSelected &&
     systemUiSetting !== undefined &&
+    systemUiSetting !== "" &&
     systemUiSetting !== "true" &&
     systemUiSetting !== "false") {
   process.stderr.write('Invalid SYSTEM_UI_ENABLED: expected exactly "true" or "false".\n')
