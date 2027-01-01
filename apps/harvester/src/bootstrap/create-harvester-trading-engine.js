@@ -67,7 +67,6 @@ function createLegacyPositionReducerEvaluator({
     return suppliedEvaluator
   }
   return createLegacyPositionReducerRuntimeDispatch({
-    now: canonicalOptions.now,
     legacyPositionReducerWorkflow: canonicalOptions.legacyPositionReducerWorkflow,
     legacyPositionReducerStopWorkflow:
       canonicalOptions.legacyPositionReducerStopWorkflow ?? canonicalOptions.recoverySellerStopWorkflow,
