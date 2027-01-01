@@ -76,8 +76,9 @@ test("rejects mismatched ticker symbols and preserves process-market failures", 
   const rejected = fixture({ processMarketPrice: async () => ({ ok: false,
     errors: [new Error("not accepted")] }) })
   assert.deepEqual(await seedMissingInitialPrices({ context: rejected.context,
-    reportPriceError: (x) => reports.push(x) }), [])
+    reportPriceError: (x) => reports.push(x) }), ["BTCUSDT"])
   assert.equal(rejected.intake.initialPriceSeeded, undefined)
+  assert.equal(rejected.intake.lastPriceTimestamp, undefined)
   assert.equal(reports.length, 1)
 })
 
