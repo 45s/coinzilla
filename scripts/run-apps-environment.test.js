@@ -54,7 +54,7 @@ test("SYSTEM_UI_ENABLED=false excludes System UI from composite app startup comm
     assert.equal(result.status, 0, `${requested} must still start Harvester when System UI is disabled.`)
     assert.match(result.stdout, /System UI startup\/build skipped: SYSTEM_UI_ENABLED=false/,
       `${requested} must explain why System UI was excluded.`)
-    assert.match(result.stdout, new RegExp("fake-pnpm --filter @coinzilla/harvester " + harvesterCommand),
+    assert.ok(result.stdout.includes(`fake-pnpm --filter @coinzilla/harvester ${harvesterCommand}`),
       `${requested} must keep the matching Harvester process selected.`)
     assert.doesNotMatch(result.stdout, /@coinzilla\/system-ui/,
       `${requested} must not spawn the disabled System UI process/build.`)
@@ -114,6 +114,6 @@ test("invalid System UI configuration does not block a Harvester-only launch", (
   })
 
   assert.equal(result.status, 0, "A frontend-only setting must not block Harvester.")
-  assert.match(result.stdout, new RegExp("fake-pnpm --filter @coinzilla/harvester dev"))
+  assert.match(result.stdout, /fake-pnpm --filter @coinzilla\\/harvester dev/)
   assert.doesNotMatch(result.stderr, /SYSTEM_UI_ENABLED/)
 })
