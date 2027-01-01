@@ -21,3 +21,32 @@ test("unavailable Ledger storage exposes stable health and status diagnostics", 
   assert.equal(status.failedOperation, null)
   assert.equal(status.diagnostic, null)
 })
+
+
+test("unavailable Ledger storage reports diagnostics through the persistence composition", async () => {
+  const cause = Object.assign(new Error("provider unavailable"), {
+    code: 503,
+  })
+  const persistenceComposition = {
+    reportHealth(profile, details) {
+      return { profile, ...details }
+    },
+  }
+  const result = unavailable({
+    code: "LEDGER_SQLITE_HEALTH_CHECK_FAILED",
+    state: "unavailable",
+    operation: "initialize",
+    providerName: "sqlite",
+    databaseName: "ledger.db",
+    cause,
+    persistenceComposition,
+  })
+
+  assert.equal(result.health.profile, "ledger")
+  assert.equal(result.health.state, "unavailable")
+  const status = await result.getStorageStatus()
+  assert.equal(status.configured, true)
+  assert.equal(status.failedOperation, "initialize")
+  assert.equal(status.diagnostic.errorName, "Error")
+  assert.equal(status.diagnostic.errorCode, "503")
+})
