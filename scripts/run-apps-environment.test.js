@@ -157,6 +157,6 @@ test("root launcher loads SYSTEM_UI_ENABLED from the root .env file", (t) => {
   })
 
   assert.equal(result.status, 0, "A root .env file must control frontend selection.")
-  assert.match(result.stdout, /System UI startup\\/build skipped: SYSTEM_UI_ENABLED=false/)
+  assert.match(result.stdout, /System UI startup\/build skipped: SYSTEM_UI_ENABLED=false/)
   assert.doesNotMatch(result.stdout, /fake-pnpm/)
 })
