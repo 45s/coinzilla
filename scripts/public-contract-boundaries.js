@@ -127,7 +127,10 @@ const findWorkspacePackageImportViolations = ({ modules, contexts, workspaces })
   const violations = []
   for (const module of modules) {
     const file = normalizePath(module.file)
-    const sourceContext = findOwner({ file, contexts })
+    const sourceContext = findOwner({
+      file,
+      contexts,
+    })
     if (!sourceContext) {
       continue
     }
