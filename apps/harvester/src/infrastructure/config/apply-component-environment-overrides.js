@@ -100,6 +100,11 @@ export function applyHarvesterComponentEnvironmentOverrides({ config, env = proc
     }
   }
 
+  resolveOptionalComponentEnvironmentSwitch({
+    env,
+    setting: "HARVESTER_YOUTUBE_MANAGER_ENABLED",
+  })
+
   const apiEnabled = resolveOptionalComponentEnvironmentSwitch({
     env,
     setting: API_SWITCH,
