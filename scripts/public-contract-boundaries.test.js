@@ -371,3 +371,48 @@ test("allows workspace package subpaths only when the resolved file is registere
 
   assert.deepEqual(violations, [])
 })
+
+
+test("rejects private package subpaths between bounded contexts in the same workspace", () => {
+  const harvesterContexts = [
+    {
+      id: "host",
+      workspace: "harvester",
+      sourceRoots: ["apps/example/src/bootstrap"],
+      publicEntrypoints: ["apps/example/src/bootstrap/index.js"],
+    },
+    {
+      id: "ledger",
+      workspace: "harvester",
+      sourceRoots: ["apps/example/src/ledger"],
+      publicEntrypoints: ["apps/example/src/ledger/index.js"],
+    },
+  ]
+  const violations = findPrivateBoundedContextImportViolations({
+    contexts: harvesterContexts,
+    workspaces: [{
+      id: "harvester",
+      path: "apps/example",
+      package: "@example/harvester",
+    }],
+    modules: [
+      {
+        file: "apps/example/src/bootstrap/index.js",
+        source: 'import "@example/harvester/ledger/infrastructure/private-store"',
+      },
+      {
+        file: "apps/example/src/ledger/index.js",
+        source: "export const api = true",
+      },
+      {
+        file: "apps/example/src/ledger/infrastructure/private-store.js",
+        source: "export const store = true",
+      },
+    ],
+  })
+
+  assert.equal(violations.length, 1)
+  assert.equal(violations[0].sourceContext, "host")
+  assert.equal(violations[0].targetContext, "ledger")
+  assert.equal(violations[0].target, "apps/example/src/ledger/infrastructure/private-store.js")
+})
