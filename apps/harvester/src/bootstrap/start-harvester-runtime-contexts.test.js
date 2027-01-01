@@ -378,16 +378,29 @@ function createSharedGridReadinessStartup({ gridPair, conservativePair }) {
       },
     },
     startup: {
-      pairs: { HYPEUSDT: gridPair },
-      gridPairs: { HYPEUSDT: gridPair },
+      pairs: {
+        HYPEUSDT: gridPair,
+      },
+      gridPairs: {
+        HYPEUSDT: gridPair,
+      },
       legacyPositionReducerPairs: {},
       appConfig: {
         strategies: {
-          CG_coinGrabber: { enabled: true, pairs: { HYPEUSDT: conservativePair } },
-          grid: { enabled: true },
+          CG_coinGrabber: {
+            enabled: true,
+            pairs: {
+              HYPEUSDT: conservativePair,
+            },
+          },
+          grid: {
+            enabled: true,
+          },
         },
       },
-      eventPublisher: { publish: () => ({ ok: true }) },
+      eventPublisher: {
+        publish: () => ({ ok: true }),
+      },
       logger: {},
       now: () => 1234,
     },
@@ -403,7 +416,10 @@ nodeTest("validates both Grid and Conservative policies when they share one mark
     maxRangePrice: "73",
     levels: 20,
     investmentLimit: "500",
-    fees: { makerRate: "0.001", takerRate: "0.001" },
+    fees: {
+      makerRate: "0.001",
+      takerRate: "0.001",
+    },
   }
   const conservativePair = {
     enabled: true,
@@ -424,7 +440,10 @@ nodeTest("validates both Grid and Conservative policies when they share one mark
     portfolio,
     resources: {
       broker: {
-        getSymbolFilters: async () => ({ ok: true, data: createGridMarketMetadata() }),
+        getSymbolFilters: async () => ({
+          ok: true,
+          data: createGridMarketMetadata(),
+        }),
       },
     },
   })
