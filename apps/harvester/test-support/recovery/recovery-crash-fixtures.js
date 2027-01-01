@@ -156,6 +156,7 @@ function appendFirstSession({ append }) {
       strategyMode: "conservative",
       enabledMarkets: [recoveryTestMarket.symbol],
       tradingEnabled: true,
+      tradingMode: "testnet",
     },
   })
 
@@ -219,6 +220,7 @@ function appendSecondSessionStart({ append }) {
       strategyMode: "conservative",
       enabledMarkets: [recoveryTestMarket.symbol],
       tradingEnabled: true,
+      tradingMode: "testnet",
     },
   })
 }

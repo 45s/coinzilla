@@ -90,6 +90,7 @@ function publishRuntimeStarted({
       strategyMode: runtime.strategyMode ?? "conservative",
       enabledMarkets,
       tradingEnabled: runtime.tradingEnabled === true,
+      tradingMode: runtimeConfig.tradingMode,
     }),
   })
   logRuntimeStartedStatus({

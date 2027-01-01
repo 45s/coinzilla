@@ -7,8 +7,13 @@ import { HARVESTER_EVENT_NAMES, HARVESTER_EVENT_SOURCE } from "../../application
 import { resolveTelegramNotificationPolicy } from "./resolve-telegram-notification-policy.js"
 
 const EVENT_MAPPINGS = Object.freeze({
-  [HARVESTER_EVENT_NAMES.STARTED]: () => ({ name: "bot.started",
-data: {} }),
+  [HARVESTER_EVENT_NAMES.STARTED]: ({ data }) => ({
+    name: "bot.started",
+    data: {
+      broker: data.broker,
+      tradingMode: data.tradingMode,
+    },
+  }),
   [HARVESTER_EVENT_NAMES.STOPPED]: ({ data }) => ({
     name: "bot.stopped",
     data: { reason: data.reason,
@@ -164,12 +169,19 @@ tradeId: data.tradeId },
   [HARVESTER_EVENT_NAMES.ACCOUNT_OPEN_ORDERS_CAPTURED]: ({ data }) => {
     if (data.readiness !== "BLOCKED") {return null}
     const symbols = [...new Set((data.orders ?? []).map(({ symbol }) => symbol).filter(Boolean))]
+    const blockReasons = data.blockReasons ?? []
+    const externalOrderOnly = blockReasons.length > 0 &&
+      blockReasons.every((reason) => String(reason).startsWith("UNOWNED_OPEN_ORDERS"))
+    const message = externalOrderOnly
+      ? `Ownership audit found unowned external orders (${blockReasons.join("; ")}). Account snapshot markets: ${symbols.length > 0 ? symbols.join(", ") : "n/a"}. Per-market external-order policy governs submissions; external orders remain untouched.`
+      : `Account-wide open-orders audit is BLOCKED (${data.orderCount} open order(s))${symbols.length > 0 ? `: ${symbols.join(", ")}` : ""}. ${blockReasons.join("; ")}`
     return {
       name: "account.safety_alert",
       data: {
         ...(symbols.length === 1 ? { symbol: symbols[0] } : {}),
         category: "account-open-orders-blocked",
-        message: `Account-wide open-orders audit is BLOCKED (${data.orderCount} open order(s))${symbols.length > 0 ? `: ${  symbols.join(", ")}` : ""}. ${(data.blockReasons ?? []).join("; ")}`,
+        externalOrderOnly,
+        message,
       },
     }
   },
