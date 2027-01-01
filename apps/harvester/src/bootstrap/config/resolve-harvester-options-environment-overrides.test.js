@@ -11,7 +11,7 @@ import { TRADING_ENVIRONMENTS } from "../../domain/trading-environment.js"
 test("loads environment-disabled strategies before metadata resolution and composes an LPR-only provider", async () => {
   const env = {
     TRADING_MODE: TRADING_ENVIRONMENTS.TESTNET,
-    TELEGRAM_ENABLED: "false",
+    TELEGRAM_USER_ID: "123456789",
     HARVESTER_CG_CONSERVATIVE_ENABLED: "false",
     HARVESTER_GRID_ENABLED: "false",
     HARVESTER_LPR_ENABLED: "true",
