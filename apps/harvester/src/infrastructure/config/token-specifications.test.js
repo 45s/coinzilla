@@ -259,71 +259,56 @@ metadata: metadata() })
 })
 
 
+function createHypeMarketSpecification() {
+  const tradingRules = [
+    ["PRICE_INCREMENT", "0.01"],
+    ["MIN_PRICE", "0.01"],
+    ["MAX_PRICE", "10000"],
+    ["QUANTITY_INCREMENT", "0.001"],
+    ["MIN_QUANTITY", "0.001"],
+    ["MAX_QUANTITY", "9222449"],
+    ["MIN_NOTIONAL", "5"],
+    ["MAX_NOTIONAL", "9000000"],
+  ].map(([type, value]) => ({
+    type,
+    status: "SUPPORTED",
+    value,
+  }))
+  return {
+    quoteAsset: "USDT",
+    pricePrecision: 2,
+    quantityPrecision: 3,
+    tradingRules,
+    supportedOrderTypes: [
+      "LIMIT",
+      "LIMIT_MAKER",
+      "MARKET",
+      "STOP_LOSS",
+      "STOP_LOSS_LIMIT",
+      "TAKE_PROFIT",
+      "TAKE_PROFIT_LIMIT",
+    ],
+    unvalidatedConstraints: [
+      {
+        type: "DYNAMIC_PRICE_BAND",
+        scope: "SYMBOL",
+        sourceFilterType: "PERCENT_PRICE_BY_SIDE",
+      },
+      {
+        type: "OPEN_ORDER_COUNT_PER_MARKET",
+        scope: "ACCOUNT",
+        sourceFilterType: "MAX_NUM_ORDERS",
+      },
+    ],
+  }
+}
+
 test("validates the complete generated HYPEUSDT exchange metadata", () => {
   const registry = {
     HYPE: {
       baseAsset: "HYPE",
       markets: {
-        HYPEUSDT: {
-          quoteAsset: "USDT",
-          pricePrecision: 2,
-          quantityPrecision: 3,
-          tradingRules: [
-            {
-              type: "PRICE_INCREMENT",
-              status: "SUPPORTED",
-              value: "0.01",
-            },
-            {
-              type: "MIN_PRICE",
-              status: "SUPPORTED",
-              value: "0.01",
-            },
-            {
-              type: "MAX_PRICE",
-              status: "SUPPORTED",
-              value: "10000",
-            },
-            {
-              type: "QUANTITY_INCREMENT",
-              status: "SUPPORTED",
-              value: "0.001",
-            },
-            {
-              type: "MIN_QUANTITY",
-              status: "SUPPORTED",
-              value: "0.001",
-            },
-            {
-              type: "MAX_QUANTITY",
-              status: "SUPPORTED",
-              value: "9222449",
-            },
-            {
-              type: "MIN_NOTIONAL",
-              status: "SUPPORTED",
-              value: "5",
-            },
-            {
-              type: "MAX_NOTIONAL",
-              status: "SUPPORTED",
-              value: "9000000",
-            },
-          ],
-          supportedOrderTypes: ["LIMIT", "LIMIT_MAKER", "MARKET", "STOP_LOSS", "STOP_LOSS_LIMIT", "TAKE_PROFIT", "TAKE_PROFIT_LIMIT"],
-          unvalidatedConstraints: [
-            {
-              type: "DYNAMIC_PRICE_BAND",
-              scope: "SYMBOL",
-              sourceFilterType: "PERCENT_PRICE_BY_SIDE",
-            },
-            {
-              type: "OPEN_ORDER_COUNT_PER_MARKET",
-              scope: "ACCOUNT",
-              sourceFilterType: "MAX_NUM_ORDERS",
-            },
-          ],
-        },
+        HYPEUSDT: createHypeMarketSpecification(),
       },
     },
   }
