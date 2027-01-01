@@ -89,18 +89,36 @@ test("allocates the total investment limit equally across levels and reserves fe
     symbol: "BUDGETUSDT",
     pricePrecision: 4,
     quantityPrecision: 2,
-    fees: { makerRate: "0.001", takerRate: "0.002" },
+    fees: {
+      makerRate: "0.001",
+      takerRate: "0.002",
+    },
   })
   const perLevelBudget = "20"
   let totalReservedQuote = "0"
   for (const [price, level] of settings.levelsInfo) {
-    const grossQuote = multiplyDecimal({ left: price, right: level.positionSize })
-    const reservedQuote = multiplyDecimal({ left: grossQuote, right: "1.002" })
-    assert.ok(compareDecimal({ left: reservedQuote, right: perLevelBudget }) <= 0,
+    const grossQuote = multiplyDecimal({
+      left: price,
+      right: level.positionSize,
+    })
+    const reservedQuote = multiplyDecimal({
+      left: grossQuote,
+      right: "1.002",
+    })
+    assert.ok(compareDecimal({
+      left: reservedQuote,
+      right: perLevelBudget,
+    }) <= 0,
       `Each level BUY plus its worst-case fee reserve must fit within investmentLimit / levels; level=${price}`)
-    totalReservedQuote = addDecimal({ left: totalReservedQuote, right: reservedQuote })
+    totalReservedQuote = addDecimal({
+      left: totalReservedQuote,
+      right: reservedQuote,
+    })
   }
-  assert.ok(compareDecimal({ left: totalReservedQuote, right: "80" }) <= 0,
+  assert.ok(compareDecimal({
+    left: totalReservedQuote,
+    right: "80",
+  }) <= 0,
     "All initial BUY levels and their fee reserves together must never exceed the full Grid investmentLimit.")
 })
 
