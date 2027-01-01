@@ -2,7 +2,7 @@
 
 ## Deployment component switches
 
-Optional startup-only deployment switches are documented in the [component configuration matrix](./docs/architecture/COMPONENT_CONFIGURATION_MATRIX.md). Set the per-strategy `HARVESTER_*_ENABLED` variables in Harvester's process environment to disable Grid, LPR, Conservative CG or the deferred Aggressive CG independently. Set `HARVESTER_SU_API_ENABLED=false` to stop the complete System UI-facing local API listener without stopping trading, or `HARVESTER_YOUTUBE_MANAGER_ENABLED=false` to skip only YouTube Manager persistence and routes. These settings are disable-only, accept exact lowercase booleans, and take effect at process startup.
+Optional startup-only deployment switches are documented in the [component configuration matrix](./docs/architecture/COMPONENT_CONFIGURATION_MATRIX.md). Set the per-strategy `HARVESTER_*_ENABLED` variables in Harvester's process environment to disable Grid, LPR, Conservative CG or the deferred Aggressive CG independently. Disabling LPR does not bypass its durable STOP/process-boundary store verification while its markets remain configured as enabled. Set `HARVESTER_SU_API_ENABLED=false` to stop the complete System UI-facing local API listener without stopping trading, or `HARVESTER_YOUTUBE_MANAGER_ENABLED=false` to skip only YouTube Manager persistence and routes. These settings are disable-only, accept exact lowercase booleans, and take effect at process startup.
 
 ## Pre-launch component configuration
 
