@@ -11,7 +11,8 @@ import { resolveHarvesterPersistenceConfig } from "../../persistence/infrastruct
 import { createHarvesterPersistenceProvider } from "../../persistence/infrastructure/architecture/persistence-registry.js"
 import { createPersistenceLifecycle } from "../../persistence/infrastructure/architecture/persistence-lifecycle.js"
 import { createPersistenceHealthStatus } from "../../persistence/infrastructure/architecture/persistence-health.js"
-import { createStorageStatusReader, describeProcessError, unavailable } from "./ledger-storage-health.js"
+import { createStorageStatusReader, unavailable } from "./ledger-storage-health.js"
+import { describeProcessError } from "./ledger-storage-health-errors.js"
 
 function createLedgerProviderFactory({ persistenceComposition, profile }) {
   return persistenceComposition?.createProvider
