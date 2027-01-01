@@ -182,6 +182,7 @@ function createProviderAdapterFactories({ options } = {}) {
 function createDefaultLoadConfig({ options, env, logger }) {
   return (source) => loadAppConfig({
     source,
+    env,
     strategyConfigValidators: createHarvesterStrategyConfigValidators(),
     synchronizeMarketSpecifications: ({ appConfig, missingSymbols, specificationPath }) =>
       synchronizeConfiguredMarketSpecifications({
