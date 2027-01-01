@@ -6387,7 +6387,9 @@
         "src/bootstrap/user-data/handle-post-fill-strategy-evaluation-failure.js",
         "src/strategies/legacy-position-reducer/use-cases/cancel-active-sell.js",
         "src/strategies/legacy-position-reducer/use-cases/sell-target-preview.js",
-        "src/strategies/legacy-position-reducer/use-cases/handle-terminal-partial-buy.js"
+        "src/strategies/legacy-position-reducer/use-cases/handle-terminal-partial-buy.js",
+        "src/strategies/legacy-position-reducer/use-cases/transition-sell-action.js",
+        "src/strategies/legacy-position-reducer/use-cases/transition-sell-eligibility.js"
       ],
       "integrationRequired": true,
       "tests": [
@@ -6725,6 +6727,26 @@
           "path": "src/strategies/legacy-position-reducer/use-cases/handle-terminal-partial-buy.test.js",
           "name": "fails closed when durable STOP is unavailable or unacknowledged",
           "kind": "failure"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/use-cases/transition-sell-action.test.js",
+          "name": "SELL action construction preserves the profitability floor and rounds to market tick",
+          "kind": "normal"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/use-cases/transition-sell-action.test.js",
+          "name": "SELL action construction does not create an action for a non-submit decision",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/use-cases/transition-sell-eligibility.test.js",
+          "name": "SELL eligibility passes only when order, cycle, runtime and inventory gates pass",
+          "kind": "normal"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/use-cases/transition-sell-eligibility.test.js",
+          "name": "SELL eligibility reports independent runtime and inventory blockers",
+          "kind": "failure"
         }
       ],
       "runtimeStatus": "active",
@@ -6965,7 +6987,10 @@
         "src/ledger/infrastructure/ledger-history-identity.js",
         "src/ledger/infrastructure/ledger-order-history-repository.js",
         "src/ledger/infrastructure/ledger-history-cursor-repository.js",
-        "src/ledger/infrastructure/ledger-history-cursor-values.js"
+        "src/ledger/infrastructure/ledger-history-cursor-values.js",
+        "src/ledger/infrastructure/ledger-storage-health-errors.js",
+        "src/ledger/infrastructure/ledger-storage-health-probe.js",
+        "src/ledger/infrastructure/ledger-storage-health.js"
       ],
       "tests": [
         {
@@ -7252,6 +7277,11 @@
           "path": "src/use-cases/trading-history/queries.test.js",
           "name": "rejects unsupported filters, invalid sides, and out-of-range pagination with stable query errors",
           "kind": "failure"
+        },
+        {
+          "path": "src/ledger/infrastructure/ledger-storage-health.test.js",
+          "name": "unavailable Ledger storage exposes stable health and status diagnostics",
+          "kind": "normal"
         }
       ]
     },
@@ -15220,6 +15250,51 @@
     },
     {
       "path": "src/ledger/infrastructure/ledger-history-cursor-values.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/ledger/infrastructure/ledger-storage-health-errors.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/ledger/infrastructure/ledger-storage-health-probe.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/ledger/infrastructure/ledger-storage-health.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/legacy-position-reducer/use-cases/transition-sell-action.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/legacy-position-reducer/use-cases/transition-sell-eligibility.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,
