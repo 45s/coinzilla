@@ -319,6 +319,9 @@ function assertConsistentMarketVolatilityConfiguration({
   strategyConfig,
   legacyPositionReducerStrategyConfig,
 } = {}) {
+  if (strategyConfig?.enabled !== true || legacyPositionReducerStrategyConfig?.enabled !== true) {
+    return
+  }
   const conservativePairs = strategyConfig?.pairs ?? {}
   const legacyPositionReducerPairs = legacyPositionReducerStrategyConfig?.pairs ?? {}
   for (const [symbol,
