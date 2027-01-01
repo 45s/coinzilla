@@ -7,7 +7,8 @@ import { StrategyId } from "../shared/domain/strategy-ids.js"
 export function createHarvesterStrategyConfigValidators() {
   return Object.freeze({
     shouldResolveMarketSpecification({ strategyId, strategyEnabled, pair, symbol, knownSymbols } = {}) {
-      const independentlyDisabled = strategyId === StrategyId.GRID ||
+      const independentlyDisabled = strategyId === StrategyId.COIN_GRABBER ||
+        strategyId === StrategyId.GRID ||
         strategyId === StrategyId.LEGACY_POSITION_REDUCER
       if (independentlyDisabled && strategyEnabled === false) {
         return false
