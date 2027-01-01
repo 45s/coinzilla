@@ -32,11 +32,17 @@ test("returns a non-submit BUY decision without invoking authorization or submis
     },
     authorizeAction: async () => {
       authorizationCalls += 1
-      return { ok: true, data: { allowed: true } }
+      return {
+        ok: true,
+        data: { allowed: true },
+      }
     },
     submitOrder: async () => {
       submissionCalls += 1
-      return { ok: true, data: { submitted: true } }
+      return {
+        ok: true,
+        data: { submitted: true },
+      }
     },
   })
 
@@ -61,8 +67,14 @@ test("fails closed when the BUY policy returns an incomplete submit action", asy
         decision: { outcome: "SUBMIT" },
         action: { side: "SELL" },
       }),
-      authorizeAction: async () => ({ ok: true, data: { allowed: true } }),
-      submitOrder: async () => ({ ok: true, data: { submitted: true } }),
+      authorizeAction: async () => ({
+        ok: true,
+        data: { allowed: true },
+      }),
+      submitOrder: async () => ({
+        ok: true,
+        data: { submitted: true },
+      }),
     }),
     /incomplete order action/,
   )
