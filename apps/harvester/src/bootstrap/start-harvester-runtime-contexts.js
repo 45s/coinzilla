@@ -9,7 +9,7 @@ import {
   GC_AGGRESSIVE_RUNTIME_ACCEPTANCE_COMPLETE,
 } from "../../config/strategies/gc-aggressive.js"
 import { createStrategyLogger } from "../application/logging/create-strategy-logger.js"
-import { createGridRuntimeComposition, createGridSubmissionPolicy } from "../strategies/grid/index.js"
+import { createGridRuntimeComposition, createGridSubmissionPolicy, validateGridMarketTradingReadiness } from "../strategies/grid/index.js"
 import { HARVESTER_EVENT_NAMES } from "../application/events/event-names.js"
 import { mapUserDataReadinessChangedData } from "../application/events/user-data-readiness-event-dto.js"
 import { publishLifecycleEvent } from "../application/events/publish-lifecycle-event.js"
@@ -325,12 +325,41 @@ function createHarvesterTradingEngineActivator({ startup,
   }
 }
 
+function validateConfiguredMarketReadiness({ startup, symbol, pairConfig, marketMetadata } = {}) {
+  const gridPair = startup.gridPairs?.[symbol]
+  const conservativePair = startup.appConfig?.strategies?.[StrategyId.COIN_GRABBER]?.pairs?.[symbol]
+  let validatedGridMetadata
+  if (gridPair) {
+    validatedGridMetadata = validateGridMarketTradingReadiness({
+      symbol,
+      pairConfig: gridPair,
+      marketMetadata,
+    })
+  }
+  if (conservativePair) {
+    return validateMarketTradingReadiness({
+      symbol,
+      pairConfig: conservativePair,
+      marketMetadata,
+    })
+  }
+  return validatedGridMetadata ?? validateMarketTradingReadiness({
+    symbol,
+    pairConfig,
+    marketMetadata,
+  })
+}
+
 async function initializeHarvesterMarketMetadata({ startup,
 portfolio,
 resources } = {}) {
   await loadMarketMetadata({
     broker: resources.broker,
     pairs: startup.pairs,
+    validateMarketReadiness: (input) => validateConfiguredMarketReadiness({
+      startup,
+      ...input,
+    }),
     marketMetadata: portfolio.marketMetadata,
     eventPublisher: startup.eventPublisher,
     logger: startup.logger,

@@ -113,6 +113,7 @@ async function loadConfiguredMarketMetadata({
   eventPublisher,
   logger,
   now,
+  validateMarketReadiness,
 } = {}) {
   const receivedMetadata = createCapturedMarketMetadata({
     symbol,
@@ -140,7 +141,7 @@ async function loadConfiguredMarketMetadata({
     return
   }
 
-  const validatedMetadata = validateMarketTradingReadiness({
+  const validatedMetadata = validateMarketReadiness({
     symbol,
     pairConfig,
     marketMetadata: receivedMetadata,
@@ -171,6 +172,7 @@ export async function loadMarketMetadata({
   eventPublisher,
   logger,
   now = Date.now,
+  validateMarketReadiness = validateMarketTradingReadiness,
 } = {}) {
   for (const [symbol, pairConfig] of Object.entries(pairs)) {
     await loadConfiguredMarketMetadata({
@@ -181,6 +183,7 @@ export async function loadMarketMetadata({
       eventPublisher,
       logger,
       now,
+      validateMarketReadiness,
     })
   }
   return marketMetadata
