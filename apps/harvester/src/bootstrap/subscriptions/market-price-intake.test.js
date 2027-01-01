@@ -99,7 +99,13 @@ function createPriceFirstReadinessFixture() {
   const symbol = "DOGEFDUSD"
   const engineState = {
     books: new Map(),
-    prices: new Map([[symbol, { symbol, price: "0.0995", timestamp: 100 }]]),
+    prices: new Map([
+      [symbol, {
+        symbol,
+        price: "0.0995",
+        timestamp: 100,
+      }],
+    ]),
     deferredEvaluations: new Set(),
     paused: new Set(),
     shutdownBuyGate: false,
@@ -111,28 +117,47 @@ function createPriceFirstReadinessFixture() {
     canTrade: () => account.ready,
     isMarketPriceFresh: () => true,
   }
-  return { account, symbol, engineState, dependencies }
+  return {
+    account,
+    symbol,
+    engineState,
+    dependencies,
+  }
 }
 
 test("accepts the first book when the first price already deferred CG-C evaluation", async () => {
   const { account, symbol, engineState, dependencies } = createPriceFirstReadinessFixture()
-  const initial = getEvaluationGateResult({ dependencies, symbol })
+  const initial = getEvaluationGateResult({
+    dependencies,
+    symbol,
+  })
   assert.equal(initial.data.reason, "TRADING_NOT_READY")
   assert.equal(engineState.deferredEvaluations.has(symbol), true)
 
   const processMarketBook = createMarketBookTransitionHandler({
     state: engineState,
     isMarketBookFresh: () => true,
-    evaluateLatestTransition: async (input) => getEvaluationGateResult({ dependencies, ...input }),
+    evaluateLatestTransition: async (input) => getEvaluationGateResult({
+      dependencies,
+      ...input,
+    }),
   })
   const intakeState = state()
   const handler = createBookTickerHandler({
-    symbol, sourceIdentity: identity, isStopped: () => false,
-    processMarketBook, logger, intakeState,
+    symbol,
+    sourceIdentity: identity,
+    isStopped: () => false,
+    processMarketBook,
+    logger,
+    intakeState,
   })
   const result = await handler({
-    symbol, bestBidPrice: "0.099", bestBidQuantity: "100",
-    bestAskPrice: "0.100", bestAskQuantity: "120", timestamp: 100,
+    symbol,
+    bestBidPrice: "0.099",
+    bestBidQuantity: "100",
+    bestAskPrice: "0.100",
+    bestAskQuantity: "120",
+    timestamp: 100,
   })
 
   assert.equal(result.ok, true)
@@ -142,7 +167,10 @@ test("accepts the first book when the first price already deferred CG-C evaluati
   assert.equal(engineState.books.has(symbol), true)
 
   account.ready = true
-  const resumed = getEvaluationGateResult({ dependencies, symbol })
+  const resumed = getEvaluationGateResult({
+    dependencies,
+    symbol,
+  })
   assert.equal(resumed.marketPrice, engineState.prices.get(symbol))
   assert.equal(engineState.deferredEvaluations.has(symbol), false)
 })
