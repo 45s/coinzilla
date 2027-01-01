@@ -180,7 +180,7 @@ tokenSpecificationsPath }),
 
 test("preserves arbitrary disabled Grid presets and resolves known disabled markets", async (t) => {
   const directory = await mkdtemp(join(tmpdir(), "app-config-grid-presets-"))
-  t.after(() => rm(directory, { recursive: true, force: true }))
+  t.after(() => rm(directory, {\n    recursive: true,\n    force: true,\n  }))
   const configPath = join(directory, "config.mjs")
   const config = createValidConfig()
   config.strategies.grid = {
@@ -194,7 +194,7 @@ test("preserves arbitrary disabled Grid presets and resolves known disabled mark
         maxRangePrice: "2",
         levels: 20,
         gridQuoteSizingAmount: "100",
-        fees: { makerRate: "0.001", takerRate: "0.001" },
+        fees: {\n          makerRate: "0.001",\n          takerRate: "0.001",\n        },
       },
       LINKFDUSD: {
         enabled: false,
@@ -211,7 +211,7 @@ test("preserves arbitrary disabled Grid presets and resolves known disabled mark
   await writeFile(configPath, createConfigModule(config), "utf8")
   const tokenSpecificationsPath = await writeTokenSpecifications({ directory })
 
-  const loaded = await loadConfig({ source: configPath, tokenSpecificationsPath })
+  const loaded = await loadConfig({\n    source: configPath,\n    tokenSpecificationsPath,\n  })
   assert.equal(loaded.strategies.grid.pairs.FUTUREUSDT.enabled, false)
   assert.equal(Object.hasOwn(loaded.strategies.grid.pairs.FUTUREUSDT, "pricePrecision"), false)
   assert.equal(Object.hasOwn(loaded.strategies.grid.pairs.FUTUREUSDT, "quantityPrecision"), false)
