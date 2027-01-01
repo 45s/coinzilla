@@ -15,10 +15,10 @@ import { resolveTelegramOperatorConfig } from "../operator-control/resolve-teleg
 
 function assertSupportedStrategyConfig(strategyConfig) {
   if (strategyConfig?.enabled !== true) {
-    throw new Error("CG_coinGrabber strategy must remain enabled in app config")
+    return
   }
   if (strategyConfig.settings?.conservative?.enabled !== true) {
-    throw new Error("Conservative strategy must remain enabled in CG_coinGrabber settings")
+    throw new Error("Conservative strategy must remain enabled when the CG strategy is enabled")
   }
   if (strategyConfig.settings?.aggressive?.enabled === true) {
     throw new Error(
@@ -98,46 +98,89 @@ seenByStrategy }) {
   normalizedRoutes.push(route)
 }
 
-function resolveExecutionRouteSymbols({ executionRoutes,
-executionSymbols } = {}) {
-  if (executionRoutes === undefined) {
+function resolveExecutionRouteSymbols({
+  executionRoutes,
+  executionSymbols,
+  strategyConfig,
+  legacyPositionReducerStrategyConfig,
+  gridStrategyConfig,
+} = {}) {
+  if (executionRoutes === undefined && executionSymbols === undefined) {
     return {
-      conservativeExecutionSymbols: executionSymbols,
+      conservativeExecutionSymbols: strategyConfig?.enabled === true ? undefined : [],
       legacyPositionReducerExecutionSymbols: undefined,
       gridExecutionSymbols: undefined,
-      executionSymbols,
+      executionSymbols: undefined,
       executionRoutes: undefined,
     }
   }
-  if (!Array.isArray(executionRoutes)) {
+
+  const strategyConfigs = new Map([
+    [StrategyId.COIN_GRABBER, strategyConfig],
+    [StrategyId.LEGACY_POSITION_REDUCER, legacyPositionReducerStrategyConfig],
+    [StrategyId.GRID, gridStrategyConfig],
+  ])
+  let suppliedRoutes = executionRoutes
+  let inferredRoutes = false
+
+  if (suppliedRoutes === undefined) {
+    if (!Array.isArray(executionSymbols)) {
+      throw new TypeError("executionSymbols must be an array when supplied")
+    }
+    inferredRoutes = true
+    suppliedRoutes = []
+    for (const symbol of executionSymbols) {
+      if (typeof symbol !== "string" || !symbol.trim()) {
+        throw new TypeError("executionSymbols must contain non-empty market symbols")
+      }
+      for (const [strategyId, config] of strategyConfigs) {
+        if (config?.enabled !== true || config.pairs?.[symbol]?.enabled !== true) {
+          continue
+        }
+        suppliedRoutes.push({ strategyId, symbol })
+      }
+    }
+  }
+
+  if (!Array.isArray(suppliedRoutes)) {
     throw new TypeError("executionRoutes must be an array when supplied")
   }
+  const rawRouteSymbols = [...new Set(suppliedRoutes.map((route) => route?.symbol))]
+  if (!inferredRoutes) {
+    validateExecutionSymbolList({
+      executionSymbols,
+      routeSymbols: rawRouteSymbols,
+    })
+  }
+
+  const normalizedRoutes = []
   const symbolsByStrategy = createExecutionRouteSymbolMap()
   const seenByStrategy = createExecutionRouteSeenMap()
-  const normalizedRoutes = []
-  for (const input of executionRoutes) {
+  for (const input of suppliedRoutes) {
+    const route = validateExecutionRoute({ input })
+    const strategyConfig = strategyConfigs.get(route.strategyId)
+    if (strategyConfig?.enabled !== true) {
+      continue
+    }
     addExecutionRoute({
-      input,
+      input: route,
       normalizedRoutes,
       symbolsByStrategy,
       seenByStrategy,
     })
   }
+
   const conservativeExecutionSymbols = symbolsByStrategy.get(StrategyId.COIN_GRABBER)
   const legacyPositionReducerExecutionSymbols = symbolsByStrategy.get(StrategyId.LEGACY_POSITION_REDUCER)
   const gridExecutionSymbols = symbolsByStrategy.get(StrategyId.GRID)
-  const routeSymbols = [
-    ...new Set([
-      ...conservativeExecutionSymbols,
-      ...legacyPositionReducerExecutionSymbols,
-      ...gridExecutionSymbols,
-    ]),
-  ]
+  const routeSymbols = [...new Set([
+    ...conservativeExecutionSymbols,
+    ...legacyPositionReducerExecutionSymbols,
+    ...gridExecutionSymbols,
+  ])]
   if (routeSymbols.length === 0) {
     throw new Error("This provider account has no enabled strategy execution routes")
   }
-  validateExecutionSymbolList({ executionSymbols,
-  routeSymbols })
   return {
     conservativeExecutionSymbols,
     legacyPositionReducerExecutionSymbols,
@@ -146,7 +189,6 @@ executionSymbols } = {}) {
     executionRoutes: normalizedRoutes,
   }
 }
-
 
 function validateGridExecutionPair({
       pair,
@@ -299,8 +341,13 @@ function resolveConservativeRuntimePairs({
     strategyConfig,
     legacyPositionReducerStrategyConfig,
   })
-  const routes = resolveExecutionRouteSymbols({ executionRoutes,
-  executionSymbols })
+  const routes = resolveExecutionRouteSymbols({
+    executionRoutes,
+    executionSymbols,
+    strategyConfig,
+    legacyPositionReducerStrategyConfig,
+    gridStrategyConfig,
+  })
   const conservativePairs = resolveEffectivePairs({
     strategyConfig,
     tradingMode,
@@ -467,10 +514,10 @@ function createResolvedHarvesterRuntime({
   const gridStrategyConfig = configuredAppConfig.strategies?.[StrategyId.GRID]
   const effectiveExecutionRoutes = executionRoutes
   const effectiveExecutionSymbols = executionSymbols
-  if (legacyPositionReducerStrategyConfig?.enabled === true && effectiveExecutionRoutes === undefined) {
+  if (legacyPositionReducerStrategyConfig?.enabled === true && effectiveExecutionRoutes === undefined && effectiveExecutionSymbols === undefined) {
     throw new Error("Enabled LPR markets require explicit strategy/market execution routes")
   }
-  if (gridStrategyConfig?.enabled === true && effectiveExecutionRoutes === undefined) {
+  if (gridStrategyConfig?.enabled === true && effectiveExecutionRoutes === undefined && effectiveExecutionSymbols === undefined) {
     throw new Error("Enabled Grid markets require explicit strategy/market execution routes")
   }
   const resolvedPairs = resolveConservativeRuntimePairs({
