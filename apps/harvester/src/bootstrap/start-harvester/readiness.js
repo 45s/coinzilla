@@ -1,5 +1,5 @@
 import { BROKER_PORT_METHODS } from "../../application/ports/broker.port.js"
-import { MARKET_DATA_MAX_AGE_MS } from "../../domain/market/is-market-data-fresh.js"
+import { isMarketDataFresh } from "../../domain/market/is-market-data-fresh.js"
 import { EXTERNAL_ORDERS_POLICIES } from "../../domain/external-orders-policy.js"
 import { isLegacyPositionReducerStrategyId, normalizeStrategyId, StrategyId } from "../../shared/domain/strategy-ids.js"
 import { connectBroker } from "../broker/connect-broker.js"
@@ -353,11 +353,13 @@ function createStrategyMarketReadiness({ route, strategyId, resources, marketRea
   market.blockedByFreshPrice = blockedByFreshPrice
 
   if (blockedByExternalOrders || blockedByMarketData || blockedByFreshPrice) {
-    const reasonCode = blockedByExternalOrders
-      ? "EXTERNAL_ORDERS_POLICY_BLOCK"
-      : blockedByMarketData
-        ? "MARKET_DATA_SUBSCRIPTION_NOT_READY"
-        : "MARKET_PRICE_NOT_FRESH"
+    let reasonCode = "MARKET_PRICE_NOT_FRESH"
+    if (blockedByMarketData) {
+      reasonCode = "MARKET_DATA_SUBSCRIPTION_NOT_READY"
+    }
+    if (blockedByExternalOrders) {
+      reasonCode = "EXTERNAL_ORDERS_POLICY_BLOCK"
+    }
     applyStrategyMarketReadinessBlock({
       market,
       reasonCode,
