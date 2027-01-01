@@ -124,6 +124,36 @@ async function startHarvesterPreflightServices({ startup,
   }
 }
 
+
+/**
+ * Process a market-price event through the shared engine and then the owning Grid runtime.
+ * Preserve the broker's exact decimal string at the Grid boundary.
+ * @param {object} options Market-price processing dependencies.
+ * @returns {Promise<object>} Shared engine processing result.
+ */
+export async function processHarvesterMarketPrice({
+  input = {},
+  portfolio,
+  startup,
+  resources,
+} = {}) {
+  const result = await portfolio.processMarketPrice(input)
+  const gridRuntime = startup.gridRuntimes?.get(input.symbol)
+  if (gridRuntime && startup.tradingEnabled === true && resources.userDataState.ready === true) {
+    try {
+      await gridRuntime.observePrice({ currentPrice: input.priceEvent?.price })
+    } catch (error) {
+      startup.logger.error?.({
+        message: "Grid price observer failed",
+        strategyId: StrategyId.GRID,
+        symbol: input.symbol,
+        error,
+      })
+    }
+  }
+  return result
+}
+
 async function subscribeHarvesterMarketData({ startup,
 portfolio,
 resources,
@@ -146,21 +176,12 @@ freshness } = {}) {
     pairs,
     settings: startup.settings,
     processMarketPrice: async (input = {}) => {
-      const result = await portfolio.processMarketPrice(input)
-      const gridRuntime = startup.gridRuntimes?.get(input.symbol)
-      if (gridRuntime && startup.tradingEnabled === true && resources.userDataState.ready === true) {
-        try {
-          await gridRuntime.observePrice({ currentPrice: Number(input.priceEvent?.price) })
-        } catch (error) {
-          startup.logger.error?.({
-            message: "Grid price observer failed",
-            strategyId: StrategyId.GRID,
-            symbol: input.symbol,
-            error,
-          })
-        }
-      }
-      return result
+      return processHarvesterMarketPrice({
+        input,
+        portfolio,
+        startup,
+        resources,
+      })
     },
     processMarketBook: (...args) => portfolio.processMarketBook(...args),
     isMarketPriceFresh: freshness.isMarketPriceFresh,
