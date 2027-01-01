@@ -112,7 +112,7 @@ function updateMarketPriceIntakeAfterProcessing({
   intakeState,
   sourcedPriceEvent,
 } = {}) {
-  if (processed.ok && freshWebSocketPriceEvent) {
+  if (processed.ok && processed.data?.skipped !== true && freshWebSocketPriceEvent) {
     intakeState.hasFreshWebSocketPrice = true
     intakeState.initialPriceSeeded = false
     intakeState.lastPriceTimestamp = sourcedPriceEvent.timestamp
