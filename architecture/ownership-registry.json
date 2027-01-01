@@ -187,6 +187,12 @@
       ],
       "verification": [
         "pnpm --filter @coinzilla/harvester test"
+      ],
+      "publicEntrypoints": [
+        "apps/harvester/src/strategies/coin-grabber/aggressive/index.js",
+        "apps/harvester/src/strategies/coin-grabber/conservative/index.js",
+        "apps/harvester/src/strategies/legacy-position-reducer/index.js",
+        "apps/harvester/src/strategies/grid/index.js"
       ]
     },
     {
@@ -207,7 +213,8 @@
       ],
       "verification": [
         "pnpm --filter @coinzilla/harvester test"
-      ]
+      ],
+      "publicEntrypoints": []
     },
     {
       "id": "harvester-ledger",
@@ -227,7 +234,8 @@
       ],
       "verification": [
         "pnpm --filter @coinzilla/harvester test"
-      ]
+      ],
+      "publicEntrypoints": []
     },
     {
       "id": "harvester-operational-state",
@@ -247,7 +255,8 @@
       ],
       "verification": [
         "pnpm --filter @coinzilla/harvester test"
-      ]
+      ],
+      "publicEntrypoints": []
     },
     {
       "id": "harvester-trading-console",
@@ -267,7 +276,8 @@
       ],
       "verification": [
         "pnpm --filter @coinzilla/harvester test"
-      ]
+      ],
+      "publicEntrypoints": []
     },
     {
       "id": "harvester-youtube-manager",
@@ -287,7 +297,8 @@
       ],
       "verification": [
         "pnpm --filter @coinzilla/harvester test"
-      ]
+      ],
+      "publicEntrypoints": []
     },
     {
       "id": "harvester-composition",
@@ -308,7 +319,8 @@
       ],
       "verification": [
         "pnpm --filter @coinzilla/harvester test"
-      ]
+      ],
+      "publicEntrypoints": []
     },
     {
       "id": "harvester-shared-domain",
@@ -328,7 +340,8 @@
       ],
       "verification": [
         "pnpm --filter @coinzilla/harvester test"
-      ]
+      ],
+      "publicEntrypoints": []
     },
     {
       "id": "system-ui-application-and-presentation",
@@ -351,7 +364,8 @@
       ],
       "verification": [
         "pnpm --filter @coinzilla/system-ui test:architecture"
-      ]
+      ],
+      "publicEntrypoints": []
     },
     {
       "id": "package-brokers",
@@ -371,6 +385,9 @@
       ],
       "verification": [
         "pnpm --filter @coinzilla/brokers test"
+      ],
+      "publicEntrypoints": [
+        "packages/brokers/src/index.js"
       ]
     },
     {
@@ -391,6 +408,9 @@
       ],
       "verification": [
         "pnpm --filter @coinzilla/charting test"
+      ],
+      "publicEntrypoints": [
+        "packages/charting/src/index.js"
       ]
     },
     {
@@ -411,6 +431,9 @@
       ],
       "verification": [
         "pnpm --filter @coinzilla/db test"
+      ],
+      "publicEntrypoints": [
+        "packages/db/src/index.js"
       ]
     },
     {
@@ -431,6 +454,9 @@
       ],
       "verification": [
         "pnpm --filter @coinzilla/entities test"
+      ],
+      "publicEntrypoints": [
+        "packages/entities/src/index.js"
       ]
     },
     {
@@ -451,6 +477,9 @@
       ],
       "verification": [
         "pnpm --filter @coinzilla/event-bus test"
+      ],
+      "publicEntrypoints": [
+        "packages/event-bus/src/index.js"
       ]
     },
     {
@@ -471,6 +500,9 @@
       ],
       "verification": [
         "pnpm --filter @coinzilla/google-services test"
+      ],
+      "publicEntrypoints": [
+        "packages/google-services/src/index.js"
       ]
     },
     {
@@ -491,6 +523,9 @@
       ],
       "verification": [
         "pnpm --filter @coinzilla/indicators test"
+      ],
+      "publicEntrypoints": [
+        "packages/indicators/src/index.js"
       ]
     },
     {
@@ -511,6 +546,9 @@
       ],
       "verification": [
         "pnpm --filter @coinzilla/journal test"
+      ],
+      "publicEntrypoints": [
+        "packages/journal/src/index.js"
       ]
     },
     {
@@ -531,6 +569,9 @@
       ],
       "verification": [
         "pnpm --filter @coinzilla/notifiers test"
+      ],
+      "publicEntrypoints": [
+        "packages/notifiers/src/index.js"
       ]
     },
     {
@@ -551,6 +592,9 @@
       ],
       "verification": [
         "pnpm --filter @coinzilla/utils test"
+      ],
+      "publicEntrypoints": [
+        "packages/utils/src/index.js"
       ]
     },
     {
@@ -587,6 +631,9 @@
       ],
       "verification": [
         "pnpm --filter @coinzilla/harvester test"
+      ],
+      "publicEntrypoints": [
+        "apps/harvester/src/index.js"
       ]
     }
   ],
