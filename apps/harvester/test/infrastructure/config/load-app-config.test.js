@@ -227,6 +227,36 @@ test("does not resolve market metadata for any preset when Grid is globally disa
     "No Grid preset may trigger metadata resolution while the strategy is disabled.")
 })
 
+test("does not resolve or validate LPR markets when LPR is globally disabled", async (t) => {
+  const directory = await mkdtemp(join(tmpdir(), "app-config-disabled-lpr-"))
+  t.after(() => rm(directory, {
+    recursive: true,
+    force: true,
+  }))
+  const configPath = join(directory, "config.mjs")
+  const config = createValidConfig()
+  config.strategies["legacy-position-reducer"] = {
+    enabled: false,
+    pairs: {
+      FUTUREUSDT: {
+        enabled: true,
+      },
+    },
+  }
+  await writeFile(configPath, createConfigModule(config), "utf8")
+  const tokenSpecificationsPath = await writeTokenSpecifications({ directory })
+
+  const loaded = await loadConfig({
+    source: configPath,
+    tokenSpecificationsPath,
+  })
+
+  assert.equal(loaded.strategies["legacy-position-reducer"].enabled, false)
+  assert.equal(loaded.strategies["legacy-position-reducer"].pairs.FUTUREUSDT.enabled, true)
+  assert.equal(Object.hasOwn(loaded.strategies["legacy-position-reducer"].pairs.FUTUREUSDT, "pricePrecision"), false)
+  assert.equal(Object.hasOwn(loaded.strategies["legacy-position-reducer"].pairs.FUTUREUSDT, "quantityPrecision"), false)
+})
+
 test("does not relax unknown disabled markets for non-Grid strategies", async (t) => {
   const directory = await mkdtemp(join(tmpdir(), "app-config-disabled-market-"))
   t.after(() => rm(directory, {
