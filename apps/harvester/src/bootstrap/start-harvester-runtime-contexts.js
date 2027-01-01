@@ -380,11 +380,19 @@ function validateConfiguredMarketReadiness({ startup, symbol, marketMetadata } =
     symbol,
     marketMetadata,
   })
-  const validatedMetadata = conservativeMetadata ?? gridMetadata ?? legacyMetadata
-  if (!validatedMetadata) {
+  const validatedMetadata = [
+    gridMetadata,
+    conservativeMetadata,
+    legacyMetadata,
+  ].filter(Boolean)
+  if (validatedMetadata.length === 0) {
     throw new TypeError(`No strategy-owned market-readiness validator is registered for enabled market ${symbol}`)
   }
-  return validatedMetadata
+
+  // A symbol can be owned by more than one strategy. Run every owner's policy
+  // against the same raw exchange facts, then retain the union of their
+  // strategy-specific metadata (notably Grid's exchange-derived precision).
+  return Object.freeze(Object.assign({}, ...validatedMetadata))
 }
 
 async function initializeHarvesterMarketMetadata({ startup,
