@@ -2,6 +2,7 @@ import { basename } from "node:path"
 
 import { createHarvesterPersistenceProvider } from "../../persistence/infrastructure/architecture/persistence-registry.js"
 import { resolveLedgerSqliteFilename } from "./resolve-ledger-sqlite-filename.js"
+import { unavailable } from "./ledger-storage-health.js"
 
 function createLedgerProviderFactory({ persistenceComposition, profile }) {
   return persistenceComposition?.createProvider
