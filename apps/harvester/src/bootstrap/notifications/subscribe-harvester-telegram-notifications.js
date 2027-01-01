@@ -169,12 +169,19 @@ tradeId: data.tradeId },
   [HARVESTER_EVENT_NAMES.ACCOUNT_OPEN_ORDERS_CAPTURED]: ({ data }) => {
     if (data.readiness !== "BLOCKED") {return null}
     const symbols = [...new Set((data.orders ?? []).map(({ symbol }) => symbol).filter(Boolean))]
+    const blockReasons = data.blockReasons ?? []
+    const externalOrderOnly = blockReasons.length > 0 &&
+      blockReasons.every((reason) => String(reason).startsWith("UNOWNED_OPEN_ORDERS"))
+    const message = externalOrderOnly
+      ? `Ownership audit found ${data.orderCount} unowned open order(s)${symbols.length > 0 ? `: ${symbols.join(", ")}` : ""}. Per-market external-order policy governs submissions; external orders remain untouched. ${blockReasons.join("; ")}`
+      : `Account-wide open-orders audit is BLOCKED (${data.orderCount} open order(s))${symbols.length > 0 ? `: ${symbols.join(", ")}` : ""}. ${blockReasons.join("; ")}`
     return {
       name: "account.safety_alert",
       data: {
         ...(symbols.length === 1 ? { symbol: symbols[0] } : {}),
         category: "account-open-orders-blocked",
-        message: `Ownership audit found ${data.orderCount} unowned open order(s)${symbols.length > 0 ? `: ${symbols.join(", ")}` : ""}. Per-market external-order policy governs submissions; external orders remain untouched. ${(data.blockReasons ?? []).join("; ")}`,
+        externalOrderOnly,
+        message,
       },
     }
   },
