@@ -8,41 +8,53 @@ const validateConfig = (config) => validateAppConfig({
   config,
   strategyConfigValidators,
 });
-const validConfig = structuredClone(appConfig);
-delete validConfig.strategies.grid; // Grid market selection is covered by isolated fixtures, not operator config.
-const strategy = (config) => config.strategies.CG_coinGrabber;
-const marketPrecision = {
-  LINKUSDT: { pricePrecision: 3,
-quantityPrecision: 2 },
-  LINKFDUSD: { pricePrecision: 3,
-quantityPrecision: 2 },
-  DOGEUSDT: { pricePrecision: 5,
-quantityPrecision: 0 },
-  SOLFDUSD: { pricePrecision: 2,
-quantityPrecision: 3 },
-  ZROUSDT: { pricePrecision: 3,
-quantityPrecision: 1 },
-  ZROFDUSD: { pricePrecision: 3,
-quantityPrecision: 1 },
-  ADAFDUSD: { pricePrecision: 4,
-quantityPrecision: 1 },
-  ADAUSDT: {
-    pricePrecision: 4,
-    quantityPrecision: 1,
+function createPair({ minProfit = 0.1, makerRate = "0.001", takerRate = "0.001" } = {}) {
+  return {
+    enabled: true,
+    tradingEnvironment: "both",
+    enableVolatilityProtection: true,
+    investmentLimit: "200",
+    orderQuantity: "2",
+    keepQuantity: 0.01,
+    minProfit,
+    priceStepPercent: 0.3,
+    pricePrecision: 3,
+    quantityPrecision: 2,
+    fees: {
+      makerRate,
+      takerRate,
+    },
+  }
+}
+
+const validConfig = {
+  notifications: {
+    telegram: {
+      enabled: true,
+      profile: "trader",
+      markets: [],
+      events: {},
+    },
   },
-  WLDFDUSD: { pricePrecision: 4,
-quantityPrecision: 1 },
-  LINEAUSDT: { pricePrecision: 6,
-quantityPrecision: 0 },
-  ARBUSDT: { pricePrecision: 4,
-quantityPrecision: 1 },
-};
-for (const [symbol, pair] of Object.entries(strategy(validConfig).pairs)) {
-  Object.assign(pair, marketPrecision[symbol] ?? {\n    pricePrecision: 3,\n    quantityPrecision: 2,\n  });
+  strategies: {
+    CG_coinGrabber: {
+      enabled: true,
+      settings: {
+        conservative: { enabled: true },
+        aggressive: { enabled: false },
+      },
+      pairs: {
+        LINKUSDT: createPair(),
+        LINKFDUSD: createPair(),
+        DOGEUSDT: createPair(),
+        SOLFDUSD: createPair(),
+        ZROUSDT: createPair({ minProfit: 0.01 }),
+        ZROFDUSD: createPair({ minProfit: 0.01, makerRate: "0" }),
+      },
+    },
+  },
 }
-for (const [symbol, pair] of Object.entries(validConfig.strategies["legacy-position-reducer"].pairs)) {
-  Object.assign(pair, marketPrecision[symbol] ?? {\n    pricePrecision: 3,\n    quantityPrecision: 2,\n  });
-}
+const strategy = (config) => config.strategies.CG_coinGrabber;
 
 test('accepts nested CG_coinGrabber config and preserves mode toggles', () => {
   assert.equal(validateConfig(validConfig), validConfig);
