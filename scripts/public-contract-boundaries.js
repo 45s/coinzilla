@@ -129,9 +129,13 @@ const getExpectedWorkspaceEntrypoints = ({ specifier, workspace }) => {
   if (!subpath) {
     return [`${workspace.path}/src/index.js`]
   }
+  const modulePath = `${workspace.path}/src/${subpath}`
+  if (/\\.js$/i.test(modulePath)) {
+    return [modulePath]
+  }
   return [
-    `${workspace.path}/src/${subpath}.js`,
-    `${workspace.path}/src/${subpath}/index.js`,
+    `${modulePath}.js`,
+    `${modulePath}/index.js`,
   ]
 }
 
