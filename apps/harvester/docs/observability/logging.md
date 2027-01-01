@@ -1,5 +1,11 @@
 # Harvester logging
 
+## Startup and account open-order notifications
+
+The Telegram `BOT STARTED` notification identifies the broker and the validated Binance exchange environment (for example, `BOT STARTED · BINANCE · TESTNET` or `... · LIVE`). The environment comes from the effective runtime configuration's explicit `TRADING_MODE`, never from the Git branch, `NODE_ENV`, a WebSocket endpoint guess, or the user-data connection message. The canonical `harvester.started` lifecycle event carries the same allowlisted `broker` and `tradingMode` fields for structured consumers. `BOT STARTED` means the process startup lifecycle completed; it does not mean every market is ready or that user-data reconciliation is complete. The separate `USER-DATA READY` event reports that readiness transition.
+
+An unowned startup open-order snapshot is presented as an **OPEN-ORDER OWNERSHIP AUDIT**, not as a global account trading block. Its durable `readiness: BLOCKED` value describes unresolved order ownership only. The configured per-market `externalOrdersPolicy` decides whether a strategy may submit on that market: `ignore` leaves external orders unowned and untouched; `block` defers submissions for the affected symbol. Neither policy adopts or cancels an external order. Genuine ACCOUNT-scoped safety blockers and user-data reconciliation failures retain their distinct safety/readiness alerts and continue to fail closed.
+
 ## Conservative shutdown stage console records
 
 Conservative shutdown stage transitions are rendered with their actual stage,
