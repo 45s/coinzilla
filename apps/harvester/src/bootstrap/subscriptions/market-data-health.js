@@ -201,6 +201,7 @@ export function logMarketPriceEvaluation({
   intakeState,
   now,
   durationMs,
+  priceFresh,
 }) {
   for (const strategyId of resolveStrategyRoutes({ executionRoutes,
 symbol })) {
@@ -213,6 +214,7 @@ symbol })) {
       intakeState,
       now,
       durationMs,
+      priceFresh,
     })
   }
   if (!processed?.ok) {
