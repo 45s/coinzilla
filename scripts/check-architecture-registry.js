@@ -1,9 +1,20 @@
+import { readFileSync } from "node:fs"
 import { fileURLToPath } from "node:url"
 
 import { findArchitectureRegistryViolations } from "./architecture-ownership-registry.js"
+import { findPrivateBoundedContextImportViolations } from "./public-contract-boundaries.js"
+import { collectRepositoryJavaScriptModules } from "./repository-module-discovery.js"
 
 const repositoryRoot = fileURLToPath(new URL("../", import.meta.url))
-const violations = findArchitectureRegistryViolations({ root: repositoryRoot })
+const registry = JSON.parse(readFileSync(new URL("../architecture/ownership-registry.json", import.meta.url), "utf8"))
+const violations = [
+  ...findArchitectureRegistryViolations({ root: repositoryRoot }),
+  ...findPrivateBoundedContextImportViolations({
+    modules: collectRepositoryJavaScriptModules({ repositoryRoot }),
+    contexts: registry.contexts,
+  }).map(({ file, import: specifier, target, rule }) =>
+    `Bounded-context import violation: ${file} imports ${specifier} -> ${target}; ${rule}`),
+]
 
 if (violations.length > 0) {
   process.stderr.write([
@@ -13,5 +24,5 @@ if (violations.length > 0) {
   ].join("\n"))
   process.exitCode = 1
 } else {
-  process.stdout.write("Architecture ownership registry is valid.\n")
+  process.stdout.write("Architecture ownership registry and bounded-context public contracts are valid.\n")
 }
