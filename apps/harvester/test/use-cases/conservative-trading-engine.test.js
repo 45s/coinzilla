@@ -47,6 +47,34 @@ resolve,
 reject }
 }
 
+function createMarketTradingRules({ market, baseAsset, quoteAsset }) {
+  return new TradingRules({
+    market,
+    constraints: [
+      { type: "PRICE_INCREMENT", status: "SUPPORTED", value: new Money({ amount: "0.001", asset: quoteAsset }) },
+      { type: "QUANTITY_INCREMENT", status: "SUPPORTED", value: new Quantity({ amount: "0.01", asset: baseAsset }) },
+      { type: "MIN_QUANTITY", status: "SUPPORTED", value: new Quantity({ amount: "0.01", asset: baseAsset }) },
+      { type: "MIN_NOTIONAL", status: "SUPPORTED", value: new Money({ amount: "1", asset: quoteAsset }) },
+    ],
+  })
+}
+
+function createFixtureAccountSnapshot({ baseAsset, quoteAsset }) {
+  return new AccountSnapshot({
+    sourceTime: 1,
+    balances: [
+      new Balance({
+        free: new Quantity({ amount: "1000", asset: quoteAsset }),
+        locked: new Quantity({ amount: "0", asset: quoteAsset }),
+      }),
+      new Balance({
+        free: new Quantity({ amount: "0", asset: baseAsset }),
+        locked: new Quantity({ amount: "0", asset: baseAsset }),
+      }),
+    ],
+  })
+}
+
 function createMarketFixture({
   symbol = "ZROUSDT",
   baseCode = "ZRO",
@@ -55,67 +83,40 @@ function createMarketFixture({
   const baseAsset = new Asset({
     id: `asset-${baseCode.toLowerCase()}`,
     code: baseCode,
-  });
+  })
   const quoteAsset = new Asset({
     id: `asset-${quoteCode.toLowerCase()}`,
     code: quoteCode,
-  });
+  })
   const market = new Market({
     venue: "binance",
     symbol,
     baseAsset,
     quoteAsset,
-  });
-  const tradingRules = new TradingRules({
+  })
+  const tradingRules = createMarketTradingRules({
     market,
-    constraints: [
-      { type: "PRICE_INCREMENT",
-status: "SUPPORTED",
-value: new Money({ amount: "0.001",
-asset: quoteAsset }) },
-      { type: "QUANTITY_INCREMENT",
-status: "SUPPORTED",
-value: new Quantity({ amount: "0.01",
-asset: baseAsset }) },
-      { type: "MIN_QUANTITY",
-status: "SUPPORTED",
-value: new Quantity({ amount: "0.01",
-asset: baseAsset }) },
-      { type: "MIN_NOTIONAL",
-status: "SUPPORTED",
-value: new Money({ amount: "1",
-asset: quoteAsset }) },
-    ],
-  });
+    baseAsset,
+    quoteAsset,
+  })
   const marketMetadata = {
     market,
     tradingRules,
     supportedOrderTypes: ["LIMIT_MAKER"],
     unvalidatedConstraints: [],
     orderType: "LIMIT_MAKER",
-  };
-  const accountSnapshot = new AccountSnapshot({
-    sourceTime: 1,
-    balances: [
-      new Balance({
-        free: new Quantity({ amount: "1000",
-asset: quoteAsset }),
-        locked: new Quantity({ amount: "0",
-asset: quoteAsset }),
-      }),
-      new Balance({
-        free: new Quantity({ amount: "0",
-asset: baseAsset }),
-        locked: new Quantity({ amount: "0",
-asset: baseAsset }),
-      }),
-    ],
-  });
-  return { baseAsset,
-quoteAsset,
-market,
-marketMetadata,
-accountSnapshot };
+  }
+  const accountSnapshot = createFixtureAccountSnapshot({
+    baseAsset,
+    quoteAsset,
+  })
+  return {
+    baseAsset,
+    quoteAsset,
+    market,
+    marketMetadata,
+    accountSnapshot,
+  }
 }
 
 function createFixturePlaceOrder({ state, market, baseAsset, quoteAsset, pendingSell, pendingSellStarted, submittedIntents }) {
@@ -434,48 +435,38 @@ function createFixturePublicApi({
   }
 }
 
-const createFixture = ({
-  initiallyReady = true,
-  deferFirstSell = false,
-  deferCancellation = false,
-  isMarketPriceFresh = () => true,
-  isMarketBookFresh = () => true,
-  hasUnownedOpenOrdersForSymbol = () => false,
-  hasUnresolvedHarvesterOpenOrdersForSymbol = () => false,
-  externalOrdersPolicy,
-  getVolatilityData,
-  pausedMarkets = [],
-  initialOrderRegistry,
-  orderQuantity = "10",
-  symbol = "ZROUSDT",
-  baseCode = "ZRO",
-  quoteCode = "USDT",
-} = {}) => {
-  const { baseAsset, quoteAsset, market, marketMetadata, accountSnapshot } = createMarketFixture({
-    symbol,
-    baseCode,
-    quoteCode,
-  })
+function createFixtureRuntime(options = {}) {
+  const {
+    initiallyReady = true,
+    deferFirstSell = false,
+    deferCancellation = false,
+    isMarketPriceFresh = () => true,
+    isMarketBookFresh = () => true,
+    hasUnownedOpenOrdersForSymbol = () => false,
+    hasUnresolvedHarvesterOpenOrdersForSymbol = () => false,
+    externalOrdersPolicy,
+    getVolatilityData,
+    pausedMarkets = [],
+    initialOrderRegistry,
+    orderQuantity = "10",
+    symbol = "ZROUSDT",
+    baseCode = "ZRO",
+    quoteCode = "USDT",
+  } = options
+  const marketFixture = createMarketFixture({ symbol, baseCode, quoteCode })
   const brokerState = createFixtureBroker({
-    market,
-    marketMetadata,
-    baseAsset,
-    quoteAsset,
+    ...marketFixture,
     deferFirstSell,
     deferCancellation,
   })
-  const accounting = createFixtureAccounting({ market })
+  const accounting = createFixtureAccounting({ market: marketFixture.market })
   let ready = initiallyReady
-  const appConfig = createFixtureAppConfig({
-    externalOrdersPolicy,
-    orderQuantity,
-    symbol,
-  })
+  const appConfig = createFixtureAppConfig({ externalOrdersPolicy, orderQuantity, symbol })
   const engine = createFixtureEngine({
     broker: brokerState.broker,
     appConfig,
-    marketMetadata,
-    accountSnapshot,
+    marketMetadata: marketFixture.marketMetadata,
+    accountSnapshot: marketFixture.accountSnapshot,
     getPortfolio: accounting.getPortfolio,
     getRecoveryLedger: accounting.getRecoveryLedger,
     updateTradingAccounting: accounting.updateTradingAccounting,
@@ -488,17 +479,16 @@ const createFixture = ({
     pausedMarkets,
     orderRegistry: initialOrderRegistry,
   })
-  return createFixturePublicApi({
+  return {
+    ...marketFixture,
     engine,
-    market,
-    marketMetadata,
-    baseAsset,
-    quoteAsset,
     brokerState,
     accounting,
     setReady: ({ value } = {}) => { ready = value },
-  })
+  }
 }
+
+const createFixture = (options = {}) => createFixturePublicApi(createFixtureRuntime(options))
 
 test("readiness closing after PENDING registration removes the local order without calling the broker", async () => {
   const fixture = createFixture()
