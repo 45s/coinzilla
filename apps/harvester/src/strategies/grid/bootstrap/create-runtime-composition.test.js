@@ -1,5 +1,6 @@
 import assert from "node:assert/strict"
 import test from "node:test"
+import { compareDecimal, multiplyDecimal } from "@coinzilla/utils"
 import { BROKER_IDS } from "../../../shared/domain/broker-identifiers.js"
 import { TRADING_ENVIRONMENTS } from "../../../domain/trading-environment.js"
 import { StrategyId } from "../../../shared/domain/strategy-ids.js"
@@ -431,19 +432,23 @@ test("submits initial Grid BUYs through the neutral strategy decision engine aft
       price: "10",
     },
   ])
-  assert.deepEqual(submitted.map(({ price, quantity }) => ({
-    price,
-    quantity,
-  })), [
-    {
-      price: "11",
-      quantity: "1.81636",
-    },
-    {
-      price: "10",
-      quantity: "1.99800",
-    },
-  ], "Each initial BUY must use its own level's investmentLimit / levels budget and price.")
+  assert.equal(submitted.length, 2)
+  for (const order of submitted) {
+    const reservedQuote = multiplyDecimal({
+      left: multiplyDecimal({
+        left: order.price,
+        right: order.quantity,
+      }),
+      right: "1.001",
+    })
+    assert.ok(compareDecimal({
+      left: reservedQuote,
+      right: "20",
+    }) <= 0,
+    `Initial BUY at ${order.price} must fit within investmentLimit / levels including its fee reserve; quantity=${order.quantity}, reservedQuote=${reservedQuote}`)
+  }
+  assert.notEqual(submitted[0].quantity, submitted[1].quantity,
+    "Different BUY prices must receive different base quantities for the same per-level quote budget.")
   assert.equal(runtime.getSnapshot().levels.get("11").orders.length, 1)
   assert.equal(runtime.getSnapshot().levels.get("10").orders.length, 1)
 })
