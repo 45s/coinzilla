@@ -99,3 +99,21 @@ test("invalid SYSTEM_UI_ENABLED fails before any child process is spawned", (t) 
   assert.doesNotMatch(result.stdout, /fake-pnpm/,
     "No child process may start after invalid component configuration.")
 })
+
+test("invalid System UI configuration does not block a Harvester-only launch", (t) => {
+  const directory = mkdtempSync(join(tmpdir(), "coinzilla-app-launcher-"))
+  t.after(() => rmSync(directory, {
+    recursive: true,
+    force: true,
+  }))
+  const env = createFakePackageManagerEnvironment({ directory })
+  env.SYSTEM_UI_ENABLED = "not-a-boolean"
+  const result = runLauncher({
+    requested: "server",
+    env,
+  })
+
+  assert.equal(result.status, 0, "A frontend-only setting must not block Harvester.")
+  assert.match(result.stdout, /fake-pnpm --filter @coinzilla\\/harvester dev/)
+  assert.doesNotMatch(result.stderr, /SYSTEM_UI_ENABLED/)
+})
