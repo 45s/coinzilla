@@ -177,19 +177,21 @@ const findWorkspacePackageImportViolations = ({
       const targetContext = target
         ? findOwner({ file: target, contexts })
         : undefined
-      if (!target || !targetContext || sourceContext.id === targetContext.id) {
+      if (target && targetContext?.id === sourceContext.id) {
         continue
       }
-      if (targetContext.publicEntrypoints.map(normalizePath).includes(target)) {
+      if (target && targetContext?.publicEntrypoints.map(normalizePath).includes(target)) {
         continue
       }
       violations.push(createViolation({
         file,
         specifier,
-        target,
+        target: target ?? expectedEntrypoints.join(" or "),
         sourceContext,
-        targetContext,
-        rule: `context ${sourceContext.id} must import workspace ${workspace.package} through a declared public entrypoint`,
+        targetContext: targetContext ?? { id: "unknown" },
+        rule: target
+          ? `context ${sourceContext.id} must import workspace ${workspace.package} through a declared public entrypoint`
+          : `context ${sourceContext.id} contains an unresolved workspace import that cannot be verified against public contracts`,
       }))
     }
   }
