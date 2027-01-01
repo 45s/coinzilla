@@ -24,6 +24,7 @@ const createFixture = (registry) => {
   writeFileSync(join(root, "app/AGENTS.md"), "# App\n")
   writeFileSync(join(root, "app/docs/README.md"), "# Docs\n")
   writeFileSync(join(root, "app/test/domain.test.js"), "export {}\n")
+  writeFileSync(join(root, "app/src/domain/index.js"), "export {}\n")
   mkdirSync(join(root, "architecture"), { recursive: true })
   writeFileSync(join(root, "architecture/ownership-registry.json"), JSON.stringify(registry))
   return root
@@ -91,6 +92,7 @@ const validRegistry = {
       workspace: "example",
       sourceRoots: ["app/src/domain"],
       publicContracts: ["domain API"],
+      publicEntrypoints: ["app/src/domain/index.js"],
       documentation: ["app/docs"],
       tests: ["app/test/domain.test.js"],
       verification: ["pnpm --filter @example/app test"],
