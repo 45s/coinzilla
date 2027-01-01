@@ -37,8 +37,14 @@ const createViolation = ({
 const findRelativeContextViolations = ({ graph, contexts }) => {
   const violations = []
   for (const edge of graph.edges) {
-    const sourceContext = findOwner({ file: edge.from, contexts })
-    const targetContext = findOwner({ file: edge.to, contexts })
+    const sourceContext = findOwner({
+      file: edge.from,
+      contexts,
+    })
+    const targetContext = findOwner({
+      file: edge.to,
+      contexts,
+    })
     if (!sourceContext || !targetContext || sourceContext.id === targetContext.id) {
       continue
     }
@@ -64,7 +70,10 @@ const findUnresolvedRelativeImportViolations = ({ modules, sourceFiles, contexts
   const violations = []
   for (const module of modules) {
     const file = normalizePath(module.file)
-    const sourceContext = findOwner({ file, contexts })
+    const sourceContext = findOwner({
+      file,
+      contexts,
+    })
     if (!sourceContext) {
       continue
     }
@@ -127,7 +136,10 @@ const findWorkspacePackageImportViolations = ({ modules, contexts, workspaces })
       source: module.source,
     })
     for (const { specifier } of imports) {
-      const workspace = findWorkspaceForSpecifier({ specifier, workspaces })
+      const workspace = findWorkspaceForSpecifier({
+        specifier,
+        workspaces,
+      })
       if (!workspace || workspace.id === sourceContext.workspace) {
         continue
       }
@@ -178,7 +190,10 @@ export function findPrivateBoundedContextImportViolations({
 }) {
   const graph = createModuleDependencyGraph({ modules })
   const violations = [
-    ...findRelativeContextViolations({ graph, contexts }),
+    ...findRelativeContextViolations({
+      graph,
+      contexts,
+    }),
     ...findUnresolvedRelativeImportViolations({
       modules,
       sourceFiles: graph.nodes,
