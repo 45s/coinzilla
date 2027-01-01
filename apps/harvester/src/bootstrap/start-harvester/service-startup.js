@@ -114,7 +114,7 @@ async function startHarvesterPreflightServices({ startup,
         },
       })
     } catch (diagnosticError) {
-      startup.logger.error?.({
+      startup.logger?.error?.({
         message: "[HEALTH] Startup readiness diagnostics failed; original startup error is preserved",
         errorName: diagnosticError?.name,
         errorCode: diagnosticError?.code,
@@ -206,7 +206,7 @@ export async function processHarvesterMarketPrice({
       }
     }
   }
-  startup.logger.debug?.({
+  startup.logger?.debug?.({
     message: "Grid market-price decision completed",
     strategyId: StrategyId.GRID,
     symbol: input.symbol,
