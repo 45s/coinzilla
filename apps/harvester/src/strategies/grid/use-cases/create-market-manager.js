@@ -325,6 +325,36 @@ function createGridStartDecision({ startResult } = {}) {
   })
 }
 
+function createGridTransitionSubmissionDecision({ submission, buyPrice } = {}) {
+  if (submission?.rejected === true) {
+    const brokerReasonCode = submission.error?.code
+      ? ` (${submission.error.code})`
+      : ""
+    const brokerReason = submission.error?.message ??
+      "the broker rejected the replacement BUY order"
+    return createPriceObservationResult({
+      outcome: "BLOCKED",
+      action: "NO_ACTION",
+      reasonCode: "GRID_TRANSITION_BUY_REJECTED",
+      explanation: `Grid replacement BUY at ${buyPrice} was rejected${brokerReasonCode}: ${brokerReason}.`,
+    })
+  }
+  if (!submission || submission.deferred === true) {
+    return createPriceObservationResult({
+      outcome: "WAIT",
+      action: "NO_ACTION",
+      reasonCode: "GRID_TRANSITION_BUY_NOT_ACKNOWLEDGED",
+      explanation: "Grid identified an eligible level transition, but the replacement BUY was not acknowledged; the level remains eligible for safe retry.",
+    })
+  }
+  return createPriceObservationResult({
+    outcome: "ACCEPTED",
+    action: "PLACE_TRANSITION_BUY",
+    reasonCode: "GRID_TRANSITION_BUY_SUBMITTED",
+    explanation: `Grid submitted a replacement BUY at ${buyPrice} for the observed level transition.`,
+  })
+}
+
 async function processGridLevelTransition({
   context,
   currentPrice,
@@ -348,19 +378,9 @@ async function processGridLevelTransition({
     side: "BUY",
     price: buyPrice,
   })
-  if (!submission || submission.deferred === true || submission.rejected === true) {
-    return createPriceObservationResult({
-      outcome: submission?.rejected === true ? "BLOCKED" : "WAIT",
-      action: "NO_ACTION",
-      reasonCode: "GRID_TRANSITION_BUY_NOT_ACKNOWLEDGED",
-      explanation: "Grid identified an eligible level transition, but the replacement BUY was not acknowledged; the level remains eligible for safe retry.",
-    })
-  }
-  return createPriceObservationResult({
-    outcome: "ACCEPTED",
-    action: "PLACE_TRANSITION_BUY",
-    reasonCode: "GRID_TRANSITION_BUY_SUBMITTED",
-    explanation: `Grid submitted a replacement BUY at ${buyPrice} for the observed level transition.`,
+  return createGridTransitionSubmissionDecision({
+    submission,
+    buyPrice,
   })
 }
 
