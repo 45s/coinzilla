@@ -637,6 +637,54 @@ test("rejects an event when broker and client IDs resolve to different registere
   assert.deepEqual(calls.accounting, [], "Conflicting identities must never mutate strategy accounting.")
 })
 
+test("resolves strategy ownership from the registered order when an exchange update only matches by broker ID", async () => {
+  const registeredOrder = makeOrder({
+    clientOrderId: "registered-harvester-client-id",
+    brokerOrderId: "broker-order-ownership-match",
+    status: "OPEN",
+    executedQuantity: "0",
+  })
+  const exchangeUpdate = makeOrder({
+    clientOrderId: "exchange-reported-client-id",
+    brokerOrderId: registeredOrder.brokerOrderId,
+    status: "PARTIALLY_FILLED",
+    executedQuantity: "0.5",
+  })
+  const registry = new OrderRegistry({
+    orders: [registeredOrder],
+    ownerships: [createConservativeOrderOwnership({ order: registeredOrder })],
+  })
+  const dispatchedOrders = []
+  const { workflow } = makeWorkflow({
+    registry,
+    strategyOrderEventAdapters: {
+      [StrategyId.COIN_GRABBER]: {
+        async handleOrderStatus({ order }) {
+          dispatchedOrders.push(order)
+          return toResult({ data: { handled: true } })
+        },
+      },
+    },
+  })
+
+  const result = await workflow.processUserDataEventTransition({
+    event: {
+      eventType: "executionReport",
+      executionType: "NEW",
+      executedOrder: exchangeUpdate,
+      clientOrderId: exchangeUpdate.clientOrderId,
+    },
+  })
+
+  assert.equal(result.ok, true,
+    "A broker-ID-matched update must use the canonical registered order for strategy ownership dispatch.")
+  assert.equal(dispatchedOrders.length, 1,
+    "The registered strategy adapter must receive the matched order status exactly once.")
+  assert.equal(dispatchedOrders[0].clientOrderId, registeredOrder.clientOrderId,
+    "Strategy dispatch must use the canonical Harvester clientOrderId, not an exchange-reported alias.")
+})
+
+
 test("does not infer current-process ownership from a malformed legacy client ID", async () => {
   const order = makeOrder({
     clientOrderId: "h-abcdef0123456789abcdef-malformed",
