@@ -12,7 +12,10 @@ const profile = {
 
 test("resolves the isolated SQLite Ledger provider for an explicit trading mode", async (t) => {
   const directory = mkdtempSync(join(tmpdir(), "coinzilla-ledger-provider-"))
-  t.after(() => rmSync(directory, { recursive: true, force: true }))
+  t.after(() => rmSync(directory, {
+    recursive: true,
+    force: true,
+  }))
   let providerSelection
 
   const result = await resolveLedgerProvider({
