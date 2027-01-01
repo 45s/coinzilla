@@ -28,8 +28,12 @@ test("unavailable Ledger storage reports diagnostics through the persistence com
     code: 503,
   })
   const persistenceComposition = {
-    reportHealth(profile, details) {
-      return { profile, ...details }
+    reportHealth(...args) {
+      const [profile, details] = args
+      return {
+        profile,
+        ...details,
+      }
     },
   }
   const result = unavailable({
