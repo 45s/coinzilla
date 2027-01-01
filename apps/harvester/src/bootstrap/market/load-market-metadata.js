@@ -1,4 +1,3 @@
-import { validateMarketTradingReadiness } from "../../domain/market/validate-market-trading-readiness.js"
 import { HARVESTER_EVENT_NAMES } from "../../application/events/event-names.js"
 import { publishLifecycleEvent } from "../../application/events/publish-lifecycle-event.js"
 import { mapMarketTradingRulesCapturedData } from "../../application/events/lifecycle-event-dtos.js"
@@ -162,8 +161,8 @@ async function loadConfiguredMarketMetadata({
 
 /**
  * Load exchange metadata for every configured market and validate enabled pairs
- * with the injected strategy-owned readiness policy. The default policy preserves
- * Conservative behavior for callers that do not supply a strategy resolver.
+ * with the required strategy-owned readiness policy. The loader deliberately
+ * has no Conservative or LPR financial-policy default.
  * Disabled markets retain canonical asset metadata for account-audit coverage but
  * do not undergo order-readiness validation or emit trading-rule capture events.
  */
@@ -174,8 +173,11 @@ export async function loadMarketMetadata({
   eventPublisher,
   logger,
   now = Date.now,
-  validateMarketReadiness = validateMarketTradingReadiness,
+  validateMarketReadiness,
 } = {}) {
+  if (typeof validateMarketReadiness !== "function") {
+    throw new TypeError("loadMarketMetadata requires a strategy-owned validateMarketReadiness callback")
+  }
   for (const [symbol, pairConfig] of Object.entries(pairs)) {
     await loadConfiguredMarketMetadata({
       broker,
