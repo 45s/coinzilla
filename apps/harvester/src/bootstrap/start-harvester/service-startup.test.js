@@ -123,13 +123,19 @@ nodeTest("preserves exact decimal market prices when dispatching events to Grid"
   const engineResult = { ok: true }
   const portfolio = {
     processMarketPrice: async (input) => {
-      calls.push({ stage: "portfolio", input })
+      calls.push({
+        stage: "portfolio",
+        input,
+      })
       return engineResult
     },
   }
   const gridRuntime = {
     observePrice: async ({ currentPrice }) => {
-      calls.push({ stage: "grid", currentPrice })
+      calls.push({
+        stage: "grid",
+        currentPrice,
+      })
     },
   }
 
