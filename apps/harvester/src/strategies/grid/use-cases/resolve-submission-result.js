@@ -1,27 +1,46 @@
+import {
+  createGridRuntimeError,
+  GRID_RUNTIME_ERROR_CODES,
+} from "../domain/runtime-error.js"
+
 function isUnknownGridSubmissionOutcome(error) {
   return error?.outcomeUnknown === true ||
     /UNKNOWN|UNCONFIRMED/.test(error?.code ?? "")
 }
 
+function isDefiniteGridSubmissionRejection(error) {
+  return error?.outcomeUnknown !== true &&
+    (error?.code === "DEFINITE_EXCHANGE_FILTER_REJECTED" ||
+      error?.code === "POST_ONLY_WOULD_TAKE")
+}
+
 function createUnknownGridSubmissionError(error) {
-  const unknownError = new Error(error.message, { cause: error })
-  unknownError.code = error.code
+  const unknownError = createGridRuntimeError({
+    code: GRID_RUNTIME_ERROR_CODES.ORDER_SUBMISSION_OUTCOME_UNKNOWN,
+    message: "Grid order submission outcome is unknown; exact broker reconciliation is required before retrying.",
+    context: {
+      brokerErrorCode: typeof error?.code === "string" ? error.code : null,
+      clientOrderId: typeof error?.clientOrderId === "string" ? error.clientOrderId : null,
+      brokerOrderId: typeof error?.brokerOrderId === "string" ? error.brokerOrderId : null,
+    },
+    ...(error === undefined ? {} : { cause: error }),
+  })
   unknownError.outcomeUnknown = true
-  unknownError.clientOrderId = error.clientOrderId
-  unknownError.brokerOrderId = error.brokerOrderId
-  unknownError.order = error.order
+  unknownError.clientOrderId = error?.clientOrderId
+  unknownError.brokerOrderId = error?.brokerOrderId
+  unknownError.order = error?.order
   return unknownError
 }
 
 function resolveFailedGridSubmission(result) {
-  const error = result?.errors?.[0] ?? new Error("Grid order submission was not acknowledged")
-  if (isUnknownGridSubmissionOutcome(error)) {
-    throw createUnknownGridSubmissionError(error)
+  const error = result?.errors?.[0]
+  if (isDefiniteGridSubmissionRejection(error)) {
+    return {
+      rejected: true,
+      error,
+    }
   }
-  return {
-    rejected: true,
-    error,
-  }
+  throw createUnknownGridSubmissionError(error)
 }
 
 function resolveDeferredGridSubmission(data) {
@@ -37,10 +56,7 @@ function resolveAcknowledgedGridSubmission(data) {
   if (submittedOrder) {
     return submittedOrder
   }
-  const error = new Error(data?.explanation ??
-    "Grid order submission returned no acknowledged order")
-  error.outcomeUnknown = true
-  throw error
+  throw createUnknownGridSubmissionError()
 }
 
 export function resolveGridSubmissionResult(result) {
