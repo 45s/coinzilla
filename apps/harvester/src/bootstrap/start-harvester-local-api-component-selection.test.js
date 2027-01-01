@@ -8,7 +8,10 @@ test("does not initialize YouTube persistence or register its API routes when di
   let featureInitializationCount = 0
   let serverInput
   const api = {
-    address: { address: "127.0.0.1", port: 4201 },
+    address: {
+      address: "127.0.0.1",
+      port: 4201,
+    },
     close: async () => {},
   }
 
@@ -48,7 +51,10 @@ test("rejects invalid YouTube Manager enablement before starting the local API",
       initializeYoutubeManager: ({ env }) => initializeOptionalYoutubeManager({ env }),
       startApi: async () => {
         apiStartCount += 1
-        return { address: null, close: async () => {} }
+        return {
+          address: null,
+          close: async () => {},
+        }
       },
     }),
     (error) => error.code === "HARVESTER_COMPONENT_CONFIGURATION_INVALID" &&
