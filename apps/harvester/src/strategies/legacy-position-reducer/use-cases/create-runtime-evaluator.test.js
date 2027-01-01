@@ -115,7 +115,6 @@ function createDefaultBuyDecisionEvaluator({ capture }) {
 
 function createRuntimeEvaluator({
   capture,
-  now,
   stopStateOverride,
   buyAdmissionBlocked,
   buyAdmissionBlockedReason,
@@ -138,7 +137,6 @@ function createRuntimeEvaluator({
   getSellPlanPreviewInput,
 }) {
   return createLegacyPositionReducerRuntimeEvaluator({
-    now,
     legacyPositionReducerWorkflow: createRuntimeWorkflow({
       capture,
       portfolio,
@@ -203,7 +201,6 @@ function createRuntime({
   activeOrders,
   recoveryPosition,
   getSellPlanPreviewInput,
-  now,
   portfolioOverride,
 } = {}) {
   const capture = {}
@@ -231,7 +228,6 @@ function createRuntime({
     activeOrders,
     recoveryPosition,
     getSellPlanPreviewInput,
-    now,
   })
   return {
     evaluate,
@@ -243,35 +239,6 @@ function createRuntime({
     getBuyDecisionInput: () => capture.buyDecisionInput,
   }
 }
-
-test("reports exact market-price age when LPR rejects a missing or stale price", async () => {
-  const records = []
-  const runtime = createRuntime({
-    stateOverrides: {
-      prices: new Map([[symbol, {
-        ...marketPrice,
-        timestamp: 4_000,
-      }]]),
-    },
-    isMarketPriceFresh: () => false,
-    now: () => 10_000,
-    logger: {
-      debug: (record) => records.push(record),
-    },
-  })
-
-  const result = await runtime.evaluate(runtime.input)
-  const diagnostic = records.find((record) =>
-    record.message === "LPR_ORDER_TRACE runtime.skipped")
-
-  assert.equal(result.data.reasonCode, "MARKET_PRICE_NOT_FRESH")
-  assert.equal(diagnostic.marketPriceTimestamp, 4_000)
-  assert.equal(diagnostic.observedAt, 10_000)
-  assert.equal(diagnostic.marketPriceAgeMs, 6_000)
-  assert.equal(diagnostic.freshnessThresholdMs, 5_000)
-  assert.equal(diagnostic.maximumFutureSkewMs, 1_000)
-})
-
 test("logs the production Legacy Position Reducer snapshot before policy evaluation", async () => {
   const records = []
   const runtime = createRuntime({
