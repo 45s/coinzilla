@@ -134,6 +134,7 @@ test("keeps the market blocked when safety evidence is absent or contains blocke
   assert.deepEqual(missing, {
     ok: false,
     blockers: ["MARKET_SAFETY_MARKER_MISSING"],
+    shutdownSafetyRevision: 2,
   }, "Missing market safety evidence must keep the market blocked.")
 
   const blocked = await secureMarket(dependencies({
@@ -150,6 +151,7 @@ test("keeps the market blocked when safety evidence is absent or contains blocke
   assert.deepEqual(blocked, {
     ok: false,
     blockers: ["OPEN_ORDER_UNKNOWN"],
+    shutdownSafetyRevision: 3,
   }, "An explicit safety blocker must prevent shutdown completion.")
 })
 
@@ -241,6 +243,7 @@ test("normalizes scalar external blockers before the safety audit", async () => 
   assert.deepEqual(result, {
     ok: false,
     blockers: ["ACCOUNT_SAFETY_HALT"],
+    shutdownSafetyRevision: 5,
   }, "The normalized account blocker must remain a shutdown blocker.")
 })
 
@@ -436,6 +439,7 @@ test("does not require a diagnostic logger to preserve unproven shutdown safety"
   assert.deepEqual(result, {
     ok: false,
     blockers: ["OPEN_ORDER_UNKNOWN"],
+    shutdownSafetyRevision: 9,
   })
 })
 
