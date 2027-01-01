@@ -84,7 +84,10 @@ function disableStrategy({ strategy, setting, mode } = {}) {
 function applyStrategyEnvironmentOverrides({ strategies, env } = {}) {
   const resolvedStrategies = { ...strategies }
   for (const { setting, strategyId, mode } of STRATEGY_SWITCHES) {
-    if (resolveOptionalComponentEnvironmentSwitch({ env, setting }) !== false) {
+    if (resolveOptionalComponentEnvironmentSwitch({
+      env,
+      setting,
+    }) !== false) {
       continue
     }
     resolvedStrategies[strategyId] = disableStrategy({
@@ -129,7 +132,10 @@ export function applyHarvesterComponentEnvironmentOverrides({ config, env = proc
     strategies: config.strategies ?? {},
     env,
   })
-  const components = resolveComponentOverrides({ config, env })
+  const components = resolveComponentOverrides({
+    config,
+    env,
+  })
   return {
     ...config,
     strategies,
