@@ -11,6 +11,10 @@ test("classifies explicit historical evidence and audit snapshots", () => {
   const paths = [
     "apps/harvester/AUDIT_2026-11-10.md",
     "apps/harvester/docs/audits/README_HISTORY.md",
+    "apps/harvester/docs/archive/audits/ddd-clean-architecture-audit.md",
+    "apps/harvester/docs/archive/audits/ROADMAP_HISTORY.md",
+    "apps/harvester/docs/archive/audits/evidence/AUDIT_LOG_EVIDENCE_2026-11-06.md",
+    "apps/harvester/docs/archive/audits/reports/AUDIT_FINDINGS.md",
     "apps/harvester/docs/audits/ROADMAP_HISTORY.md",
     "apps/harvester/docs/audits/reports/AUDIT.md",
     "apps/harvester/docs/audits/sessions/session-001.md",
@@ -60,6 +64,7 @@ test("keeps maintained archive indexes and investigation templates in scope", ()
     "docs/audits/README.md",
     "apps/harvester/docs/audits/README.md",
     "apps/harvester/docs/audits/reports/README.md",
+    "apps/harvester/docs/archive/audits/README_HISTORY.md",
     "apps/harvester/docs/audits/sessions/README.md",
     "apps/harvester/docs/audits/evidence/README.md",
     "apps/harvester/docs/incidents/README.md",
