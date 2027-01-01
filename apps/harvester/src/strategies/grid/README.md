@@ -94,8 +94,11 @@ Quantities round conservatively to market precision. The replacement is raised
 to at least one market price tick above rounded fee-adjusted break-even; the
 configured paired level is retained when it is already more profitable. Missing/incomplete
 commission status defers replacement until authoritative reconciliation.
-Invalid fee rates fail settings validation. A commission charged in an unpriced
-third asset fails closed rather than being silently omitted from profitability.
+Every enabled Grid pair must explicitly declare both `makerRate` and
+`takerRate`; missing policy fails configuration/runtime startup rather than
+silently falling back to zero fees. Invalid fee rates fail settings validation.
+A commission charged in an unpriced third asset fails closed rather than being
+silently omitted from profitability.
 A SELL fill whose actual base/quote commissions exceed gross proceeds is rejected
 before replacement; the source order remains owned for reconciliation.
 
