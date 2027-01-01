@@ -393,10 +393,6 @@ test("does not apply an exchange MAX_QUANTITY bound when that filter is unsuppor
     {
       type: "MAX_QUANTITY",
       status: "UNSUPPORTED",
-      value: new Quantity({
-        amount: "0.001",
-        asset: baseAsset,
-      }),
     },
   ])
   const result = validateGridMarketTradingReadiness({
