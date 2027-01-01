@@ -74,6 +74,18 @@ jobs:
       - name: Check agent policy and domain ownership
         run: node --test scripts/check-agent-policy.test.js scripts/javascript-lexer.test.js && node scripts/check-agent-policy.js
 
+      - name: Validate architecture ownership registry
+        run: pnpm run check:architecture-registry
+
+      - name: Validate pull-request completeness
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          git fetch --no-tags origin "${BASE_SHA}" "${HEAD_SHA}"
+          pnpm run check:pr-completeness
+
       - name: Test AST module dependency analysis
         run: pnpm run test:module-dependency-analysis
       - name: Report entry-point-aware source reachability (report-only)

@@ -96,7 +96,7 @@ Only layers with real responsibilities should exist; do not create empty directo
 - Within each bounded context, dependencies point inward: Domain → Domain; Application/use-cases → Domain/Application; Infrastructure → Domain/Application/Infrastructure; Bootstrap → that context's layers.
 - Strategy-local tests are colocated. Cross-strategy integration tests live in the existing integration/scenario test locations and exercise public strategy contracts.
 
-The architecture fitness evaluator in `scripts/ddd-layer-boundaries.js` and Harvester architecture test enforce statically resolvable module edges. It has no exception allowlist. Unresolved/dynamic imports remain a review and test responsibility; do not claim static analysis proves runtime isolation for those edges.
+The architecture fitness evaluator in `scripts/ddd-layer-boundaries.js` and Harvester architecture test enforce statically resolvable module edges. Harvester layer roots and forbidden dependency/import rules are read from the machine-readable `architecture/ownership-registry.json`, which is validated in required CI and also drives AI task discovery. It has no exception allowlist. Unresolved/dynamic imports remain a review and test responsibility; do not claim static analysis proves runtime isolation for those edges.
 
 ## Canonical strategy identity
 

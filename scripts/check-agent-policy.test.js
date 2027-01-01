@@ -5,32 +5,33 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { findInstructionDirectories, findMarkdownDocuments, findMissingLocalAnchors, findMissingLocalLinks, findMissingRequiredDocuments, findMissingRoadmaps, findOwnershipGaps, findUnbalancedMarkdownFences, findDirectConsoleUsages, findJavaScriptFiles } from './check-agent-policy.js';
 
+const ownershipRegistry = (...paths) => ({ workspaces: paths.map((value) => ({ path: value })) });
 const ownershipRow = (path) => `| Domain | \`${path}/\` | Responsibility |\n`;
 
 test('accepts complete, unique ownership maps', () => {
   const directory = 'apps/harvester';
-  assert.deepEqual(findOwnershipGaps([directory], ownershipRow(directory)), []);
+  assert.deepEqual(findOwnershipGaps([directory], ownershipRegistry(directory)), []);
 });
 
 test('reports missing ownership entries', () => {
-  assert.deepEqual(findOwnershipGaps(['packages/new-domain'], ''), [
-    'packages/new-domain missing from DOMAIN_OWNERSHIP.md',
+  assert.deepEqual(findOwnershipGaps(['packages/new-domain'], ownershipRegistry()), [
+    'packages/new-domain missing from architecture/ownership-registry.json',
   ]);
 });
 
 test('detects duplicate ownership rows', () => {
   const directory = 'apps/harvester';
   assert.deepEqual(
-    findOwnershipGaps([directory], ownershipRow(directory) + ownershipRow(directory)),
-    ['apps/harvester appears more than once in DOMAIN_OWNERSHIP.md'],
+    findOwnershipGaps([directory], ownershipRegistry(directory, directory)),
+    ['apps/harvester appears more than once in architecture/ownership-registry.json'],
   );
 });
 
 test('detects stale ownership rows without a matching AGENTS.md', () => {
   const directory = 'apps/harvester';
   assert.deepEqual(
-    findOwnershipGaps([directory], ownershipRow(directory) + ownershipRow('apps/retired-app')),
-    ['apps/retired-app in DOMAIN_OWNERSHIP.md has no matching AGENTS.md'],
+    findOwnershipGaps([directory], ownershipRegistry(directory, 'apps/retired-app')),
+    ['apps/retired-app in architecture/ownership-registry.json has no matching AGENTS.md'],
   );
 });
 
