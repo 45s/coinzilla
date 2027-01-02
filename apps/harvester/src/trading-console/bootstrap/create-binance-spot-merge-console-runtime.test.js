@@ -43,21 +43,30 @@ function createWorkspaceInput(overrides = {}) {
   }
 }
 
-function createAccountAdapter(scope, { available = true, listResult } = {}) {
+function createAccountAdapter({ scope, available = true, listResult } = {}) {
   return {
     available,
     getStatus: () => scope,
     listMergeableOrders: async input => listResult ?? ({
       ok: true,
-      data: [{ accountId: scope.accountId, symbol: input?.symbol }],
+      data: [{
+        accountId: scope.accountId,
+        symbol: input?.symbol,
+      }],
     }),
     previewMergeOrders: async () => ({
       ok: true,
-      data: { accountId: scope.accountId, operation: "preview" },
+      data: {
+        accountId: scope.accountId,
+        operation: "preview",
+      },
     }),
     mergeOrders: async () => ({
       ok: true,
-      data: { accountId: scope.accountId, operation: "merge" },
+      data: {
+        accountId: scope.accountId,
+        operation: "merge",
+      },
     }),
     close: async () => undefined,
   }
@@ -177,7 +186,10 @@ test("fails closed when the market catalog throws or cannot be verified", async 
     brokerPort: {
       getExchangeMarkets: async () => ({
         ok: false,
-        errors: [{ code: "MARKET_CATALOG_REJECTED", message: "catalog rejected" }],
+        errors: [{
+          code: "MARKET_CATALOG_REJECTED",
+          message: "catalog rejected",
+        }],
       }),
     },
   }))
@@ -198,7 +210,10 @@ test("fails closed when mergeable-order reads return structured or unstructured 
     workspaceMerger: {
       listMergeableOrders: async () => ({
         ok: false,
-        errors: [{ code: "ORDER_READ_REJECTED", message: "order read rejected" }],
+        errors: [{
+          code: "ORDER_READ_REJECTED",
+          message: "order read rejected",
+        }],
       }),
     },
   }))
@@ -220,13 +235,16 @@ test("routes one available Binance account directly and ignores non-Binance or i
     getTradingConsoleMergePort: () => ({}),
     scope: identity,
   }
-  const adapter = createAccountAdapter(identity)
+  const adapter = createAccountAdapter({ scope: identity })
   let creations = 0
   const result = createMultiAccountAdapter({
     runtime: {
       accountRuntimes: [
         accountRuntime,
-        { providerType: "bitunix", getTradingConsoleMergePort: () => ({}) },
+        {
+          providerType: "bitunix",
+          getTradingConsoleMergePort: () => ({}),
+        },
         { providerType: "binance" },
       ],
     },
@@ -250,15 +268,19 @@ test("aggregates multiple account statuses, lists, scopes preview and merge, and
     accountId: "secondary",
     environment: "live",
   }
-  const first = createAccountAdapter(firstScope)
-  const second = createAccountAdapter(secondScope)
+  const first = createAccountAdapter({ scope: firstScope })
+  const second = createAccountAdapter({ scope: secondScope })
   first.close = async () => { closed += 1 }
   second.close = async () => { closed += 1 }
   const aggregate = createMultiAccountAdapter({
     runtime: {
       accountRuntimes: [
         { providerType: "binance", getTradingConsoleMergePort() {}, scope: firstScope },
-        { providerType: "binance", getTradingConsoleMergePort() {}, scope: secondScope },
+        {
+          providerType: "binance",
+          getTradingConsoleMergePort() {},
+          scope: secondScope,
+        },
       ],
     },
     env: {},
@@ -307,23 +329,30 @@ test("returns a failed account-wide order read and represents no available accou
     accountId: "secondary",
     environment: "live",
   }
-  const failed = createAccountAdapter(secondScope, {
+  const failed = createAccountAdapter({
+    scope: secondScope,
     listResult: {
       ok: false,
-      error: { code: "ORDER_READ_FAILED" },
+      error: {
+        code: "ORDER_READ_FAILED",
+      },
     },
   })
   const aggregate = createMultiAccountAdapter({
     runtime: {
       accountRuntimes: [
-        { providerType: "binance", getTradingConsoleMergePort() {}, scope: firstScope },
+        {
+          providerType: "binance",
+          getTradingConsoleMergePort() {},
+          scope: firstScope,
+        },
         { providerType: "binance", getTradingConsoleMergePort() {}, scope: secondScope },
       ],
     },
     env: {},
     logger: undefined,
     createAdapter: ({ runtime }) => runtime.scope === firstScope
-      ? createAccountAdapter(firstScope)
+      ? createAccountAdapter({ scope: firstScope })
       : failed,
     accountScopeFailure: () => ({ ok: false }),
   })
@@ -338,7 +367,7 @@ test("returns a failed account-wide order read and represents no available accou
     },
     env: {},
     logger: undefined,
-    createAdapter: () => createAccountAdapter(firstScope, { available: false }),
+    createAdapter: () => createAccountAdapter({ scope: firstScope, available: false }),
     accountScopeFailure: () => ({ ok: false }),
   })
   assert.equal(unavailable.available, false)
