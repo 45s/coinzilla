@@ -11,6 +11,7 @@ import { traceGridOrder } from "./trace-order.js"
 import { accumulateFill } from "./fill-accumulation.js"
 import {
   findOwnedFilledOrderOrClearState,
+  findOwnedLevel,
   processResolvedFilledOrder,
 } from "./fill-replacement-workflow.js"
 
@@ -207,151 +208,206 @@ function createFilledOrderProcessor() {
   }
 }
 
-export function createGridFillManager({ context,
-placeOrder } = {}) {
-  const processFilledOrderOnce = createFilledOrderProcessor()
+function getGridOrderEventIdentity(executedOrder) {
+  return executedOrder?.orderId ?? executedOrder?.id ??
+    executedOrder?.brokerOrderId ?? executedOrder?.clientOrderId
+}
 
-  async function observeOrder({ executedOrder, fill } = {}) {
+function traceGridOrderEventInput({ context, executedOrder, fill }) {
+  traceGridOrder({
+    context,
+    stage: "order_event.input",
+    details: {
+      orderId: getGridOrderEventIdentity(executedOrder),
+      clientOrderId: executedOrder?.clientOrderId,
+      brokerOrderId: executedOrder?.brokerOrderId,
+      side: executedOrder?.side,
+      status: executedOrder?.status,
+      price: executedOrder?.price?.amount ?? executedOrder?.price,
+      executedQuantity: executedOrder?.executedQuantity?.amount ?? executedOrder?.executedQuantity,
+      fillId: fill?.id,
+      fillQuantity: fill?.quantity?.amount ?? fill?.quantity,
+      commission: fill?.commission?.amount ?? fill?.commission,
+      commissionStatus: fill?.commissionStatus,
+      fillTimestamp: fill?.timestamp,
+      orderTimestamp: executedOrder?.updateTime ?? executedOrder?.time ?? executedOrder?.timestamp,
+      outcome: "RECEIVED",
+    },
+  })
+}
+
+function traceSkippedGridOrderEvent({ context, reasonCode, reason, orderId }) {
+  traceGridOrder({
+    context,
+    stage: "order_event.output",
+    details: {
+      orderId,
+      outcome: "SKIPPED",
+      reasonCode,
+      reason: `REASON: ${reason}`,
+    },
+  })
+}
+
+function resolveGridOrderEventOwnership({ context, executedOrder }) {
+  if (context.stopped || !executedOrder ||
+      executedOrder.symbol !== context.settings.symbol) {
+    traceSkippedGridOrderEvent({
+      context,
+      reasonCode: context.stopped ? "GRID_RUNTIME_STOPPED" : "GRID_ORDER_EVENT_SYMBOL_MISMATCH",
+      reason: "The Grid runtime is stopped or the order event does not belong to this configured market.",
+    })
+    return undefined
+  }
+  const orderId = getGridOrderEventIdentity(executedOrder)
+  if (orderId === undefined || orderId === null) {
+    traceSkippedGridOrderEvent({
+      context,
+      reasonCode: "GRID_ORDER_EVENT_IDENTITY_MISSING",
+      reason: "Grid cannot correlate the order event to an owned order without a canonical order identity.",
+    })
+    return undefined
+  }
+  const orderKey = String(orderId)
+  const ownedLevel = findOwnedLevel({
+    context,
+    orderKey,
+    clientOrderId: executedOrder.clientOrderId,
+  })
+  if (!ownedLevel) {
     traceGridOrder({
       context,
-      stage: "order_event.input",
+      stage: "order_event.output",
       details: {
-        orderId: executedOrder?.orderId ?? executedOrder?.id ??
-          executedOrder?.brokerOrderId ?? executedOrder?.clientOrderId,
-        clientOrderId: executedOrder?.clientOrderId,
-        brokerOrderId: executedOrder?.brokerOrderId,
-        side: executedOrder?.side,
-        status: executedOrder?.status,
-        price: executedOrder?.price?.amount ?? executedOrder?.price,
-        executedQuantity: executedOrder?.executedQuantity?.amount ?? executedOrder?.executedQuantity,
-        fillId: fill?.id,
-        fillQuantity: fill?.quantity?.amount ?? fill?.quantity,
-        commission: fill?.commission?.amount ?? fill?.commission,
-        commissionStatus: fill?.commissionStatus,
-        fillTimestamp: fill?.timestamp,
-        orderTimestamp: executedOrder?.updateTime ?? executedOrder?.time ?? executedOrder?.timestamp,
-        outcome: "RECEIVED",
+        orderId: orderKey,
+        clientOrderId: executedOrder.clientOrderId,
+        outcome: "IGNORED_UNOWNED",
+        reasonCode: "GRID_ORDER_NOT_OWNED",
+        reason: "REASON: No configured Grid level owns this order identity; no Grid fill accounting was applied.",
       },
     })
-    try {
-      if (context.stopped || !executedOrder ||
-          executedOrder.symbol !== context.settings.symbol) {
-        traceGridOrder({
-          context,
-          stage: "order_event.output",
-          details: {
-            outcome: "SKIPPED",
-            reasonCode: context.stopped ? "GRID_RUNTIME_STOPPED" : "GRID_ORDER_EVENT_SYMBOL_MISMATCH",
-            reason: "REASON: The Grid runtime is stopped or the order event does not belong to this configured market.",
-          },
-        })
-        return undefined
-      }
-      const orderId = executedOrder.orderId ?? executedOrder.id ??
-        executedOrder.brokerOrderId ?? executedOrder.clientOrderId
-      if (orderId === undefined || orderId === null) {
-        traceGridOrder({
-          context,
-          stage: "order_event.output",
-          details: {
-            outcome: "SKIPPED",
-            reasonCode: "GRID_ORDER_EVENT_IDENTITY_MISSING",
-            reason: "REASON: Grid cannot correlate the order event to an owned order without a canonical order identity.",
-          },
-        })
-        return undefined
-      }
-      const orderKey = String(orderId)
-      if (!findOwnedLevel({
-        context,
-        orderKey,
-        clientOrderId: executedOrder.clientOrderId,
-      })) {
-        traceGridOrder({
-          context,
-          stage: "order_event.output",
-          details: {
-            orderId: orderKey,
-            clientOrderId: executedOrder.clientOrderId,
-            outcome: "IGNORED_UNOWNED",
-            reasonCode: "GRID_ORDER_NOT_OWNED",
-            reason: "REASON: No configured Grid level owns this order identity; no Grid fill accounting was applied.",
-          },
-        })
-        return undefined
-      }
-      accumulateFill({ context, orderId, fill })
-      markFillReconciliationState({ context, orderKey, executedOrder })
-      if (executedOrder.status !== "FILLED") {
-        traceGridOrder({
-          context,
-          stage: "order_event.output",
-          details: {
-            orderId: orderKey,
-            status: executedOrder.status,
-            outcome: "OBSERVED_NON_TERMINAL",
-            reasonCode: "GRID_ORDER_NOT_FILLED",
-            reason: "REASON: The owned order is not FILLED; replacement planning is not eligible yet.",
-          },
-        })
-        return undefined
-      }
-      context.pendingFilledOrders.set(orderKey, executedOrder)
-      const result = await processFilledOrderOnce({
-        context,
-        orderKey,
-        executedOrder,
-        clientOrderId: executedOrder.clientOrderId,
-        placeOrder,
-      })
-      traceGridOrder({
-        context,
-        stage: "order_event.output",
-        details: {
-          orderId: orderKey,
-          status: executedOrder.status,
-          outcome: result?.unknown ? "UNKNOWN" :
-            result?.deferred ? "DEFERRED" : result?.matched ? "PROCESSED" : "NO_MATCH",
-          reasonCode: result?.reasonCode,
-          reason: result?.reason ? `REASON: ${result.reason}` : undefined,
-        },
-      })
-      return result
-    } catch (error) {
-      const failure = error instanceof GridRuntimeError || error instanceof GridCalculationError
-        ? error
-        : createGridRuntimeError({
-            code: GRID_RUNTIME_ERROR_CODES.FILL_RECONCILIATION_INCOMPLETE,
-            message: "Grid could not complete canonical fill accounting or replacement processing.",
-            cause: error,
-            context: {
-              symbol: context.settings.symbol,
-              orderId: executedOrder?.orderId ?? executedOrder?.id ??
-                executedOrder?.brokerOrderId ?? executedOrder?.clientOrderId ?? null,
-              fillId: fill?.id ?? null,
-            },
-          })
-      traceGridOrder({
-        context,
-        stage: "order_event.failure",
-        details: {
-          orderId: executedOrder?.orderId ?? executedOrder?.id ??
-            executedOrder?.brokerOrderId ?? executedOrder?.clientOrderId,
-          fillId: fill?.id,
-          outcome: "FAILED",
-          reasonCode: failure.code,
-          reason: `REASON: ${failure.message}`,
-          errorCode: failure.code,
-          errorName: failure.name,
-          errorMessage: failure.message,
-          error: failure,
-        },
-      })
-      throw failure
-    }
+    return undefined
   }
+  return { orderId, orderKey }
+}
+
+function traceNonTerminalGridOrderEvent({ context, orderKey, executedOrder }) {
+  traceGridOrder({
+    context,
+    stage: "order_event.output",
+    details: {
+      orderId: orderKey,
+      status: executedOrder.status,
+      outcome: "OBSERVED_NON_TERMINAL",
+      reasonCode: "GRID_ORDER_NOT_FILLED",
+      reason: "REASON: The owned order is not FILLED; replacement planning is not eligible yet.",
+    },
+  })
+}
+
+function traceProcessedGridOrderEvent({ context, orderKey, executedOrder, result }) {
+  traceGridOrder({
+    context,
+    stage: "order_event.output",
+    details: {
+      orderId: orderKey,
+      status: executedOrder.status,
+      outcome: result?.unknown ? "UNKNOWN" :
+        result?.deferred ? "DEFERRED" : result?.matched ? "PROCESSED" : "NO_MATCH",
+      reasonCode: result?.reasonCode,
+      reason: result?.reason ? `REASON: ${result.reason}` : undefined,
+    },
+  })
+}
+
+function createGridFillProcessingFailure({ context, executedOrder, fill, error }) {
+  if (error instanceof GridRuntimeError || error instanceof GridCalculationError) {
+    return error
+  }
+  return createGridRuntimeError({
+    code: GRID_RUNTIME_ERROR_CODES.FILL_RECONCILIATION_INCOMPLETE,
+    message: "Grid could not complete canonical fill accounting or replacement processing.",
+    cause: error,
+    context: {
+      symbol: context.settings.symbol,
+      orderId: getGridOrderEventIdentity(executedOrder) ?? null,
+      fillId: fill?.id ?? null,
+    },
+  })
+}
+
+function traceGridFillProcessingFailure({ context, executedOrder, fill, failure }) {
+  traceGridOrder({
+    context,
+    stage: "order_event.failure",
+    details: {
+      orderId: getGridOrderEventIdentity(executedOrder),
+      fillId: fill?.id,
+      outcome: "FAILED",
+      reasonCode: failure.code,
+      reason: `REASON: ${failure.message}`,
+      errorCode: failure.code,
+      errorName: failure.name,
+      errorMessage: failure.message,
+      error: failure,
+    },
+  })
+}
+
+async function processOwnedGridOrderEvent({ context, executedOrder, fill, placeOrder, processFilledOrderOnce }) {
+  const ownership = resolveGridOrderEventOwnership({ context, executedOrder })
+  if (!ownership) return undefined
+  const { orderId, orderKey } = ownership
+  accumulateFill({ context, orderId, fill })
+  markFillReconciliationState({ context, orderKey, executedOrder })
+  if (executedOrder.status !== "FILLED") {
+    traceNonTerminalGridOrderEvent({ context, orderKey, executedOrder })
+    return undefined
+  }
+  context.pendingFilledOrders.set(orderKey, executedOrder)
+  const result = await processFilledOrderOnce({
+    context,
+    orderKey,
+    executedOrder,
+    clientOrderId: executedOrder.clientOrderId,
+    placeOrder,
+  })
+  traceProcessedGridOrderEvent({ context, orderKey, executedOrder, result })
+  return result
+}
+
+async function observeGridOrderEvent({ context, executedOrder, fill, placeOrder, processFilledOrderOnce }) {
+  traceGridOrderEventInput({ context, executedOrder, fill })
+  try {
+    return await processOwnedGridOrderEvent({
+      context,
+      executedOrder,
+      fill,
+      placeOrder,
+      processFilledOrderOnce,
+    })
+  } catch (error) {
+    const failure = createGridFillProcessingFailure({
+      context,
+      executedOrder,
+      fill,
+      error,
+    })
+    traceGridFillProcessingFailure({ context, executedOrder, fill, failure })
+    throw failure
+  }
+}
+
+export function createGridFillManager({ context, placeOrder } = {}) {
+  const processFilledOrderOnce = createFilledOrderProcessor()
   return Object.freeze({
-    observeOrder,
+    observeOrder: (input = {}) => observeGridOrderEvent({
+      context,
+      executedOrder: input.executedOrder,
+      fill: input.fill,
+      placeOrder,
+      processFilledOrderOnce,
+    }),
     processPendingFilledOrders: () => processPendingFilledOrders({
       context,
       placeOrder,

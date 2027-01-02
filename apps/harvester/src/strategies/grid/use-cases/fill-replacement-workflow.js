@@ -7,7 +7,7 @@ import {
 import { StrategyId } from "../../../shared/domain/strategy-ids.js"
 import { traceGridOrder } from "./trace-order.js"
 
-function findOwnedLevel({ context,
+export function findOwnedLevel({ context,
 orderKey,
 clientOrderId }) {
   return [...context.levelsInfo.values()].find((level) =>
