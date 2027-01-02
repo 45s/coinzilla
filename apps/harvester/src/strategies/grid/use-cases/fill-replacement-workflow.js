@@ -69,7 +69,7 @@ function resolveGridFilledOrderAccounting({ executedOrder, accumulated }) {
   }
 }
 
-function calculateFilledOrderReplacement({ context, ownedOrder, executedOrder, accumulated }) {
+function traceGridReplacementPlanInput({ context, ownedOrder, executedOrder, accumulated }) {
   traceGridOrder({
     context,
     stage: "fill.replacement_plan.input",
@@ -87,23 +87,10 @@ function calculateFilledOrderReplacement({ context, ownedOrder, executedOrder, a
       outcome: "PLANNING",
     },
   })
-  const accounting = resolveGridFilledOrderAccounting({
-    executedOrder,
-    accumulated,
-  })
-  const replacement = calculateGridReplacementOrder({
-    executedOrder: {
-      side: executedOrder.side,
-      price: ownedOrder.price,
-      quantity: accounting.quantity,
-      commission: accounting.commission,
-      quoteCommission: accounting.quoteCommission,
-      quoteQuantity: accounting.quoteQuantity,
-      orderId: executedOrder.orderId ?? executedOrder.id,
-    },
-    settings: context.settings,
-    logger: context.logger,
-  })
+}
+
+function traceGridReplacementPlanOutput({ context, executedOrder, accounting, replacement }) {
+  const boundary = replacement.price === "-1"
   traceGridOrder({
     context,
     stage: "fill.replacement_plan.output",
@@ -120,17 +107,33 @@ function calculateFilledOrderReplacement({ context, ownedOrder, executedOrder, a
       takerRate: context.settings.fees?.takerRate,
       replacementPrice: replacement.price,
       replacementQuantity: replacement.quantity,
-      outcome: replacement.price === "-1" ? "BOUNDARY_NO_REPLACEMENT" : "PLANNED",
-      reasonCode: replacement.price === "-1" ? "GRID_BOUNDARY_LEVEL_REACHED" : "GRID_REPLACEMENT_PLANNED",
-      reason: replacement.price === "-1"
+      outcome: boundary ? "BOUNDARY_NO_REPLACEMENT" : "PLANNED",
+      reasonCode: boundary ? "GRID_BOUNDARY_LEVEL_REACHED" : "GRID_REPLACEMENT_PLANNED",
+      reason: boundary
         ? "REASON: The filled order reached the configured Grid boundary; no replacement order is eligible."
         : "REASON: Replacement terms were calculated from canonical fill notional and actual commission evidence.",
     },
   })
-  return {
-    ...accounting,
-    replacement,
-  }
+}
+
+function calculateFilledOrderReplacement({ context, ownedOrder, executedOrder, accumulated }) {
+  traceGridReplacementPlanInput({ context, ownedOrder, executedOrder, accumulated })
+  const accounting = resolveGridFilledOrderAccounting({ executedOrder, accumulated })
+  const replacement = calculateGridReplacementOrder({
+    executedOrder: {
+      side: executedOrder.side,
+      price: ownedOrder.price,
+      quantity: accounting.quantity,
+      commission: accounting.commission,
+      quoteCommission: accounting.quoteCommission,
+      quoteQuantity: accounting.quoteQuantity,
+      orderId: executedOrder.orderId ?? executedOrder.id,
+    },
+    settings: context.settings,
+    logger: context.logger,
+  })
+  traceGridReplacementPlanOutput({ context, executedOrder, accounting, replacement })
+  return { ...accounting, replacement }
 }
 
 function finalizeFilledOrder({
@@ -216,11 +219,49 @@ function finalizeBoundaryFilledOrder({
   }
 }
 
-async function submitFilledOrderReplacement({
+function isFilledOrderReplacementDeferred(submission) {
+  return submission === undefined || submission.deferred === true ||
+    submission.rejected === true || submission.unknown === true
+}
+
+function getFilledOrderReplacementOutcome(submission, deferred) {
+  if (submission?.unknown) return "UNKNOWN"
+  if (submission?.rejected) return "REJECTED"
+  return deferred ? "DEFERRED" : "ACKNOWLEDGED"
+}
+
+function traceFilledOrderReplacementSubmission({ context, replacement, submission, deferred }) {
+  traceGridOrder({
     context,
-    placeOrder,
-    replacement,
-  }) {
+    stage: "fill.replacement_submission.output",
+    details: {
+      side: replacement.side,
+      price: replacement.price,
+      quantity: replacement.quantity,
+      outcome: getFilledOrderReplacementOutcome(submission, deferred),
+      reasonCode: submission?.reasonCode ?? submission?.error?.code,
+      reason: submission?.reason ?? submission?.error?.message,
+      orderId: submission?.brokerOrderId ?? submission?.orderId ?? submission?.id,
+      clientOrderId: submission?.clientOrderId,
+      brokerOrderId: submission?.brokerOrderId,
+      error: submission?.error,
+    },
+  })
+}
+
+function createDeferredFilledOrderReplacement(submission) {
+  return {
+    matched: true,
+    deferred: true,
+    unknown: submission?.unknown === true,
+    rejected: submission?.rejected === true,
+    reasonCode: submission?.reasonCode ?? submission?.error?.code,
+    reason: submission?.reason ?? submission?.error?.message ??
+      "replacement-submission-not-acknowledged",
+  }
+}
+
+async function submitFilledOrderReplacement({ context, placeOrder, replacement }) {
   traceGridOrder({
     context,
     stage: "fill.replacement_submission.input",
@@ -232,41 +273,10 @@ async function submitFilledOrderReplacement({
     },
   })
   const submission = await placeOrder(replacement)
-  const deferred = submission === undefined || submission.deferred === true ||
-    submission.rejected === true || submission.unknown === true
-  traceGridOrder({
-    context,
-    stage: "fill.replacement_submission.output",
-    details: {
-      side: replacement.side,
-      price: replacement.price,
-      quantity: replacement.quantity,
-      outcome: submission?.unknown ? "UNKNOWN" :
-        submission?.rejected ? "REJECTED" :
-          deferred ? "DEFERRED" : "ACKNOWLEDGED",
-      reasonCode: submission?.reasonCode ?? submission?.error?.code,
-      reason: submission?.reason ?? submission?.error?.message,
-      orderId: submission?.brokerOrderId ?? submission?.orderId ?? submission?.id,
-      clientOrderId: submission?.clientOrderId,
-      brokerOrderId: submission?.brokerOrderId,
-      error: submission?.error,
-    },
-  })
-  if (deferred) {
-    return {
-      matched: true,
-      deferred: true,
-      unknown: submission?.unknown === true,
-      rejected: submission?.rejected === true,
-      reasonCode: submission?.reasonCode ?? submission?.error?.code,
-      reason: submission?.reason ?? submission?.error?.message ??
-        "replacement-submission-not-acknowledged",
-    }
-  }
-  return {
-    matched: true,
-    replacement,
-  }
+  const deferred = isFilledOrderReplacementDeferred(submission)
+  traceFilledOrderReplacementSubmission({ context, replacement, submission, deferred })
+  if (deferred) return createDeferredFilledOrderReplacement(submission)
+  return { matched: true, replacement }
 }
 
 function finalizeSubmittedFilledOrder({
