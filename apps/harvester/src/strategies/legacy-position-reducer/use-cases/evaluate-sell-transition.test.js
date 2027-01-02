@@ -181,7 +181,7 @@ test("returns a decision without an outcome and logs the missing SELL policy res
 })
 
 
-test("logs SELL policy reason fallbacks when explanation is absent", async (t) => {
+test("logs SELL policy reason fallbacks when explanation is absent", async () => {
   const cases = [
     {
       name: "uses the policy reason",
@@ -207,7 +207,6 @@ test("logs SELL policy reason fallbacks when explanation is absent", async (t) =
   ]
 
   for (const scenario of cases) {
-    await t.test(scenario.name, async () => {
       const logs = []
       const result = await evaluateLegacyPositionReducerSellTransition({
         logger: {
@@ -229,6 +228,5 @@ test("logs SELL policy reason fallbacks when explanation is absent", async (t) =
         record.message === "LPR_ORDER_TRACE sell_decision.blocked",
       )
       assert.equal(blocked.reason, scenario.expectedReason)
-    })
   }
 })
