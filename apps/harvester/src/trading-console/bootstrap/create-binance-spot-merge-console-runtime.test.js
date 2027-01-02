@@ -275,7 +275,11 @@ test("aggregates multiple account statuses, lists, scopes preview and merge, and
   const aggregate = createMultiAccountAdapter({
     runtime: {
       accountRuntimes: [
-        { providerType: "binance", getTradingConsoleMergePort() {}, scope: firstScope },
+        {
+          providerType: "binance",
+          getTradingConsoleMergePort() {},
+          scope: firstScope,
+        },
         {
           providerType: "binance",
           getTradingConsoleMergePort() {},
@@ -346,7 +350,11 @@ test("returns a failed account-wide order read and represents no available accou
           getTradingConsoleMergePort() {},
           scope: firstScope,
         },
-        { providerType: "binance", getTradingConsoleMergePort() {}, scope: secondScope },
+        {
+          providerType: "binance",
+          getTradingConsoleMergePort() {},
+          scope: secondScope,
+        },
       ],
     },
     env: {},
@@ -367,7 +375,10 @@ test("returns a failed account-wide order read and represents no available accou
     },
     env: {},
     logger: undefined,
-    createAdapter: () => createAccountAdapter({ scope: firstScope, available: false }),
+    createAdapter: () => createAccountAdapter({
+      scope: firstScope,
+      available: false,
+    }),
     accountScopeFailure: () => ({ ok: false }),
   })
   assert.equal(unavailable.available, false)
