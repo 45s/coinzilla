@@ -588,3 +588,29 @@ test("maps preview exceptions to a safe server failure", async () => {
   assert.equal(response.status, 503)
   assert.equal(response.body.error.code, "TRADING_CONSOLE_MERGE_PREVIEW_FAILED")
 })
+
+
+test("does not write to an HTTP response that has already ended", async () => {
+  const response = createResponse()
+  response.writableEnded = true
+  await handleTradingConsoleRequest({
+    request: createRequest(),
+    response,
+    pathname: `${route}/workspace`,
+    tradingConsoles: createConsoleRegistry(),
+  })
+  assert.equal(response.status, undefined)
+})
+
+test("adds the configured local origin to OPTIONS preflight headers", async () => {
+  const response = createResponse()
+  response.tradingHistoryOrigin = "http://127.0.0.1:4200"
+  await handleTradingConsoleRequest({
+    request: createRequest({ method: "OPTIONS" }),
+    response,
+    pathname: `${route}/merge`,
+    tradingConsoles: createConsoleRegistry(),
+  })
+  assert.equal(response.status, 204)
+  assert.equal(response.headers["access-control-allow-origin"], "http://127.0.0.1:4200")
+})
