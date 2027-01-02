@@ -145,7 +145,10 @@ export async function createWorkspaceSnapshot({
   if (marketResult.ok !== true) {
     return marketResult
   }
-  const ordersResult = await readMergeableOrders({ workspaceMerger, symbol })
+  const ordersResult = await readMergeableOrders({
+    workspaceMerger,
+    symbol,
+  })
   if (ordersResult.ok !== true) {
     return ordersResult
   }
@@ -203,7 +206,10 @@ function accountSelectionFailure() {
 }
 
 function createAggregateAdapter({ availableAdapters, accountScopeFailure }) {
-  const resolve = input => resolveAccountAdapter({ availableAdapters, input })
+  const resolve = input => resolveAccountAdapter({
+    availableAdapters,
+    input,
+  })
   return Object.freeze({
     available: availableAdapters.length > 0,
     provider: "binance",
