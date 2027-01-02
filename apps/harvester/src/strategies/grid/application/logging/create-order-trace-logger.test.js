@@ -2,16 +2,20 @@ import assert from "node:assert/strict"
 import test from "node:test"
 import { createGridOrderTraceLogger } from "./create-order-trace-logger.js"
 
-test("emits sanitized Grid traces through DEBUG with a deterministic timestamp", () => {
-  const records = []
-  const warnings = []
-  const cause = Object.assign(new Error("Exchange rejected the order."), {
+function createNestedCause() {
+  return Object.assign(new Error("Exchange rejected the order."), {
     code: "PERCENT_PRICE_BY_SIDE",
     cause: Object.assign(
       new Error("Price filter rejected the submitted limit."),
       { code: "PRICE_FILTER" },
     ),
   })
+}
+
+test("emits sanitized Grid traces through DEBUG with a deterministic timestamp", () => {
+  const records = []
+  const warnings = []
+  const cause = createNestedCause()
   const logger = createGridOrderTraceLogger({
     logger: {
       debug: (record) => records.push(record),
@@ -34,7 +38,9 @@ test("emits sanitized Grid traces through DEBUG with a deterministic timestamp",
     REASON: "Broker rejected the order because the price filter failed.",
     error: cause,
     apiKey: "must-not-be-logged",
-    request: { signature: "must-not-be-logged" },
+    request: {
+      signature: "must-not-be-logged",
+    },
     providerUrl: "https://must-not-be-logged.invalid",
   })
 
