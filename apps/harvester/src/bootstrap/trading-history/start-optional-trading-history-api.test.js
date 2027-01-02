@@ -249,3 +249,33 @@ test("does not initialize MongoDB when only local SQLite Trading History is enab
   assert.equal(ledgerPreparationCount, 0)
   assert.deepEqual(fixture.startedInputs[0].requiredStores, ["sqlite"])
 })
+
+test("contains logger failures while reporting that the optional API is disabled", async () => {
+  const fixture = createApiFixture({ enabled: false })
+  fixture.options.logger.info = () => {
+    throw new Error("optional logger unavailable")
+  }
+
+  await assert.doesNotReject(startOptionalTradingHistoryApi({
+    ...fixture,
+    prepareLedgerPersistence: fixture.prepareLedgerPersistence,
+  }))
+
+  assert.equal(fixture.startedInputs.length, 0)
+})
+
+test("recognizes an open SQLite store as available for the shared Ledger workflow", async () => {
+  const fixture = createApiFixture()
+  fixture.resources.orderHistoryPersistence.database = {
+    state: "open",
+    create: () => ({}),
+  }
+
+  await startOptionalTradingHistoryApi({
+    ...fixture,
+    prepareLedgerPersistence: fixture.prepareLedgerPersistence,
+  })
+
+  assert.deepEqual(fixture.startedInputs[0].requiredStores, ["mongodb", "sqlite"])
+  assert.equal(fixture.logs.warn.length, 0)
+})
