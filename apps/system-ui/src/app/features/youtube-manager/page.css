@@ -880,3 +880,36 @@ button:focus-visible {
 .youtube-manager-page {
   gap: 8px;
 }
+
+
+/* Give the selected video URL one third and its title two thirds of the header row. */
+.page-video-target {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  align-items: center;
+  gap: 8px;
+  padding: 0;
+}
+
+.page-video-target .video-url-input-wrap {
+  min-width: 0;
+}
+
+.page-video-target .video-title-preview {
+  position: static;
+  min-width: 0;
+  max-width: none;
+  align-self: center;
+}
+
+.google-connect-button {
+  align-self: center;
+}
+
+@media (max-width: 760px) {
+  .page-video-target {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+    gap: 6px;
+    padding: 0;
+  }
+}
