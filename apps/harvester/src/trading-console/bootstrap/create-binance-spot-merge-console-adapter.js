@@ -203,7 +203,10 @@ function rejectPreviewRequest({ input, brokerPort, mergeState, logger, identity 
   let failure
   let stage = "merge.preview"
   let reasonCode
-  if (!accountScopeMatches({ input, brokerPort })) {
+  if (!accountScopeMatches({
+    input,
+    brokerPort,
+  })) {
     failure = accountScopeFailure()
     stage = "merge.preview.scope-validation"
     reasonCode = "ACCOUNT_SCOPE_MISMATCH"
