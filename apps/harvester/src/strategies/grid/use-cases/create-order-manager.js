@@ -1,6 +1,12 @@
 import { assertDecimalString,
  compareDecimal } from "@coinzilla/utils"
 import { StrategyId } from "../../../shared/domain/strategy-ids.js"
+import { classifySubmissionFailure } from "../../../use-cases/submission-failure-handling.js"
+import {
+  createGridRuntimeError,
+  GRID_RUNTIME_ERROR_CODES,
+} from "../domain/runtime-error.js"
+import { traceGridOrder } from "./trace-grid-order.js"
 import { resolveGridOrderLevel } from "../domain/calculations.js"
 import {
   createGridCalculationError,
@@ -33,16 +39,69 @@ function validateOrderFinancialValue({ context, value, field }) {
   }) > 0
 }
 
-function validateOrderRequest({ context, side, price, quantity, level }) {
-  if (context.stopped || context.stopping || context.submissionUnresolved || price === "-1") {
-    return false
-  }
-  if (!validateOrderFinancialValue({
+function rejectOrderValidation({ context, side, price, quantity, reasonCode, reason }) {
+  traceGridOrder({
     context,
-    value: price,
-    field: "price",
-  })) {
-    return false
+    stage: "order.validation.output",
+    details: {
+      side,
+      price,
+      quantity,
+      validationPassed: false,
+      outcome: "DEFERRED",
+      reasonCode,
+      reason: `REASON: ${reason}`,
+    },
+  })
+  return false
+}
+
+function validateOrderRequest({ context, side, price, quantity, level }) {
+  traceGridOrder({
+    context,
+    stage: "order.validation.input",
+    details: {
+      side,
+      price,
+      quantity,
+      levelConfigured: Boolean(level),
+      levelPositionSize: level?.positionSize,
+    },
+  })
+  if (context.stopped) {
+    return rejectOrderValidation({
+      context, side, price, quantity,
+      reasonCode: "GRID_RUNTIME_STOPPED",
+      reason: "Grid runtime has stopped; new order requests are not accepted.",
+    })
+  }
+  if (context.stopping) {
+    return rejectOrderValidation({
+      context, side, price, quantity,
+      reasonCode: "GRID_RUNTIME_STOPPING",
+      reason: "Grid shutdown is in progress; new order requests are not accepted.",
+    })
+  }
+  if (context.submissionUnresolved) {
+    return rejectOrderValidation({
+      context, side, price, quantity,
+      reasonCode: "GRID_SUBMISSION_OUTCOME_UNRESOLVED",
+      reason: "A previous broker submission has an unknown outcome; exact order-identity reconciliation is required before another order.",
+    })
+  }
+  if (price === "-1") {
+    return rejectOrderValidation({
+      context, side, price, quantity,
+      reasonCode: "GRID_INVALID_PRICE_SENTINEL",
+      reason: "The order price is the internal invalid-price sentinel.",
+    })
+  }
+  if (!validateOrderFinancialValue({ context, value: price, field: "price" })) {
+    return rejectOrderValidation({
+      context, side, price, quantity,
+      reasonCode: "GRID_ORDER_PRICE_NOT_POSITIVE",
+      reason: "Order price must be a positive exact decimal string.",
+    })
   }
   if (side !== "BUY" && side !== "SELL") {
     throw createGridCalculationError({
@@ -54,11 +113,16 @@ function validateOrderRequest({ context, side, price, quantity, level }) {
       },
     })
   }
-  if (!context.isTradingReady({
+  const tradingReady = context.isTradingReady({
     symbol: context.settings.symbol,
     strategyId: StrategyId.GRID,
-  })) {
-    return false
+  })
+  if (!tradingReady) {
+    return rejectOrderValidation({
+      context, side, price, quantity,
+      reasonCode: "GRID_TRADING_NOT_READY",
+      reason: "Grid strategy-specific trading readiness is closed; the order was not dispatched.",
+    })
   }
   if (!level) {
     throw createGridCalculationError({
@@ -70,18 +134,45 @@ function validateOrderRequest({ context, side, price, quantity, level }) {
       },
     })
   }
-  if (!validateOrderFinancialValue({
-    context,
-    value: quantity,
-    field: "quantity",
-  })) {
-    return false
+  if (!validateOrderFinancialValue({ context, value: quantity, field: "quantity" })) {
+    return rejectOrderValidation({
+      context, side, price, quantity,
+      reasonCode: "GRID_ORDER_QUANTITY_NOT_POSITIVE",
+      reason: "Order quantity must be a positive exact decimal string.",
+    })
   }
+  traceGridOrder({
+    context,
+    stage: "order.validation.output",
+    details: {
+      side,
+      price,
+      quantity,
+      validationPassed: true,
+      outcome: "AUTHORIZED_FOR_SUBMISSION",
+      reasonCode: "GRID_ORDER_VALIDATION_PASSED",
+      reason: "REASON: Exact decimal values, configured price level, strategy readiness and runtime safety predicates all passed.",
+    },
+  })
   return true
 }
 
-async function submitOrder({ context,
-order }) {
+async function submitOrder({ context, order }) {
+  const startedAt = context.now()
+  traceGridOrder({
+    context,
+    stage: "order.submission.input",
+    details: {
+      side: order.side,
+      type: order.type,
+      timeInForce: order.timeInForce,
+      price: order.price,
+      quantity: order.quantity,
+      startedAt,
+      outcome: "DISPATCHING",
+      reason: "REASON: Grid order passed local validation and duplicate checks; the ownership-aware submission port is being invoked.",
+    },
+  })
   const submission = Promise.resolve().then(() => context.submitLimitOrder({
     strategyId: StrategyId.GRID,
     symbol: context.settings.symbol,
@@ -89,7 +180,48 @@ order }) {
   }))
   context.inFlightSubmissions.add(submission)
   try {
-    return await submission
+    const result = await submission
+    traceGridOrder({
+      context,
+      stage: "order.submission.output",
+      details: {
+        side: order.side,
+        type: order.type,
+        price: order.price,
+        quantity: order.quantity,
+        outcome: result?.unknown === true ? "UNKNOWN" :
+          result?.rejected === true ? "REJECTED" :
+            result?.deferred === true ? "DEFERRED" : "PORT_RETURNED",
+        deferred: result?.deferred === true,
+        rejected: result?.rejected === true,
+        unknown: result?.unknown === true,
+        reasonCode: result?.reasonCode ?? result?.error?.code,
+        reason: result?.reason ?? result?.error?.message,
+        clientOrderId: result?.clientOrderId,
+        brokerOrderId: result?.brokerOrderId,
+        orderId: result?.brokerOrderId ?? result?.orderId ?? result?.id,
+        error: result?.error,
+        durationMs: Math.max(0, context.now() - startedAt),
+      },
+    })
+    return result
+  } catch (error) {
+    traceGridOrder({
+      context,
+      stage: "order.submission.threw",
+      details: {
+        side: order.side,
+        price: order.price,
+        quantity: order.quantity,
+        outcome: "THREW",
+        errorName: error?.name,
+        errorCode: error?.code,
+        errorMessage: error?.message,
+        error,
+        durationMs: Math.max(0, context.now() - startedAt),
+      },
+    })
+    throw error
   } finally {
     context.inFlightSubmissions.delete(submission)
   }
@@ -105,12 +237,35 @@ submitted }) {
   const submittedQuantity = submitted.quantity?.amount ?? submitted.quantity ?? quantity
   const submittedPrice = submitted.price?.amount ?? submitted.price ?? price
   if (typeof submittedQuantity !== "string" || typeof submittedPrice !== "string") {
-    throw new TypeError("Grid submission port must return exact decimal-string price and quantity values")
+    const error = createGridRuntimeError({
+      code: GRID_RUNTIME_ERROR_CODES.ORDER_ACKNOWLEDGEMENT_TERMS_INVALID,
+      message: "Grid broker acknowledgement did not contain exact decimal-string price and quantity values.",
+      context: {
+        symbol: context.settings.symbol,
+        side,
+        price: submittedPrice,
+        quantity: submittedQuantity,
+      },
+    })
+    error.outcomeUnknown = true
+    error.clientOrderId = submitted?.clientOrderId
+    error.brokerOrderId = submitted?.brokerOrderId
+    throw error
   }
   if (orderId === undefined || orderId === null) {
-    const error = new TypeError("Submission port must return a broker order identity")
+    const error = createGridRuntimeError({
+      code: GRID_RUNTIME_ERROR_CODES.ORDER_ACKNOWLEDGEMENT_IDENTITY_MISSING,
+      message: "Grid broker acknowledgement did not include a canonical broker order identity; exact reconciliation is required before retrying.",
+      context: {
+        symbol: context.settings.symbol,
+        side,
+        price,
+        clientOrderId: submitted?.clientOrderId ?? null,
+      },
+    })
     error.outcomeUnknown = true
-    error.clientOrderId = submitted.clientOrderId
+    error.clientOrderId = submitted?.clientOrderId
+    error.brokerOrderId = submitted?.brokerOrderId
     throw error
   }
   level.orders.push({
@@ -122,6 +277,22 @@ submitted }) {
     price: submittedPrice,
     id: orderId,
     clientOrderId: submitted.clientOrderId,
+  })
+  traceGridOrder({
+    context,
+    stage: "order.acknowledgement.output",
+    details: {
+      side,
+      price: submittedPrice,
+      quantity: submittedQuantity,
+      orderId,
+      clientOrderId: submitted.clientOrderId,
+      brokerOrderId: submitted.brokerOrderId ?? orderId,
+      acknowledged: true,
+      outcome: "ACKNOWLEDGED_AND_REGISTERED",
+      reasonCode: "GRID_ORDER_ACKNOWLEDGED",
+      reason: "REASON: The broker order identity and exact acknowledged terms were validated and the order was registered to its configured Grid level.",
+    },
   })
   context.logger.info({
     message: "Grid order submitted",
@@ -195,7 +366,9 @@ function handleGridOrderSubmissionFailure({
   side,
   price,
 }) {
-  if (error?.outcomeUnknown === true || /UNKNOWN|UNCONFIRMED/.test(error?.code ?? "")) {
+  const definiteRejection = classifySubmissionFailure({ error }).definiteRejection === true
+  if (!definiteRejection) {
+    error.outcomeUnknown = true
     context.submissionUnresolved = true
     context.unresolvedSubmissionOrder = createUnresolvedSubmissionOrder({
       error,
@@ -203,6 +376,27 @@ function handleGridOrderSubmissionFailure({
       price,
     })
   }
+  traceGridOrder({
+    context,
+    stage: "order.submission.failure",
+    details: {
+      side,
+      price,
+      outcome: definiteRejection ? "REJECTED" : "UNKNOWN",
+      rejected: definiteRejection,
+      unknown: !definiteRejection,
+      reasonCode: error?.code ?? (definiteRejection
+        ? "GRID_ORDER_SUBMISSION_REJECTED"
+        : "GRID_ORDER_SUBMISSION_OUTCOME_UNKNOWN"),
+      reason: `REASON: ${error?.message ?? "Grid order submission failed without a broker explanation."}`,
+      errorName: error?.name,
+      errorCode: error?.code,
+      errorMessage: error?.message,
+      clientOrderId: error?.clientOrderId ?? error?.order?.clientOrderId,
+      brokerOrderId: error?.brokerOrderId ?? error?.order?.brokerOrderId,
+      error,
+    },
+  })
   context.logger.error({
     message: "Grid order submission failed",
     symbol: context.settings.symbol,
@@ -210,6 +404,20 @@ function handleGridOrderSubmissionFailure({
     price,
     error,
   })
+  return definiteRejection
+    ? {
+        rejected: true,
+        error,
+        reasonCode: error?.code ?? "GRID_ORDER_SUBMISSION_REJECTED",
+        reason: error?.message ?? "Broker definitively rejected the Grid order.",
+      }
+    : {
+        unknown: true,
+        deferred: true,
+        error,
+        reasonCode: error?.code ?? "GRID_ORDER_SUBMISSION_OUTCOME_UNKNOWN",
+        reason: error?.message ?? "Grid order submission outcome is unknown; exact broker reconciliation is required.",
+      }
 }
 
 async function submitAndRecordGridOrder({
@@ -230,8 +438,9 @@ async function submitAndRecordGridOrder({
         timeInForce: "GTC",
       },
     })
-    if (submitted?.deferred === true || submitted?.rejected === true) {
-      return undefined
+    if (submitted?.deferred === true || submitted?.rejected === true ||
+        submitted?.unknown === true) {
+      return submitted
     }
     return recordSubmittedOrder({
       context,
@@ -242,13 +451,12 @@ async function submitAndRecordGridOrder({
       submitted,
     })
   } catch (error) {
-    handleGridOrderSubmissionFailure({
+    return handleGridOrderSubmissionFailure({
       context,
       error,
       side,
       price,
     })
-    return undefined
   }
 }
 
@@ -258,20 +466,54 @@ async function placeGridOrder({
   price,
   quantity,
 }) {
+  traceGridOrder({
+    context,
+    stage: "order.decision.input",
+    details: { side, price, quantity },
+  })
   const level = resolveGridOrderLevel({
     levelsInfo: context.levelsInfo,
     side,
     price,
   })
   const resolvedQuantity = quantity ?? level?.positionSize
-  if (!validateOrderRequest({
-    context,
-    side,
-    price,
-    quantity: resolvedQuantity,
-    level,
-  })) {
-    return undefined
+  try {
+    if (!validateOrderRequest({
+      context,
+      side,
+      price,
+      quantity: resolvedQuantity,
+      level,
+    })) {
+      traceGridOrder({
+        context,
+        stage: "order.decision.output",
+        details: {
+          side, price, quantity: resolvedQuantity,
+          outcome: "NO_SUBMISSION",
+          reasonCode: context.submissionUnresolved
+            ? "GRID_SUBMISSION_OUTCOME_UNRESOLVED"
+            : context.stopped ? "GRID_RUNTIME_STOPPED" :
+              context.stopping ? "GRID_RUNTIME_STOPPING" : "GRID_ORDER_VALIDATION_BLOCKED",
+          reason: "REASON: Grid order validation or runtime safety predicates prevented broker dispatch.",
+        },
+      })
+      return undefined
+    }
+  } catch (error) {
+    traceGridOrder({
+      context,
+      stage: "order.validation.failure",
+      details: {
+        side, price, quantity: resolvedQuantity,
+        outcome: "FAILED",
+        errorName: error?.name,
+        errorCode: error?.code,
+        errorMessage: error?.message,
+        error,
+      },
+    })
+    throw error
   }
   const key = `${price}_${side}`
   const duplicate = resolveDuplicateOrder({
@@ -281,17 +523,60 @@ async function placeGridOrder({
     side,
   })
   if (duplicate) {
+    traceGridOrder({
+      context,
+      stage: "order.duplicate_check.output",
+      details: {
+        side, price, quantity: resolvedQuantity,
+        duplicate: true,
+        duplicateReason: duplicate.reason ?? (duplicate.alreadyPresent
+          ? "existing-order-already-present" : "same-side-order-in-flight"),
+        existingOrderId: duplicate.order?.id,
+        outcome: duplicate.deferred ? "DEFERRED" : "ALREADY_PRESENT",
+        reason: duplicate.deferred
+          ? "REASON: An equivalent Grid order is already in flight or awaiting fill reconciliation."
+          : "REASON: An equivalent owned Grid order is already registered at this price level.",
+      },
+    })
     return duplicate
   }
+  traceGridOrder({
+    context,
+    stage: "order.duplicate_check.output",
+    details: {
+      side, price, quantity: resolvedQuantity,
+      duplicate: false,
+      outcome: "CLEAR",
+      reasonCode: "GRID_ORDER_DUPLICATE_CHECK_PASSED",
+      reason: "REASON: No equivalent owned or in-flight Grid order exists at this price level.",
+    },
+  })
   context.processing.add(key)
   try {
-    return await submitAndRecordGridOrder({
+    const result = await submitAndRecordGridOrder({
       context,
       level,
       side,
       price,
       quantity: resolvedQuantity,
     })
+    traceGridOrder({
+      context,
+      stage: "order.decision.output",
+      details: {
+        side, price, quantity: resolvedQuantity,
+        outcome: result?.unknown ? "UNKNOWN" : result?.rejected ? "REJECTED" :
+          result?.deferred ? "DEFERRED" : result ? "ACKNOWLEDGED" : "NOT_ACKNOWLEDGED",
+        reasonCode: result?.reasonCode ?? result?.error?.code,
+        reason: result?.reason ?? result?.error?.message ??
+          (result ? "REASON: Grid order submission returned a result." :
+            "REASON: Grid order submission did not return a broker acknowledgement."),
+        orderId: getOrderIdentity(result),
+        clientOrderId: result?.clientOrderId,
+        brokerOrderId: result?.brokerOrderId,
+      },
+    })
+    return result
   } finally {
     context.processing.delete(key)
   }
