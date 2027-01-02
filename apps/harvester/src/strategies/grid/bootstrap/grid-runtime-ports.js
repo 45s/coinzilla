@@ -29,10 +29,32 @@ function getGridOwnedOrders({ engine, symbol }) {
     .filter((order) => !isGridTerminalOrder(order))
 }
 
-async function reconcileGridOrders({ engine,
-  symbol,
-  logger,
-  phase }) {
+function getGridReconciliationOutputDetails({ symbol, result }) {
+  return {
+    symbol,
+    brokerResultOk: result?.ok === true,
+    outcome: result?.ok === true ? "RECONCILED" : "FAILED",
+    reasonCode: result?.reasonCode ?? result?.errors?.[0]?.code,
+    error: result?.errors?.[0],
+  }
+}
+
+function traceGridReconciliationFailure({ logger, symbol, error }) {
+  traceGridOrder({
+    logger,
+    stage: "reconciliation.failure",
+    details: {
+      symbol,
+      outcome: "FAILED",
+      errorCode: error?.code,
+      errorName: error?.name,
+      errorMessage: error?.message,
+      error,
+    },
+  })
+}
+
+async function reconcileGridOrders({ engine, symbol, logger, phase }) {
   traceGridOrder({
     logger,
     stage: "reconciliation.input",
@@ -52,28 +74,11 @@ async function reconcileGridOrders({ engine,
     traceGridOrder({
       logger,
       stage: "reconciliation.output",
-      details: {
-        symbol,
-        brokerResultOk: result?.ok === true,
-        outcome: result?.ok === true ? "RECONCILED" : "FAILED",
-        reasonCode: result?.reasonCode ?? result?.errors?.[0]?.code,
-        error: result?.errors?.[0],
-      },
+      details: getGridReconciliationOutputDetails({ symbol, result }),
     })
     return result
   } catch (error) {
-    traceGridOrder({
-      logger,
-      stage: "reconciliation.failure",
-      details: {
-        symbol,
-        outcome: "FAILED",
-        errorCode: error?.code,
-        errorName: error?.name,
-        errorMessage: error?.message,
-        error,
-      },
-    })
+    traceGridReconciliationFailure({ logger, symbol, error })
     return {
       ok: false,
       errors: [error],
@@ -298,7 +303,13 @@ function getRemainingGridFillReconciliation({
   ])]
 }
 
-function buildGridCancellationResult({
+function getUnresolvedGridOrders(remainingOrders) {
+  return remainingOrders.filter((order) =>
+    !order.brokerOrderId ||
+    ["PENDING", "UNKNOWN", "CANCEL_PENDING", "CANCEL_UNKNOWN"].includes(order.status))
+}
+
+function collectGridCancellationErrors({
   engine,
   symbol,
   getRuntime,
@@ -306,20 +317,14 @@ function buildGridCancellationResult({
   reconciliation,
   unresolvedSubmission,
   unresolvedSubmissionOrder,
+  unresolvedOrders,
   fillReconciliationPending,
   pendingFilledOrders,
 }) {
-  const remainingOrders = getGridOwnedOrders({
-    engine,
-    symbol,
-  })
-  const unresolvedOrders = remainingOrders.filter((order) =>
-    !order.brokerOrderId ||
-    ["PENDING", "UNKNOWN", "CANCEL_PENDING", "CANCEL_UNKNOWN"].includes(order.status))
   const errors = getGridCancellationErrors({
     symbol,
     failedCancellations,
-    remainingOrders,
+    remainingOrders: getGridOwnedOrders({ engine, symbol }),
     reconciliation,
   })
   const unresolvedSubmissionRemaining = isGridSubmissionReconciled({
@@ -331,35 +336,62 @@ function buildGridCancellationResult({
     reconciliation,
     unresolvedOrders,
   })
-  if (unresolvedSubmissionRemaining) {
-    errors.push(createGridRuntimeError({
-      code: GRID_RUNTIME_ERROR_CODES.ORDER_SUBMISSION_OUTCOME_UNKNOWN,
-      message: "Grid shutdown cannot prove the unresolved submission reached a terminal broker state.",
-      context: { symbol },
-    }))
-  }
+  addGridCancellationSubmissionError({
+    errors,
+    symbol,
+    unresolvedSubmissionRemaining,
+  })
   const remainingFillReconciliation = getRemainingGridFillReconciliation({
     getRuntime,
     fillReconciliationPending,
     pendingFilledOrders,
   })
-  if (remainingFillReconciliation.length > 0) {
-    errors.push(createGridRuntimeError({
-      code: GRID_RUNTIME_ERROR_CODES.FILL_RECONCILIATION_INCOMPLETE,
-      message: "Grid shutdown cannot complete with unresolved canonical fill evidence.",
-      context: { symbol,
-        pendingFillReconciliationCount: remainingFillReconciliation.length },
-    }))
+  addGridCancellationFillError({
+    errors,
+    symbol,
+    remainingFillReconciliation,
+  })
+  return {
+    errors,
+    unresolvedSubmissionRemaining,
+    remainingFillReconciliation,
   }
-  const confirmed = errors.length === 0 && !unresolvedSubmissionRemaining
+}
+
+function buildGridCancellationResult({
+  engine,
+  symbol,
+  getRuntime,
+  failedCancellations,
+  reconciliation,
+  unresolvedSubmission,
+  unresolvedSubmissionOrder,
+  fillReconciliationPending,
+  pendingFilledOrders,
+}) {
+  const remainingOrders = getGridOwnedOrders({ engine, symbol })
+  const unresolvedOrders = getUnresolvedGridOrders(remainingOrders)
+  const state = collectGridCancellationErrors({
+    engine,
+    symbol,
+    getRuntime,
+    failedCancellations,
+    reconciliation,
+    unresolvedSubmission,
+    unresolvedSubmissionOrder,
+    unresolvedOrders,
+    fillReconciliationPending,
+    pendingFilledOrders,
+  })
+  const confirmed = state.errors.length === 0 && !state.unresolvedSubmissionRemaining
   return {
     ok: confirmed,
     reconciled: confirmed,
     remainingOrders,
     unresolvedOrders,
-    remainingFillReconciliation,
-    unresolvedSubmission: unresolvedSubmissionRemaining,
-    errors,
+    remainingFillReconciliation: state.remainingFillReconciliation,
+    unresolvedSubmission: state.unresolvedSubmissionRemaining,
+    errors: state.errors,
   }
 }
 
