@@ -63,8 +63,6 @@
           <span class="demo-pill persisted-pill"><span></span> SIMULATION ONLY</span>
           <span class="environment-pill">SCENARIO LAB</span>
         } @else if (activePage() === 'youtube-manager') {
-          <span class="demo-pill persisted-pill"><span></span> YOUTUBE COMMENTS</span>
-          <span class="environment-pill">YOUTUBE API</span>
         } @else if (activePage() === 'github-prs') {
           <span class="demo-pill persisted-pill"><span></span> PUBLIC READ ONLY</span>
           <span class="environment-pill">GITHUB API</span>
@@ -83,7 +81,6 @@
           <span aria-hidden="true">{{ theme() === 'light' ? '☾' : '☀' }}</span>
           <span>{{ theme() === 'light' ? 'Dark' : 'Light' }}</span>
         </button>
-        <button class="avatar" type="button" disabled aria-label="User profile unavailable">CZ</button>
       </div>
     </header>
 
