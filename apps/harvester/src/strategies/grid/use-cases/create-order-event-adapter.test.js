@@ -75,7 +75,6 @@ test("fails closed when a Grid execution event has no runtime for its market", a
   assert.equal(result.ok, false)
 })
 
-
 test("reconciles terminal orders with default empty fills and fallback broker identity", async () => {
   const events = []
   const runtime = {
@@ -108,5 +107,42 @@ test("fails closed when a terminal Grid order has no active market runtime", asy
       status: "CANCELED",
     },
   })
+  assert.equal(result.ok, false)
+})
+
+test("uses the remaining canonical broker identity fallbacks", async () => {
+  for (const [order, expectedOrderId] of [
+    [{ id: "id-fallback" }, "id-fallback"],
+    [{ clientOrderId: "client-fallback" }, "client-fallback"],
+  ]) {
+    const events = []
+    const runtime = {
+      observeOrder: async (event) => events.push(event),
+    }
+    const adapter = createGridOrderEventAdapter({
+      runtimes: new Map([["GRIDUSDT", runtime]]),
+    })
+
+    const result = await adapter.reconcileTerminalOrder({
+      order: {
+        market: { symbol: "GRIDUSDT" },
+        side: "SELL",
+        status: "CANCELED",
+        ...order,
+      },
+    })
+
+    assert.equal(result.ok, true)
+    assert.equal(events[0].executedOrder.orderId, expectedOrderId)
+  }
+})
+
+test("fails closed when the execution event does not contain a market identity", async () => {
+  const adapter = createGridOrderEventAdapter({ runtimes: new Map() })
+  const result = await adapter.applyExecutionFill({
+    order: {},
+    fill: { id: "fill-without-market" },
+  })
+
   assert.equal(result.ok, false)
 })
