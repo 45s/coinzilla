@@ -7,7 +7,10 @@ import {
 } from "./resolve-optional-component-environment-switch.js"
 
 test("preserves unset and blank optional component settings", () => {
-  assert.equal(resolveOptionalComponentEnvironmentSwitch({ env: {}, setting: "FEATURE_ENABLED" }), undefined)
+  assert.equal(resolveOptionalComponentEnvironmentSwitch({
+    env: {},
+    setting: "FEATURE_ENABLED",
+  }), undefined)
   assert.equal(resolveOptionalComponentEnvironmentSwitch({
     env: { FEATURE_ENABLED: "" },
     setting: "FEATURE_ENABLED",
