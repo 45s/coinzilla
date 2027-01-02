@@ -598,7 +598,7 @@ function createMultiAccountAdapter({ runtime, env, logger }) {
       const adapter = resolveAdapter(input)
       return adapter
         ? adapter.mergeOrders(input)
-        : accountScopeFailure(),
+        : accountScopeFailure()
     },
     close: async () => {
       await Promise.all(availableAdapters.map(adapter => adapter.close?.()))
