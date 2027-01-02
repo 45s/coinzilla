@@ -212,7 +212,7 @@ async function readOneOrder({ broker, identity, logger, symbol, brokerOrderId, p
   logPortStage({
     logger,
     identity,
-    stage: "source-order.detail-read",
+    stage,
     status: "completed",
     details: {
       symbol,
