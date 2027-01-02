@@ -30,7 +30,7 @@ async function runShutdownPhaseSafely({ context, phaseRunner, logShutdownFailure
       ? context.shutdownRequestedAt + timeoutMs
       : null,
   }
-  context.logger.debug?.({
+  context.logger?.debug?.({
     message: "Harvester shutdown phase execution input",
     diagnosticArea: "HARVESTER_SHUTDOWN",
     diagnosticEvent: "SHUTDOWN_PHASE_INPUT",
@@ -92,7 +92,7 @@ async function runShutdownPhaseSafely({ context, phaseRunner, logShutdownFailure
     return result
   } catch (error) {
     const endedAt = context.now?.() ?? Date.now()
-    context.logger.error?.({
+    context.logger?.error?.({
       message: "Harvester shutdown phase execution threw",
       diagnosticArea: "HARVESTER_SHUTDOWN",
       diagnosticEvent: "SHUTDOWN_PHASE_THROWN",
