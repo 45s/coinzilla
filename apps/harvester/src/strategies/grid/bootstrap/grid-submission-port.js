@@ -62,12 +62,29 @@ function getGridSubmissionOutcome(resolved) {
   return "ACKNOWLEDGED"
 }
 
-function traceGridSubmissionEngineResult({ logger,
-  settings,
-  order,
-  result,
-  startedAt,
-  now }) {
+function getGridSubmissionEngineStatus(result) {
+  return {
+    brokerResultOk: result?.ok === true,
+    deferred: result?.data?.deferred === true,
+    rejected: result?.data?.rejected === true,
+  }
+}
+
+function getGridSubmissionEngineReason(result) {
+  return {
+    reasonCode: result?.data?.reasonCode ?? result?.data?.reason,
+    reason: result?.data?.explanation ?? result?.data?.reason,
+    error: result?.errors?.[0],
+  }
+}
+
+function getGridSubmissionEngineCounts(result) {
+  return {
+    submittedOrderCount: result?.data?.submittedOrders?.length ?? 0,
+  }
+}
+
+function traceGridSubmissionEngineResult({ logger, settings, order, result, startedAt, now }) {
   traceGridOrder({
     logger,
     stage: "broker_submission.engine_result",
@@ -76,24 +93,31 @@ function traceGridSubmissionEngineResult({ logger,
       side: order.side,
       price: order.price,
       quantity: order.quantity,
-      brokerResultOk: result?.ok === true,
-      deferred: result?.data?.deferred === true,
-      rejected: result?.data?.rejected === true,
-      reasonCode: result?.data?.reasonCode ?? result?.data?.reason,
-      reason: result?.data?.explanation ?? result?.data?.reason,
-      submittedOrderCount: result?.data?.submittedOrders?.length ?? 0,
-      error: result?.errors?.[0],
+      ...getGridSubmissionEngineStatus(result),
+      ...getGridSubmissionEngineReason(result),
+      ...getGridSubmissionEngineCounts(result),
       durationMs: Math.max(0, now() - startedAt),
     },
   })
 }
 
-function traceGridSubmissionResolved({ logger,
-  settings,
-  order,
-  resolved,
-  startedAt,
-  now }) {
+function getGridSubmissionResolvedReason(resolved) {
+  return {
+    reasonCode: resolved?.reasonCode ?? resolved?.error?.code,
+    reason: resolved?.reason ?? resolved?.error?.message,
+    error: resolved?.error,
+  }
+}
+
+function getGridSubmissionResolvedIdentity(resolved) {
+  return {
+    clientOrderId: resolved?.clientOrderId,
+    brokerOrderId: resolved?.brokerOrderId,
+    orderId: resolved?.brokerOrderId ?? resolved?.orderId ?? resolved?.id,
+  }
+}
+
+function traceGridSubmissionResolved({ logger, settings, order, resolved, startedAt, now }) {
   traceGridOrder({
     logger,
     stage: "broker_submission.resolved",
@@ -103,12 +127,8 @@ function traceGridSubmissionResolved({ logger,
       price: order.price,
       quantity: order.quantity,
       outcome: getGridSubmissionOutcome(resolved),
-      reasonCode: resolved?.reasonCode ?? resolved?.error?.code,
-      reason: resolved?.reason ?? resolved?.error?.message,
-      clientOrderId: resolved?.clientOrderId,
-      brokerOrderId: resolved?.brokerOrderId,
-      orderId: resolved?.brokerOrderId ?? resolved?.orderId ?? resolved?.id,
-      error: resolved?.error,
+      ...getGridSubmissionResolvedReason(resolved),
+      ...getGridSubmissionResolvedIdentity(resolved),
       durationMs: Math.max(0, now() - startedAt),
     },
   })
