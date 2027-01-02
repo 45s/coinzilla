@@ -244,95 +244,124 @@ async function reconcileGridOrders({ engine,
   }
 }
 
-async function cancelActiveGridOrders({ engine,
-  symbol,
-  logger }) {
-  const failedCancellations = []
-  for (const order of getGridOwnedOrders({ engine,
-    symbol })) {
-    const orderIdentity = {
+function getGridCancellationOrderIdentity({ symbol, order }) {
+  return {
+    symbol,
+    orderId: order.brokerOrderId ?? order.orderId ?? order.id,
+    clientOrderId: order.clientOrderId,
+    brokerOrderId: order.brokerOrderId,
+    side: order.side,
+    price: order.price?.amount ?? order.price,
+    quantity: order.quantity?.amount ?? order.quantity,
+    status: order.status,
+  }
+}
+
+function traceGridCancellationOrderInput({ logger, orderIdentity }) {
+  traceGridOrder({
+    logger,
+    stage: "cancellation.order.input",
+    details: {
+      ...orderIdentity,
+      outcome: "REQUESTED",
+      reason: "Grid shutdown requested cancellation of this exact strategy-owned broker order.",
+    },
+  })
+}
+
+function createGridCancellationIdentityFailure({ symbol, order }) {
+  return createGridRuntimeError({
+    code: GRID_RUNTIME_ERROR_CODES.CANCELLATION_NOT_ACKNOWLEDGED,
+    message: "Grid-owned order has no broker identity and cannot be safely cancelled.",
+    context: {
       symbol,
-      orderId: order.brokerOrderId ?? order.orderId ?? order.id,
-      clientOrderId: order.clientOrderId,
-      brokerOrderId: order.brokerOrderId,
-      side: order.side,
-      price: order.price?.amount ?? order.price,
-      quantity: order.quantity?.amount ?? order.quantity,
-      status: order.status,
-    }
-    traceGridOrder({
-      logger,
-      stage: "cancellation.order.input",
-      details: {
-        ...orderIdentity,
-        outcome: "REQUESTED",
-        reason: "Grid shutdown requested cancellation of this exact strategy-owned broker order.",
-      },
+      clientOrderId: order.clientOrderId ?? null,
+    },
+  })
+}
+
+function traceGridCancellationOrderOutput({ logger, orderIdentity, result }) {
+  traceGridOrder({
+    logger,
+    stage: "cancellation.order.output",
+    details: {
+      ...orderIdentity,
+      outcome: result?.ok === true ? "ACKNOWLEDGED" : "NOT_ACKNOWLEDGED",
+      brokerResultOk: result?.ok === true,
+      reasonCode: result?.reasonCode ?? result?.errors?.[0]?.code,
+      error: result?.errors?.[0],
+    },
+  })
+}
+
+function traceGridCancellationOrderFailure({ logger, orderIdentity, error }) {
+  traceGridOrder({
+    logger,
+    stage: "cancellation.order.failure",
+    details: {
+      ...orderIdentity,
+      outcome: "FAILED",
+      errorCode: error?.code,
+      errorName: error?.name,
+      errorMessage: error?.message,
+      error,
+    },
+  })
+}
+
+function traceGridCancellationIdentityBlocked({ logger, orderIdentity, error }) {
+  traceGridOrder({
+    logger,
+    stage: "cancellation.order.output",
+    details: {
+      ...orderIdentity,
+      outcome: "BLOCKED",
+      reasonCode: error.code,
+      reason: "REASON: Grid cannot cancel an order without its canonical broker order identity.",
+      error,
+    },
+  })
+}
+
+async function cancelGridOwnedOrder({ engine, symbol, logger, order }) {
+  const orderIdentity = getGridCancellationOrderIdentity({ symbol, order })
+  traceGridCancellationOrderInput({ logger, orderIdentity })
+  if (!order.brokerOrderId) {
+    const error = createGridCancellationIdentityFailure({ symbol, order })
+    traceGridCancellationIdentityBlocked({ logger, orderIdentity, error })
+    return { order, error }
+  }
+  try {
+    const result = await engine.cancelOwnedOrder({
+      order,
+      strategyId: StrategyId.GRID,
+      reason: "GRID_SHUTDOWN",
     })
-    if (!order.brokerOrderId) {
-      const error = createGridRuntimeError({
-        code: GRID_RUNTIME_ERROR_CODES.CANCELLATION_NOT_ACKNOWLEDGED,
-        message: "Grid-owned order has no broker identity and cannot be safely cancelled.",
-        context: {
-          symbol,
-          clientOrderId: order.clientOrderId ?? null,
-        },
-      })
-      failedCancellations.push({ order,
-        error })
-      traceGridOrder({
-        logger,
-        stage: "cancellation.order.output",
-        details: {
-          ...orderIdentity,
-          outcome: "BLOCKED",
-          reasonCode: error.code,
-          reason: "REASON: Grid cannot cancel an order without its canonical broker order identity.",
-          error,
-        },
-      })
-      continue
+    traceGridCancellationOrderOutput({ logger, orderIdentity, result })
+    if (result?.ok === true) {
+      return undefined
     }
-    try {
-      const result = await engine.cancelOwnedOrder({
-        order,
-        strategyId: StrategyId.GRID,
-        reason: "GRID_SHUTDOWN",
-      })
-      traceGridOrder({
-        logger,
-        stage: "cancellation.order.output",
-        details: {
-          ...orderIdentity,
-          outcome: result?.ok === true ? "ACKNOWLEDGED" : "NOT_ACKNOWLEDGED",
-          brokerResultOk: result?.ok === true,
-          reasonCode: result?.reasonCode ?? result?.errors?.[0]?.code,
-          error: result?.errors?.[0],
-        },
-      })
-      if (result?.ok !== true) {
-        failedCancellations.push({
-          order,
-          error: result?.errors?.[0],
-        })
-      }
-    } catch (error) {
-      failedCancellations.push({
-        order,
-        error,
-      })
-      traceGridOrder({
-        logger,
-        stage: "cancellation.order.failure",
-        details: {
-          ...orderIdentity,
-          outcome: "FAILED",
-          errorCode: error?.code,
-          errorName: error?.name,
-          errorMessage: error?.message,
-          error,
-        },
-      })
+    return {
+      order,
+      error: result?.errors?.[0],
+    }
+  } catch (error) {
+    traceGridCancellationOrderFailure({ logger, orderIdentity, error })
+    return { order, error }
+  }
+}
+
+async function cancelActiveGridOrders({ engine, symbol, logger }) {
+  const failedCancellations = []
+  for (const order of getGridOwnedOrders({ engine, symbol })) {
+    const failure = await cancelGridOwnedOrder({
+      engine,
+      symbol,
+      logger,
+      order,
+    })
+    if (failure) {
+      failedCancellations.push(failure)
     }
   }
   return failedCancellations
