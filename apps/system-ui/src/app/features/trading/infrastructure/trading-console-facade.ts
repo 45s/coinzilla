@@ -107,14 +107,17 @@ export class TradingConsoleFacade {
   })
 
   selectBroker(value: TradingBroker): void {
+    this.orderMergeController.clear()
     this.controller.selectBroker(value)
   }
 
   selectMarketType(value: TradingMarketType): void {
+    this.orderMergeController.clear()
     this.controller.selectMarketType(value)
   }
 
   selectSymbol(value: string): void {
+    this.orderMergeController.clear()
     this.controller.selectSymbol(value)
   }
 
@@ -147,6 +150,7 @@ export class TradingConsoleFacade {
   }
 
   refresh(): Promise<void> {
+    this.orderMergeController.clear()
     return this.controller.refresh()
   }
 
