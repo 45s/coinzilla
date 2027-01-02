@@ -215,7 +215,11 @@ async function runShutdownPhaseAndRecordResult({
     timeoutMs,
   })
   const endedAt = context.now?.() ?? Date.now()
-  const failed = isShutdownPhaseFailure({ isFailure, phaseRunner, result })
+  const failed = isShutdownPhaseFailure({
+    isFailure,
+    phaseRunner,
+    result,
+  })
   logPhaseOutput({
     context,
     phase,
@@ -255,7 +259,10 @@ async function runShutdownPhaseSafely({
     timeoutMs: options.timeoutMs,
     shutdownRequestedAt: context.shutdownRequestedAt,
   })
-  logPhaseInput({ context, input })
+  logPhaseInput({
+    context,
+    input,
+  })
   try {
     return await runShutdownPhaseAndRecordResult({
       context,
