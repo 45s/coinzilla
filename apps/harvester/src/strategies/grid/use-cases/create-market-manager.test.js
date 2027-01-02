@@ -451,7 +451,7 @@ test("blocks an initial Grid retry when the broker submission outcome is unknown
   assert.equal(result.unknown, true)
   assert.equal(result.reasonCode, "HARVESTER_GRID_ORDER_SUBMISSION_OUTCOME_UNKNOWN")
   assert.match(result.reason, /outcome-unknown/i)
-  assert.match(result.submissionExplanation, /exact broker\/client order identity reconciliation/i)
+  assert.match(result.submissionExplanation, /exact identity reconciliation is required/i)
 })
 
 
