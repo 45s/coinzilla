@@ -6,21 +6,28 @@ import {
 } from "../domain/calculation-error.js"
 import { traceGridOrder } from "./trace-order.js"
 
-export function findOwnedLevel({ context,
-orderKey,
-clientOrderId }) {
-  return [...context.levelsInfo.values()].find((level) =>
-    level.orders.some((order) =>
-      String(order.id) === orderKey ||
-      (clientOrderId !== undefined && order.clientOrderId === clientOrderId)))
+function matchesOwnedGridOrderIdentity({ order, orderKey, clientOrderId }) {
+  if (clientOrderId !== undefined && clientOrderId !== null) {
+    return order.clientOrderId === clientOrderId
+  }
+  return String(order.id) === orderKey
 }
 
-function findOwnedOrder({ level,
-orderKey,
-clientOrderId }) {
-  return level?.orders.find((order) =>
-    String(order.id) === orderKey ||
-    (clientOrderId !== undefined && order.clientOrderId === clientOrderId))
+export function findOwnedLevel({ context, orderKey, clientOrderId }) {
+  return [...context.levelsInfo.values()].find((level) =>
+    level.orders.some((order) => matchesOwnedGridOrderIdentity({
+      order,
+      orderKey,
+      clientOrderId,
+    })))
+}
+
+function findOwnedOrder({ level, orderKey, clientOrderId }) {
+  return level?.orders.find((order) => matchesOwnedGridOrderIdentity({
+    order,
+    orderKey,
+    clientOrderId,
+  }))
 }
 
 export function clearFillState({ context,
