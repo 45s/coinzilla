@@ -9,6 +9,7 @@ import {
 } from "../domain/calculation-error.js"
 import { StrategyId } from "../../../shared/domain/strategy-ids.js"
 import { resolveGridFillCommissionAccounting } from "./commission-accounting.js"
+import { traceGridOrder } from "./trace-grid-order.js"
 
 function addPendingCommission({ context,
 orderKey,
@@ -64,17 +65,65 @@ function accumulateFill({ context,
 orderId,
 fill }) {
   if (!fill || typeof fill !== "object" || !fill.id) {
+    traceGridOrder({
+      context,
+      stage: "fill.accumulation.skipped",
+      details: {
+        orderId: String(orderId),
+        outcome: "SKIPPED",
+        reasonCode: "GRID_FILL_IDENTITY_MISSING",
+        reason: "REASON: Fill accumulation requires a canonical fill identity.",
+      },
+    })
     return
   }
   const orderKey = String(orderId)
+  traceGridOrder({
+    context,
+    stage: "fill.accumulation.input",
+    details: {
+      orderId: orderKey,
+      fillId: fill.id,
+      fillQuantity: fill.quantity?.amount ?? fill.quantity,
+      quoteQuantity: fill.quoteQuantity?.amount ?? fill.quoteQuantity,
+      commission: fill.commission?.amount ?? fill.commission,
+      quoteCommission: fill.quoteCommission?.amount ?? fill.quoteCommission,
+      commissionAsset: fill.commissionAsset?.code ?? fill.commissionAsset,
+      commissionStatus: fill.commissionStatus,
+      marketPriceTimestamp: fill.timestamp,
+      outcome: "RECEIVED",
+    },
+  })
   const seenFillIds = context.seenFillIds.get(orderKey) ?? new Set()
   if (seenFillIds.has(fill.id)) {
+    traceGridOrder({
+      context,
+      stage: "fill.accumulation.output",
+      details: {
+        orderId: orderKey,
+        fillId: fill.id,
+        outcome: "DUPLICATE_IGNORED",
+        reasonCode: "GRID_DUPLICATE_FILL",
+        reason: "REASON: This canonical fill identity has already been accumulated for the order.",
+      },
+    })
     return
   }
   if (fill.commissionStatus !== "COMPLETE") {
     addPendingCommission({ context,
     orderKey,
     fill })
+    traceGridOrder({
+      context,
+      stage: "fill.accumulation.output",
+      details: {
+        orderId: orderKey,
+        fillId: fill.id,
+        outcome: "WAIT",
+        reasonCode: "GRID_FILL_COMMISSION_INCOMPLETE",
+        reason: "REASON: Canonical fill commission evidence is incomplete; replacement planning is deferred until reconciliation.",
+      },
+    })
     return
   }
   removePendingCommission({ context,
@@ -109,6 +158,21 @@ fill }) {
   seenFillIds)
   context.accumulatedFills.set(orderKey,
   accumulated)
+  traceGridOrder({
+    context,
+    stage: "fill.accumulation.output",
+    details: {
+      orderId: orderKey,
+      fillId: fill.id,
+      fillQuantity: quantity,
+      quoteQuantity: commissionAccounting.quoteQuantity,
+      commission: commissionAccounting.baseCommission,
+      quoteCommission: commissionAccounting.quoteCommission,
+      outcome: "ACCUMULATED",
+      reasonCode: "GRID_CANONICAL_FILL_ACCUMULATED",
+      reason: "REASON: Complete canonical fill quantity, quote notional and commission evidence was added exactly once.",
+    },
+  })
 }
 
 function findOwnedLevel({ context,
@@ -196,6 +260,21 @@ function resolveGridFilledOrderAccounting({ executedOrder, accumulated }) {
 }
 
 function calculateFilledOrderReplacement({ context, ownedOrder, executedOrder, accumulated }) {
+  traceGridOrder({
+    context,
+    stage: "fill.replacement_plan.input",
+    details: {
+      orderId: executedOrder.orderId ?? executedOrder.id,
+      side: executedOrder.side,
+      price: ownedOrder.price,
+      executedQuantity: executedOrder.executedQuantity?.amount ?? executedOrder.executedQuantity,
+      accumulatedQuantity: accumulated?.quantity,
+      accumulatedQuoteQuantity: accumulated?.quoteQuantity,
+      commission: accumulated?.commission,
+      quoteCommission: accumulated?.quoteCommission,
+      outcome: "PLANNING",
+    },
+  })
   const accounting = resolveGridFilledOrderAccounting({
     executedOrder,
     accumulated,
@@ -212,6 +291,25 @@ function calculateFilledOrderReplacement({ context, ownedOrder, executedOrder, a
     },
     settings: context.settings,
     logger: context.logger,
+  })
+  traceGridOrder({
+    context,
+    stage: "fill.replacement_plan.output",
+    details: {
+      orderId: executedOrder.orderId ?? executedOrder.id,
+      side: replacement.side,
+      price: replacement.price,
+      quantity: replacement.quantity,
+      fillQuantity: accounting.quantity,
+      quoteQuantity: accounting.quoteQuantity,
+      commission: accounting.commission,
+      quoteCommission: accounting.quoteCommission,
+      outcome: replacement.price === "-1" ? "BOUNDARY_NO_REPLACEMENT" : "PLANNED",
+      reasonCode: replacement.price === "-1" ? "GRID_BOUNDARY_LEVEL_REACHED" : "GRID_REPLACEMENT_PLANNED",
+      reason: replacement.price === "-1"
+        ? "REASON: The filled order reached the configured Grid boundary; no replacement order is eligible."
+        : "REASON: Replacement terms were calculated from canonical fill notional and actual commission evidence.",
+    },
   })
   return {
     ...accounting,
@@ -303,15 +401,50 @@ function finalizeBoundaryFilledOrder({
 }
 
 async function submitFilledOrderReplacement({
+    context,
     placeOrder,
     replacement,
   }) {
+  traceGridOrder({
+    context,
+    stage: "fill.replacement_submission.input",
+    details: {
+      side: replacement.side,
+      price: replacement.price,
+      quantity: replacement.quantity,
+      outcome: "DISPATCHING",
+    },
+  })
   const submission = await placeOrder(replacement)
-  if (submission === undefined || submission.deferred === true || submission.rejected === true) {
+  const deferred = submission === undefined || submission.deferred === true ||
+    submission.rejected === true || submission.unknown === true
+  traceGridOrder({
+    context,
+    stage: "fill.replacement_submission.output",
+    details: {
+      side: replacement.side,
+      price: replacement.price,
+      quantity: replacement.quantity,
+      outcome: submission?.unknown ? "UNKNOWN" :
+        submission?.rejected ? "REJECTED" :
+          deferred ? "DEFERRED" : "ACKNOWLEDGED",
+      reasonCode: submission?.reasonCode ?? submission?.error?.code,
+      reason: submission?.reason ?? submission?.error?.message,
+      orderId: submission?.brokerOrderId ?? submission?.orderId ?? submission?.id,
+      clientOrderId: submission?.clientOrderId,
+      brokerOrderId: submission?.brokerOrderId,
+      error: submission?.error,
+    },
+  })
+  if (deferred) {
     return {
       matched: true,
       deferred: true,
-      reason: submission?.reason ?? "replacement-submission-not-acknowledged",
+      unknown: submission?.unknown === true,
+      rejected: submission?.rejected === true,
+      reasonCode: submission?.reasonCode ?? submission?.error?.code,
+      reason: submission?.reason ?? submission?.error?.message ??
+        "replacement-submission-not-acknowledged",
     }
   }
   return {
@@ -399,6 +532,7 @@ async function processResolvedFilledOrder({
     })
   }
   const result = await submitFilledOrderReplacement({
+    context,
     placeOrder,
     replacement,
   })
@@ -525,15 +659,51 @@ export function createGridFillManager({ context,
 placeOrder } = {}) {
   const processFilledOrderOnce = createFilledOrderProcessor()
 
-  async function observeOrder({ executedOrder,
-  fill } = {}) {
+  async function observeOrder({ executedOrder, fill } = {}) {
+    traceGridOrder({
+      context,
+      stage: "order_event.input",
+      details: {
+        orderId: executedOrder?.orderId ?? executedOrder?.id ??
+          executedOrder?.brokerOrderId ?? executedOrder?.clientOrderId,
+        clientOrderId: executedOrder?.clientOrderId,
+        brokerOrderId: executedOrder?.brokerOrderId,
+        side: executedOrder?.side,
+        status: executedOrder?.status,
+        price: executedOrder?.price?.amount ?? executedOrder?.price,
+        executedQuantity: executedOrder?.executedQuantity?.amount ?? executedOrder?.executedQuantity,
+        fillId: fill?.id,
+        fillQuantity: fill?.quantity?.amount ?? fill?.quantity,
+        commission: fill?.commission?.amount ?? fill?.commission,
+        commissionStatus: fill?.commissionStatus,
+        outcome: "RECEIVED",
+      },
+    })
     if (context.stopped || !executedOrder ||
         executedOrder.symbol !== context.settings.symbol) {
+      traceGridOrder({
+        context,
+        stage: "order_event.output",
+        details: {
+          outcome: "SKIPPED",
+          reasonCode: context.stopped ? "GRID_RUNTIME_STOPPED" : "GRID_ORDER_EVENT_SYMBOL_MISMATCH",
+          reason: "REASON: The Grid runtime is stopped or the order event does not belong to this configured market.",
+        },
+      })
       return undefined
     }
     const orderId = executedOrder.orderId ?? executedOrder.id ??
       executedOrder.brokerOrderId ?? executedOrder.clientOrderId
     if (orderId === undefined || orderId === null) {
+      traceGridOrder({
+        context,
+        stage: "order_event.output",
+        details: {
+          outcome: "SKIPPED",
+          reasonCode: "GRID_ORDER_EVENT_IDENTITY_MISSING",
+          reason: "REASON: Grid cannot correlate the order event to an owned order without a canonical order identity.",
+        },
+      })
       return undefined
     }
     const orderKey = String(orderId)
@@ -542,26 +712,56 @@ placeOrder } = {}) {
       orderKey,
       clientOrderId: executedOrder.clientOrderId,
     })) {
+      traceGridOrder({
+        context,
+        stage: "order_event.output",
+        details: {
+          orderId: orderKey,
+          clientOrderId: executedOrder.clientOrderId,
+          outcome: "IGNORED_UNOWNED",
+          reasonCode: "GRID_ORDER_NOT_OWNED",
+          reason: "REASON: No configured Grid level owns this order identity; no Grid fill accounting was applied.",
+        },
+      })
       return undefined
     }
-    accumulateFill({ context,
-    orderId,
-    fill })
-    markFillReconciliationState({ context,
-    orderKey,
-    executedOrder })
+    accumulateFill({ context, orderId, fill })
+    markFillReconciliationState({ context, orderKey, executedOrder })
     if (executedOrder.status !== "FILLED") {
+      traceGridOrder({
+        context,
+        stage: "order_event.output",
+        details: {
+          orderId: orderKey,
+          status: executedOrder.status,
+          outcome: "OBSERVED_NON_TERMINAL",
+          reasonCode: "GRID_ORDER_NOT_FILLED",
+          reason: "REASON: The owned order is not FILLED; replacement planning is not eligible yet.",
+        },
+      })
       return undefined
     }
-    context.pendingFilledOrders.set(orderKey,
-    executedOrder)
-    return processFilledOrderOnce({
+    context.pendingFilledOrders.set(orderKey, executedOrder)
+    const result = await processFilledOrderOnce({
       context,
       orderKey,
       executedOrder,
       clientOrderId: executedOrder.clientOrderId,
       placeOrder,
     })
+    traceGridOrder({
+      context,
+      stage: "order_event.output",
+      details: {
+        orderId: orderKey,
+        status: executedOrder.status,
+        outcome: result?.unknown ? "UNKNOWN" :
+          result?.deferred ? "DEFERRED" : result?.matched ? "PROCESSED" : "NO_MATCH",
+        reasonCode: result?.reasonCode,
+        reason: result?.reason ? `REASON: ${result.reason}` : undefined,
+      },
+    })
+    return result
   }
   return Object.freeze({
     observeOrder,

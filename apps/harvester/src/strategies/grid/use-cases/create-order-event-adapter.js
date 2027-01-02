@@ -1,4 +1,8 @@
 import { toResult } from "@coinzilla/utils"
+import {
+  createGridRuntimeError,
+  GRID_RUNTIME_ERROR_CODES,
+} from "../domain/runtime-error.js"
 
 function getGridRuntime({ runtimes,
 order }) {
@@ -22,7 +26,11 @@ export function createGridOrderEventAdapter({ runtimes } = {}) {
     order })
     if (!runtime) {
       return toResult({
-        error: new Error("Grid execution fill has no active runtime for its market"),
+        error: createGridRuntimeError({
+          code: GRID_RUNTIME_ERROR_CODES.ORDER_EVENT_RUNTIME_UNAVAILABLE,
+          message: "Grid execution fill has no active runtime for its market.",
+          context: { symbol: order?.market?.symbol ?? null, operation: "applyExecutionFill" },
+        }),
       })
     }
     await runtime.observeOrder({
@@ -38,7 +46,11 @@ export function createGridOrderEventAdapter({ runtimes } = {}) {
     order })
     if (!runtime) {
       return toResult({
-        error: new Error("Grid terminal order has no active runtime for its market"),
+        error: createGridRuntimeError({
+          code: GRID_RUNTIME_ERROR_CODES.ORDER_EVENT_RUNTIME_UNAVAILABLE,
+          message: "Grid terminal order has no active runtime for its market.",
+          context: { symbol: order?.market?.symbol ?? null, operation: "reconcileTerminalOrder" },
+        }),
       })
     }
     const executedOrder = toExecutedOrder(order)

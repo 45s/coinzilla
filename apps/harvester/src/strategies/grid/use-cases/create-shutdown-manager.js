@@ -1,4 +1,9 @@
 import { StrategyId } from "../../../shared/domain/strategy-ids.js"
+import {
+  createGridRuntimeError,
+  GRID_RUNTIME_ERROR_CODES,
+} from "../domain/runtime-error.js"
+import { traceGridOrder } from "./trace-grid-order.js"
 
 function getOwnedOrders(context) {
   return [...context.levelsInfo.values()]
@@ -47,46 +52,118 @@ function clearRuntimeOrderState(context) {
 
 export function createGridShutdownManager({ context } = {}) {
   async function stop() {
+    const startedAt = context.now()
+    const ownedOrders = getOwnedOrders(context)
+    traceGridOrder({
+      context,
+      stage: "shutdown.input",
+      details: {
+        outcome: "STARTED",
+        activeOrderCount: ownedOrders.length,
+        unresolvedOrderCount: context.submissionUnresolved ? 1 : 0,
+        fillReconciliationPendingCount: context.pendingFillReconciliation.size,
+        pendingFilledOrderCount: context.pendingFilledOrders.size,
+      },
+    })
     context.stopping = true
     if (context.startPromise) {
       await context.startPromise.catch(() => {})
     }
     await Promise.allSettled([...context.inFlightSubmissions])
-    const ownedOrders = getOwnedOrders(context)
+    const settledOwnedOrders = getOwnedOrders(context)
     if (!hasPendingWork({
       context,
-      ownedOrders,
+      ownedOrders: settledOwnedOrders,
     })) {
-      return {
-        stopped: true,
-        canceledOrders: 0,
-      }
+      const result = { stopped: true, canceledOrders: 0 }
+      traceGridOrder({
+        context,
+        stage: "shutdown.output",
+        details: {
+          outcome: "STOPPED",
+          activeOrderCount: 0,
+          durationMs: Math.max(0, context.now() - startedAt),
+          reasonCode: "GRID_SHUTDOWN_NO_PENDING_WORK",
+          reason: "REASON: No owned orders, unresolved submissions or pending fill reconciliation remained.",
+        },
+      })
+      return result
     }
-    const result = await context.cancelOwnedOrders({
+    const cancellationInput = {
       strategyId: StrategyId.GRID,
       symbol: context.settings.symbol,
-      orders: ownedOrders.map((order) => ({ ...order })),
+      orders: settledOwnedOrders.map((order) => ({ ...order })),
       unresolvedSubmission: context.submissionUnresolved,
       unresolvedSubmissionOrder: context.unresolvedSubmissionOrder,
       fillReconciliationPending: [...context.pendingFillReconciliation],
       pendingFilledOrders: [...context.pendingFilledOrders.keys()],
+    }
+    traceGridOrder({
+      context,
+      stage: "shutdown.cancellation.input",
+      details: {
+        outcome: "CANCEL_AND_RECONCILE",
+        activeOrderCount: cancellationInput.orders.length,
+        unresolvedOrderCount: cancellationInput.unresolvedSubmission ? 1 : 0,
+        fillReconciliationPendingCount: cancellationInput.fillReconciliationPending.length,
+        pendingFilledOrderCount: cancellationInput.pendingFilledOrders.length,
+      },
     })
+    const result = await context.cancelOwnedOrders(cancellationInput)
     const requiresFillReconciliation = context.pendingFillReconciliation.size > 0 ||
       context.pendingFilledOrders.size > 0
     const requiresSubmissionReconciliation = context.submissionUnresolved
-    if (!isCancellationConfirmed({
+    const confirmed = isCancellationConfirmed({
       result,
       requiresFillReconciliation,
       requiresSubmissionReconciliation,
-    })) {
-      throw result?.errors?.[0] ??
-        new Error("Grid shutdown could not confirm terminal order state, submission outcomes and fill reconciliation")
+    })
+    traceGridOrder({
+      context,
+      stage: "shutdown.cancellation.output",
+      details: {
+        outcome: confirmed ? "CONFIRMED" : "BLOCKED",
+        reconciled: result?.reconciled === true,
+        remainingOrderCount: result?.remainingOrders?.length ?? -1,
+        unresolvedOrderCount: result?.unresolvedOrders?.length ?? -1,
+        fillReconciliationComplete: result?.remainingFillReconciliation?.length === 0,
+        submissionReconciliationComplete: result?.unresolvedSubmission === false,
+        reasonCode: confirmed ? "GRID_SHUTDOWN_TERMINAL_STATE_CONFIRMED" :
+          "GRID_SHUTDOWN_TERMINAL_STATE_UNCONFIRMED",
+        reason: confirmed
+          ? "REASON: Every owned order is terminal and all submission/fill reconciliation obligations are complete."
+          : "REASON: Shutdown remains blocked because terminal broker state or canonical fill/submission reconciliation is not proven.",
+        error: result?.errors?.[0],
+      },
+    })
+    if (!confirmed) {
+      throw result?.errors?.[0] ?? createGridRuntimeError({
+        code: GRID_RUNTIME_ERROR_CODES.SHUTDOWN_NOT_TERMINAL,
+        message: "Grid shutdown could not confirm terminal order state, submission outcomes and fill reconciliation.",
+        context: {
+          symbol: context.settings.symbol,
+          remainingOrderCount: result?.remainingOrders?.length ?? -1,
+          unresolvedOrderCount: result?.unresolvedOrders?.length ?? -1,
+        },
+      })
     }
     clearRuntimeOrderState(context)
-    return {
+    const stopped = {
       stopped: true,
-      canceledOrders: ownedOrders.length,
+      canceledOrders: settledOwnedOrders.length,
     }
+    traceGridOrder({
+      context,
+      stage: "shutdown.output",
+      details: {
+        outcome: "STOPPED",
+        activeOrderCount: 0,
+        durationMs: Math.max(0, context.now() - startedAt),
+        reasonCode: "GRID_SHUTDOWN_CONFIRMED",
+        reason: "REASON: Grid shutdown completed after broker terminality and canonical reconciliation were confirmed.",
+      },
+    })
+    return stopped
   }
   return Object.freeze({ stop })
 }
