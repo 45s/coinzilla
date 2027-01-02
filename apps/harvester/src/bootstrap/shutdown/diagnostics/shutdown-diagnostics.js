@@ -193,7 +193,10 @@ function handleThrownShutdownPhase({
       input,
     },
   })
-  return { ok: false, errors: [error] }
+  return {
+    ok: false,
+    errors: [error],
+  }
 }
 
 async function runShutdownPhaseSafely({
@@ -210,7 +213,10 @@ async function runShutdownPhaseSafely({
     timeoutMs,
     shutdownRequestedAt: context.shutdownRequestedAt,
   })
-  logPhaseInput({ context, input })
+  logPhaseInput({
+    context,
+    input,
+  })
   try {
     const result = await phaseRunner.runPhase({ phase, operation, isFailure, timeoutMs })
     const endedAt = context.now?.() ?? Date.now()
