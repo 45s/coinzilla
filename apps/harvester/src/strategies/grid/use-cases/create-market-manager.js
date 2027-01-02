@@ -140,6 +140,7 @@ async function submitGridInitialOrderCandidate({
         submittedOrders,
         durationMs: Math.max(0, context.now() - waitStartedAt),
         outcome: "COMPLETED",
+        reason: "REASON: The configured delay elapsed before the next initial BUY candidate was evaluated.",
       },
     })
     if (isGridRuntimeStopping(context)) {
@@ -186,7 +187,11 @@ async function submitGridInitialOrderCandidate({
         submission?.rejected ? "REJECTED" :
           submission?.deferred ? "DEFERRED" : submission ? "ACKNOWLEDGED" : "NOT_ACKNOWLEDGED",
       reasonCode: submission?.reasonCode ?? submission?.error?.code,
-      reason: submission?.reason ?? submission?.error?.message,
+      reason: submission?.reason ?? submission?.error?.message ?? (
+        submission
+          ? "REASON: The submission port acknowledged the initial BUY candidate."
+          : "REASON: The submission port returned no acknowledgement for the initial BUY candidate."
+      ),
       orderId: submission?.brokerOrderId ?? submission?.orderId ?? submission?.id,
       clientOrderId: submission?.clientOrderId,
       brokerOrderId: submission?.brokerOrderId,
@@ -368,7 +373,11 @@ function createStartOperation({ context, placeOrder }) {
             result.rejected ? "REJECTED" :
               result.deferred ? "DEFERRED" : result.started ? "STARTED" : "NOT_STARTED",
           reasonCode: result.reasonCode,
-          reason: result.reason ?? result.explanation,
+          reason: result.reason ?? result.explanation ?? (
+            result.started === true
+              ? "REASON: Every required initial BUY candidate was acknowledged and registered."
+              : "REASON: Grid did not complete initial BUY placement; inspect the outcome and pending level evidence."
+          ),
           submittedOrderCount: result.submittedOrders ?? 0,
           error: result.error,
           durationMs: Math.max(0, context.now() - startedAt),
@@ -386,7 +395,11 @@ function createStartOperation({ context, placeOrder }) {
             result.rejected ? "REJECTED" :
               result.deferred ? "DEFERRED" : result.started ? "STARTED" : "NOT_STARTED",
           reasonCode: result.reasonCode,
-          reason: result.reason ?? result.explanation,
+          reason: result.reason ?? result.explanation ?? (
+            result.started === true
+              ? "REASON: Grid startup completed with its required initial BUY orders acknowledged."
+              : "REASON: Grid startup did not complete initial BUY placement; inspect the outcome and pending level evidence."
+          ),
           durationMs: Math.max(0, context.now() - startedAt),
         },
       })
@@ -401,6 +414,7 @@ function createStartOperation({ context, placeOrder }) {
           errorCode: error?.code,
           errorName: error?.name,
           errorMessage: error?.message,
+          reason: `REASON: Grid startup failed: ${error?.message ?? "no underlying error message was provided"}.`,
           error,
           durationMs: Math.max(0, context.now() - startedAt),
         },
@@ -745,6 +759,7 @@ async function processGridLevelTransition({
       pendingFilledOrderCount: context.pendingFilledOrders.size,
       pendingFillReconciliationCount: context.pendingFillReconciliation.size,
       outcome: "COMPLETED",
+      reason: "REASON: Canonical pending-fill processing completed; unresolved fill counts are included in this output.",
     },
   })
   const buyPrice = resolveTransitionBuyPrice({
@@ -869,6 +884,7 @@ async function observeGridPrice({
         errorCode: error?.code,
         errorName: error?.name,
         errorMessage: error?.message,
+        reason: `REASON: Grid market-price decision failed: ${error?.message ?? "no underlying error message was provided"}.`,
         error,
       },
     })
