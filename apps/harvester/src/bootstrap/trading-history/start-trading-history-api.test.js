@@ -236,16 +236,38 @@ function createBinanceMergeRuntimePort() {
     providerInstanceId: "binance-testnet",
     accountId: "primary",
     environment: "testnet",
-    getManualOpenOrders: async () => ({ ok: true, data: [] }),
-    getManualOrder: async () => ({ ok: true, data: null }),
-    getManualMarketRules: async () => ({ ok: true, data: {} }),
-    getOpenOrders: async () => ({ ok: true, data: [] }),
+    getManualOpenOrders: async () => ({
+      ok: true,
+      data: [],
+    }),
+    getManualOrder: async () => ({
+      ok: true,
+      data: null,
+    }),
+    getManualMarketRules: async () => ({
+      ok: true,
+      data: {},
+    }),
+    getOpenOrders: async () => ({
+      ok: true,
+      data: [],
+    }),
     getOrderPriceBounds: async ({ symbol, side }) => ({
       ok: true,
-      data: { status: "NOT_APPLICABLE", symbol, side },
+      data: {
+        status: "NOT_APPLICABLE",
+        symbol,
+        side,
+      },
     }),
-    cancelOrder: async () => ({ ok: true, mutationOutcome: "CONFIRMED" }),
-    placeOrder: async () => ({ ok: true, mutationOutcome: "CONFIRMED" }),
+    cancelOrder: async () => ({
+      ok: true,
+      mutationOutcome: "CONFIRMED",
+    }),
+    placeOrder: async () => ({
+      ok: true,
+      mutationOutcome: "CONFIRMED",
+    }),
     isMutationReady: () => true,
   }
 }
@@ -271,12 +293,18 @@ async function startApiWithBinanceMergeConsole({ eventBus, mergePort }) {
     startServer: async input => {
       serverInput = input
       return {
-        address: { address: "127.0.0.1", port: 4201 },
+        address: {
+          address: "127.0.0.1",
+          port: 4201,
+        },
         close: async () => {},
       }
     },
   })
-  return { service, serverInput }
+  return {
+    service,
+    serverInput,
+  }
 }
 
 test("registers the Binance Spot merge console over the active account-scoped runtime port", async () => {
