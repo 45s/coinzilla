@@ -57,7 +57,10 @@ function getGridSubmissionIdentityDetails(result) {
   }
 }
 
-export function traceGridSubmissionOutput({ context, order, result, startedAt }) {
+export function traceGridSubmissionOutput({ context,
+  order,
+  result,
+  startedAt }) {
   traceGridOrder({
     context,
     stage: "order.submission.output",

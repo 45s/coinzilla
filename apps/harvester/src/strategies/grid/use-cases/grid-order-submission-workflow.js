@@ -84,7 +84,11 @@ function resolveDuplicateOrder({
   return undefined
 }
 
-function createSubmittedGridOrderFailure({ context, submitted, order, side, price }) {
+function createSubmittedGridOrderFailure({ context,
+  submitted,
+  order,
+  side,
+  price }) {
   const definiteRejection = submitted.rejected === true
   const failure = submitted.error instanceof GridRuntimeError
     ? submitted.error
@@ -132,7 +136,13 @@ function createSubmittedGridOrderFailure({ context, submitted, order, side, pric
   }
 }
 
-function resolveSubmittedGridOrder({ context, level, side, price, quantity, submitted, order }) {
+function resolveSubmittedGridOrder({ context,
+  level,
+  side,
+  price,
+  quantity,
+  submitted,
+  order }) {
   if (submitted?.rejected === true || submitted?.unknown === true) {
     return createSubmittedGridOrderFailure({
       context,
@@ -155,7 +165,11 @@ function resolveSubmittedGridOrder({ context, level, side, price, quantity, subm
   })
 }
 
-async function submitAndRecordGridOrder({ context, level, side, price, quantity }) {
+async function submitAndRecordGridOrder({ context,
+  level,
+  side,
+  price,
+  quantity }) {
   const order = {
     side,
     type: "LIMIT",
@@ -164,7 +178,8 @@ async function submitAndRecordGridOrder({ context, level, side, price, quantity 
     timeInForce: "GTC",
   }
   try {
-    const submitted = await submitOrder({ context, order })
+    const submitted = await submitOrder({ context,
+      order })
     return resolveSubmittedGridOrder({
       context,
       level,
@@ -185,7 +200,10 @@ async function submitAndRecordGridOrder({ context, level, side, price, quantity 
   }
 }
 
-function traceGridOrderDecisionInput({ context, side, price, quantity }) {
+function traceGridOrderDecisionInput({ context,
+  side,
+  price,
+  quantity }) {
   traceGridOrder({
     context,
     stage: "order.decision.input",
@@ -210,7 +228,10 @@ function getGridOrderValidationReasonCode(context) {
   return "GRID_ORDER_VALIDATION_BLOCKED"
 }
 
-function traceGridOrderValidationBlocked({ context, side, price, quantity }) {
+function traceGridOrderValidationBlocked({ context,
+  side,
+  price,
+  quantity }) {
   traceGridOrder({
     context,
     stage: "order.decision.output",
@@ -225,7 +246,11 @@ function traceGridOrderValidationBlocked({ context, side, price, quantity }) {
   })
 }
 
-function validateGridOrderForSubmission({ context, side, price, quantity, level }) {
+function validateGridOrderForSubmission({ context,
+  side,
+  price,
+  quantity,
+  level }) {
   try {
     const valid = validateOrderRequest({
       context,
@@ -235,7 +260,10 @@ function validateGridOrderForSubmission({ context, side, price, quantity, level 
       level,
     })
     if (!valid) {
-      traceGridOrderValidationBlocked({ context, side, price, quantity })
+      traceGridOrderValidationBlocked({ context,
+        side,
+        price,
+        quantity })
     }
     return valid
   } catch (error) {
@@ -257,7 +285,11 @@ function validateGridOrderForSubmission({ context, side, price, quantity, level 
   }
 }
 
-function traceGridDuplicateDecision({ context, side, price, quantity, duplicate }) {
+function traceGridDuplicateDecision({ context,
+  side,
+  price,
+  quantity,
+  duplicate }) {
   traceGridOrder({
     context,
     stage: "order.duplicate_check.output",
@@ -277,7 +309,10 @@ function traceGridDuplicateDecision({ context, side, price, quantity, duplicate 
   })
 }
 
-function traceGridDuplicateCheckClear({ context, side, price, quantity }) {
+function traceGridDuplicateCheckClear({ context,
+  side,
+  price,
+  quantity }) {
   traceGridOrder({
     context,
     stage: "order.duplicate_check.output",
@@ -318,7 +353,11 @@ function getGridOrderDecisionReason(result) {
     : "REASON: Grid order submission did not return a broker acknowledgement."
 }
 
-function traceGridOrderDecisionOutput({ context, side, price, quantity, result }) {
+function traceGridOrderDecisionOutput({ context,
+  side,
+  price,
+  quantity,
+  result }) {
   traceGridOrder({
     context,
     stage: "order.decision.output",
@@ -336,7 +375,11 @@ function traceGridOrderDecisionOutput({ context, side, price, quantity, result }
   })
 }
 
-async function executeGridOrderSubmission({ context, level, side, price, quantity }) {
+async function executeGridOrderSubmission({ context,
+  level,
+  side,
+  price,
+  quantity }) {
   const key = `${price}_${side}`
   context.processing.add(key)
   try {
@@ -360,7 +403,11 @@ async function executeGridOrderSubmission({ context, level, side, price, quantit
   }
 }
 
-function resolveGridOrderDuplicateCheck({ context, level, side, price, quantity }) {
+function resolveGridOrderDuplicateCheck({ context,
+  level,
+  side,
+  price,
+  quantity }) {
   const key = `${price}_${side}`
   const duplicate = resolveDuplicateOrder({
     context,
@@ -378,12 +425,21 @@ function resolveGridOrderDuplicateCheck({ context, level, side, price, quantity 
     })
     return duplicate
   }
-  traceGridDuplicateCheckClear({ context, side, price, quantity })
+  traceGridDuplicateCheckClear({ context,
+    side,
+    price,
+    quantity })
   return undefined
 }
 
-async function placeGridOrder({ context, side, price, quantity }) {
-  traceGridOrderDecisionInput({ context, side, price, quantity })
+async function placeGridOrder({ context,
+  side,
+  price,
+  quantity }) {
+  traceGridOrderDecisionInput({ context,
+    side,
+    price,
+    quantity })
   const level = resolveGridOrderLevel({
     levelsInfo: context.levelsInfo,
     side,

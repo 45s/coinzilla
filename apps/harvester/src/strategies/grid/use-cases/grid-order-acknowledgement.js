@@ -31,7 +31,11 @@ function createGridAcknowledgementError({
   return error
 }
 
-function resolveGridSubmittedOrderDetails({ context, submitted, side, price, quantity }) {
+function resolveGridSubmittedOrderDetails({ context,
+  submitted,
+  side,
+  price,
+  quantity }) {
   if (!submitted || typeof submitted !== "object" || Array.isArray(submitted)) {
     throw createGridAcknowledgementError({
       context,
@@ -73,7 +77,12 @@ function resolveGridSubmittedOrderDetails({ context, submitted, side, price, qua
   }
 }
 
-function createGridOwnedOrderRecord({ context, submitted, side, orderId, submittedQuantity, submittedPrice }) {
+function createGridOwnedOrderRecord({ context,
+  submitted,
+  side,
+  orderId,
+  submittedQuantity,
+  submittedPrice }) {
   return {
     settingsId: context.settings.settingsId,
     type: submitted.type ?? "LIMIT",
@@ -86,7 +95,13 @@ function createGridOwnedOrderRecord({ context, submitted, side, orderId, submitt
   }
 }
 
-function traceGridAcknowledgedOrder({ context, submitted, side, orderId, submittedQuantity, submittedPrice, price }) {
+function traceGridAcknowledgedOrder({ context,
+  submitted,
+  side,
+  orderId,
+  submittedQuantity,
+  submittedPrice,
+  price }) {
   traceGridOrder({
     context,
     stage: "order.acknowledgement.output",
@@ -112,7 +127,12 @@ function traceGridAcknowledgedOrder({ context, submitted, side, orderId, submitt
   })
 }
 
-function recordSubmittedOrder({ context, level, side, price, quantity, submitted }) {
+function recordSubmittedOrder({ context,
+  level,
+  side,
+  price,
+  quantity,
+  submitted }) {
   const details = resolveGridSubmittedOrderDetails({
     context,
     submitted,

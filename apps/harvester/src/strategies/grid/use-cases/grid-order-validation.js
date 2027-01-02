@@ -101,7 +101,14 @@ function validateOrderRuntimeState({ context,
   })
 }
 
-function validatePositiveOrderValue({ context, side, price, quantity, value, field, reasonCode, reason }) {
+function validatePositiveOrderValue({ context,
+  side,
+  price,
+  quantity,
+  value,
+  field,
+  reasonCode,
+  reason }) {
   const valid = validateOrderFinancialValue({
     context,
     value,
@@ -120,7 +127,11 @@ function validatePositiveOrderValue({ context, side, price, quantity, value, fie
   })
 }
 
-function validateOrderTerms({ context, side, price, quantity, level }) {
+function validateOrderTerms({ context,
+  side,
+  price,
+  quantity,
+  level }) {
   if (!validatePositiveOrderValue({
     context,
     side,

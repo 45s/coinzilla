@@ -21,11 +21,18 @@ function createUnresolvedSubmissionOrder({
   }
 }
 
-function isDefiniteGridSubmissionRejection({ error, order }) {
-  return classifySubmissionFailure({ error, order }).definiteRejection === true
+function isDefiniteGridSubmissionRejection({ error,
+  order }) {
+  return classifySubmissionFailure({ error,
+    order }).definiteRejection === true
 }
 
-function createGridSubmissionFailure({ context, error, order, side, price, definiteRejection }) {
+function createGridSubmissionFailure({ context,
+  error,
+  order,
+  side,
+  price,
+  definiteRejection }) {
   if (error instanceof GridRuntimeError) {
     return error
   }
@@ -47,7 +54,12 @@ function createGridSubmissionFailure({ context, error, order, side, price, defin
   })
 }
 
-function enrichGridSubmissionFailure({ context, failure, error, side, price, definiteRejection }) {
+function enrichGridSubmissionFailure({ context,
+  failure,
+  error,
+  side,
+  price,
+  definiteRejection }) {
   failure.outcomeUnknown = !definiteRejection
   failure.clientOrderId = error?.clientOrderId ?? error?.order?.clientOrderId
   failure.brokerOrderId = error?.brokerOrderId ?? error?.order?.brokerOrderId
@@ -65,7 +77,11 @@ function enrichGridSubmissionFailure({ context, failure, error, side, price, def
   }
 }
 
-function traceGridSubmissionFailureResult({ context, failure, side, price, definiteRejection }) {
+function traceGridSubmissionFailureResult({ context,
+  failure,
+  side,
+  price,
+  definiteRejection }) {
   traceGridOrder({
     context,
     stage: "order.submission.failure",
@@ -89,17 +105,24 @@ function traceGridSubmissionFailureResult({ context, failure, side, price, defin
   })
 }
 
-function createGridSubmissionFailureResult({ failure, definiteRejection }) {
+function createGridSubmissionFailureResult({ failure,
+  definiteRejection }) {
   return {
-    ...(definiteRejection ? { rejected: true } : { unknown: true, deferred: true }),
+    ...(definiteRejection ? { rejected: true } : { unknown: true,
+      deferred: true }),
     error: failure,
     reasonCode: failure.code,
     reason: failure.message,
   }
 }
 
-function handleGridOrderSubmissionFailure({ context, error, order, side, price }) {
-  const definiteRejection = isDefiniteGridSubmissionRejection({ error, order })
+function handleGridOrderSubmissionFailure({ context,
+  error,
+  order,
+  side,
+  price }) {
+  const definiteRejection = isDefiniteGridSubmissionRejection({ error,
+    order })
   const failure = createGridSubmissionFailure({
     context,
     error,
@@ -130,7 +153,8 @@ function handleGridOrderSubmissionFailure({ context, error, order, side, price }
     price,
     error: failure,
   })
-  return createGridSubmissionFailureResult({ failure, definiteRejection })
+  return createGridSubmissionFailureResult({ failure,
+    definiteRejection })
 }
 
 

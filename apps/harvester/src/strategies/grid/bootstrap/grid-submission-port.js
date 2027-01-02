@@ -2,7 +2,10 @@ import { StrategyId } from "../../../shared/domain/strategy-ids.js"
 import { resolveGridSubmissionResult } from "../use-cases/resolve-submission-result.js"
 import { traceGridOrder } from "../use-cases/trace-order.js"
 
-function traceGridSubmissionInput({ logger, settings, order, startedAt }) {
+function traceGridSubmissionInput({ logger,
+  settings,
+  order,
+  startedAt }) {
   traceGridOrder({
     logger,
     stage: "broker_submission.input",
@@ -19,7 +22,9 @@ function traceGridSubmissionInput({ logger, settings, order, startedAt }) {
   })
 }
 
-function traceGridSubmissionMarketMetadata({ logger, settings, marketMetadata }) {
+function traceGridSubmissionMarketMetadata({ logger,
+  settings,
+  marketMetadata }) {
   traceGridOrder({
     logger,
     stage: "broker_submission.market_metadata",
@@ -31,7 +36,8 @@ function traceGridSubmissionMarketMetadata({ logger, settings, marketMetadata })
   })
 }
 
-function createGridSubmissionAction({ settings, order }) {
+function createGridSubmissionAction({ settings,
+  order }) {
   return {
     side: order.side,
     type: order.type,
@@ -56,7 +62,12 @@ function getGridSubmissionOutcome(resolved) {
   return "ACKNOWLEDGED"
 }
 
-function traceGridSubmissionEngineResult({ logger, settings, order, result, startedAt, now }) {
+function traceGridSubmissionEngineResult({ logger,
+  settings,
+  order,
+  result,
+  startedAt,
+  now }) {
   traceGridOrder({
     logger,
     stage: "broker_submission.engine_result",
@@ -77,7 +88,12 @@ function traceGridSubmissionEngineResult({ logger, settings, order, result, star
   })
 }
 
-function traceGridSubmissionResolved({ logger, settings, order, resolved, startedAt, now }) {
+function traceGridSubmissionResolved({ logger,
+  settings,
+  order,
+  resolved,
+  startedAt,
+  now }) {
   traceGridOrder({
     logger,
     stage: "broker_submission.resolved",
@@ -98,7 +114,12 @@ function traceGridSubmissionResolved({ logger, settings, order, resolved, starte
   })
 }
 
-function traceGridSubmissionFailure({ logger, settings, order, error, startedAt, now }) {
+function traceGridSubmissionFailure({ logger,
+  settings,
+  order,
+  error,
+  startedAt,
+  now }) {
   traceGridOrder({
     logger,
     stage: "broker_submission.failure",
@@ -117,18 +138,27 @@ function traceGridSubmissionFailure({ logger, settings, order, error, startedAt,
   })
 }
 
-export function createGridSubmissionPort({ engine, settings, logger, now = Date.now }) {
+export function createGridSubmissionPort({ engine,
+  settings,
+  logger,
+  now = Date.now }) {
   return async function submitGridOrder(order) {
     const startedAt = now()
-    traceGridSubmissionInput({ logger, settings, order, startedAt })
+    traceGridSubmissionInput({ logger,
+      settings,
+      order,
+      startedAt })
     try {
       const marketMetadata = engine.getCurrentMarketMetadata({
         symbol: settings.symbol,
       })
-      traceGridSubmissionMarketMetadata({ logger, settings, marketMetadata })
+      traceGridSubmissionMarketMetadata({ logger,
+        settings,
+        marketMetadata })
       const result = await engine.submitStrategyDecision({
         decision: {
-          actions: [createGridSubmissionAction({ settings, order })],
+          actions: [createGridSubmissionAction({ settings,
+            order })],
         },
         marketMetadata,
       })

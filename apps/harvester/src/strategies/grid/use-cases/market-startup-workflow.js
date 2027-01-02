@@ -341,7 +341,8 @@ function getGridStartOutcome(result) {
   return result.started ? "STARTED" : "NOT_STARTED"
 }
 
-function getGridStartReason({ result, completed }) {
+function getGridStartReason({ result,
+  completed }) {
   if (result.reason) {
     return result.reason
   }
@@ -368,7 +369,8 @@ function traceGridStartResult({ context,
     details: {
       outcome: getGridStartOutcome(result),
       reasonCode: result.reasonCode,
-      reason: getGridStartReason({ result, completed }),
+      reason: getGridStartReason({ result,
+        completed }),
       submittedOrderCount: completed ? undefined : result.submittedOrders ?? 0,
       error: completed ? undefined : result.error,
       durationMs: Math.max(0, context.now() - startedAt),
@@ -550,4 +552,6 @@ function createStartOperation({ context,
 }
 
 
-export { createStartOperation, isPositiveDecimalPrice, isMarketReady }
+export { createStartOperation,
+  isPositiveDecimalPrice,
+  isMarketReady }

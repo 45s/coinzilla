@@ -12,7 +12,8 @@ import {
   startIfWarm,
 } from "./market-decision-workflow.js"
 
-function traceGridPriceTransitionInput({ context, currentPrice }) {
+function traceGridPriceTransitionInput({ context,
+  currentPrice }) {
   traceGridOrder({
     context,
     stage: "price_transition.input",
@@ -24,7 +25,9 @@ function traceGridPriceTransitionInput({ context, currentPrice }) {
   })
 }
 
-async function processGridPendingFillEvidence({ context, currentPrice, processPendingFilledOrders }) {
+async function processGridPendingFillEvidence({ context,
+  currentPrice,
+  processPendingFilledOrders }) {
   const startedAt = context.now()
   await processPendingFilledOrders()
   traceGridOrder({
@@ -50,7 +53,9 @@ function createNoLevelTransitionDecision() {
   })
 }
 
-function traceGridPriceTransitionCandidate({ context, currentPrice, buyPrice }) {
+function traceGridPriceTransitionCandidate({ context,
+  currentPrice,
+  buyPrice }) {
   traceGridOrder({
     context,
     stage: "price_transition.candidate.output",
@@ -65,7 +70,11 @@ function traceGridPriceTransitionCandidate({ context, currentPrice, buyPrice }) 
   })
 }
 
-function traceGridPriceTransitionDecision({ context, currentPrice, buyPrice, decision, submission }) {
+function traceGridPriceTransitionDecision({ context,
+  currentPrice,
+  buyPrice,
+  decision,
+  submission }) {
   traceGridOrder({
     context,
     stage: "price_transition.decision.output",
@@ -88,7 +97,8 @@ async function processGridLevelTransition({
   placeOrder,
   processPendingFilledOrders,
 } = {}) {
-  traceGridPriceTransitionInput({ context, currentPrice })
+  traceGridPriceTransitionInput({ context,
+    currentPrice })
   await processGridPendingFillEvidence({
     context,
     currentPrice,
@@ -101,7 +111,9 @@ async function processGridLevelTransition({
   if (buyPrice === undefined) {
     return createNoLevelTransitionDecision()
   }
-  traceGridPriceTransitionCandidate({ context, currentPrice, buyPrice })
+  traceGridPriceTransitionCandidate({ context,
+    currentPrice,
+    buyPrice })
   const submission = await placeOrder({
     side: "BUY",
     price: buyPrice,
@@ -145,11 +157,13 @@ async function resolveMarketPriceDecision({
   processPendingFilledOrders,
   start,
 }) {
-  const skip = resolvePriceObservationSkip({ context, currentPrice })
+  const skip = resolvePriceObservationSkip({ context,
+    currentPrice })
   if (skip) {
     return createSkippedMarketPriceDecision(skip)
   }
-  if (!isPriceWithinGridRange({ context, currentPrice })) {
+  if (!isPriceWithinGridRange({ context,
+    currentPrice })) {
     return createPriceObservationResult({
       outcome: "WAIT",
       action: "NO_ACTION",
@@ -158,7 +172,8 @@ async function resolveMarketPriceDecision({
     })
   }
   context.currentPrice = currentPrice
-  const startResult = await startIfWarm({ context, start })
+  const startResult = await startIfWarm({ context,
+    start })
   const startDecision = createGridStartDecision({ startResult })
   if (startDecision) {
     return startDecision
@@ -171,7 +186,10 @@ async function resolveMarketPriceDecision({
   })
 }
 
-function traceMarketPriceObservationInput({ context, currentPrice, marketPriceTimestamp, marketEventId }) {
+function traceMarketPriceObservationInput({ context,
+  currentPrice,
+  marketPriceTimestamp,
+  marketEventId }) {
   traceGridOrder({
     context,
     stage: "market_price.observation.input",
@@ -195,7 +213,11 @@ function traceMarketPriceObservationInput({ context, currentPrice, marketPriceTi
   })
 }
 
-function traceMarketPriceDecisionFailure({ context, currentPrice, marketPriceTimestamp, marketEventId, error }) {
+function traceMarketPriceDecisionFailure({ context,
+  currentPrice,
+  marketPriceTimestamp,
+  marketEventId,
+  error }) {
   traceGridOrder({
     context,
     stage: "market_price.decision.failure",
@@ -213,7 +235,11 @@ function traceMarketPriceDecisionFailure({ context, currentPrice, marketPriceTim
   })
 }
 
-function traceMarketPriceDecisionOutput({ context, currentPrice, marketPriceTimestamp, marketEventId, decision }) {
+function traceMarketPriceDecisionOutput({ context,
+  currentPrice,
+  marketPriceTimestamp,
+  marketEventId,
+  decision }) {
   traceGridOrder({
     context,
     stage: "market_price.decision.output",

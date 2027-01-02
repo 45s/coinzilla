@@ -15,7 +15,8 @@ function isGridTerminalOrder(order) {
   ].includes(order?.status)
 }
 
-function getAllGridOwnedOrders({ engine, symbol }) {
+function getAllGridOwnedOrders({ engine,
+  symbol }) {
   return engine.getOrders()
     .filter((order) => order.market?.symbol === symbol)
     .filter((order) => engine.getOrderOwnership({
@@ -24,12 +25,15 @@ function getAllGridOwnedOrders({ engine, symbol }) {
     })?.strategyId === StrategyId.GRID)
 }
 
-function getGridOwnedOrders({ engine, symbol }) {
-  return getAllGridOwnedOrders({ engine, symbol })
+function getGridOwnedOrders({ engine,
+  symbol }) {
+  return getAllGridOwnedOrders({ engine,
+    symbol })
     .filter((order) => !isGridTerminalOrder(order))
 }
 
-function getGridReconciliationOutputDetails({ symbol, result }) {
+function getGridReconciliationOutputDetails({ symbol,
+  result }) {
   return {
     symbol,
     brokerResultOk: result?.ok === true,
@@ -39,7 +43,9 @@ function getGridReconciliationOutputDetails({ symbol, result }) {
   }
 }
 
-function traceGridReconciliationFailure({ logger, symbol, error }) {
+function traceGridReconciliationFailure({ logger,
+  symbol,
+  error }) {
   traceGridOrder({
     logger,
     stage: "reconciliation.failure",
@@ -54,7 +60,10 @@ function traceGridReconciliationFailure({ logger, symbol, error }) {
   })
 }
 
-async function reconcileGridOrders({ engine, symbol, logger, phase }) {
+async function reconcileGridOrders({ engine,
+  symbol,
+  logger,
+  phase }) {
   traceGridOrder({
     logger,
     stage: "reconciliation.input",
@@ -74,11 +83,14 @@ async function reconcileGridOrders({ engine, symbol, logger, phase }) {
     traceGridOrder({
       logger,
       stage: "reconciliation.output",
-      details: getGridReconciliationOutputDetails({ symbol, result }),
+      details: getGridReconciliationOutputDetails({ symbol,
+        result }),
     })
     return result
   } catch (error) {
-    traceGridReconciliationFailure({ logger, symbol, error })
+    traceGridReconciliationFailure({ logger,
+      symbol,
+      error })
     return {
       ok: false,
       errors: [error],
@@ -86,7 +98,8 @@ async function reconcileGridOrders({ engine, symbol, logger, phase }) {
   }
 }
 
-function getGridCancellationOrderIdentity({ symbol, order }) {
+function getGridCancellationOrderIdentity({ symbol,
+  order }) {
   return {
     symbol,
     orderId: order.brokerOrderId ?? order.orderId ?? order.id,
@@ -99,7 +112,8 @@ function getGridCancellationOrderIdentity({ symbol, order }) {
   }
 }
 
-function traceGridCancellationOrderInput({ logger, orderIdentity }) {
+function traceGridCancellationOrderInput({ logger,
+  orderIdentity }) {
   traceGridOrder({
     logger,
     stage: "cancellation.order.input",
@@ -111,7 +125,8 @@ function traceGridCancellationOrderInput({ logger, orderIdentity }) {
   })
 }
 
-function createGridCancellationIdentityFailure({ symbol, order }) {
+function createGridCancellationIdentityFailure({ symbol,
+  order }) {
   return createGridRuntimeError({
     code: GRID_RUNTIME_ERROR_CODES.CANCELLATION_NOT_ACKNOWLEDGED,
     message: "Grid-owned order has no broker identity and cannot be safely cancelled.",
@@ -122,7 +137,9 @@ function createGridCancellationIdentityFailure({ symbol, order }) {
   })
 }
 
-function traceGridCancellationOrderOutput({ logger, orderIdentity, result }) {
+function traceGridCancellationOrderOutput({ logger,
+  orderIdentity,
+  result }) {
   traceGridOrder({
     logger,
     stage: "cancellation.order.output",
@@ -136,7 +153,9 @@ function traceGridCancellationOrderOutput({ logger, orderIdentity, result }) {
   })
 }
 
-function traceGridCancellationOrderFailure({ logger, orderIdentity, error }) {
+function traceGridCancellationOrderFailure({ logger,
+  orderIdentity,
+  error }) {
   traceGridOrder({
     logger,
     stage: "cancellation.order.failure",
@@ -151,7 +170,9 @@ function traceGridCancellationOrderFailure({ logger, orderIdentity, error }) {
   })
 }
 
-function traceGridCancellationIdentityBlocked({ logger, orderIdentity, error }) {
+function traceGridCancellationIdentityBlocked({ logger,
+  orderIdentity,
+  error }) {
   traceGridOrder({
     logger,
     stage: "cancellation.order.output",
@@ -165,13 +186,22 @@ function traceGridCancellationIdentityBlocked({ logger, orderIdentity, error }) 
   })
 }
 
-async function cancelGridOwnedOrder({ engine, symbol, logger, order }) {
-  const orderIdentity = getGridCancellationOrderIdentity({ symbol, order })
-  traceGridCancellationOrderInput({ logger, orderIdentity })
+async function cancelGridOwnedOrder({ engine,
+  symbol,
+  logger,
+  order }) {
+  const orderIdentity = getGridCancellationOrderIdentity({ symbol,
+    order })
+  traceGridCancellationOrderInput({ logger,
+    orderIdentity })
   if (!order.brokerOrderId) {
-    const error = createGridCancellationIdentityFailure({ symbol, order })
-    traceGridCancellationIdentityBlocked({ logger, orderIdentity, error })
-    return { order, error }
+    const error = createGridCancellationIdentityFailure({ symbol,
+      order })
+    traceGridCancellationIdentityBlocked({ logger,
+      orderIdentity,
+      error })
+    return { order,
+      error }
   }
   try {
     const result = await engine.cancelOwnedOrder({
@@ -179,7 +209,9 @@ async function cancelGridOwnedOrder({ engine, symbol, logger, order }) {
       strategyId: StrategyId.GRID,
       reason: "GRID_SHUTDOWN",
     })
-    traceGridCancellationOrderOutput({ logger, orderIdentity, result })
+    traceGridCancellationOrderOutput({ logger,
+      orderIdentity,
+      result })
     if (result?.ok === true) {
       return undefined
     }
@@ -188,14 +220,20 @@ async function cancelGridOwnedOrder({ engine, symbol, logger, order }) {
       error: result?.errors?.[0],
     }
   } catch (error) {
-    traceGridCancellationOrderFailure({ logger, orderIdentity, error })
-    return { order, error }
+    traceGridCancellationOrderFailure({ logger,
+      orderIdentity,
+      error })
+    return { order,
+      error }
   }
 }
 
-async function cancelActiveGridOrders({ engine, symbol, logger }) {
+async function cancelActiveGridOrders({ engine,
+  symbol,
+  logger }) {
   const failedCancellations = []
-  for (const order of getGridOwnedOrders({ engine, symbol })) {
+  for (const order of getGridOwnedOrders({ engine,
+    symbol })) {
     const failure = await cancelGridOwnedOrder({
       engine,
       symbol,
@@ -324,7 +362,8 @@ function collectGridCancellationErrors({
   const errors = getGridCancellationErrors({
     symbol,
     failedCancellations,
-    remainingOrders: getGridOwnedOrders({ engine, symbol }),
+    remainingOrders: getGridOwnedOrders({ engine,
+      symbol }),
     reconciliation,
   })
   const unresolvedSubmissionRemaining = isGridSubmissionReconciled({
@@ -369,7 +408,8 @@ function buildGridCancellationResult({
   fillReconciliationPending,
   pendingFilledOrders,
 }) {
-  const remainingOrders = getGridOwnedOrders({ engine, symbol })
+  const remainingOrders = getGridOwnedOrders({ engine,
+    symbol })
   const unresolvedOrders = getUnresolvedGridOrders(remainingOrders)
   const state = collectGridCancellationErrors({
     engine,
@@ -417,7 +457,9 @@ function traceGridCancellationInput({
   })
 }
 
-function traceGridInitialCancellationReconciliation({ logger, symbol, result }) {
+function traceGridInitialCancellationReconciliation({ logger,
+  symbol,
+  result }) {
   traceGridOrder({
     logger,
     stage: "cancellation.initial_reconciliation.output",
@@ -429,7 +471,10 @@ function traceGridInitialCancellationReconciliation({ logger, symbol, result }) 
   })
 }
 
-function traceGridCancellationResult({ logger, symbol, result, blocked = false }) {
+function traceGridCancellationResult({ logger,
+  symbol,
+  result,
+  blocked = false }) {
   traceGridOrder({
     logger,
     stage: "cancellation.output",
@@ -467,7 +512,10 @@ async function buildBlockedGridCancellationResult({
     fillReconciliationPending,
     pendingFilledOrders,
   })
-  traceGridCancellationResult({ logger, symbol, result: blocked, blocked: true })
+  traceGridCancellationResult({ logger,
+    symbol,
+    result: blocked,
+    blocked: true })
   return blocked
 }
 
@@ -503,11 +551,17 @@ async function cancelGridOrdersAfterReconciliation({
     fillReconciliationPending,
     pendingFilledOrders,
   })
-  traceGridCancellationResult({ logger, symbol, result })
+  traceGridCancellationResult({ logger,
+    symbol,
+    result })
   return result
 }
 
-async function cancelGridOwnedOrders({ engine, symbol, getRuntime, logger, options = {} }) {
+async function cancelGridOwnedOrders({ engine,
+  symbol,
+  getRuntime,
+  logger,
+  options = {} }) {
   const {
     unresolvedSubmission = false,
     unresolvedSubmissionOrder,
@@ -558,7 +612,10 @@ async function cancelGridOwnedOrders({ engine, symbol, getRuntime, logger, optio
   })
 }
 
-export function createGridCancellationPort({ engine, symbol, getRuntime, logger }) {
+export function createGridCancellationPort({ engine,
+  symbol,
+  getRuntime,
+  logger }) {
   return (options = {}) => cancelGridOwnedOrders({
     engine,
     symbol,
