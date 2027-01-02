@@ -404,7 +404,10 @@ test("reconciles reported blockers by canonical broker order ID before client ID
     }]]),
     cancelOwnedBuysForShutdown: async () => {
       order.status = "CANCELED"
-      return { ok: false, errors: [cancellationError] }
+      return {
+        ok: false,
+        errors: [cancellationError],
+      }
     },
   })
 
