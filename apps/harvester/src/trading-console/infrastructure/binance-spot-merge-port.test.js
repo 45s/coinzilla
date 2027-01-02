@@ -603,3 +603,39 @@ test("handles disabled decimal filters and contains diagnostic logger failures",
     status: "completed",
   }))
 })
+
+
+test("preserves provider failures from manual-list and account-wide open-order reads", async () => {
+  const manualFailure = createFixture()
+  manualFailure.broker.getManualOpenOrders = async () => ({
+    ok: false,
+    errors: [{ code: "BINANCE_MANUAL_LIST_FAILED", message: "manual list unavailable" }],
+  })
+  const manualResult = await manualFailure.port.listMergeableOrders({ symbol: "BTCUSDT" })
+  assert.equal(manualResult.ok, false)
+  assert.equal(manualResult.errors[0].code, "BINANCE_MANUAL_LIST_FAILED")
+
+  const accountFailure = createFixture()
+  accountFailure.broker.getOpenOrders = async () => ({
+    ok: false,
+    errors: [{ code: "BINANCE_ACCOUNT_ORDERS_FAILED", message: "account list unavailable" }],
+  })
+  const accountResult = await accountFailure.port.readOrders({ sourceOrderIds: ["unseeded-order"] })
+  assert.equal(accountResult.ok, false)
+  assert.equal(accountResult.errors[0].code, "BINANCE_ACCOUNT_ORDERS_FAILED")
+})
+
+test("ignores incomplete account-wide order rows and blocks unresolved source identities", async () => {
+  const { port, broker } = createFixture()
+  broker.getOpenOrders = async () => ({
+    ok: true,
+    data: [
+      { id: "101" },
+      { symbol: "BTCUSDT" },
+      { id: "102", symbol: "BTCUSDT" },
+    ],
+  })
+  const result = await port.readOrders({ sourceOrderIds: ["101", "102"] })
+  assert.equal(result.ok, false)
+  assert.equal(result.errors[0].code, "TRADING_CONSOLE_MERGE_SOURCE_ORDERS_CHANGED")
+})
