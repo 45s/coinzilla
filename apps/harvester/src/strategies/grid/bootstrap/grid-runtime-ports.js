@@ -471,6 +471,42 @@ async function buildBlockedGridCancellationResult({
   return blocked
 }
 
+async function cancelGridOrdersAfterReconciliation({
+  engine,
+  symbol,
+  getRuntime,
+  logger,
+  unresolvedSubmission,
+  unresolvedSubmissionOrder,
+  fillReconciliationPending,
+  pendingFilledOrders,
+}) {
+  const failedCancellations = await cancelActiveGridOrders({
+    engine,
+    symbol,
+    logger,
+  })
+  const reconciliation = await reconcileGridOrders({
+    engine,
+    symbol,
+    logger,
+    phase: "after_cancellation",
+  })
+  const result = buildGridCancellationResult({
+    engine,
+    symbol,
+    getRuntime,
+    failedCancellations,
+    reconciliation,
+    unresolvedSubmission,
+    unresolvedSubmissionOrder,
+    fillReconciliationPending,
+    pendingFilledOrders,
+  })
+  traceGridCancellationResult({ logger, symbol, result })
+  return result
+}
+
 async function cancelGridOwnedOrders({ engine, symbol, getRuntime, logger, options = {} }) {
   const {
     unresolvedSubmission = false,
@@ -510,30 +546,16 @@ async function cancelGridOwnedOrders({ engine, symbol, getRuntime, logger, optio
       logger,
     })
   }
-  const failedCancellations = await cancelActiveGridOrders({
-    engine,
-    symbol,
-    logger,
-  })
-  const reconciliation = await reconcileGridOrders({
-    engine,
-    symbol,
-    logger,
-    phase: "after_cancellation",
-  })
-  const result = buildGridCancellationResult({
+  return cancelGridOrdersAfterReconciliation({
     engine,
     symbol,
     getRuntime,
-    failedCancellations,
-    reconciliation,
+    logger,
     unresolvedSubmission,
     unresolvedSubmissionOrder,
     fillReconciliationPending,
     pendingFilledOrders,
   })
-  traceGridCancellationResult({ logger, symbol, result })
-  return result
 }
 
 export function createGridCancellationPort({ engine, symbol, getRuntime, logger }) {
