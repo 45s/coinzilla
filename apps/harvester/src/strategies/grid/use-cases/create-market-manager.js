@@ -96,69 +96,73 @@ function isGridOrderSubmissionUnavailable(submission) {
     submission.rejected === true || submission.unknown === true
 }
 
-async function submitGridInitialOrderCandidate({
-  context,
-  placeOrder,
-  candidate,
-  index,
-  submittedOrders,
-} = {}) {
-  if (isGridRuntimeStopping(context)) {
-    traceGridOrder({
-      context,
-      stage: "initial_buy.candidate.skipped",
-      details: {
-        side: "BUY",
-        price: candidate,
-        candidateIndex: index,
-        outcome: "SKIPPED",
-        reasonCode: "GRID_RUNTIME_STOPPING",
-        reason: "Initial BUY candidate was skipped because Grid shutdown was requested.",
-      },
-    })
-    return createGridRuntimeStoppingStartResult(submittedOrders)
-  }
-  if (index === RATE_LIMIT_ORDER_INDEX) {
-    const waitStartedAt = context.now()
-    traceGridOrder({
-      context,
-      stage: "initial_buy.rate_limit_wait.input",
-      details: {
-        candidateIndex: index,
-        submittedOrders,
-        durationMs: BATCH_DELAY_MS,
-        outcome: "WAITING",
-        reason: "Grid is applying its configured batch delay before dispatching the next initial BUY candidate.",
-      },
-    })
-    await context.wait(BATCH_DELAY_MS)
-    traceGridOrder({
-      context,
-      stage: "initial_buy.rate_limit_wait.output",
-      details: {
-        candidateIndex: index,
-        submittedOrders,
-        durationMs: Math.max(0, context.now() - waitStartedAt),
-        outcome: "COMPLETED",
-        reason: "REASON: The configured delay elapsed before the next initial BUY candidate was evaluated.",
-      },
-    })
-    if (isGridRuntimeStopping(context)) {
-      traceGridOrder({
-        context,
-        stage: "initial_buy.candidate.skipped",
-        details: {
-          side: "BUY",
-          price: candidate,
-          candidateIndex: index,
-          outcome: "SKIPPED",
-          reasonCode: "GRID_RUNTIME_STOPPING",
-          reason: "Initial BUY candidate was skipped because Grid shutdown was requested during the batch delay.",
-        },
-      })
-      return createGridRuntimeStoppingStartResult(submittedOrders)
-    }
-  }
+function traceSkippedInitialBuyCandidate({ context, candidate, index, reason }) {
+  traceGridOrder({
+    context,
+    stage: "initial_buy.candidate.skipped",
+    details: {
+      side: "BUY",
+      price: candidate,
+      candidateIndex: index,
+      outcome: "SKIPPED",
+      reasonCode: "GRID_RUNTIME_STOPPING",
+      reason,
+    },
+  })
+}
+
+async function waitForInitialBuyBatchDelay({ context, candidate, index, submittedOrders }) {
+  if (index !== RATE_LIMIT_ORDER_INDEX) return false
+  const waitStartedAt = context.now()
+  traceGridOrder({
+    context,
+    stage: "initial_buy.rate_limit_wait.input",
+    details: {
+      candidateIndex: index,
+      submittedOrders,
+      durationMs: BATCH_DELAY_MS,
+      outcome: "WAITING",
+      reason: "Grid is applying its configured batch delay before dispatching the next initial BUY candidate.",
+    },
+  })
+  await context.wait(BATCH_DELAY_MS)
+  traceGridOrder({
+    context,
+    stage: "initial_buy.rate_limit_wait.output",
+    details: {
+      candidateIndex: index,
+      submittedOrders,
+      durationMs: Math.max(0, context.now() - waitStartedAt),
+      outcome: "COMPLETED",
+      reason: "REASON: The configured delay elapsed before the next initial BUY candidate was evaluated.",
+    },
+  })
+  if (!isGridRuntimeStopping(context)) return false
+  traceSkippedInitialBuyCandidate({
+    context,
+    candidate,
+    index,
+    reason: "Initial BUY candidate was skipped because Grid shutdown was requested during the batch delay.",
+  })
+  return true
+}
+
+function getInitialBuySubmissionOutcome(submission) {
+  if (submission?.unknown) return "UNKNOWN"
+  if (submission?.rejected) return "REJECTED"
+  if (submission?.deferred) return "DEFERRED"
+  return submission ? "ACKNOWLEDGED" : "NOT_ACKNOWLEDGED"
+}
+
+function getInitialBuySubmissionReason(submission) {
+  if (submission?.reason) return submission.reason
+  if (submission?.error?.message) return submission.error.message
+  return submission
+    ? "REASON: The submission port acknowledged the initial BUY candidate."
+    : "REASON: The submission port returned no acknowledgement for the initial BUY candidate."
+}
+
+async function dispatchInitialBuyCandidate({ context, placeOrder, candidate, index, submittedOrders }) {
   traceGridOrder({
     context,
     stage: "initial_buy.candidate.input",
@@ -183,20 +187,43 @@ async function submitGridInitialOrderCandidate({
       price: candidate,
       candidateIndex: index,
       submittedOrders,
-      outcome: submission?.unknown ? "UNKNOWN" :
-        submission?.rejected ? "REJECTED" :
-          submission?.deferred ? "DEFERRED" : submission ? "ACKNOWLEDGED" : "NOT_ACKNOWLEDGED",
+      outcome: getInitialBuySubmissionOutcome(submission),
       reasonCode: submission?.reasonCode ?? submission?.error?.code,
-      reason: submission?.reason ?? submission?.error?.message ?? (
-        submission
-          ? "REASON: The submission port acknowledged the initial BUY candidate."
-          : "REASON: The submission port returned no acknowledgement for the initial BUY candidate."
-      ),
+      reason: getInitialBuySubmissionReason(submission),
       orderId: submission?.brokerOrderId ?? submission?.orderId ?? submission?.id,
       clientOrderId: submission?.clientOrderId,
       brokerOrderId: submission?.brokerOrderId,
       error: submission?.error,
     },
+  })
+  return submission
+}
+
+async function submitGridInitialOrderCandidate({
+  context,
+  placeOrder,
+  candidate,
+  index,
+  submittedOrders,
+} = {}) {
+  if (isGridRuntimeStopping(context)) {
+    traceSkippedInitialBuyCandidate({
+      context,
+      candidate,
+      index,
+      reason: "Initial BUY candidate was skipped because Grid shutdown was requested.",
+    })
+    return createGridRuntimeStoppingStartResult(submittedOrders)
+  }
+  if (await waitForInitialBuyBatchDelay({ context, candidate, index, submittedOrders })) {
+    return createGridRuntimeStoppingStartResult(submittedOrders)
+  }
+  const submission = await dispatchInitialBuyCandidate({
+    context,
+    placeOrder,
+    candidate,
+    index,
+    submittedOrders,
   })
   if (isGridOrderSubmissionUnavailable(submission)) {
     return createGridInitialOrderSubmissionFailure({
