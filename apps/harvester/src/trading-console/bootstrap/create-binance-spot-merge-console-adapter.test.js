@@ -269,7 +269,9 @@ test("executes Binance Spot cancel-and-replace and logs verified readbacks", asy
   assert.ok(logs.some(record => record.stage === "source-cancellation.readback" && record.status === "completed"))
   assert.ok(logs.some(record => record.stage === "replacement.dispatch" && record.status === "completed"))
   assert.ok(
-    logs.some(record => record.stage === "replacement.readback" && record.status === "completed"),
+    logs.some(record => record.stage === "replacement.readback"
+      && record.status === "completed"
+      && record.orderStatus === "OPEN"),
     JSON.stringify(logs),
   )
   assert.ok(logs.some(record => record.stage === "merge.execution" && record.status === "completed" && record.level === "info"))
