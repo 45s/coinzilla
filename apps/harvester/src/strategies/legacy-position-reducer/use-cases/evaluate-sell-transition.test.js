@@ -179,3 +179,56 @@ test("returns a decision without an outcome and logs the missing SELL policy res
     record.reasonCode === "NO_SUBMIT_DECISION",
   ))
 })
+
+
+test("logs SELL policy reason fallbacks when explanation is absent", async (t) => {
+  const cases = [
+    {
+      name: "uses the policy reason",
+      decision: {
+        decision: {
+          outcome: "WAIT",
+          reasonCode: "SELL_WAIT",
+          reason: "Inventory is not eligible yet",
+        },
+      },
+      expectedReason: "Inventory is not eligible yet",
+    },
+    {
+      name: "uses an explicit fallback when both explanation and reason are absent",
+      decision: {
+        decision: {
+          outcome: "WAIT",
+          reasonCode: "SELL_WAIT",
+        },
+      },
+      expectedReason: "The SELL policy returned no executable SELL action.",
+    },
+  ]
+
+  for (const scenario of cases) {
+    await t.test(scenario.name, async () => {
+      const logs = []
+      const result = await evaluateLegacyPositionReducerSellTransition({
+        logger: {
+          debug: (record) => logs.push(record),
+        },
+        input,
+        snapshot: {},
+        evaluateSellDecision: () => scenario.decision,
+        authorizeAction: async () => {
+          throw new Error("a blocked SELL must not authorize")
+        },
+        submitOrder: async () => {
+          throw new Error("a blocked SELL must not submit")
+        },
+      })
+
+      assert.equal(result, scenario.decision)
+      const blocked = logs.find((record) =>
+        record.message === "LPR_ORDER_TRACE sell_decision.blocked",
+      )
+      assert.equal(blocked.reason, scenario.expectedReason)
+    })
+  }
+})
