@@ -7025,7 +7025,8 @@
         "Intermediate progress snapshots are observational and cannot abort canonical broker-history retrieval; final synchronization-status persistence remains required.",
         "Binance Spot position reporting exposes cumulative gross BUY and SELL quantities separately from fee-adjusted remaining inventory.",
         "Operator console summaries preserve the offending trade, side and exact inventory debit/remaining facts for market-accounting failures, plus failed markets and safe provider cause codes for synchronization failures.",
-        "Dual-store history writes retain the exact store operation and original cause; partial success cannot advance the shared cursor until an idempotent retry converges every configured store."
+        "Dual-store history writes retain the exact store operation and original cause; partial success cannot advance the shared cursor until an idempotent retry converges every configured store.",
+        "Ledger history scope comes only from each provider account's current broker market catalog; strategy execution symbols and strategy-pair configuration never filter Ledger synchronization, and catalogs are never unioned across accounts."
       ],
       "sourceModules": [
         "src/ledger/use-cases/synchronize-ledger.js",
@@ -7076,7 +7077,12 @@
         "src/ledger/infrastructure/ledger-storage-health.js",
         "src/ledger/infrastructure/create-ledger-persistence-resources.js",
         "src/ledger/infrastructure/ledger-preparation-failure.js",
-        "src/ledger/infrastructure/resolve-ledger-provider.js"
+        "src/ledger/infrastructure/resolve-ledger-provider.js",
+        "src/bootstrap/runtime/create-harvester-runtime-result.js",
+        "src/ledger/use-cases/create-ledger-fill-repository.js",
+        "src/ledger/use-cases/synchronization-logger.js",
+        "src/ledger/use-cases/synchronization-status.js",
+        "src/use-cases/synchronize-account-history/resolve-broker-market-universe.js"
       ],
       "tests": [
         {
@@ -7453,6 +7459,61 @@
           "path": "src/ledger/infrastructure/prepare-ledger-persistence.test.js",
           "name": "reports resource cleanup failures instead of resolving a successful close",
           "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/runtime/create-harvester-runtime-result.test.js",
+          "name": "delegates account, broker, volatility and event-subscription APIs to composed services",
+          "kind": "normal"
+        },
+        {
+          "path": "src/ledger/use-cases/synchronize-ledger.test.js",
+          "name": "delegates account history without passing strategy market configuration into Ledger synchronization",
+          "kind": "normal"
+        },
+        {
+          "path": "src/ledger/use-cases/synchronize-ledger.test.js",
+          "name": "allows different provider accounts to synchronize independently",
+          "kind": "normal"
+        },
+        {
+          "path": "src/ledger/use-cases/synchronize-ledger.test.js",
+          "name": "logs nested synchronization causes and tolerates diagnostic logger failures",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/synchronize-account-history/resolve-broker-market-universe.test.js",
+          "name": "resolves all broker-listed markets in deterministic order without strategy filtering",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/synchronize-account-history/resolve-broker-market-universe.test.js",
+          "name": "keeps each provider account's broker market catalog isolated",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/synchronize-account-history/resolve-broker-market-universe.test.js",
+          "name": "rejects empty, malformed and duplicate broker market catalogs",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/synchronize-account-history/resolve-broker-market-universe.test.js",
+          "name": "preserves broker market catalog failures as the synchronization error cause",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/synchronize-account-history/sync-acc-history.test.js",
+          "name": "discovers every broker-listed market when account history is requested without a strategy symbol list",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/synchronize-account-history/sync-acc-history.test.js",
+          "name": "fails safely when the broker cannot provide an account-wide market catalog",
+          "kind": "failure"
+        },
+        {
+          "path": "src/ledger/infrastructure/subscribe-live-ledger-executions.test.js",
+          "name": "routes live fills by account identity without market fields and rejects unknown accounts",
+          "kind": "normal"
         }
       ]
     },
@@ -9728,6 +9789,24 @@
       }
     },
     {
+      "path": "src/bootstrap/config/apply-harvester-component-environment-overrides.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/bootstrap/config/resolve-execution-route-symbols.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
       "path": "src/bootstrap/config/resolve-harvester-options.js",
       "baselineStatus": "new",
       "minimum": {
@@ -9979,6 +10058,15 @@
       }
     },
     {
+      "path": "src/bootstrap/portfolio/create-strategy-portfolio-capabilities-factory.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
       "path": "src/bootstrap/process-startup-resources.js",
       "baselineStatus": "new",
       "minimum": {
@@ -10120,6 +10208,15 @@
         "lines": 100,
         "branches": 100,
         "functions": 100
+      }
+    },
+    {
+      "path": "src/bootstrap/runtime/create-harvester-runtime-result.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
       }
     },
     {
@@ -10681,6 +10778,15 @@
       }
     },
     {
+      "path": "src/bootstrap/trading-history/start-optional-trading-history-api.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
       "path": "src/bootstrap/trading-history/start-trading-history-api.js",
       "baselineStatus": "new",
       "minimum": {
@@ -10813,6 +10919,15 @@
         "lines": 95.82,
         "branches": 89.9,
         "functions": 100
+      }
+    },
+    {
+      "path": "src/domain/configuration/create-effective-strategy-configuration-fingerprint.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
       }
     },
     {
@@ -11419,6 +11534,15 @@
       }
     },
     {
+      "path": "src/ledger/infrastructure/create-ledger-persistence-resources.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
       "path": "src/ledger/infrastructure/ledger-composite-repositories.js",
       "baselineStatus": "new",
       "minimum": {
@@ -11437,7 +11561,43 @@
       }
     },
     {
+      "path": "src/ledger/infrastructure/ledger-history-cursor-repository.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/ledger/infrastructure/ledger-history-cursor-values.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/ledger/infrastructure/ledger-history-identity.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
       "path": "src/ledger/infrastructure/ledger-history-repositories.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/ledger/infrastructure/ledger-order-history-repository.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,
@@ -11455,7 +11615,43 @@
       }
     },
     {
+      "path": "src/ledger/infrastructure/ledger-preparation-failure.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
       "path": "src/ledger/infrastructure/ledger-projection-convergence.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/ledger/infrastructure/ledger-storage-health-errors.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/ledger/infrastructure/ledger-storage-health-probe.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/ledger/infrastructure/ledger-storage-health.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,
@@ -11509,6 +11705,15 @@
       }
     },
     {
+      "path": "src/ledger/infrastructure/resolve-ledger-provider.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
       "path": "src/ledger/infrastructure/resolve-ledger-sqlite-filename.js",
       "baseline": {
         "lines": 100,
@@ -11545,6 +11750,15 @@
       }
     },
     {
+      "path": "src/ledger/use-cases/create-ledger-fill-repository.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
       "path": "src/ledger/use-cases/get-exchange-account-positions.js",
       "baselineStatus": "new",
       "minimum": {
@@ -11555,6 +11769,24 @@
     },
     {
       "path": "src/ledger/use-cases/ledger-queries.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/ledger/use-cases/synchronization-logger.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/ledger/use-cases/synchronization-status.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,
@@ -12136,6 +12368,15 @@
         "lines": 100,
         "branches": 100,
         "functions": 100
+      }
+    },
+    {
+      "path": "src/shared/infrastructure/resolve-optional-component-environment-switch.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
       }
     },
     {
@@ -14578,6 +14819,24 @@
       "baselineSource": "Measured on the exact PR #2119 implementation head in Test Coverage workflow run 48723102577, Harvester job 149774148616. These extracted modules have no develop-source predecessor; floors follow the existing measured-baseline policy."
     },
     {
+      "path": "src/strategies/legacy-position-reducer/use-cases/evaluate-buy-transition.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/legacy-position-reducer/use-cases/evaluate-sell-transition.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
       "path": "src/strategies/legacy-position-reducer/use-cases/evaluate-transition-for-market.js",
       "baseline": {
         "lines": 100,
@@ -14857,6 +15116,15 @@
       }
     },
     {
+      "path": "src/strategies/legacy-position-reducer/use-cases/submit-authorized-transition-action.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
       "path": "src/strategies/legacy-position-reducer/use-cases/terminal-mixed-sell-accounting.js",
       "baseline": {
         "lines": 83.2,
@@ -14887,6 +15155,24 @@
     },
     {
       "path": "src/strategies/legacy-position-reducer/use-cases/transition-policy-diagnostic-data.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/legacy-position-reducer/use-cases/transition-sell-action.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/legacy-position-reducer/use-cases/transition-sell-eligibility.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,
@@ -15573,6 +15859,15 @@
       }
     },
     {
+      "path": "src/use-cases/synchronize-account-history/resolve-broker-market-universe.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
       "path": "src/use-cases/synchronize-account-history/sync-acc-history.js",
       "baselineStatus": "new",
       "minimum": {
@@ -15654,196 +15949,7 @@
       }
     },
     {
-      "path": "src/ledger/infrastructure/ledger-history-identity.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/ledger/infrastructure/ledger-order-history-repository.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/ledger/infrastructure/ledger-history-cursor-repository.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/ledger/infrastructure/ledger-history-cursor-values.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/bootstrap/config/apply-harvester-component-environment-overrides.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/bootstrap/config/resolve-execution-route-symbols.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/bootstrap/trading-history/start-optional-trading-history-api.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/domain/configuration/create-effective-strategy-configuration-fingerprint.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
       "path": "src/youtube-manager/bootstrap/initialize-optional-youtube-manager.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/ledger/infrastructure/ledger-storage-health-errors.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/ledger/infrastructure/ledger-storage-health-probe.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/ledger/infrastructure/ledger-storage-health.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/strategies/legacy-position-reducer/use-cases/transition-sell-action.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/strategies/legacy-position-reducer/use-cases/transition-sell-eligibility.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/bootstrap/portfolio/create-strategy-portfolio-capabilities-factory.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/ledger/infrastructure/create-ledger-persistence-resources.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/ledger/infrastructure/ledger-preparation-failure.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/ledger/infrastructure/resolve-ledger-provider.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/strategies/legacy-position-reducer/use-cases/evaluate-buy-transition.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/strategies/legacy-position-reducer/use-cases/evaluate-sell-transition.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/strategies/legacy-position-reducer/use-cases/submit-authorized-transition-action.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/shared/infrastructure/resolve-optional-component-environment-switch.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,
