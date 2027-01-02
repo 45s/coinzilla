@@ -39,9 +39,8 @@ function createRuntimeOrders() {
   ]
 }
 
-function createRuntimeBrokerPort({ orders, calls, userDataReady }) {
+function createRuntimeReadPort(orders) {
   return {
-    ...identity,
     getManualOpenOrders: async ({ symbol }) => ({
       ok: true,
       data: orders.filter(item => item.symbol === symbol && item.status !== "CANCELED"),
@@ -77,19 +76,18 @@ function createRuntimeBrokerPort({ orders, calls, userDataReady }) {
         side,
       },
     }),
+  }
+}
+
+function createRuntimeMutationPort({ orders, calls }) {
+  return {
     cancelOrder: async input => {
       calls.push(["cancel", input])
       const index = orders.findIndex(item => item.brokerOrderId === String(input.orderId))
       if (index >= 0) {
-        orders[index] = {
-          ...orders[index],
-          status: "CANCELED",
-        }
+        orders[index] = { ...orders[index], status: "CANCELED" }
       }
-      return {
-        ok: true,
-        mutationOutcome: "CONFIRMED",
-      }
+      return { ok: true, mutationOutcome: "CONFIRMED" }
     },
     placeOrder: async ({ order: replacement }) => {
       calls.push(["place", replacement])
@@ -109,11 +107,17 @@ function createRuntimeBrokerPort({ orders, calls, userDataReady }) {
       return {
         ok: true,
         mutationOutcome: "CONFIRMED",
-        data: {
-          brokerOrderId: "201",
-        },
+        data: { brokerOrderId: "201" },
       }
     },
+  }
+}
+
+function createRuntimeBrokerPort({ orders, calls, userDataReady }) {
+  return {
+    ...identity,
+    ...createRuntimeReadPort(orders),
+    ...createRuntimeMutationPort({ orders, calls }),
     isMutationReady: () => userDataReady,
   }
 }
