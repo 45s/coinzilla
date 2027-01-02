@@ -57,49 +57,47 @@ function rejectOrderValidation({ context, side, price, quantity, reasonCode, rea
   return false
 }
 
-function validateOrderRequest({ context, side, price, quantity, level }) {
-  traceGridOrder({
+function validateOrderRuntimeState({ context, side, price, quantity }) {
+  const blocked = [
+    {
+      when: context.stopped,
+      reasonCode: "GRID_RUNTIME_STOPPED",
+      reason: "Grid runtime has stopped; new order requests are not accepted.",
+    },
+    {
+      when: context.stopping,
+      reasonCode: "GRID_RUNTIME_STOPPING",
+      reason: "Grid shutdown is in progress; new order requests are not accepted.",
+    },
+    {
+      when: context.submissionUnresolved,
+      reasonCode: "GRID_SUBMISSION_OUTCOME_UNRESOLVED",
+      reason: "A previous broker submission has an unknown outcome; exact order-identity reconciliation is required before another order.",
+    },
+    {
+      when: price === "-1",
+      reasonCode: "GRID_INVALID_PRICE_SENTINEL",
+      reason: "The order price is the internal invalid-price sentinel.",
+    },
+  ].find((item) => item.when)
+  if (!blocked) return true
+  return rejectOrderValidation({
     context,
-    stage: "order.validation.input",
-    details: {
+    side,
+    price,
+    quantity,
+    reasonCode: blocked.reasonCode,
+    reason: blocked.reason,
+  })
+}
+
+function validateOrderTerms({ context, side, price, quantity, level }) {
+  if (!validateOrderFinancialValue({ context, value: price, field: "price" })) {
+    return rejectOrderValidation({
+      context,
       side,
       price,
       quantity,
-      levelConfigured: Boolean(level),
-      levelPositionSize: level?.positionSize,
-    },
-  })
-  if (context.stopped) {
-    return rejectOrderValidation({
-      context, side, price, quantity,
-      reasonCode: "GRID_RUNTIME_STOPPED",
-      reason: "Grid runtime has stopped; new order requests are not accepted.",
-    })
-  }
-  if (context.stopping) {
-    return rejectOrderValidation({
-      context, side, price, quantity,
-      reasonCode: "GRID_RUNTIME_STOPPING",
-      reason: "Grid shutdown is in progress; new order requests are not accepted.",
-    })
-  }
-  if (context.submissionUnresolved) {
-    return rejectOrderValidation({
-      context, side, price, quantity,
-      reasonCode: "GRID_SUBMISSION_OUTCOME_UNRESOLVED",
-      reason: "A previous broker submission has an unknown outcome; exact order-identity reconciliation is required before another order.",
-    })
-  }
-  if (price === "-1") {
-    return rejectOrderValidation({
-      context, side, price, quantity,
-      reasonCode: "GRID_INVALID_PRICE_SENTINEL",
-      reason: "The order price is the internal invalid-price sentinel.",
-    })
-  }
-  if (!validateOrderFinancialValue({ context, value: price, field: "price" })) {
-    return rejectOrderValidation({
-      context, side, price, quantity,
       reasonCode: "GRID_ORDER_PRICE_NOT_POSITIVE",
       reason: "Order price must be a positive exact decimal string.",
     })
@@ -114,13 +112,15 @@ function validateOrderRequest({ context, side, price, quantity, level }) {
       },
     })
   }
-  const tradingReady = context.isTradingReady({
+  if (!context.isTradingReady({
     symbol: context.settings.symbol,
     strategyId: StrategyId.GRID,
-  })
-  if (!tradingReady) {
+  })) {
     return rejectOrderValidation({
-      context, side, price, quantity,
+      context,
+      side,
+      price,
+      quantity,
       reasonCode: "GRID_TRADING_NOT_READY",
       reason: "Grid strategy-specific trading readiness is closed; the order was not dispatched.",
     })
@@ -137,10 +137,34 @@ function validateOrderRequest({ context, side, price, quantity, level }) {
   }
   if (!validateOrderFinancialValue({ context, value: quantity, field: "quantity" })) {
     return rejectOrderValidation({
-      context, side, price, quantity,
+      context,
+      side,
+      price,
+      quantity,
       reasonCode: "GRID_ORDER_QUANTITY_NOT_POSITIVE",
       reason: "Order quantity must be a positive exact decimal string.",
     })
+  }
+  return true
+}
+
+function validateOrderRequest({ context, side, price, quantity, level }) {
+  traceGridOrder({
+    context,
+    stage: "order.validation.input",
+    details: {
+      side,
+      price,
+      quantity,
+      levelConfigured: Boolean(level),
+      levelPositionSize: level?.positionSize,
+    },
+  })
+  if (!validateOrderRuntimeState({ context, side, price, quantity })) {
+    return false
+  }
+  if (!validateOrderTerms({ context, side, price, quantity, level })) {
+    return false
   }
   traceGridOrder({
     context,
