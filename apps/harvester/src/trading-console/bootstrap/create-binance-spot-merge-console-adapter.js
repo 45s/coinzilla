@@ -95,19 +95,11 @@ function mergeReconciliationFailure() {
   })
 }
 
-function logOperation({
-  logger,
-  stage,
-  status,
-  identity,
-  sourceOrderIds,
-  symbol,
-  result,
-  startedAt,
-  reasonCode,
-}) {
-  const replacement = result?.data?.replacement
-  const record = {
+function createOperationLogRecord({ stage, status, identity, sourceOrderIds, symbol, result, startedAt, reasonCode }) {
+  const replacement = result?.data?.replacement ?? {}
+  const replacementOrder = result?.data?.replacementOrder ?? {}
+  const error = result?.error ?? result?.errors?.[0]
+  return {
     component: "trading-console-binance-merge",
     stage,
     status,
@@ -118,18 +110,21 @@ function logOperation({
     symbol,
     sourceOrderIds,
     sourceOrderCount: Array.isArray(sourceOrderIds) ? sourceOrderIds.length : 0,
-    replacementQuantity: replacement?.quantity,
-    replacementPrice: replacement?.price,
-    replacementTimeInForce: replacement?.timeInForce,
-    replacementBrokerOrderId: replacement?.brokerOrderId,
-    replacementReadbackOrderId: result?.data?.replacementOrder?.brokerOrderId,
+    replacementQuantity: replacement.quantity,
+    replacementPrice: replacement.price,
+    replacementTimeInForce: replacement.timeInForce,
+    replacementBrokerOrderId: replacement.brokerOrderId,
+    replacementReadbackOrderId: replacementOrder.brokerOrderId,
     cancelledOrderIds: result?.data?.cancelledOrderIds,
-    errorCode: result?.error?.code ?? result?.errors?.[0]?.code,
+    errorCode: error?.code,
     mutationOutcome: result?.mutationOutcome,
     orderOutcome: result?.orderOutcome,
     reasonCode,
     durationMs: startedAt === undefined ? undefined : Date.now() - startedAt,
   }
+}
+
+function writeOperationLog({ logger, stage, status, record }) {
   try {
     if (status === "failed" || status === "unknown" || status === "blocked") {
       logger?.warn?.(record)
@@ -141,6 +136,16 @@ function logOperation({
   } catch {
     // Diagnostics must never interrupt a provider operation.
   }
+}
+
+function logOperation(input) {
+  const record = createOperationLogRecord(input)
+  writeOperationLog({
+    logger: input.logger,
+    stage: input.stage,
+    status: input.status,
+    record,
+  })
 }
 
 function seedSelectedSymbol({ mergePort, input, logger, identity, stage }) {
@@ -170,32 +175,79 @@ function seedSelectedSymbol({ mergePort, input, logger, identity, stage }) {
   return selected
 }
 
+function rejectPreviewRequest({ input, brokerPort, mergeState, logger, identity }) {
+  let failure
+  let stage = "merge.preview"
+  let reasonCode
+  if (!accountScopeMatches({ input, brokerPort })) {
+    failure = accountScopeFailure()
+    stage = "merge.preview.scope-validation"
+    reasonCode = "ACCOUNT_SCOPE_MISMATCH"
+  } else if (mergeState.outcomeUnknown) {
+    failure = mergeReconciliationFailure()
+    reasonCode = "RECONCILIATION_REQUIRED"
+  }
+  if (failure) {
+    logOperation({
+      logger,
+      stage,
+      status: "blocked",
+      identity,
+      sourceOrderIds: input.sourceOrderIds,
+      symbol: input.symbol,
+      result: failure,
+      reasonCode,
+    })
+  }
+  return failure
+}
+
+async function executePreview({ merger, input, logger, identity }) {
+  const startedAt = Date.now()
+  const logContext = {
+    logger,
+    identity,
+    sourceOrderIds: input.sourceOrderIds,
+    symbol: input.symbol,
+    startedAt,
+  }
+  logOperation({
+    ...logContext,
+    stage: "merge.preview",
+    status: "started",
+  })
+  const result = toMergeResultDto(await merger.previewOrders({
+    sourceOrderIds: input.sourceOrderIds,
+  }))
+  logOperation({
+    ...logContext,
+    stage: "merge.preview",
+    status: result.ok === true ? "completed" : "failed",
+    result,
+  })
+  if (result.ok === true) {
+    logOperation({
+      ...logContext,
+      stage: "replacement.calculate",
+      status: "completed",
+      result,
+    })
+  }
+  return result
+}
+
 function createPreviewMergeMethod({ createMerger, brokerPort, identity, logger, mergeState }) {
   return async function previewMergeOrders(input = {}) {
     const normalizedInput = normalizeMergeInput(input)
-    if (!accountScopeMatches({ input: normalizedInput, brokerPort })) {
-      logOperation({
-        logger,
-        stage: "merge.preview.scope-validation",
-        status: "blocked",
-        identity,
-        sourceOrderIds: normalizedInput.sourceOrderIds,
-        symbol: normalizedInput.symbol,
-        reasonCode: "ACCOUNT_SCOPE_MISMATCH",
-      })
-      return accountScopeFailure()
-    }
-    if (mergeState.outcomeUnknown) {
-      logOperation({
-        logger,
-        stage: "merge.preview",
-        status: "blocked",
-        identity,
-        sourceOrderIds: normalizedInput.sourceOrderIds,
-        symbol: normalizedInput.symbol,
-        reasonCode: "RECONCILIATION_REQUIRED",
-      })
-      return mergeReconciliationFailure()
+    const rejected = rejectPreviewRequest({
+      input: normalizedInput,
+      brokerPort,
+      mergeState,
+      logger,
+      identity,
+    })
+    if (rejected) {
+      return rejected
     }
     const { port, merger } = createMerger()
     const selected = seedSelectedSymbol({
@@ -208,42 +260,12 @@ function createPreviewMergeMethod({ createMerger, brokerPort, identity, logger, 
     if (selected.ok !== true) {
       return selected
     }
-    const startedAt = Date.now()
-    logOperation({
+    return executePreview({
+      merger,
+      input: normalizedInput,
       logger,
-      stage: "merge.preview",
-      status: "started",
       identity,
-      sourceOrderIds: normalizedInput.sourceOrderIds,
-      symbol: normalizedInput.symbol,
-      startedAt,
     })
-    const result = toMergeResultDto(await merger.previewOrders({
-      sourceOrderIds: normalizedInput.sourceOrderIds,
-    }))
-    logOperation({
-      logger,
-      stage: "merge.preview",
-      status: result.ok === true ? "completed" : "failed",
-      identity,
-      sourceOrderIds: normalizedInput.sourceOrderIds,
-      symbol: normalizedInput.symbol,
-      result,
-      startedAt,
-    })
-    if (result.ok === true) {
-      logOperation({
-        logger,
-        stage: "replacement.calculate",
-        status: "completed",
-        identity,
-        sourceOrderIds: normalizedInput.sourceOrderIds,
-        symbol: normalizedInput.symbol,
-        result,
-        startedAt,
-      })
-    }
-    return result
   }
 }
 
@@ -306,44 +328,69 @@ async function runMergeExecution({ createMerger, input, logger, identity }) {
   return result
 }
 
+function rejectExecutionRequest({ input, brokerPort, mergeState, logger, identity }) {
+  let failure
+  let reasonCode
+  let stage = "merge.execution"
+  if (!accountScopeMatches({ input, brokerPort })) {
+    failure = accountScopeFailure()
+    stage = "merge.execution.scope-validation"
+    reasonCode = "ACCOUNT_SCOPE_MISMATCH"
+  } else if (mergeState.outcomeUnknown) {
+    failure = mergeReconciliationFailure()
+    reasonCode = "RECONCILIATION_REQUIRED"
+  } else if (mergeState.inProgress) {
+    failure = mergeInProgressFailure()
+    reasonCode = "MERGE_ALREADY_RUNNING"
+  }
+  if (failure) {
+    logOperation({
+      logger,
+      stage,
+      status: "blocked",
+      identity,
+      sourceOrderIds: input.sourceOrderIds,
+      symbol: input.symbol,
+      result: failure,
+      reasonCode,
+    })
+  }
+  return failure
+}
+
+function quarantineUnknownOutcome({ result, input, mergeState, logger, identity }) {
+  if (result.mutationOutcome !== "UNKNOWN" && result.orderOutcome !== "UNKNOWN") {
+    return
+  }
+  mergeState.outcomeUnknown = true
+  mergeState.unknownSymbol = input.symbol
+  mergeState.unknownSourceOrderIds = Array.isArray(input.sourceOrderIds)
+    ? [...input.sourceOrderIds]
+    : []
+  logOperation({
+    logger,
+    stage: "merge.reconciliation-required",
+    status: "unknown",
+    identity,
+    sourceOrderIds: input.sourceOrderIds,
+    symbol: input.symbol,
+    result,
+    reasonCode: "UNKNOWN_MUTATION_OUTCOME",
+  })
+}
+
 function createExecutionMergeMethod({ createMerger, brokerPort, identity, logger, mergeState }) {
   return async function mergeOrders(input = {}) {
     const normalizedInput = normalizeMergeInput(input)
-    if (!accountScopeMatches({ input: normalizedInput, brokerPort })) {
-      logOperation({
-        logger,
-        stage: "merge.execution.scope-validation",
-        status: "blocked",
-        identity,
-        sourceOrderIds: normalizedInput.sourceOrderIds,
-        symbol: normalizedInput.symbol,
-        reasonCode: "ACCOUNT_SCOPE_MISMATCH",
-      })
-      return accountScopeFailure()
-    }
-    if (mergeState.outcomeUnknown) {
-      logOperation({
-        logger,
-        stage: "merge.execution",
-        status: "blocked",
-        identity,
-        sourceOrderIds: normalizedInput.sourceOrderIds,
-        symbol: normalizedInput.symbol,
-        reasonCode: "RECONCILIATION_REQUIRED",
-      })
-      return mergeReconciliationFailure()
-    }
-    if (mergeState.inProgress) {
-      logOperation({
-        logger,
-        stage: "merge.execution",
-        status: "blocked",
-        identity,
-        sourceOrderIds: normalizedInput.sourceOrderIds,
-        symbol: normalizedInput.symbol,
-        reasonCode: "MERGE_ALREADY_RUNNING",
-      })
-      return mergeInProgressFailure()
+    const rejected = rejectExecutionRequest({
+      input: normalizedInput,
+      brokerPort,
+      mergeState,
+      logger,
+      identity,
+    })
+    if (rejected) {
+      return rejected
     }
     mergeState.inProgress = true
     try {
@@ -353,23 +400,13 @@ function createExecutionMergeMethod({ createMerger, brokerPort, identity, logger
         logger,
         identity,
       })
-      if (result.mutationOutcome === "UNKNOWN" || result.orderOutcome === "UNKNOWN") {
-        mergeState.outcomeUnknown = true
-        mergeState.unknownSymbol = normalizedInput.symbol
-        mergeState.unknownSourceOrderIds = Array.isArray(normalizedInput.sourceOrderIds)
-          ? [...normalizedInput.sourceOrderIds]
-          : []
-        logOperation({
-          logger,
-          stage: "merge.reconciliation-required",
-          status: "unknown",
-          identity,
-          sourceOrderIds: normalizedInput.sourceOrderIds,
-          symbol: normalizedInput.symbol,
-          result,
-          reasonCode: "UNKNOWN_MUTATION_OUTCOME",
-        })
-      }
+      quarantineUnknownOutcome({
+        result,
+        input: normalizedInput,
+        mergeState,
+        logger,
+        identity,
+      })
       return result
     } finally {
       mergeState.inProgress = false
