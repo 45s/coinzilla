@@ -90,7 +90,9 @@ function validateOrderRuntimeState({ context,
       reason: "The order price is the internal invalid-price sentinel.",
     },
   ].find((item) => item.when)
-  if (!blocked) return true
+  if (!blocked) {
+    return true
+  }
   return rejectOrderValidation({
     context,
     side,
@@ -212,9 +214,15 @@ function validateOrderRequest({ context,
 }
 
 function getGridSubmissionOutcome(result) {
-  if (result?.unknown === true) return "UNKNOWN"
-  if (result?.rejected === true) return "REJECTED"
-  if (result?.deferred === true) return "DEFERRED"
+  if (result?.unknown === true) {
+    return "UNKNOWN"
+  }
+  if (result?.rejected === true) {
+    return "REJECTED"
+  }
+  if (result?.deferred === true) {
+    return "DEFERRED"
+  }
   return "PORT_RETURNED"
 }
 
