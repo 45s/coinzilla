@@ -550,4 +550,4 @@ function createStartOperation({ context,
 }
 
 
-export { createStartOperation }
+export { createStartOperation, isPositiveDecimalPrice, isMarketReady }
