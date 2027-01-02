@@ -22,20 +22,33 @@ function createContext() {
         }],
       }],
     ]),
-    pendingFilledOrders: new Map([["order-1", {}]]),
+    pendingFilledOrders: new Map([
+      ["order-1", {}],
+    ]),
     pendingFillReconciliation: new Set(["order-1"]),
     pendingFillIdsByOrder: new Map([
       ["order-1", new Set(["fill-1"])],
     ]),
-    accumulatedFills: new Map([["order-1", { quantity: "1" }]]),
-    seenFillIds: new Map([["order-1", new Set(["fill-1"])]]),
+    accumulatedFills: new Map([
+      ["order-1", { quantity: "1" }],
+    ]),
+    seenFillIds: new Map([
+      ["order-1", new Set(["fill-1"])],
+    ]),
   }
 }
 
 test("finds an owned level by broker order ID or client order ID", () => {
   const context = createContext()
-  assert.equal(findOwnedLevel({ context, orderKey: "order-1" }), context.levelsInfo.get("10"))
-  assert.equal(findOwnedLevel({ context, orderKey: "unknown", clientOrderId: "client-2" }), context.levelsInfo.get("11"))
+  assert.equal(findOwnedLevel({
+    context,
+    orderKey: "order-1",
+  }), context.levelsInfo.get("10"))
+  assert.equal(findOwnedLevel({
+    context,
+    orderKey: "unknown",
+    clientOrderId: "client-2",
+  }), context.levelsInfo.get("11"))
 })
 
 test("returns owned order state when the filled order is still registered", () => {
@@ -66,5 +79,8 @@ test("clears all fill reconciliation state when ownership cannot be proven", () 
 
 test("clearFillState is idempotent for unknown orders", () => {
   const context = createContext()
-  assert.doesNotThrow(() => clearFillState({ context, orderKey: "missing" }))
+  assert.doesNotThrow(() => clearFillState({
+    context,
+    orderKey: "missing",
+  }))
 })
