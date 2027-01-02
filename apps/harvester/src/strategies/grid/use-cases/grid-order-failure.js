@@ -1,0 +1,137 @@
+import { classifySubmissionFailure } from "../../../use-cases/submission-failure-handling.js"
+import {
+  createGridRuntimeError,
+  GRID_RUNTIME_ERROR_CODES,
+  GridRuntimeError,
+} from "../domain/runtime-error.js"
+import { traceGridOrder } from "./trace-order.js"
+
+function createUnresolvedSubmissionOrder({
+  error,
+  side,
+  price,
+}) {
+  const clientOrderId = error.clientOrderId ?? error.order?.clientOrderId
+  const brokerOrderId = error.brokerOrderId ?? error.order?.brokerOrderId
+  return {
+    side,
+    price,
+    ...(clientOrderId === undefined ? {} : { clientOrderId }),
+    ...(brokerOrderId === undefined ? {} : { brokerOrderId }),
+  }
+}
+
+function isDefiniteGridSubmissionRejection({ error, order }) {
+  return classifySubmissionFailure({ error, order }).definiteRejection === true
+}
+
+function createGridSubmissionFailure({ context, error, order, side, price, definiteRejection }) {
+  if (error instanceof GridRuntimeError) {
+    return error
+  }
+  return createGridRuntimeError({
+    code: definiteRejection
+      ? GRID_RUNTIME_ERROR_CODES.ORDER_SUBMISSION_REJECTED
+      : GRID_RUNTIME_ERROR_CODES.ORDER_SUBMISSION_OUTCOME_UNKNOWN,
+    message: definiteRejection
+      ? "Grid broker definitively rejected the submitted order."
+      : "Grid order submission failed before a broker acknowledgement could be confirmed; exact reconciliation is required.",
+    cause: error,
+    context: {
+      symbol: context.settings.symbol,
+      side,
+      price,
+      orderType: order?.type ?? null,
+      brokerErrorCode: error?.code ?? null,
+    },
+  })
+}
+
+function enrichGridSubmissionFailure({ context, failure, error, side, price, definiteRejection }) {
+  failure.outcomeUnknown = !definiteRejection
+  failure.clientOrderId = error?.clientOrderId ?? error?.order?.clientOrderId
+  failure.brokerOrderId = error?.brokerOrderId ?? error?.order?.brokerOrderId
+  failure.brokerErrorCode = error?.cause?.code ??
+    (error instanceof GridRuntimeError ? undefined : error?.code)
+  failure.brokerErrorMessage = error?.cause?.message ??
+    (error instanceof GridRuntimeError ? undefined : error?.message)
+  if (!definiteRejection) {
+    context.submissionUnresolved = true
+    context.unresolvedSubmissionOrder = createUnresolvedSubmissionOrder({
+      error: failure,
+      side,
+      price,
+    })
+  }
+}
+
+function traceGridSubmissionFailureResult({ context, failure, side, price, definiteRejection }) {
+  traceGridOrder({
+    context,
+    stage: "order.submission.failure",
+    details: {
+      side,
+      price,
+      outcome: definiteRejection ? "REJECTED" : "UNKNOWN",
+      rejected: definiteRejection,
+      unknown: !definiteRejection,
+      reasonCode: failure.code,
+      reason: `REASON: ${failure.message}`,
+      errorName: failure.name,
+      errorCode: failure.code,
+      errorMessage: failure.message,
+      brokerErrorCode: failure.brokerErrorCode,
+      brokerErrorMessage: failure.brokerErrorMessage,
+      clientOrderId: failure.clientOrderId,
+      brokerOrderId: failure.brokerOrderId,
+      error: failure,
+    },
+  })
+}
+
+function createGridSubmissionFailureResult({ failure, definiteRejection }) {
+  return {
+    ...(definiteRejection ? { rejected: true } : { unknown: true, deferred: true }),
+    error: failure,
+    reasonCode: failure.code,
+    reason: failure.message,
+  }
+}
+
+function handleGridOrderSubmissionFailure({ context, error, order, side, price }) {
+  const definiteRejection = isDefiniteGridSubmissionRejection({ error, order })
+  const failure = createGridSubmissionFailure({
+    context,
+    error,
+    order,
+    side,
+    price,
+    definiteRejection,
+  })
+  enrichGridSubmissionFailure({
+    context,
+    failure,
+    error,
+    side,
+    price,
+    definiteRejection,
+  })
+  traceGridSubmissionFailureResult({
+    context,
+    failure,
+    side,
+    price,
+    definiteRejection,
+  })
+  context.logger.error({
+    message: "Grid order submission failed",
+    symbol: context.settings.symbol,
+    side,
+    price,
+    error: failure,
+  })
+  return createGridSubmissionFailureResult({ failure, definiteRejection })
+}
+
+
+export { handleGridOrderSubmissionFailure }

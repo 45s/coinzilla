@@ -8830,7 +8830,9 @@
         "src/strategies/grid/use-cases/grid-order-validation.js",
         "src/strategies/grid/use-cases/grid-order-submission-workflow.js",
         "src/strategies/grid/use-cases/grid-order-submission-tracing.js",
-        "src/strategies/grid/bootstrap/grid-submission-port.js"
+        "src/strategies/grid/bootstrap/grid-submission-port.js",
+        "src/strategies/grid/use-cases/grid-order-acknowledgement.js",
+        "src/strategies/grid/use-cases/grid-order-failure.js"
       ],
       "integrationRequired": true,
       "tests": [
@@ -16350,6 +16352,24 @@
     },
     {
       "path": "src/strategies/grid/bootstrap/grid-submission-port.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/grid/use-cases/grid-order-acknowledgement.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/grid/use-cases/grid-order-failure.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,
