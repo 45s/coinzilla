@@ -128,3 +128,30 @@ test("rejects malformed catalog responses and empty symbols", async () => {
     (error) => error.code === "HARVESTER_ACCOUNT_HISTORY_MARKET_CATALOG_INVALID",
   )
 })
+
+
+test("keeps each provider account's broker market catalog isolated", async () => {
+  const accountOneMarkets = [createMarket("BTCUSDT"), createMarket("ETHUSDT")]
+  const accountTwoMarkets = [createMarket("LINKUSDT")]
+  const [accountOne, accountTwo] = await Promise.all([
+    resolveBrokerMarketUniverse({
+      broker: {
+        getExchangeMarkets: async () => ({
+          ok: true,
+          data: accountOneMarkets,
+        }),
+      },
+    }),
+    resolveBrokerMarketUniverse({
+      broker: {
+        getExchangeMarkets: async () => ({
+          ok: true,
+          data: accountTwoMarkets,
+        }),
+      },
+    }),
+  ])
+
+  assert.deepEqual(accountOne.symbols, ["BTCUSDT", "ETHUSDT"])
+  assert.deepEqual(accountTwo.symbols, ["LINKUSDT"])
+})
