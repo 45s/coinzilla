@@ -4,17 +4,17 @@ import { resolveGridOrderLevel } from "../domain/calculations.js"
 import {
   getOrderIdentity,
   validateOrderRequest,
-} from "./grid-order-validation.js"
+} from "./order-validation.js"
 import {
   traceGridSubmissionFailure,
   traceGridSubmissionInput,
   traceGridSubmissionOutput,
-} from "./grid-order-submission-tracing.js"
-import { recordSubmittedOrder } from "./grid-order-acknowledgement.js"
+} from "./order-submission-tracing.js"
+import { recordSubmittedOrder } from "./order-acknowledgement.js"
 import {
   createSubmittedGridOrderFailure,
   handleGridOrderSubmissionFailure,
-} from "./grid-order-failure.js"
+} from "./order-failure.js"
 
 async function submitOrder({ context,
   order }) {

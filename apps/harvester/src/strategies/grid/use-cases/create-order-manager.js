@@ -1,1 +1,1 @@
-export { createGridOrderManager } from "./grid-order-submission-workflow.js"
+export { createGridOrderManager } from "./order-submission-workflow.js"

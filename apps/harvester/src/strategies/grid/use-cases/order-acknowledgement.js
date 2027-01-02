@@ -2,7 +2,7 @@ import {
   createGridRuntimeError,
   GRID_RUNTIME_ERROR_CODES,
 } from "../domain/runtime-error.js"
-import { getOrderIdentity } from "./grid-order-validation.js"
+import { getOrderIdentity } from "./order-validation.js"
 import { traceGridOrder } from "./trace-order.js"
 
 function createGridAcknowledgementError({

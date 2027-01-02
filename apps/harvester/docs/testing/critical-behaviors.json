@@ -8825,17 +8825,17 @@
         "src/strategies/grid/use-cases/trace-order.js",
         "src/strategies/grid/use-cases/fill-accumulation.js",
         "src/strategies/grid/use-cases/fill-replacement-workflow.js",
-        "src/strategies/grid/bootstrap/grid-runtime-ports.js",
+        "src/strategies/grid/bootstrap/runtime-ports.js",
         "src/strategies/grid/use-cases/market-startup-workflow.js",
-        "src/strategies/grid/use-cases/grid-order-validation.js",
-        "src/strategies/grid/use-cases/grid-order-submission-workflow.js",
-        "src/strategies/grid/use-cases/grid-order-submission-tracing.js",
-        "src/strategies/grid/bootstrap/grid-submission-port.js",
-        "src/strategies/grid/use-cases/grid-order-acknowledgement.js",
-        "src/strategies/grid/use-cases/grid-order-failure.js",
+        "src/strategies/grid/use-cases/order-validation.js",
+        "src/strategies/grid/use-cases/order-submission-workflow.js",
+        "src/strategies/grid/use-cases/order-submission-tracing.js",
+        "src/strategies/grid/bootstrap/submission-port.js",
+        "src/strategies/grid/use-cases/order-acknowledgement.js",
+        "src/strategies/grid/use-cases/order-failure.js",
         "src/strategies/grid/use-cases/market-price-workflow.js",
         "src/strategies/grid/use-cases/market-decision-workflow.js",
-        "src/strategies/grid/bootstrap/grid-cancellation-evidence.js"
+        "src/strategies/grid/bootstrap/cancellation-evidence.js"
       ],
       "integrationRequired": true,
       "tests": [
@@ -9278,6 +9278,46 @@
           "path": "src/strategies/grid/domain/market-readiness.test.js",
           "name": "rejects Grid quantities that do not align with the authoritative exchange quantity increment",
           "kind": "failure"
+        },
+        {
+          "path": "src/strategies/grid/use-cases/order-acknowledgement.test.js",
+          "name": "records exact broker acknowledgement terms on the owned level",
+          "kind": "normal"
+        },
+        {
+          "path": "src/strategies/grid/use-cases/order-failure.test.js",
+          "name": "marks an unknown submission unresolved until reconciliation",
+          "kind": "normal"
+        },
+        {
+          "path": "src/strategies/grid/use-cases/order-submission-tracing.test.js",
+          "name": "emits a structured submission input trace",
+          "kind": "normal"
+        },
+        {
+          "path": "src/strategies/grid/use-cases/order-submission-workflow.test.js",
+          "name": "exposes an immutable order manager facade",
+          "kind": "normal"
+        },
+        {
+          "path": "src/strategies/grid/use-cases/order-validation.test.js",
+          "name": "prefers canonical broker identity over fallback order identifiers",
+          "kind": "normal"
+        },
+        {
+          "path": "src/strategies/grid/use-cases/market-decision-workflow.test.js",
+          "name": "creates an explicit market decision and checks configured range boundaries",
+          "kind": "normal"
+        },
+        {
+          "path": "src/strategies/grid/use-cases/market-price-workflow.test.js",
+          "name": "exports the Grid market manager factory",
+          "kind": "normal"
+        },
+        {
+          "path": "src/strategies/grid/use-cases/market-startup-workflow.test.js",
+          "name": "validates positive decimal market prices",
+          "kind": "normal"
         }
       ],
       "runtimeStatus": "active",
@@ -16309,7 +16349,7 @@
       }
     },
     {
-      "path": "src/strategies/grid/bootstrap/grid-runtime-ports.js",
+      "path": "src/strategies/grid/bootstrap/runtime-ports.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,
@@ -16327,7 +16367,7 @@
       }
     },
     {
-      "path": "src/strategies/grid/use-cases/grid-order-validation.js",
+      "path": "src/strategies/grid/use-cases/order-validation.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,
@@ -16336,7 +16376,7 @@
       }
     },
     {
-      "path": "src/strategies/grid/use-cases/grid-order-submission-workflow.js",
+      "path": "src/strategies/grid/use-cases/order-submission-workflow.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,
@@ -16345,7 +16385,7 @@
       }
     },
     {
-      "path": "src/strategies/grid/use-cases/grid-order-submission-tracing.js",
+      "path": "src/strategies/grid/use-cases/order-submission-tracing.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,
@@ -16354,7 +16394,7 @@
       }
     },
     {
-      "path": "src/strategies/grid/bootstrap/grid-submission-port.js",
+      "path": "src/strategies/grid/bootstrap/submission-port.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,
@@ -16363,7 +16403,7 @@
       }
     },
     {
-      "path": "src/strategies/grid/use-cases/grid-order-acknowledgement.js",
+      "path": "src/strategies/grid/use-cases/order-acknowledgement.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,
@@ -16372,7 +16412,7 @@
       }
     },
     {
-      "path": "src/strategies/grid/use-cases/grid-order-failure.js",
+      "path": "src/strategies/grid/use-cases/order-failure.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,
@@ -16399,7 +16439,7 @@
       }
     },
     {
-      "path": "src/strategies/grid/bootstrap/grid-cancellation-evidence.js",
+      "path": "src/strategies/grid/bootstrap/cancellation-evidence.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,

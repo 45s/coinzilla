@@ -7,7 +7,7 @@ import { traceGridOrder } from "../use-cases/trace-order.js"
 import {
   buildGridCancellationResult,
   getGridOwnedOrders,
-} from "./grid-cancellation-evidence.js"
+} from "./cancellation-evidence.js"
 
 function getGridReconciliationOutputDetails({ symbol,
   result }) {
