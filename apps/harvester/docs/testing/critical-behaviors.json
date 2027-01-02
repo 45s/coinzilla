@@ -9595,6 +9595,51 @@
           "path": "src/bootstrap/trading-history/start-trading-history-api.test.js",
           "name": "registers the Binance Spot merge console over the active account-scoped runtime port",
           "kind": "integration"
+        },
+        {
+          "path": "src/trading-console/bootstrap/create-binance-spot-merge-console-runtime.test.js",
+          "name": "reuses per-runtime merge state and exposes mutation status",
+          "kind": "normal"
+        },
+        {
+          "path": "src/trading-console/bootstrap/create-binance-spot-merge-console-runtime.test.js",
+          "name": "falls back to mutation readiness and fails closed when capability checks throw",
+          "kind": "failure"
+        },
+        {
+          "path": "src/trading-console/bootstrap/create-binance-spot-merge-console-runtime.test.js",
+          "name": "builds a workspace with verified markets and mergeable orders, including an empty-symbol view",
+          "kind": "normal"
+        },
+        {
+          "path": "src/trading-console/bootstrap/create-binance-spot-merge-console-runtime.test.js",
+          "name": "fails closed when the market catalog throws or cannot be verified",
+          "kind": "failure"
+        },
+        {
+          "path": "src/trading-console/bootstrap/create-binance-spot-merge-console-runtime.test.js",
+          "name": "fails closed when mergeable-order reads return structured or unstructured failures",
+          "kind": "failure"
+        },
+        {
+          "path": "src/trading-console/bootstrap/create-binance-spot-merge-console-runtime.test.js",
+          "name": "routes one available Binance account directly and ignores non-Binance or incomplete runtimes",
+          "kind": "normal"
+        },
+        {
+          "path": "src/trading-console/bootstrap/create-binance-spot-merge-console-runtime.test.js",
+          "name": "aggregates multiple account statuses, lists, scopes preview and merge, and closes adapters",
+          "kind": "integration"
+        },
+        {
+          "path": "src/trading-console/bootstrap/create-binance-spot-merge-console-runtime.test.js",
+          "name": "returns a failed account-wide order read",
+          "kind": "failure"
+        },
+        {
+          "path": "src/trading-console/bootstrap/create-binance-spot-merge-console-runtime.test.js",
+          "name": "represents no available Binance accounts safely",
+          "kind": "failure"
         }
       ],
       "runtimeStatus": "active",
