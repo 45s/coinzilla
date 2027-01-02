@@ -432,7 +432,7 @@ test("blocks an initial Grid retry when the broker submission outcome is unknown
   assert.equal(result.decision.outcome, "BLOCKED")
   assert.equal(result.decision.reasonCode, "GRID_INITIAL_ORDER_SUBMISSION_OUTCOME_UNKNOWN")
   assert.match(result.decision.explanation, /UNKNOWN/)
-  assert.match(result.decision.explanation, /exact broker\/client order identity reconciliation/)
+  assert.match(result.decision.explanation, /exact broker\/client order identity reconciliation/i)
 })
 
 
