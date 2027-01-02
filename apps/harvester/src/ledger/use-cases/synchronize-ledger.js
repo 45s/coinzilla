@@ -224,7 +224,9 @@ async function handleSynchronizationFailure({
       : error,
   })
   return status
-}function resolveFinalStatusErrorCode({ result, missingRequiredStores } = {}) {
+}
+
+function resolveFinalStatusErrorCode({ result, missingRequiredStores } = {}) {
   if (result?.ok !== true) {
     return resolveSynchronizationResultErrorCode({ result })
   }
@@ -241,8 +243,10 @@ function createStatusFromSynchronization({
   now,
 } = {}) {
   const diagnostics = resolveDiagnostics({ result })
-  const resolvedStatus = resolveFinalStatus({ result,
-diagnostics })
+  const resolvedStatus = resolveFinalStatus({
+    result,
+    diagnostics,
+  })
   const status = result?.ok === true && missingRequiredStores.length > 0
     ? "partially_completed"
     : resolvedStatus
@@ -263,7 +267,9 @@ diagnostics })
     ...completed,
     missingRequiredStores: Object.freeze([...missingRequiredStores]),
   })
-}async function runAndPersistSynchronization({
+}
+
+async function runAndPersistSynchronization({
   input,
   scope,
   runId,
