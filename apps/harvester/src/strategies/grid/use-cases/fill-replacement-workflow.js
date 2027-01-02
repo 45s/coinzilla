@@ -129,8 +129,8 @@ function traceGridReplacementPlanOutput({
 }
 
 function calculateFilledOrderReplacement({ context, ownedOrder, executedOrder, accumulated }) {
-  traceGridReplacementPlanInput({ context, ownedOrder, executedOrder, accumulated })
-  const accounting = resolveGridFilledOrderAccounting({ executedOrder, accumulated })
+  traceGridReplacementPlanInput({\n    context,\n    ownedOrder,\n    executedOrder,\n    accumulated,\n  })
+  const accounting = resolveGridFilledOrderAccounting({\n    executedOrder,\n    accumulated,\n  })
   const replacement = calculateGridReplacementOrder({
     executedOrder: {
       side: executedOrder.side,
@@ -144,7 +144,7 @@ function calculateFilledOrderReplacement({ context, ownedOrder, executedOrder, a
     settings: context.settings,
     logger: context.logger,
   })
-  traceGridReplacementPlanOutput({ context, executedOrder, accounting, replacement })
+  traceGridReplacementPlanOutput({\n    context,\n    executedOrder,\n    accounting,\n    replacement,\n  })
   return {
     ...accounting,
     replacement,
@@ -249,12 +249,24 @@ function getFilledOrderReplacementOutcome({ submission, deferred }) {
   return deferred ? "DEFERRED" : "ACKNOWLEDGED"
 }
 
+function getFilledOrderSubmissionReasonCode(submission) {
+  return submission?.reasonCode ?? submission?.error?.code
+}
+
+function getFilledOrderSubmissionReason(submission) {
+  return submission?.reason ?? submission?.error?.message
+}
+
+function getFilledOrderSubmissionIdentity(submission) {
+  return submission?.brokerOrderId ?? submission?.orderId ?? submission?.id
+}
+
 function traceFilledOrderReplacementSubmission({
-    context,
-    replacement,
-    submission,
-    deferred,
-  }) {
+  context,
+  replacement,
+  submission,
+  deferred,
+}) {
   traceGridOrder({
     context,
     stage: "fill.replacement_submission.output",
@@ -266,9 +278,9 @@ function traceFilledOrderReplacementSubmission({
         submission,
         deferred,
       }),
-      reasonCode: submission?.reasonCode ?? submission?.error?.code,
-      reason: submission?.reason ?? submission?.error?.message,
-      orderId: submission?.brokerOrderId ?? submission?.orderId ?? submission?.id,
+      reasonCode: getFilledOrderSubmissionReasonCode(submission),
+      reason: getFilledOrderSubmissionReason(submission),
+      orderId: getFilledOrderSubmissionIdentity(submission),
       clientOrderId: submission?.clientOrderId,
       brokerOrderId: submission?.brokerOrderId,
       error: submission?.error,
@@ -301,7 +313,7 @@ async function submitFilledOrderReplacement({ context, placeOrder, replacement }
   })
   const submission = await placeOrder(replacement)
   const deferred = isFilledOrderReplacementDeferred(submission)
-  traceFilledOrderReplacementSubmission({ context, replacement, submission, deferred })
+  traceFilledOrderReplacementSubmission({\n    context,\n    replacement,\n    submission,\n    deferred,\n  })
   if (deferred) {
     return createDeferredFilledOrderReplacement(submission)
   }
