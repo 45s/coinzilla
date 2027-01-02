@@ -395,35 +395,14 @@ function createScopedMergeMethods({ createMerger, brokerPort, identity, logger, 
  * Compose the Binance Spot manual-order merge use case over the active Harvester
  * broker runtime. This adapter does not create a second broker connection.
  */
-function createConfiguredAdapter({ runtime, brokerPort, env, logger }) {
-  const identity = {
-    providerType: brokerPort.providerType,
-    providerInstanceId: brokerPort.providerInstanceId,
-    accountId: brokerPort.accountId,
-    environment: brokerPort.environment,
-  }
-  const allowOrderMutations = env.BINANCE_TRADING_CONSOLE_ALLOW_ORDER_MUTATIONS === "true"
-  const createMerger = () => {
-    const port = createBinanceSpotMergePort({
-      broker: brokerPort,
-      identity,
-      allowOrderMutations,
-      logger,
-    })
-    return {
-      port,
-      merger: createOrderMerger({ port }),
-    }
-  }
-  const workspaceMerger = createMerger().merger
-  const mergeState = getMergeState(runtime)
-  const methods = createScopedMergeMethods({
-    createMerger,
-    brokerPort,
-    identity,
-    logger,
-    mergeState,
-  })
+function createConfiguredAdapterApi({
+  brokerPort,
+  identity,
+  allowOrderMutations,
+  mergeState,
+  workspaceMerger,
+  methods,
+}) {
   return Object.freeze({
     available: true,
     provider: "binance",
@@ -461,6 +440,45 @@ function createConfiguredAdapter({ runtime, brokerPort, env, logger }) {
     listMergeableOrders: workspaceMerger.listMergeableOrders,
     ...methods,
     close: async () => undefined,
+  })
+}
+
+function createConfiguredAdapter({ runtime, brokerPort, env, logger }) {
+  const identity = {
+    providerType: brokerPort.providerType,
+    providerInstanceId: brokerPort.providerInstanceId,
+    accountId: brokerPort.accountId,
+    environment: brokerPort.environment,
+  }
+  const allowOrderMutations = env.BINANCE_TRADING_CONSOLE_ALLOW_ORDER_MUTATIONS === "true"
+  const createMerger = () => {
+    const port = createBinanceSpotMergePort({
+      broker: brokerPort,
+      identity,
+      allowOrderMutations,
+      logger,
+    })
+    return {
+      port,
+      merger: createOrderMerger({ port }),
+    }
+  }
+  const workspaceMerger = createMerger().merger
+  const mergeState = getMergeState(runtime)
+  const methods = createScopedMergeMethods({
+    createMerger,
+    brokerPort,
+    identity,
+    logger,
+    mergeState,
+  })
+  return createConfiguredAdapterApi({
+    brokerPort,
+    identity,
+    allowOrderMutations,
+    mergeState,
+    workspaceMerger,
+    methods,
   })
 }
 
