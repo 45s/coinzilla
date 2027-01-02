@@ -9153,7 +9153,8 @@
         "src/bootstrap/trading-history/start-optional-trading-history-api.js",
         "src/youtube-manager/bootstrap/initialize-optional-youtube-manager.js",
         "src/index.js",
-        "src/shared/infrastructure/resolve-optional-component-environment-switch.js"
+        "src/shared/infrastructure/resolve-optional-component-environment-switch.js",
+        "src/bootstrap/config/resolve-legacy-position-reducer-pairs.js"
       ],
       "integrationRequired": false,
       "tests": [
@@ -9285,6 +9286,11 @@
         {
           "path": "src/bootstrap/providers/resolve-execution-symbols-by-provider.test.js",
           "name": "removes environment-disabled explicit strategy routes before provider-account routing",
+          "kind": "normal"
+        },
+        {
+          "path": "src/bootstrap/config/resolve-legacy-position-reducer-pairs.test.js",
+          "name": "rejects unsupported LPR trading environments",
           "kind": "normal"
         }
       ],
