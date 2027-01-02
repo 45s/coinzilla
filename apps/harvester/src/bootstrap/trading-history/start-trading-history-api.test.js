@@ -331,6 +331,14 @@ test("registers the Binance Spot merge console over the active account-scoped ru
     orderMutationAuthorized: true,
     orderMutationState: "READY",
   })
+  const workspace = await console.getWorkspace({
+    symbol: "BTCUSDT",
+  })
+  assert.equal(workspace.ok, true)
+  assert.equal(workspace.data.provider, "binance")
+  assert.equal(workspace.data.marketType, "spot")
+  assert.equal(workspace.data.mergeAvailable, true)
+  assert.equal(workspace.data.data.markets.data[0].symbol, "BTCUSDT")
   await service.close()
   await eventBus.close()
 })
