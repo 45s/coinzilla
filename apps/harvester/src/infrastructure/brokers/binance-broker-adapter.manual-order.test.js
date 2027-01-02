@@ -47,7 +47,7 @@ function createClient({ calls, manualOrders, manualOrder, marketRules, bounds })
   }
 }
 
-test("forwards Binance manual-order snapshots and market bounds through the Harvester adapter", async () => {
+function createAdapterFixture() {
   const calls = []
   const manualOrders = {
     ok: true,
@@ -82,10 +82,28 @@ test("forwards Binance manual-order snapshots and market bounds through the Harv
     marketRules,
     bounds,
   })
-  const broker = createBinanceBrokerAdapter({
-    config,
-    brokerFactory: () => client,
-  })
+  return {
+    calls,
+    manualOrders,
+    manualOrder,
+    marketRules,
+    bounds,
+    broker: createBinanceBrokerAdapter({
+      config,
+      brokerFactory: () => client,
+    }),
+  }
+}
+
+test("forwards Binance manual-order snapshots and market bounds through the Harvester adapter", async () => {
+  const {
+    broker,
+    calls,
+    manualOrders,
+    manualOrder,
+    marketRules,
+    bounds,
+  } = createAdapterFixture()
 
   assert.equal(await broker.getManualOpenOrders({ symbol: "BTCUSDT" }), manualOrders)
   assert.equal(await broker.getManualOrder({
