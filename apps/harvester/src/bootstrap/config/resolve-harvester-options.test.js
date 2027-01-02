@@ -821,3 +821,86 @@ test("resolves explicitly enabled Grid markets through their TESTNET execution r
     symbol: "BTCUSDT",
   }], "The provider boundary must receive the canonical Grid execution route.")
 })
+
+
+function createMultiStrategyDiagnosticsFixture() {
+  const baseConfig = config({ enabledSymbols: ["BTCUSDT"] })
+  const cfg = {
+    ...baseConfig,
+    strategies: {
+      ...baseConfig.strategies,
+      [StrategyId.LEGACY_POSITION_REDUCER]: {
+        enabled: true,
+        pairs: { ETHUSDT: legacyPositionReducerPair() },
+      },
+      [StrategyId.GRID]: {
+        enabled: true,
+        pairs: {
+          SOLUSDT: {
+            enabled: true,
+            broker: BROKER_IDS.BINANCE,
+            tradingEnvironment: TRADING_ENVIRONMENTS.TESTNET,
+            minRangePrice: 100,
+            maxRangePrice: 200,
+            levels: 10,
+            amount: 100,
+            precision: 4,
+            pricePrecision: 2,
+            quantityPrecision: 4,
+          },
+        },
+      },
+    },
+  }
+  const fixture = createFixture({
+    cfg,
+    env: { TRADING_MODE: TRADING_ENVIRONMENTS.TESTNET },
+  })
+  let startupLog
+  fixture.input.logger = {
+    system: (entry) => { startupLog = entry },
+  }
+  return {
+    fixture,
+    getStartupLog: () => startupLog,
+  }
+}
+
+test("logs the active strategy IDs and effective markets instead of a Conservative-only mode label", async () => {
+  const { fixture, getStartupLog } = createMultiStrategyDiagnosticsFixture()
+  await resolveHarvesterOptions({
+    ...fixture.input,
+    executionSymbols: ["BTCUSDT", "ETHUSDT", "SOLUSDT"],
+    executionRoutes: [
+      {
+        strategyId: StrategyId.COIN_GRABBER,
+        symbol: "BTCUSDT",
+      },
+      {
+        strategyId: StrategyId.LEGACY_POSITION_REDUCER,
+        symbol: "ETHUSDT",
+      },
+      {
+        strategyId: StrategyId.GRID,
+        symbol: "SOLUSDT",
+      },
+    ],
+  })
+  const startupLog = getStartupLog()
+  assert.deepEqual(startupLog.enabledStrategies, [
+    {
+      strategyId: StrategyId.COIN_GRABBER,
+      markets: ["BTCUSDT"],
+    },
+    {
+      strategyId: StrategyId.GRID,
+      markets: ["SOLUSDT"],
+    },
+    {
+      strategyId: StrategyId.LEGACY_POSITION_REDUCER,
+      markets: ["ETHUSDT"],
+    },
+  ])
+  assert.equal(Object.hasOwn(startupLog, "strategyMode"), false)
+  assert.equal(fixture.events[0].data.strategyMode, "conservative")
+})

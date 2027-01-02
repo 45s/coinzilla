@@ -229,3 +229,34 @@ test("displays the human explanation while retaining the stable strategy reason 
   assert.equal(record.summary.details.REASON,
     "BUY is eligible because the market is active and no owned BUY order exists.")
 })
+
+
+test("preserves the sanitized enabled-strategy summary in terminal diagnostics", () => {
+  const enabledStrategies = [
+    {
+      strategyId: "CG_coinGrabber",
+      markets: ["BTCUSDT", "ETHUSDT"],
+    },
+    {
+      strategyId: "grid",
+      markets: ["SOLUSDT"],
+    },
+    {
+      strategyId: "legacy-position-reducer",
+      markets: ["XRPUSDT"],
+    },
+  ]
+  const record = createConsoleRecordPresentation({
+    timestamp: TIMESTAMP,
+    level: "info",
+    method: "system",
+    data: {
+      message: "App configuration validated",
+      tradingMode: "testnet",
+      enabledStrategies,
+    },
+  })
+
+  assert.deepEqual(record.summary.details.enabledStrategies, enabledStrategies,
+    "The terminal presentation must retain each active strategy and its complete market list.")
+})
