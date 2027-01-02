@@ -178,14 +178,48 @@ function createGridSubmissionPort({
   }
 }
 
-async function reconcileGridOrders({ engine, symbol }) {
+async function reconcileGridOrders({ engine, symbol, logger, phase }) {
+  traceGridOrder({
+    logger,
+    stage: "reconciliation.input",
+    details: {
+      symbol,
+      outcome: "REQUESTED",
+      reasonCode: "GRID_OWNED_ORDER_RECONCILIATION_REQUESTED",
+      reason: `Grid requested canonical owned-order and fill reconciliation (${phase ?? "unspecified phase"}).`,
+    },
+  })
   try {
-    return await engine.reconcileOwnedOrders({
+    const result = await engine.reconcileOwnedOrders({
       symbol,
       strategyId: StrategyId.GRID,
       activeOnly: false,
     })
+    traceGridOrder({
+      logger,
+      stage: "reconciliation.output",
+      details: {
+        symbol,
+        brokerResultOk: result?.ok === true,
+        outcome: result?.ok === true ? "RECONCILED" : "FAILED",
+        reasonCode: result?.reasonCode ?? result?.errors?.[0]?.code,
+        error: result?.errors?.[0],
+      },
+    })
+    return result
   } catch (error) {
+    traceGridOrder({
+      logger,
+      stage: "reconciliation.failure",
+      details: {
+        symbol,
+        outcome: "FAILED",
+        errorCode: error?.code,
+        errorName: error?.name,
+        errorMessage: error?.message,
+        error,
+      },
+    })
     return {
       ok: false,
       errors: [error],
@@ -193,13 +227,49 @@ async function reconcileGridOrders({ engine, symbol }) {
   }
 }
 
-async function cancelActiveGridOrders({ engine, symbol }) {
+async function cancelActiveGridOrders({ engine, symbol, logger }) {
   const failedCancellations = []
-  for (const order of getGridOwnedOrders({
-    engine,
-    symbol,
-  })) {
+  for (const order of getGridOwnedOrders({ engine, symbol })) {
+    const orderIdentity = {
+      symbol,
+      orderId: order.brokerOrderId ?? order.orderId ?? order.id,
+      clientOrderId: order.clientOrderId,
+      brokerOrderId: order.brokerOrderId,
+      side: order.side,
+      price: order.price?.amount ?? order.price,
+      quantity: order.quantity?.amount ?? order.quantity,
+      status: order.status,
+    }
+    traceGridOrder({
+      logger,
+      stage: "cancellation.order.input",
+      details: {
+        ...orderIdentity,
+        outcome: "REQUESTED",
+        reason: "Grid shutdown requested cancellation of this exact strategy-owned broker order.",
+      },
+    })
     if (!order.brokerOrderId) {
+      const error = createGridRuntimeError({
+        code: GRID_RUNTIME_ERROR_CODES.CANCELLATION_NOT_ACKNOWLEDGED,
+        message: "Grid-owned order has no broker identity and cannot be safely cancelled.",
+        context: {
+          symbol,
+          clientOrderId: order.clientOrderId ?? null,
+        },
+      })
+      failedCancellations.push({ order, error })
+      traceGridOrder({
+        logger,
+        stage: "cancellation.order.output",
+        details: {
+          ...orderIdentity,
+          outcome: "BLOCKED",
+          reasonCode: error.code,
+          reason: "REASON: Grid cannot cancel an order without its canonical broker order identity.",
+          error,
+        },
+      })
       continue
     }
     try {
@@ -207,6 +277,17 @@ async function cancelActiveGridOrders({ engine, symbol }) {
         order,
         strategyId: StrategyId.GRID,
         reason: "GRID_SHUTDOWN",
+      })
+      traceGridOrder({
+        logger,
+        stage: "cancellation.order.output",
+        details: {
+          ...orderIdentity,
+          outcome: result?.ok === true ? "ACKNOWLEDGED" : "NOT_ACKNOWLEDGED",
+          brokerResultOk: result?.ok === true,
+          reasonCode: result?.reasonCode ?? result?.errors?.[0]?.code,
+          error: result?.errors?.[0],
+        },
       })
       if (result?.ok !== true) {
         failedCancellations.push({
@@ -218,6 +299,18 @@ async function cancelActiveGridOrders({ engine, symbol }) {
       failedCancellations.push({
         order,
         error,
+      })
+      traceGridOrder({
+        logger,
+        stage: "cancellation.order.failure",
+        details: {
+          ...orderIdentity,
+          outcome: "FAILED",
+          errorCode: error?.code,
+          errorName: error?.name,
+          errorMessage: error?.message,
+          error,
+        },
       })
     }
   }
@@ -401,6 +494,8 @@ function createGridCancellationPort({ engine, symbol, getRuntime, logger }) {
     const initialReconciliation = await reconcileGridOrders({
       engine,
       symbol,
+      logger,
+      phase: "before_cancellation",
     })
     traceGridOrder({
       logger,
@@ -439,10 +534,13 @@ function createGridCancellationPort({ engine, symbol, getRuntime, logger }) {
     const failedCancellations = await cancelActiveGridOrders({
       engine,
       symbol,
+      logger,
     })
     const reconciliation = await reconcileGridOrders({
       engine,
       symbol,
+      logger,
+      phase: "after_cancellation",
     })
     const result = buildGridCancellationResult({
       engine,
@@ -621,7 +719,27 @@ function restoreGridOwnedOrders({ startup, engine }) {
         clientOrderId: order.clientOrderId,
         brokerOrderId: order.brokerOrderId,
       })
-      if (ownership?.positionId !== settingsId) {
+      const settingsMatch = ownership?.positionId === settingsId
+      traceGridOrder({
+        logger: startup.gridOrderTraceLogger,
+        stage: "restore.ownership_check",
+        details: {
+          symbol,
+          settingsId,
+          orderId: order.brokerOrderId ?? order.orderId ?? order.id,
+          clientOrderId: order.clientOrderId,
+          brokerOrderId: order.brokerOrderId,
+          status: order.status,
+          outcome: settingsMatch ? "OWNERSHIP_CONFIRMED" : "BLOCKED",
+          reasonCode: settingsMatch
+            ? "GRID_RESTORED_ORDER_SETTINGS_MATCH"
+            : GRID_RUNTIME_ERROR_CODES.SETTINGS_CHANGED_WITH_OWNED_ORDERS,
+          reason: settingsMatch
+            ? "REASON: The restored Grid order is owned by the exact current settings fingerprint."
+            : "REASON: The restored Grid order belongs to a different settings fingerprint; the previous Grid must be reconciled before enabling this configuration.",
+        },
+      })
+      if (!settingsMatch) {
         throw createGridRuntimeError({
           code: GRID_RUNTIME_ERROR_CODES.SETTINGS_CHANGED_WITH_OWNED_ORDERS,
           message: `Grid settings changed while owned orders remain for ${symbol}; reconcile the previous grid before enabling this configuration`,
@@ -731,6 +849,21 @@ async function reconcileRestoredGridOrders({
         engine,
         symbol,
         runtime,
+      })
+      traceGridOrder({
+        logger: startup.gridOrderTraceLogger,
+        stage: "restore_reconciliation.evidence",
+        details: {
+          symbol,
+          activeOrderCount: getGridOwnedOrders({ engine, symbol }).length,
+          unresolvedOrderCount: unresolvedOrders.length,
+          pendingFilledOrderCount: unprocessedFilledOrders.length,
+          pendingFillReconciliationCount: snapshot.fillReconciliationPendingCount,
+          outcome: unresolvedOrders.length > 0 || unprocessedFilledOrders.length > 0 ||
+            snapshot.fillReconciliationPendingCount > 0 ? "INCOMPLETE" : "COMPLETE",
+          reasonCode: "GRID_STARTUP_RECONCILIATION_EVIDENCE",
+          reason: "Canonical broker order identity, terminal status, unprocessed FILLED orders and pending commission/fill evidence are checked before Grid can start.",
+        },
       })
       if (unresolvedOrders.length > 0 || unprocessedFilledOrders.length > 0 ||
           snapshot.fillReconciliationPendingCount > 0) {
