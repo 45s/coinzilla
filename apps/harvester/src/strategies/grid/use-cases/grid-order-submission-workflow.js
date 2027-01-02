@@ -234,33 +234,33 @@ function createUnresolvedSubmissionOrder({
   }
 }
 
-function handleGridOrderSubmissionFailure({
-  context,
-  error,
-  order,
-  side,
-  price,
-}) {
-  const definiteRejection = classifySubmissionFailure({ error,
-    order }).definiteRejection === true
-  const failure = error instanceof GridRuntimeError
-    ? error
-    : createGridRuntimeError({
-        code: definiteRejection
-          ? GRID_RUNTIME_ERROR_CODES.ORDER_SUBMISSION_REJECTED
-          : GRID_RUNTIME_ERROR_CODES.ORDER_SUBMISSION_OUTCOME_UNKNOWN,
-        message: definiteRejection
-          ? "Grid broker definitively rejected the submitted order."
-          : "Grid order submission failed before a broker acknowledgement could be confirmed; exact reconciliation is required.",
-        cause: error,
-        context: {
-          symbol: context.settings.symbol,
-          side,
-          price,
-          orderType: order?.type ?? null,
-          brokerErrorCode: error?.code ?? null,
-        },
-      })
+function isDefiniteGridSubmissionRejection({ error, order }) {
+  return classifySubmissionFailure({ error, order }).definiteRejection === true
+}
+
+function createGridSubmissionFailure({ context, error, order, side, price, definiteRejection }) {
+  if (error instanceof GridRuntimeError) {
+    return error
+  }
+  return createGridRuntimeError({
+    code: definiteRejection
+      ? GRID_RUNTIME_ERROR_CODES.ORDER_SUBMISSION_REJECTED
+      : GRID_RUNTIME_ERROR_CODES.ORDER_SUBMISSION_OUTCOME_UNKNOWN,
+    message: definiteRejection
+      ? "Grid broker definitively rejected the submitted order."
+      : "Grid order submission failed before a broker acknowledgement could be confirmed; exact reconciliation is required.",
+    cause: error,
+    context: {
+      symbol: context.settings.symbol,
+      side,
+      price,
+      orderType: order?.type ?? null,
+      brokerErrorCode: error?.code ?? null,
+    },
+  })
+}
+
+function enrichGridSubmissionFailure({ context, failure, error, side, price, definiteRejection }) {
   failure.outcomeUnknown = !definiteRejection
   failure.clientOrderId = error?.clientOrderId ?? error?.order?.clientOrderId
   failure.brokerOrderId = error?.brokerOrderId ?? error?.order?.brokerOrderId
@@ -276,6 +276,9 @@ function handleGridOrderSubmissionFailure({
       price,
     })
   }
+}
+
+function traceGridSubmissionFailureResult({ context, failure, side, price, definiteRejection }) {
   traceGridOrder({
     context,
     stage: "order.submission.failure",
@@ -297,6 +300,42 @@ function handleGridOrderSubmissionFailure({
       error: failure,
     },
   })
+}
+
+function createGridSubmissionFailureResult({ failure, definiteRejection }) {
+  return {
+    ...(definiteRejection ? { rejected: true } : { unknown: true, deferred: true }),
+    error: failure,
+    reasonCode: failure.code,
+    reason: failure.message,
+  }
+}
+
+function handleGridOrderSubmissionFailure({ context, error, order, side, price }) {
+  const definiteRejection = isDefiniteGridSubmissionRejection({ error, order })
+  const failure = createGridSubmissionFailure({
+    context,
+    error,
+    order,
+    side,
+    price,
+    definiteRejection,
+  })
+  enrichGridSubmissionFailure({
+    context,
+    failure,
+    error,
+    side,
+    price,
+    definiteRejection,
+  })
+  traceGridSubmissionFailureResult({
+    context,
+    failure,
+    side,
+    price,
+    definiteRejection,
+  })
   context.logger.error({
     message: "Grid order submission failed",
     symbol: context.settings.symbol,
@@ -304,20 +343,7 @@ function handleGridOrderSubmissionFailure({
     price,
     error: failure,
   })
-  return definiteRejection
-    ? {
-        rejected: true,
-        error: failure,
-        reasonCode: failure.code,
-        reason: failure.message,
-      }
-    : {
-        unknown: true,
-        deferred: true,
-        error: failure,
-        reasonCode: failure.code,
-        reason: failure.message,
-      }
+  return createGridSubmissionFailureResult({ failure, definiteRejection })
 }
 
 async function submitAndRecordGridOrder({
