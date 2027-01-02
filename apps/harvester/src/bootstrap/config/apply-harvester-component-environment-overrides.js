@@ -1,5 +1,8 @@
-import { SystemCustomError } from "@coinzilla/utils"
 import { StrategyId } from "../../shared/domain/strategy-ids.js"
+import {
+  OptionalComponentEnvironmentConfigurationError,
+  resolveOptionalComponentEnvironmentSwitch,
+} from "../../shared/infrastructure/resolve-optional-component-environment-switch.js"
 
 const STRATEGY_SWITCHES = Object.freeze([
   Object.freeze({
@@ -24,39 +27,9 @@ const STRATEGY_SWITCHES = Object.freeze([
 const API_SWITCH = "HARVESTER_SU_API_ENABLED"
 const YOUTUBE_MANAGER_SWITCH = "HARVESTER_YOUTUBE_MANAGER_ENABLED"
 
-export class HarvesterComponentConfigurationError extends SystemCustomError {
-  constructor({ setting, actual } = {}) {
-    super(`Invalid Harvester component setting ${setting}: expected exactly "true" or "false".`, {
-      code: "HARVESTER_COMPONENT_CONFIGURATION_INVALID",
-      context: {
-        setting,
-        expected: 'exactly "true" or "false"',
-        actualType: typeof actual,
-      },
-    })
-  }
-}
-
-export function resolveOptionalComponentEnvironmentSwitch({ env, setting } = {}) {
-  const value = env?.[setting]
-  if (value === undefined || value === "") {
-    return undefined
-  }
-  if (value === "true") {
-    return true
-  }
-  if (value === "false") {
-    return false
-  }
-  throw new HarvesterComponentConfigurationError({
-    setting,
-    actual: value,
-  })
-}
-
 function disableStrategy({ strategy, setting, mode } = {}) {
   if (!strategy || typeof strategy !== "object" || Array.isArray(strategy)) {
-    throw new HarvesterComponentConfigurationError({
+    throw new OptionalComponentEnvironmentConfigurationError({
       setting,
       actual: "owning strategy configuration is missing",
     })
