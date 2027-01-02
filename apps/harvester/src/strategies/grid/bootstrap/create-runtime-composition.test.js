@@ -881,6 +881,51 @@ test("confirms an unknown Grid submission only after its exact broker and client
 })
 
 
+function assertGridTraceDiagnostics({ debugRecords, warningRecords, errorRecords }) {
+  const messages = debugRecords.map((record) => record.message)
+  const expectedMessages = [
+    "GRID_ORDER_TRACE diagnostics.configuration",
+    "GRID_ORDER_TRACE market_price.observation.input",
+    "GRID_ORDER_TRACE market_price.decision.output",
+    "GRID_ORDER_TRACE order.validation.output",
+    "GRID_ORDER_TRACE order.submission.input",
+    "GRID_ORDER_TRACE order.submission.output",
+    "GRID_ORDER_TRACE order.acknowledgement.output",
+  ]
+  for (const message of expectedMessages) {
+    assert.ok(
+      messages.includes(message),
+      `Opt-in Grid diagnostics must include the ${message} lifecycle stage.`,
+    )
+  }
+  const traceRecords = debugRecords.filter((record) =>
+    record.message?.startsWith("GRID_ORDER_TRACE "))
+  assert.ok(
+    traceRecords.every((record) => record.strategyId === StrategyId.GRID),
+    "Every Grid trace must retain canonical Grid strategy ownership.",
+  )
+  assert.ok(
+    traceRecords.every((record) => typeof record.observedAt === "string"),
+    "Every Grid trace must carry its operation observation timestamp.",
+  )
+  assert.ok(
+    traceRecords.some((record) =>
+      record.message === "GRID_ORDER_TRACE market_price.decision.output" &&
+      typeof record.REASON === "string"),
+    "Every Grid market-price decision must expose its human-readable REASON.",
+  )
+  assert.equal(
+    warningRecords.length,
+    0,
+    "Grid diagnostic tracing must never promote DEBUG records to WARN.",
+  )
+  assert.equal(
+    errorRecords.length,
+    0,
+    "A successful Grid order lifecycle must not emit error records.",
+  )
+}
+
 test("emits opt-in Grid decision and order lifecycle diagnostics through DEBUG only", async () => {
   const debugRecords = []
   const warningRecords = []
@@ -920,47 +965,11 @@ test("emits opt-in Grid decision and order lifecycle diagnostics through DEBUG o
     "ACCEPTED",
     "A ready Grid runtime past warm-up must accept its eligible initial BUY batch.",
   )
-  const messages = debugRecords.map((record) => record.message)
-  for (const message of [
-    "GRID_ORDER_TRACE diagnostics.configuration",
-    "GRID_ORDER_TRACE market_price.observation.input",
-    "GRID_ORDER_TRACE market_price.decision.output",
-    "GRID_ORDER_TRACE order.validation.output",
-    "GRID_ORDER_TRACE order.submission.input",
-    "GRID_ORDER_TRACE order.submission.output",
-    "GRID_ORDER_TRACE order.acknowledgement.output",
-  ]) {
-    assert.ok(
-      messages.includes(message),
-      `Opt-in Grid diagnostics must include the ${message} lifecycle stage.`,
-    )
-  }
-  const traceRecords = debugRecords.filter((record) =>
-    record.message?.startsWith("GRID_ORDER_TRACE "))
-  assert.ok(
-    traceRecords.every((record) => record.strategyId === StrategyId.GRID),
-    "Every Grid trace must retain canonical Grid strategy ownership.",
-  )
-  assert.ok(
-    traceRecords.every((record) => typeof record.observedAt === "string"),
-    "Every Grid trace must carry its operation observation timestamp.",
-  )
-  assert.ok(
-    traceRecords.some((record) =>
-      record.message === "GRID_ORDER_TRACE market_price.decision.output" &&
-      typeof record.REASON === "string"),
-    "Every Grid market-price decision must expose its human-readable REASON.",
-  )
-  assert.equal(
-    warningRecords.length,
-    0,
-    "Grid diagnostic tracing must never promote DEBUG records to WARN.",
-  )
-  assert.equal(
-    errorRecords.length,
-    0,
-    "A successful Grid order lifecycle must not emit error records.",
-  )
+  assertGridTraceDiagnostics({
+    debugRecords,
+    warningRecords,
+    errorRecords,
+  })
 })
 
 test("keeps Grid order traces disabled unless DEBUG_GRID_ORDER is exactly enabled", async () => {
