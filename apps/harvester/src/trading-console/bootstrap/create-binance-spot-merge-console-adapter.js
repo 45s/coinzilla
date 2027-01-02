@@ -95,10 +95,41 @@ function mergeReconciliationFailure() {
   })
 }
 
-function createOperationLogRecord({ stage, status, identity, sourceOrderIds, symbol, result, startedAt, reasonCode }) {
-  const replacement = result?.data?.replacement ?? {}
-  const replacementOrder = result?.data?.replacementOrder ?? {}
-  const error = result?.error ?? result?.errors?.[0]
+function createReplacementLogDetails(result) {
+  const data = result?.data ?? {}
+  const replacement = data.replacement ?? {}
+  const replacementOrder = data.replacementOrder ?? {}
+  return {
+    replacementQuantity: replacement.quantity,
+    replacementPrice: replacement.price,
+    replacementTimeInForce: replacement.timeInForce,
+    replacementBrokerOrderId: replacement.brokerOrderId,
+    replacementReadbackOrderId: replacementOrder.brokerOrderId,
+    cancelledOrderIds: data.cancelledOrderIds,
+  }
+}
+
+function createOutcomeLogDetails(result) {
+  const errors = result?.errors ?? []
+  const error = result?.error ?? errors[0]
+  return {
+    errorCode: error?.code,
+    mutationOutcome: result?.mutationOutcome,
+    orderOutcome: result?.orderOutcome,
+  }
+}
+
+function createOperationLogRecord(input) {
+  const {
+    stage,
+    status,
+    identity,
+    sourceOrderIds,
+    symbol,
+    result,
+    startedAt,
+    reasonCode,
+  } = input
   return {
     component: "trading-console-binance-merge",
     stage,
@@ -110,15 +141,8 @@ function createOperationLogRecord({ stage, status, identity, sourceOrderIds, sym
     symbol,
     sourceOrderIds,
     sourceOrderCount: Array.isArray(sourceOrderIds) ? sourceOrderIds.length : 0,
-    replacementQuantity: replacement.quantity,
-    replacementPrice: replacement.price,
-    replacementTimeInForce: replacement.timeInForce,
-    replacementBrokerOrderId: replacement.brokerOrderId,
-    replacementReadbackOrderId: replacementOrder.brokerOrderId,
-    cancelledOrderIds: result?.data?.cancelledOrderIds,
-    errorCode: error?.code,
-    mutationOutcome: result?.mutationOutcome,
-    orderOutcome: result?.orderOutcome,
+    ...createReplacementLogDetails(result),
+    ...createOutcomeLogDetails(result),
     reasonCode,
     durationMs: startedAt === undefined ? undefined : Date.now() - startedAt,
   }
