@@ -24,7 +24,7 @@ const SAFE_FIELDS = new Set([
   "fillId", "fillQuantity", "executedQuantity", "executedQuoteQuantity",
   "quoteQuantity", "commission", "quoteCommission", "commissionAsset",
   "commissionStatus", "replacementPrice", "replacementQuantity",
-  "errorName", "errorCode", "errorMessage", "errorStack", "reasonText", "status",
+  "errorName", "errorCode", "errorMessage", "errorStack", "brokerErrorCode", "brokerErrorMessage", "reasonText", "status",
   "orderTimestamp",
   "reconciled", "remainingOrderCount", "unresolvedOrderCount",
   "marketMetadataAvailable", "supportedOrderTypeCount", "thresholdMs",

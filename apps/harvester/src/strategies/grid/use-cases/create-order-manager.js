@@ -5,6 +5,7 @@ import { classifySubmissionFailure } from "../../../use-cases/submission-failure
 import {
   createGridRuntimeError,
   GRID_RUNTIME_ERROR_CODES,
+  GridRuntimeError,
 } from "../domain/runtime-error.js"
 import { traceGridOrder } from "./trace-grid-order.js"
 import { resolveGridOrderLevel } from "../domain/calculations.js"
@@ -381,11 +382,33 @@ function handleGridOrderSubmissionFailure({
   price,
 }) {
   const definiteRejection = classifySubmissionFailure({ error, order }).definiteRejection === true
+  const failure = error instanceof GridRuntimeError
+    ? error
+    : createGridRuntimeError({
+        code: definiteRejection
+          ? GRID_RUNTIME_ERROR_CODES.ORDER_SUBMISSION_REJECTED
+          : GRID_RUNTIME_ERROR_CODES.ORDER_SUBMISSION_OUTCOME_UNKNOWN,
+        message: definiteRejection
+          ? "Grid broker definitively rejected the submitted order."
+          : "Grid order submission failed before a broker acknowledgement could be confirmed; exact reconciliation is required.",
+        cause: error,
+        context: {
+          symbol: context.settings.symbol,
+          side,
+          price,
+          orderType: order?.type ?? null,
+          brokerErrorCode: error?.code ?? null,
+        },
+      })
+  failure.outcomeUnknown = !definiteRejection
+  failure.clientOrderId = error?.clientOrderId ?? error?.order?.clientOrderId
+  failure.brokerOrderId = error?.brokerOrderId ?? error?.order?.brokerOrderId
+  failure.brokerErrorCode = error?.code
+  failure.brokerErrorMessage = error?.message
   if (!definiteRejection) {
-    error.outcomeUnknown = true
     context.submissionUnresolved = true
     context.unresolvedSubmissionOrder = createUnresolvedSubmissionOrder({
-      error,
+      error: failure,
       side,
       price,
     })
@@ -399,16 +422,16 @@ function handleGridOrderSubmissionFailure({
       outcome: definiteRejection ? "REJECTED" : "UNKNOWN",
       rejected: definiteRejection,
       unknown: !definiteRejection,
-      reasonCode: error?.code ?? (definiteRejection
-        ? "GRID_ORDER_SUBMISSION_REJECTED"
-        : "GRID_ORDER_SUBMISSION_OUTCOME_UNKNOWN"),
-      reason: `REASON: ${error?.message ?? "Grid order submission failed without a broker explanation."}`,
-      errorName: error?.name,
-      errorCode: error?.code,
-      errorMessage: error?.message,
-      clientOrderId: error?.clientOrderId ?? error?.order?.clientOrderId,
-      brokerOrderId: error?.brokerOrderId ?? error?.order?.brokerOrderId,
-      error,
+      reasonCode: failure.code,
+      reason: `REASON: ${failure.message}`,
+      errorName: failure.name,
+      errorCode: failure.code,
+      errorMessage: failure.message,
+      brokerErrorCode: failure.brokerErrorCode,
+      brokerErrorMessage: failure.brokerErrorMessage,
+      clientOrderId: failure.clientOrderId,
+      brokerOrderId: failure.brokerOrderId,
+      error: failure,
     },
   })
   context.logger.error({
@@ -416,21 +439,21 @@ function handleGridOrderSubmissionFailure({
     symbol: context.settings.symbol,
     side,
     price,
-    error,
+    error: failure,
   })
   return definiteRejection
     ? {
         rejected: true,
-        error,
-        reasonCode: error?.code ?? "GRID_ORDER_SUBMISSION_REJECTED",
-        reason: error?.message ?? "Broker definitively rejected the Grid order.",
+        error: failure,
+        reasonCode: failure.code,
+        reason: failure.message,
       }
     : {
         unknown: true,
         deferred: true,
-        error,
-        reasonCode: error?.code ?? "GRID_ORDER_SUBMISSION_OUTCOME_UNKNOWN",
-        reason: error?.message ?? "Grid order submission outcome is unknown; exact broker reconciliation is required.",
+        error: failure,
+        reasonCode: failure.code,
+        reason: failure.message,
       }
 }
 
