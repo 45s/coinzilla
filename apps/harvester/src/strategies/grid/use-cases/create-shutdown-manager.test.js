@@ -2,6 +2,10 @@ import test from "node:test"
 import assert from "node:assert/strict"
 import { createGridSettings } from "../domain/settings.js"
 import { createGridRuntimeState } from "./runtime-state.js"
+import {
+  GridRuntimeError,
+  GRID_RUNTIME_ERROR_CODES,
+} from "../domain/runtime-error.js"
 
 function createContext(overrides = {}) {
   const settings = createGridSettings({
@@ -87,4 +91,40 @@ test("clears owned orders and pending reconciliation only after authoritative sh
       .every((record) => typeof record.REASON === "string"),
     "Every Grid shutdown decision/output trace must include a human-readable REASON.",
   )
+})
+
+
+test("types and traces a thrown Grid shutdown reconciliation failure", async () => {
+  const records = []
+  const brokerError = new Error("Broker reconciliation request failed.")
+  const context = createContext({
+    logger: {
+      debug: (record) => records.push(record),
+      info: () => {},
+      warn: () => {},
+      error: () => {},
+    },
+    cancelOwnedOrders: async () => {
+      throw brokerError
+    },
+  })
+  context.levelsInfo.get("11").orders.push({
+    id: "buy-shutdown-failure",
+    side: "BUY",
+    price: "11",
+  })
+  const manager = createGridShutdownManager({ context })
+
+  await assert.rejects(
+    manager.stop(),
+    (error) => error instanceof GridRuntimeError &&
+      error.code === GRID_RUNTIME_ERROR_CODES.RECONCILIATION_NOT_ACKNOWLEDGED &&
+      error.cause === brokerError,
+  )
+
+  const failure = records.find((record) =>
+    record.message === "GRID_ORDER_TRACE shutdown.cancellation.failure")
+  assert.ok(failure)
+  assert.equal(failure.reasonCode, GRID_RUNTIME_ERROR_CODES.RECONCILIATION_NOT_ACKNOWLEDGED)
+  assert.equal(typeof failure.REASON, "string")
 })
