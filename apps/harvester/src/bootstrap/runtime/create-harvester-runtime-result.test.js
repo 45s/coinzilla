@@ -316,3 +316,12 @@ test("returns typed result failures when optional aggressive runtime controls ar
   assert.equal(result.ok, false, "Unavailable GC controls must return a failed Result instead of throwing")
   assert.match(result.errors[0].message, /GC strategy runtime is unavailable/, "The Result must explain the unavailable strategy runtime")
 })
+
+test("rejects invalid exchange-account update listeners", () => {
+  const fixture = createRuntimeFixture()
+
+  assert.throws(
+    () => fixture.runtime.subscribeExchangeAccountUpdates(undefined),
+    /Exchange account update listener must be a function/,
+  )
+})
