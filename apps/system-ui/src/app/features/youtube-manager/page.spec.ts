@@ -172,6 +172,22 @@ describe('YouTubeManagerComponent', () => {
     ).toBe(false);
   });
 
+  it('keeps the video URL, fetched title, and Google connect action in one compact header row', async () => {
+    const component = fixture.componentInstance;
+    component.updateVideoUrl({ target: { value: 'https://youtu.be/abcdefghijk' } } as unknown as Event);
+    await vi.waitFor(() => expect(component.videoTitle()).toBe('Video title'));
+    fixture.detectChanges();
+
+    const root = fixture.nativeElement as HTMLElement;
+    const videoTarget = root.querySelector('.page-actions .page-video-target');
+    expect(videoTarget?.querySelector('.video-url-input-wrap input'),
+      'The URL field must occupy the first column of the video selector.').not.toBeNull();
+    expect(videoTarget?.querySelector('.video-title-preview')?.textContent,
+      'The fetched title must occupy the adjacent title column.').toContain('Video title');
+    expect(videoTarget?.nextElementSibling?.classList.contains('google-connect-button'),
+      'Google connect must remain the final, separate action in the same header row.').toBe(true);
+  });
+
   it('stacks the compact reconnect action beneath the drag handle and targets the matching Google account', async () => {
     const root = fixture.nativeElement as HTMLElement;
     const identity = root.querySelector('.account-comment-card .account-identity');
