@@ -169,6 +169,21 @@ test("builds a workspace with verified markets and mergeable orders, including a
   assert.equal(empty.ok, true)
   assert.deepEqual(empty.data.data.mergeableOrders.data, [])
   assert.equal(orderReads, 1)
+
+  const notReady = await createWorkspaceSnapshot({
+    ...input,
+    brokerPort: {
+      getExchangeMarkets: async () => ({
+        ok: true,
+        data: [{ symbol: "BTCUSDT" }],
+      }),
+      isUserDataReady: () => false,
+      isMutationReady: () => false,
+    },
+  })
+  assert.equal(notReady.data.userDataReady, false)
+  assert.equal(notReady.data.userDataStatus.state, "not_ready")
+  assert.equal(notReady.data.orderMutationState, "BLOCKED")
 })
 
 test("fails closed when the market catalog throws or cannot be verified", async () => {
