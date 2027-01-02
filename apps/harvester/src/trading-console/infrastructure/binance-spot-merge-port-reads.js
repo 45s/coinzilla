@@ -78,9 +78,9 @@ function createListMergeableOrders({ broker, identity, symbolsByOrderId, logger 
   }
 }
 
-function readAccountOpenOrders({ broker }) {
+async function readAccountOpenOrders({ broker }) {
   return resultData({
-    result: broker.getOpenOrders({}),
+    result: await broker.getOpenOrders({}),
     operation: "account-wide open-order read",
   })
 }
