@@ -670,7 +670,13 @@ describe('TradingComponent', () => {
     fixture.detectChanges();
     const previewRequest = http.expectOne(BASE + '/merge-preview');
     expect(previewRequest.request.method).toBe('POST');
-    expect(previewRequest.request.body).toEqual({ sourceOrderIds: ['order-1', 'order-2'] });
+    expect(previewRequest.request.body).toEqual({
+      sourceOrderIds: ['order-1', 'order-2'],
+      providerInstanceId: undefined,
+      accountId: undefined,
+      environment: 'live',
+      symbol: 'XAGUSDT',
+    });
     previewRequest.flush({
       ok: true,
       data: {
@@ -699,6 +705,10 @@ describe('TradingComponent', () => {
     expect(mergeRequest.request.method).toBe('POST');
     expect(mergeRequest.request.body).toEqual({
       sourceOrderIds: ['order-1', 'order-2'],
+      providerInstanceId: undefined,
+      accountId: undefined,
+      environment: 'live',
+      symbol: 'XAGUSDT',
       confirmation: 'MERGE SELECTED ORDERS',
     });
     mergeRequest.flush({ ok: true, data: { replacementOrder: { brokerOrderId: 'replacement-1' } } });
