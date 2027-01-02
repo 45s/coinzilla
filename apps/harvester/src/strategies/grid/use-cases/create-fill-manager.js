@@ -15,7 +15,7 @@ import {
 } from "../domain/runtime-error.js"
 import { StrategyId } from "../../../shared/domain/strategy-ids.js"
 import { resolveGridFillCommissionAccounting } from "./commission-accounting.js"
-import { traceGridOrder } from "./trace-grid-order.js"
+import { traceGridOrder } from "./trace-order.js"
 
 function addPendingCommission({ context,
 orderKey,
