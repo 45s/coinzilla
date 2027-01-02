@@ -149,7 +149,15 @@ test("stops the initial BUY batch before order 100 when shutdown begins during t
 })
 
 test("does not mark Grid startup running when an initial BUY submission is unacknowledged", async () => {
-  const context = createContext()
+  const traceRecords = []
+  const context = createContext({
+    logger: {
+      debug: (record) => traceRecords.push(record),
+      info: () => {},
+      warn: () => {},
+      error: () => {},
+    },
+  })
   context.currentPrice = "12"
   const attempts = []
   const acceptedOrders = []
@@ -202,6 +210,15 @@ test("does not mark Grid startup running when an initial BUY submission is unack
     },
   ])
   assert.equal(acceptedOrders.length, 2)
+  const outcomeRecords = traceRecords.filter((record) =>
+    /(?:output|failure|decision|skipped)$/.test(
+      record.message?.replace("GRID_ORDER_TRACE ", ""),
+    ))
+  assert.ok(outcomeRecords.length > 0)
+  assert.ok(
+    outcomeRecords.every((record) => typeof record.REASON === "string"),
+    "Every Grid startup and initial-order outcome must include a human-readable REASON.",
+  )
 })
 
 
