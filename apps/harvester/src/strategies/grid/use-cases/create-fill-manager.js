@@ -754,89 +754,89 @@ placeOrder } = {}) {
       },
     })
     try {
-    if (context.stopped || !executedOrder ||
-        executedOrder.symbol !== context.settings.symbol) {
-      traceGridOrder({
+      if (context.stopped || !executedOrder ||
+          executedOrder.symbol !== context.settings.symbol) {
+        traceGridOrder({
+          context,
+          stage: "order_event.output",
+          details: {
+            outcome: "SKIPPED",
+            reasonCode: context.stopped ? "GRID_RUNTIME_STOPPED" : "GRID_ORDER_EVENT_SYMBOL_MISMATCH",
+            reason: "REASON: The Grid runtime is stopped or the order event does not belong to this configured market.",
+          },
+        })
+        return undefined
+      }
+      const orderId = executedOrder.orderId ?? executedOrder.id ??
+        executedOrder.brokerOrderId ?? executedOrder.clientOrderId
+      if (orderId === undefined || orderId === null) {
+        traceGridOrder({
+          context,
+          stage: "order_event.output",
+          details: {
+            outcome: "SKIPPED",
+            reasonCode: "GRID_ORDER_EVENT_IDENTITY_MISSING",
+            reason: "REASON: Grid cannot correlate the order event to an owned order without a canonical order identity.",
+          },
+        })
+        return undefined
+      }
+      const orderKey = String(orderId)
+      if (!findOwnedLevel({
         context,
-        stage: "order_event.output",
-        details: {
-          outcome: "SKIPPED",
-          reasonCode: context.stopped ? "GRID_RUNTIME_STOPPED" : "GRID_ORDER_EVENT_SYMBOL_MISMATCH",
-          reason: "REASON: The Grid runtime is stopped or the order event does not belong to this configured market.",
-        },
-      })
-      return undefined
-    }
-    const orderId = executedOrder.orderId ?? executedOrder.id ??
-      executedOrder.brokerOrderId ?? executedOrder.clientOrderId
-    if (orderId === undefined || orderId === null) {
-      traceGridOrder({
+        orderKey,
+        clientOrderId: executedOrder.clientOrderId,
+      })) {
+        traceGridOrder({
+          context,
+          stage: "order_event.output",
+          details: {
+            orderId: orderKey,
+            clientOrderId: executedOrder.clientOrderId,
+            outcome: "IGNORED_UNOWNED",
+            reasonCode: "GRID_ORDER_NOT_OWNED",
+            reason: "REASON: No configured Grid level owns this order identity; no Grid fill accounting was applied.",
+          },
+        })
+        return undefined
+      }
+      accumulateFill({ context, orderId, fill })
+      markFillReconciliationState({ context, orderKey, executedOrder })
+      if (executedOrder.status !== "FILLED") {
+        traceGridOrder({
+          context,
+          stage: "order_event.output",
+          details: {
+            orderId: orderKey,
+            status: executedOrder.status,
+            outcome: "OBSERVED_NON_TERMINAL",
+            reasonCode: "GRID_ORDER_NOT_FILLED",
+            reason: "REASON: The owned order is not FILLED; replacement planning is not eligible yet.",
+          },
+        })
+        return undefined
+      }
+      context.pendingFilledOrders.set(orderKey, executedOrder)
+      const result = await processFilledOrderOnce({
         context,
-        stage: "order_event.output",
-        details: {
-          outcome: "SKIPPED",
-          reasonCode: "GRID_ORDER_EVENT_IDENTITY_MISSING",
-          reason: "REASON: Grid cannot correlate the order event to an owned order without a canonical order identity.",
-        },
+        orderKey,
+        executedOrder,
+        clientOrderId: executedOrder.clientOrderId,
+        placeOrder,
       })
-      return undefined
-    }
-    const orderKey = String(orderId)
-    if (!findOwnedLevel({
-      context,
-      orderKey,
-      clientOrderId: executedOrder.clientOrderId,
-    })) {
-      traceGridOrder({
-        context,
-        stage: "order_event.output",
-        details: {
-          orderId: orderKey,
-          clientOrderId: executedOrder.clientOrderId,
-          outcome: "IGNORED_UNOWNED",
-          reasonCode: "GRID_ORDER_NOT_OWNED",
-          reason: "REASON: No configured Grid level owns this order identity; no Grid fill accounting was applied.",
-        },
-      })
-      return undefined
-    }
-    accumulateFill({ context, orderId, fill })
-    markFillReconciliationState({ context, orderKey, executedOrder })
-    if (executedOrder.status !== "FILLED") {
       traceGridOrder({
         context,
         stage: "order_event.output",
         details: {
           orderId: orderKey,
           status: executedOrder.status,
-          outcome: "OBSERVED_NON_TERMINAL",
-          reasonCode: "GRID_ORDER_NOT_FILLED",
-          reason: "REASON: The owned order is not FILLED; replacement planning is not eligible yet.",
+          outcome: result?.unknown ? "UNKNOWN" :
+            result?.deferred ? "DEFERRED" : result?.matched ? "PROCESSED" : "NO_MATCH",
+          reasonCode: result?.reasonCode,
+          reason: result?.reason ? `REASON: ${result.reason}` : undefined,
         },
       })
-      return undefined
-    }
-    context.pendingFilledOrders.set(orderKey, executedOrder)
-    const result = await processFilledOrderOnce({
-      context,
-      orderKey,
-      executedOrder,
-      clientOrderId: executedOrder.clientOrderId,
-      placeOrder,
-    })
-    traceGridOrder({
-      context,
-      stage: "order_event.output",
-      details: {
-        orderId: orderKey,
-        status: executedOrder.status,
-        outcome: result?.unknown ? "UNKNOWN" :
-          result?.deferred ? "DEFERRED" : result?.matched ? "PROCESSED" : "NO_MATCH",
-        reasonCode: result?.reasonCode,
-        reason: result?.reason ? `REASON: ${result.reason}` : undefined,
-      },
-    })
-    return result
+      return result
     } catch (error) {
       const failure = error instanceof GridRuntimeError || error instanceof GridCalculationError
         ? error
