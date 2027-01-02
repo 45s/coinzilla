@@ -163,3 +163,41 @@ test("an explicitly empty component switch preserves the owning configuration", 
 
   assert.equal(resolved.strategies[StrategyId.GRID].enabled, true)
 })
+
+test("removes explicit execution routes for environment-disabled strategies before provider routing", () => {
+  const routes = [
+    {
+      strategyId: StrategyId.GRID,
+      symbol: "HYPEUSDT",
+      providerInstanceId: "binance-testnet",
+    },
+    {
+      strategyId: "RS",
+      symbol: "LINEAUSDT",
+      providerInstanceId: "binance-testnet",
+    },
+    {
+      strategyId: StrategyId.COIN_GRABBER,
+      symbol: "DOGEUSDT",
+      providerInstanceId: "binance-testnet",
+    },
+  ]
+  const configured = {
+    ...config,
+    executionRouting: {
+      routes,
+    },
+  }
+
+  const resolved = applyHarvesterComponentEnvironmentOverrides({
+    config: configured,
+    env: {
+      HARVESTER_GRID_ENABLED: "false",
+      HARVESTER_LPR_ENABLED: "false",
+    },
+  })
+
+  assert.deepEqual(resolved.executionRouting.routes, [routes[2]])
+  assert.deepEqual(configured.executionRouting.routes, routes,
+    "Environment route filtering must not mutate the owning configuration.")
+})
