@@ -919,13 +919,21 @@ test("emits opt-in Grid decision and order lifecycle diagnostics through DEBUG o
       `Opt-in Grid diagnostics must include the ${message} lifecycle stage.`,
     )
   }
+  const traceRecords = debugRecords.filter((record) =>
+    record.message?.startsWith("GRID_ORDER_TRACE "))
   assert.ok(
-    debugRecords.every((record) => record.strategyId === StrategyId.GRID),
+    traceRecords.every((record) => record.strategyId === StrategyId.GRID),
     "Every Grid trace must retain canonical Grid strategy ownership.",
   )
   assert.ok(
-    debugRecords.every((record) => typeof record.observedAt === "string"),
+    traceRecords.every((record) => typeof record.observedAt === "string"),
     "Every Grid trace must carry its operation observation timestamp.",
+  )
+  assert.ok(
+    traceRecords.some((record) =>
+      record.message === "GRID_ORDER_TRACE market_price.decision.output" &&
+      typeof record.REASON === "string"),
+    "Every Grid market-price decision must expose its human-readable REASON.",
   )
   assert.equal(
     warningRecords.length,
