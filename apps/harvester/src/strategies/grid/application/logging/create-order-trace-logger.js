@@ -151,7 +151,10 @@ export function createGridOrderTraceLogger({
           return undefined
         }
         try {
-          return logger.debug?.(sanitizeGridOrderTrace({ record, now }))
+          return logger.debug?.(sanitizeGridOrderTrace({
+            record,
+            now,
+          }))
         } catch {
           return undefined
         }
