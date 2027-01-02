@@ -32,44 +32,6 @@
       </nav>
 
       <div class="topbar-actions">
-        @if (activePage() === 'overview') {
-          <span class="demo-pill persisted-pill"><span></span> LIVE SYSTEM VIEW</span>
-          <span class="environment-pill">HARVESTER</span>
-        } @else if (activePage() === 'operator') {
-          <span class="demo-pill persisted-pill"><span></span> LIVE CONTROL</span>
-          <span class="environment-pill">HARVESTER</span>
-        } @else if (activePage() === 'bots') {
-          <span class="demo-pill persisted-pill"><span></span> LIVE BOT STATUS</span>
-          <span class="environment-pill">HARVESTER</span>
-        } @else if (activePage() === 'markets') {
-          <span class="demo-pill persisted-pill"><span></span> PUBLIC DATA</span>
-          <span class="environment-pill">BITUNIX FUTURES</span>
-        } @else if (activePage() === 'trading') {
-          <span class="demo-pill persisted-pill"><span></span> MANUAL LIVE ORDERS</span>
-          <span class="environment-pill">BITUNIX FUTURES</span>
-        } @else if (activePage() === 'trading-demo') {
-          <span class="demo-pill persisted-pill"><span></span> SYNTHETIC DATA ONLY</span>
-          <span class="environment-pill">CHART DEMO</span>
-        } @else if (activePage() === 'exchanges') {
-          <span class="demo-pill persisted-pill"><span></span> LIVE READ ONLY</span>
-          <span class="environment-pill">HARVESTER</span>
-        } @else if (activePage() === 'open-orders') {
-          <span class="demo-pill persisted-pill"><span></span> LIVE READ ONLY</span>
-          <span class="environment-pill">HARVESTER WS</span>
-        } @else if (activePage() === 'ledger') {
-          <span class="demo-pill persisted-pill"><span></span> LIVE LEDGER</span>
-          <span class="environment-pill">HARVESTER</span>
-        } @else if (activePage() === 'scenario-runner') {
-          <span class="demo-pill persisted-pill"><span></span> SIMULATION ONLY</span>
-          <span class="environment-pill">SCENARIO LAB</span>
-        } @else if (activePage() === 'youtube-manager') {
-        } @else if (activePage() === 'github-prs') {
-          <span class="demo-pill persisted-pill"><span></span> PUBLIC READ ONLY</span>
-          <span class="environment-pill">GITHUB API</span>
-        } @else {
-          <span class="demo-pill persisted-pill"><span></span> READ ONLY</span>
-          <span class="environment-pill">HARVESTER</span>
-        }
         <button
           type="button"
           class="theme-toggle"
