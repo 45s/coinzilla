@@ -201,3 +201,83 @@ test("removes explicit execution routes for environment-disabled strategies befo
   assert.deepEqual(configured.executionRouting.routes, routes,
     "Environment route filtering must not mutate the owning configuration.")
 })
+
+test("rejects invalid application configuration before applying environment switches", () => {
+  assert.throws(
+    () => applyHarvesterComponentEnvironmentOverrides({
+      config: null,
+      env: {},
+    }),
+    /config must be an application configuration object/,
+  )
+})
+
+test("fails closed when a disabled strategy has no owning configuration", () => {
+  assert.throws(
+    () => applyHarvesterComponentEnvironmentOverrides({
+      config: { strategies: {} },
+      env: { HARVESTER_GRID_ENABLED: "false" },
+    }),
+    (error) => error.code === "HARVESTER_COMPONENT_CONFIGURATION_INVALID" &&
+      error.context.setting === "HARVESTER_GRID_ENABLED",
+  )
+})
+
+test("creates the conservative settings object when the owning config omits it", () => {
+  const resolved = applyHarvesterComponentEnvironmentOverrides({
+    config: {
+      strategies: {
+        [StrategyId.COIN_GRABBER]: {
+          enabled: true,
+        },
+      },
+    },
+    env: { HARVESTER_CG_CONSERVATIVE_ENABLED: "false" },
+  })
+
+  assert.deepEqual(resolved.strategies[StrategyId.COIN_GRABBER].settings, {
+    conservative: { enabled: false },
+  })
+})
+
+test("leaves malformed execution-routing containers for downstream validation", () => {
+  const malformedRouting = [
+    undefined,
+    "invalid",
+    [],
+    { routes: "invalid" },
+  ]
+
+  for (const executionRouting of malformedRouting) {
+    const configured = {
+      ...config,
+      ...(executionRouting === undefined ? {} : { executionRouting }),
+    }
+    const resolved = applyHarvesterComponentEnvironmentOverrides({
+      config: configured,
+      env: { HARVESTER_GRID_ENABLED: "false" },
+    })
+
+    assert.equal(resolved.executionRouting, executionRouting)
+  }
+})
+
+test("preserves malformed and unknown execution-route entries for downstream validation", () => {
+  const routes = [
+    null,
+    "invalid",
+    [],
+    {},
+    { strategyId: "" },
+    { strategyId: "unknown-strategy" },
+  ]
+  const resolved = applyHarvesterComponentEnvironmentOverrides({
+    config: {
+      ...config,
+      executionRouting: { routes },
+    },
+    env: { HARVESTER_GRID_ENABLED: "false" },
+  })
+
+  assert.deepEqual(resolved.executionRouting.routes, routes)
+})
