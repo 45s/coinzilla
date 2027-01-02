@@ -123,3 +123,79 @@ test("traces runtime snapshots with the canonical trace event name", () => {
   assert.equal(emitted.message, "LPR_ORDER_TRACE runtime.snapshot")
   assert.equal(emitted.symbol, "ADAUSDT")
 })
+
+test("preserves STOP explanation for BUY and SELL admission diagnostics", () => {
+  const diagnostic = createLegacyPositionReducerRuntimeSnapshotDiagnostic({
+    input: { symbol: "ADAUSDT" },
+    snapshot: {
+      stopState: {
+        status: "STOPPED",
+        decision: { explanation: "operator requested stop" },
+      },
+      buyAdmissionBlocked: true,
+      sellAdmissionBlocked: true,
+    },
+  })
+  assert.equal(
+    diagnostic.reasonCode,
+    "BUY_AND_SELL_ADMISSION_BLOCKED",
+    "both blocked admissions must remain distinguishable in the combined runtime reason",
+  )
+  assert.match(
+    diagnostic.reason,
+    /BUY admission is blocked: REASON: operator requested stop/,
+    "BUY admission diagnostics must retain the durable STOP explanation",
+  )
+  assert.match(
+    diagnostic.reason,
+    /SELL admission is blocked: REASON: operator requested stop/,
+    "SELL admission diagnostics must retain the durable STOP explanation",
+  )
+})
+
+test("explains blocked BUY and SELL admission when STOP has no persisted explanation", () => {
+  const diagnostic = createLegacyPositionReducerRuntimeSnapshotDiagnostic({
+    input: { symbol: "ADAUSDT" },
+    snapshot: {
+      stopState: { status: "STOPPED" },
+      buyAdmissionBlocked: true,
+      sellAdmissionBlocked: true,
+    },
+  })
+  assert.equal(
+    diagnostic.reasonCode,
+    "BUY_AND_SELL_ADMISSION_BLOCKED",
+    "both admission barriers must be represented when STOP has no explanation",
+  )
+  assert.match(
+    diagnostic.reason,
+    /durable LPR STOP state blocks new BUY spending/,
+    "missing STOP explanation must not hide the BUY spending barrier",
+  )
+  assert.match(
+    diagnostic.reason,
+    /durable LPR STOP state has not verified SELL admission/,
+    "missing STOP explanation must not imply SELL admission is verified",
+  )
+})
+
+test("reports a SELL-only admission blocker without inventing a BUY blocker", () => {
+  const diagnostic = createLegacyPositionReducerRuntimeSnapshotDiagnostic({
+    input: { symbol: "ADAUSDT" },
+    snapshot: {
+      stopState: { status: "RUNNING" },
+      buyAdmissionBlocked: false,
+      sellAdmissionBlocked: true,
+    },
+  })
+  assert.equal(
+    diagnostic.reasonCode,
+    "SELL_ADMISSION_BLOCKED",
+    "a SELL-only blocker must retain its specific reason code",
+  )
+  assert.equal(
+    diagnostic.reason,
+    "REASON: SELL admission is blocked, but the LPR STOP workflow did not provide a reason.",
+    "SELL-only fallback must explain the missing workflow reason without implying BUY is blocked",
+  )
+})

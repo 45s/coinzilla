@@ -1,13 +1,23 @@
 import { ShutdownSafetyProofError } from "../diagnostics/shutdown-errors.js"
-
+import {
+  createFinalOwnedOrderSweepError,
+  executeFinalOwnedOrderOperation,
+  getReportedUnresolvedOrders,
+} from "./final-owned-order-sweep-operations.js"
+import {
+  getStrategySafetySnapshotsForDiagnostics,
+  getUnresolvedOrderEvidenceKey,
+  logOrderSweepDecisions,
+  logOrderSweepOperation,
+  logOrderSweepRegistryRead,
+  logOrderSweepResults,
+} from "./final-owned-order-sweep-diagnostics.js"
 const TERMINAL_ORDER_STATUSES = new Set([
   "FILLED",
   "CANCELED",
   "EXPIRED",
   "REJECTED",
 ])
-
-
 function getOwnedOrderRegistry({ tradingEngine } = {}) {
   if (typeof tradingEngine?.getOrders !== "function") {
     throw new ShutdownSafetyProofError({
@@ -24,8 +34,8 @@ function getOwnedOrderRegistry({ tradingEngine } = {}) {
   }
   return orders
 }
-
-function getOrderOwnershipSafely({ tradingEngine, order } = {}) {
+function getOrderOwnershipSafely({ tradingEngine,
+  order } = {}) {
   try {
     return tradingEngine.getOrderOwnership?.({
       clientOrderId: order?.clientOrderId,
@@ -35,11 +45,9 @@ function getOrderOwnershipSafely({ tradingEngine, order } = {}) {
     return undefined
   }
 }
-
 function hasNonEmptyShutdownIdentityValue(value) {
   return typeof value === "string" && value.trim().length > 0
 }
-
 function isRetainableRecoverySellOrder(order) {
   if (order?.side !== "SELL" ||
       !["OPEN", "PARTIALLY_FILLED"].includes(order?.status)) {
@@ -49,7 +57,6 @@ function isRetainableRecoverySellOrder(order) {
     hasNonEmptyShutdownIdentityValue(order?.brokerOrderId) &&
     hasNonEmptyShutdownIdentityValue(order?.market?.symbol)
 }
-
 function getRegisteredRecoverySellOwnership({
   tradingEngine,
   strategyShutdownCoordinator,
@@ -69,7 +76,6 @@ function getRegisteredRecoverySellOwnership({
     ? ownership
     : null
 }
-
 function isParticipantRecoverySellCoverageProven({
   order,
   ownership,
@@ -89,7 +95,6 @@ function isParticipantRecoverySellCoverageProven({
     market?.symbol === order.market.symbol)
   return marketSnapshot?.status === "SAFE_TO_SHUTDOWN"
 }
-
 function isRetainedOwnedSell({
   tradingEngine,
   strategyShutdownCoordinator,
@@ -112,7 +117,6 @@ function isRetainedOwnedSell({
     strategySafetySnapshots,
   })
 }
-
 function getUnresolvedOrderReason({
   ownership,
   order,
@@ -133,8 +137,14 @@ function getUnresolvedOrderReason({
     ? "OWNED_ORDER_NOT_TERMINAL"
     : "ORDER_OWNERSHIP_UNPROVEN"
 }
-
-function createUnresolvedOrderSnapshotFields({ ownership, order } = {}) {
+const orderSweepDiagnosticPolicy = {
+  getOrderOwnershipSafely,
+  isRetainedOwnedSell,
+  getUnresolvedOrderReason,
+  terminalOrderStatuses: TERMINAL_ORDER_STATUSES,
+}
+function createUnresolvedOrderSnapshotFields({ ownership,
+  order } = {}) {
   const currentOrder = order ?? {}
   const market = currentOrder.market ?? {}
   return {
@@ -146,7 +156,6 @@ function createUnresolvedOrderSnapshotFields({ ownership, order } = {}) {
     status: currentOrder.status ?? null,
   }
 }
-
 function snapshotUnresolvedOwnedOrder({
   tradingEngine,
   order,
@@ -170,14 +179,16 @@ function snapshotUnresolvedOwnedOrder({
     }),
   })
 }
-
 function getUnresolvedOwnedOrders({
   tradingEngine,
   strategyShutdownCoordinator,
   requireParticipantCoverage = false,
   strategySafetySnapshots = [],
+  orders: suppliedOrders,
 } = {}) {
-  const orders = getOwnedOrderRegistry({ tradingEngine })
+  const orders = Array.isArray(suppliedOrders)
+    ? suppliedOrders
+    : getOwnedOrderRegistry({ tradingEngine })
   const registeredStrategyIds = strategyShutdownCoordinator?.getRegisteredStrategyIds?.() ?? []
   return Object.freeze(orders
     .filter((order) =>
@@ -196,7 +207,6 @@ function getUnresolvedOwnedOrders({
       registeredStrategyIds,
     })))
 }
-
 function assertNoUnresolvedOwnedOrders(context) {
   const unresolvedOrders = getUnresolvedOwnedOrders({
     tradingEngine: context.tradingEngine,
@@ -212,147 +222,22 @@ function assertNoUnresolvedOwnedOrders(context) {
     })
   }
 }
-
-
-
-function getFinalOwnedOrderOperationErrors(result) {
-  if (result?.errors?.length > 0) {
-    return result.errors
-  }
-  if (result?.error) {
-    return [result.error]
-  }
-  return [new Error("No authoritative success result")]
-}
-
-async function executeFinalOwnedOrderOperation({ tradingEngine, operationName } = {}) {
-  const operation = tradingEngine?.[operationName]
-  if (typeof operation !== "function") {
-    return [{
-      operation: operationName,
-      error: new ShutdownSafetyProofError({
-        code: "OWNED_ORDER_SHUTDOWN_WORKFLOW_UNAVAILABLE",
-        message: `The final owned-order shutdown operation ${operationName} is unavailable`,
-      }),
-    }]
-  }
-  try {
-    const result = await operation.call(tradingEngine)
-    if (result?.ok === true) {
-      return []
-    }
-    return getFinalOwnedOrderOperationErrors(result).map((error) => ({
-      operation: operationName,
-      error,
-    }))
-  } catch (error) {
-    return [{
-      operation: operationName,
-      error,
-    }]
-  }
-}
-
-function getReportedUnresolvedOrders({ tradingEngine, failures } = {}) {
-  const reports = failures.flatMap(({ error }) =>
-    Array.isArray(error?.unresolvedOrders) ? error.unresolvedOrders : [])
-  let orders
-  try {
-    orders = tradingEngine.getOrders()
-  } catch {
-    return reports
-  }
-  if (!Array.isArray(orders)) {
-    return reports
-  }
-  return reports.filter((report) => {
-    const currentOrder = orders.find((order) =>
-      (!report.clientOrderId ||
-        order.clientOrderId === report.clientOrderId) &&
-      (!report.brokerOrderId ||
-        order.brokerOrderId === report.brokerOrderId))
-    return !currentOrder || !TERMINAL_ORDER_STATUSES.has(currentOrder.status)
-  })
-}
-
-function mergeUnresolvedOrderReports({ reportedOrders, registryOrders } = {}) {
-  const ordersByIdentity = new Map()
-  for (const order of reportedOrders) {
-    ordersByIdentity.set(JSON.stringify([
-      order.clientOrderId ?? null,
-      order.brokerOrderId ?? null,
-    ]), order)
-  }
-  for (const order of registryOrders) {
-    ordersByIdentity.set(JSON.stringify([
-      order.clientOrderId ?? null,
-      order.brokerOrderId ?? null,
-    ]), order)
-  }
-  return [...ordersByIdentity.values()]
-}
-
-function createFinalOwnedOrderSweepError({
-  failures,
-  registryUnresolvedOrders = [],
-  reportedUnresolvedOrders = [],
-} = {}) {
-  const unresolvedOrders = mergeUnresolvedOrderReports({
-    reportedOrders: reportedUnresolvedOrders,
-    registryOrders: registryUnresolvedOrders,
-  })
-  const attempts = failures.flatMap(({ error }) =>
-    Array.isArray(error?.cancellationAttempts) ? error.cancellationAttempts : [])
-  const report = failures.map(({ operation, error, pass }) => ({
-    pass,
-    operation,
-    code: error?.code ?? "UNKNOWN_FAILURE",
-    message: error?.message ?? String(error),
-  }))
-  const message = unresolvedOrders.length > 0
-    ? `Shutdown safety could not be proven: the final owned-order sweep could not prove terminality for ${unresolvedOrders.length} order(s): ${JSON.stringify(unresolvedOrders)}. Operation failures: ${JSON.stringify(report)}`
-    : `Shutdown safety could not be proven: the final owned-order sweep failed in ${failures.length} operation(s): ${JSON.stringify(report)}`
-  const error = new ShutdownSafetyProofError({
-    code: unresolvedOrders.length > 0
-      ? "UNRESOLVED_OWNED_ORDERS_REMAIN"
-      : "FINAL_OWNED_ORDER_SWEEP_FAILED",
-    message,
-    unresolvedOrders,
-  })
-  error.failures = Object.freeze(report.map((failure) => Object.freeze(failure)))
-  error.unresolvedOrders = Object.freeze([...unresolvedOrders])
-  error.cancellationAttempts = Object.freeze(attempts)
-  return error
-}
-
-
-function getUnresolvedOrderEvidenceKey(order) {
-  return JSON.stringify([
-    order.clientOrderId,
-    order.brokerOrderId,
-    order.market,
-    order.strategyId,
-    order.side,
-    order.status,
-    order.executedQuantity?.amount ?? order.executedQuantity ?? null,
-    order.remainingQuantity?.amount ?? order.remainingQuantity ?? null,
-  ])
-}
-
 const FINAL_OWNED_ORDER_SWEEP_MAX_PASSES = 2
-
 function readFinalOwnedOrderEvidence({
   tradingEngine,
   strategyShutdownCoordinator,
   ordersBeforePass,
   passFailures,
 } = {}) {
+  let registryOrders
   let registryUnresolvedOrders
   let registryReadSucceeded = false
   try {
+    registryOrders = getOwnedOrderRegistry({ tradingEngine })
     registryUnresolvedOrders = getUnresolvedOwnedOrders({
       tradingEngine,
       strategyShutdownCoordinator,
+      orders: registryOrders,
     })
     registryReadSucceeded = true
   } catch (error) {
@@ -363,6 +248,7 @@ function readFinalOwnedOrderEvidence({
     })
   }
   return {
+    registryOrders,
     registryUnresolvedOrders,
     registryReadSucceeded,
     reportedUnresolvedOrders: getReportedUnresolvedOrders({
@@ -372,41 +258,111 @@ function readFinalOwnedOrderEvidence({
   }
 }
 
-async function executeOwnedOrderSweepPass({ tradingEngine, strategyShutdownCoordinator, operations, pass } = {}) {
+function captureOrderSweepStartEvidence({ tradingEngine,
+  strategyShutdownCoordinator,
+  logger,
+  pass }) {
+  let registryOrdersBeforePass = []
   let ordersBeforePass = []
+  let registryReadError
   try {
+    registryOrdersBeforePass = getOwnedOrderRegistry({ tradingEngine })
     ordersBeforePass = getUnresolvedOwnedOrders({
       tradingEngine,
       strategyShutdownCoordinator,
+      orders: registryOrdersBeforePass,
     })
-  } catch {
+  } catch (error) {
+    registryReadError = error
     // The final reconciliation below must recover the registry before success.
   }
-  const knownOrderEvidence = new Set(ordersBeforePass.map(getUnresolvedOrderEvidenceKey))
-  let finalReconciliationSucceeded = false
+  logOrderSweepRegistryRead({
+    logger,
+    pass,
+    stage: "BEFORE_PASS",
+    error: registryReadError,
+  })
+  const strategySafetySnapshots = getStrategySafetySnapshotsForDiagnostics(strategyShutdownCoordinator)
+  const beforeOrderEvidence = logOrderSweepDecisions({
+    logger,
+    policy: orderSweepDiagnosticPolicy,
+    pass,
+    tradingEngine,
+    strategyShutdownCoordinator,
+    orders: registryOrdersBeforePass,
+    strategySafetySnapshots,
+  })
+  return {
+    registryOrdersBeforePass,
+    ordersBeforePass,
+    strategySafetySnapshots,
+    beforeOrderEvidence,
+    knownOrderEvidence: new Set(ordersBeforePass.map(getUnresolvedOrderEvidenceKey)),
+  }
+}
+async function runOrderSweepOperations({ tradingEngine,
+  operations,
+  pass,
+  logger }) {
   const passFailures = []
+  let finalReconciliationSucceeded = false
   for (const operationName of operations) {
     const operationFailures = await executeFinalOwnedOrderOperation({
       tradingEngine,
       operationName,
     })
     passFailures.push(...operationFailures)
+    logOrderSweepOperation({ logger,
+      pass,
+      operationName,
+      operationFailures })
     if (operationName === "reconcileOwnedOrdersForShutdown" &&
         operationFailures.length === 0) {
       finalReconciliationSucceeded = true
     }
   }
+  return { passFailures,
+    finalReconciliationSucceeded }
+}
+function finalizeOwnedOrderSweepPass({
+  startEvidence,
+  operationResult,
+  tradingEngine,
+  strategyShutdownCoordinator,
+  pass,
+  logger,
+}) {
   const {
+    registryOrders,
     registryUnresolvedOrders,
     registryReadSucceeded,
     reportedUnresolvedOrders,
   } = readFinalOwnedOrderEvidence({
     tradingEngine,
     strategyShutdownCoordinator,
-    ordersBeforePass,
-    passFailures,
+    ordersBeforePass: startEvidence.ordersBeforePass,
+    passFailures: operationResult.passFailures,
   })
-  const complete = finalReconciliationSucceeded &&
+  const registryReadFailure = operationResult.passFailures.find((failure) =>
+    failure.operation === "finalOwnedOrderRegistryRead")?.error
+  logOrderSweepRegistryRead({
+    logger,
+    pass,
+    stage: "AFTER_RECONCILIATION",
+    error: registryReadFailure,
+  })
+  logOrderSweepResults({
+    logger,
+    policy: orderSweepDiagnosticPolicy,
+    pass,
+    tradingEngine,
+    strategyShutdownCoordinator,
+    beforeEvidence: startEvidence.beforeOrderEvidence,
+    afterOrders: registryOrders ?? [],
+    registryReadSucceeded,
+    strategySafetySnapshots: getStrategySafetySnapshotsForDiagnostics(strategyShutdownCoordinator),
+  })
+  const complete = operationResult.finalReconciliationSucceeded &&
     registryReadSucceeded &&
     registryUnresolvedOrders.length === 0 &&
     reportedUnresolvedOrders.length === 0
@@ -415,10 +371,10 @@ async function executeOwnedOrderSweepPass({ tradingEngine, strategyShutdownCoord
   // fields than the registry snapshot; that is not evidence of a newly-created
   // order and must not trigger a duplicate cancellation pass.
   const discoveredNewOrder = registryUnresolvedOrders.some((order) =>
-    !knownOrderEvidence.has(getUnresolvedOrderEvidenceKey(order)))
+    !startEvidence.knownOrderEvidence.has(getUnresolvedOrderEvidenceKey(order)))
   return {
     complete,
-    passFailures: passFailures.map((failure) => ({
+    passFailures: operationResult.passFailures.map((failure) => ({
       ...failure,
       pass,
     })),
@@ -428,7 +384,37 @@ async function executeOwnedOrderSweepPass({ tradingEngine, strategyShutdownCoord
   }
 }
 
-async function executeFinalOwnedOrderSweep({ tradingEngine, strategyShutdownCoordinator } = {}) {
+async function executeOwnedOrderSweepPass({
+  tradingEngine,
+  strategyShutdownCoordinator,
+  operations,
+  pass,
+  logger,
+} = {}) {
+  const startEvidence = captureOrderSweepStartEvidence({
+    tradingEngine,
+    strategyShutdownCoordinator,
+    logger,
+    pass,
+  })
+  const operationResult = await runOrderSweepOperations({
+    tradingEngine,
+    operations,
+    pass,
+    logger,
+  })
+  return finalizeOwnedOrderSweepPass({
+    startEvidence,
+    operationResult,
+    tradingEngine,
+    strategyShutdownCoordinator,
+    pass,
+    logger,
+  })
+}
+async function executeFinalOwnedOrderSweep({ tradingEngine,
+  strategyShutdownCoordinator,
+  logger } = {}) {
   const operations = [
     "cancelOwnedBuysForShutdown",
     "reconcileOwnedOrdersForShutdown",
@@ -442,6 +428,7 @@ async function executeFinalOwnedOrderSweep({ tradingEngine, strategyShutdownCoor
       strategyShutdownCoordinator,
       operations,
       pass,
+      logger,
     })
     const {
       registryUnresolvedOrders: currentRegistryUnresolvedOrders,
@@ -466,13 +453,14 @@ async function executeFinalOwnedOrderSweep({ tradingEngine, strategyShutdownCoor
     reportedUnresolvedOrders,
   })
 }
-
-async function runFinalOwnedOrderSweep({ context, timeoutMs } = {}) {
+async function runFinalOwnedOrderSweep({ context,
+  timeoutMs } = {}) {
   const result = await context.failureRecorder.runPhaseSafely({
     phase: "FINAL_OWNED_ORDER_TERMINALITY_SWEEP",
     operation: () => executeFinalOwnedOrderSweep({
       tradingEngine: context.tradingEngine,
       strategyShutdownCoordinator: context.strategyShutdownCoordinator,
+      logger: context.logger,
     }),
     timeoutMs,
     stage: "FINAL_OWNED_ORDER_TERMINALITY_SWEEP",
@@ -486,8 +474,8 @@ async function runFinalOwnedOrderSweep({ context, timeoutMs } = {}) {
     })
   }
 }
-
-async function reproveStrategyShutdownSafety({ context, timeoutMs } = {}) {
+async function reproveStrategyShutdownSafety({ context,
+  timeoutMs } = {}) {
   const result = await context.failureRecorder.runPhaseSafely({
     phase: "FINAL_STRATEGY_SHUTDOWN_REPROOF",
     operation: () => context.strategyShutdownCoordinator.waitUntilSafe({
@@ -511,8 +499,6 @@ async function reproveStrategyShutdownSafety({ context, timeoutMs } = {}) {
     })
   }
 }
-
-
 export {
   assertNoUnresolvedOwnedOrders,
   reproveStrategyShutdownSafety,

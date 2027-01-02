@@ -7,7 +7,8 @@ function summarizeShutdownDiagnosticError(error) {
   }
 }
 
-function logDebug({ logger, ...data }) {
+function logDebug({ logger,
+  ...data }) {
   const { error, cause, ...safeData } = data
   try {
     logger?.debug?.({
@@ -22,7 +23,8 @@ function logDebug({ logger, ...data }) {
   }
 }
 
-function logSystem({ logger, ...data }) {
+function logSystem({ logger,
+  ...data }) {
   try {
     if (typeof logger?.system === "function") {
       logger.system(data)
@@ -87,6 +89,7 @@ function createPhaseLogger({ logger,
         shutdownPhase: phase,
         phaseStatus: status,
         shutdownCorrelationId,
+        timestamp: new Date().toISOString(),
         elapsedMs: Math.max(0, now() - shutdownRequestedAt),
         ...(startedAt === undefined ? {} : { startedAt }),
         ...(endedAt === undefined ? {} : { endedAt }),
