@@ -9154,7 +9154,8 @@
         "src/youtube-manager/bootstrap/initialize-optional-youtube-manager.js",
         "src/index.js",
         "src/shared/infrastructure/resolve-optional-component-environment-switch.js",
-        "src/bootstrap/config/resolve-legacy-position-reducer-pairs.js"
+        "src/bootstrap/config/resolve-legacy-position-reducer-pairs.js",
+        "src/youtube-manager/infrastructure/http/session-routes.js"
       ],
       "integrationRequired": false,
       "tests": [
@@ -9372,6 +9373,16 @@
           "path": "src/domain/configuration/create-effective-strategy-configuration-fingerprint.test.js",
           "name": "merges duplicate markets across enabled strategies without losing an enabled owner",
           "kind": "normal"
+        },
+        {
+          "path": "src/youtube-manager/infrastructure/http/oauth-account-routes.test.js",
+          "name": "returns OAuth callbacks only to the Dashboard origin bound to the consumed state",
+          "kind": "normal"
+        },
+        {
+          "path": "src/youtube-manager/infrastructure/http/oauth-account-routes.test.js",
+          "name": "never redirects OAuth callback to an untrusted origin",
+          "kind": "failure"
         }
       ],
       "runtimeStatus": "active",
@@ -15833,6 +15844,15 @@
     },
     {
       "path": "src/shared/infrastructure/resolve-optional-component-environment-switch.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/youtube-manager/infrastructure/http/session-routes.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,

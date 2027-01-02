@@ -281,7 +281,7 @@ async function linkGoogleAccount({ baseUrl, paired, redirectUri }) {
   assert.equal(callback.status, 303, "A valid state-bound callback must redirect to the Dashboard.")
   assert.equal(
     callback.headers.get("location"),
-    `${DASHBOARD_ORIGIN}/?youtubeManager=connected`,
+    `${DASHBOARD_ORIGIN}/youtube-manager?youtubeManager=connected`,
     "A successful account link must return to the paired Dashboard.",
   )
   const accountResponse = await fetch(`${baseUrl}/accounts`, {
