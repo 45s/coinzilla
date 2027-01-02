@@ -264,6 +264,27 @@ async function readOrderDetails({ broker, identity, logger, sourceOrderIds, symb
   }
 }
 
+function logReadOrdersResult({ logger, identity, phase, result, sourceOrderIds, startedAt }) {
+  let status = "failed"
+  if (result.ok === true) {
+    status = "completed"
+  } else if (result.errors?.[0]?.code === "TRADING_CONSOLE_MERGE_SOURCE_ORDERS_CHANGED") {
+    status = "blocked"
+  }
+  logPortStage({
+    logger,
+    identity,
+    stage: phase,
+    status,
+    details: {
+      sourceOrderIds,
+      sourceOrderCount: result.data?.length ?? null,
+      errorCode: result.errors?.[0]?.code,
+      durationMs: Date.now() - startedAt,
+    },
+  })
+}
+
 function createReadOrders({
   broker,
   identity,
@@ -309,23 +330,13 @@ function createReadOrders({
         phase,
       })
       : resolved
-    let status = "failed"
-    if (result.ok === true) {
-      status = "completed"
-    } else if (result.errors?.[0]?.code === "TRADING_CONSOLE_MERGE_SOURCE_ORDERS_CHANGED") {
-      status = "blocked"
-    }
-    logPortStage({
+    logReadOrdersResult({
       logger,
       identity,
-      stage: phase,
-      status,
-      details: {
-        sourceOrderIds,
-        sourceOrderCount: result.data?.length ?? null,
-        errorCode: result.errors?.[0]?.code,
-        durationMs: Date.now() - startedAt,
-      },
+      phase,
+      result,
+      sourceOrderIds,
+      startedAt,
     })
     return result
   }
@@ -346,7 +357,10 @@ function createReadMarketRules({ broker, identity, logger }) {
     })
     const [result, boundsResult] = await Promise.all([
       broker.getManualMarketRules({ symbol }),
-      broker.getOrderPriceBounds({ symbol, side }),
+      broker.getOrderPriceBounds({
+        symbol,
+        side,
+      }),
     ])
     const mapped = mapMarketRules({
       result,
