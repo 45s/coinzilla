@@ -673,24 +673,6 @@ button:focus-visible {
   align-self: flex-start;
 }
 
-.page-video-target {
-  position: relative;
-  display: block;
-  align-self: center;
-  padding: 0 0 14px;
-}
-
-.page-video-target input {
-  display: block;
-  height: 38px;
-}
-
-.page-video-target .video-title-preview {
-  position: absolute;
-  top: 42px;
-  right: 0;
-  left: 0;
-}
 
 /* The lifetime indicator sits directly below the avatar and account identity. */
 .account-identity {
@@ -800,9 +782,6 @@ button:focus-visible {
     transform: none;
   }
 
-  .page-video-target {
-    padding-bottom: 14px;
-  }
 }
 
 

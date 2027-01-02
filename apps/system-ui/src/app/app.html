@@ -89,7 +89,7 @@
       </nav>
     }
     </div>
-    <section class="page-content" [class.page-content-wide]="activePage() === 'overview' || activePage() === 'bots' || activePage() === 'orders' || activePage() === 'exchanges' || activePage() === 'open-orders' || activePage() === 'scenario-runner' || activePage() === 'github-prs' || activePage() === 'youtube-manager' || activePage() === 'trading-demo'">
+    <section class="page-content" [class.page-content-wide]="activePage() === 'overview' || activePage() === 'bots' || activePage() === 'orders' || activePage() === 'exchanges' || activePage() === 'open-orders' || activePage() === 'scenario-runner' || activePage() === 'youtube-manager' || activePage() === 'trading-demo'">
       @if (activePage() === 'overview') {
         <app-overview />
       } @else if (activePage() === 'operator') {
@@ -120,7 +120,7 @@
         }
       }
       @if (activePage() === 'operator' || activePage() === 'markets' || activePage() === 'exchanges' || activePage() === 'open-orders' || activePage() === 'scenario-runner' || activePage() === 'github-prs' || activePage() === 'trading-demo') {
-        <footer class="page-footer" [class.page-footer-github]="activePage() === 'github-prs'">
+        <footer class="page-footer">
           @if (activePage() === 'operator') {
             <span>Local operator controls · Commands require confirmation</span>
           } @else if (activePage() === 'markets') {
@@ -133,8 +133,6 @@
             <span>Illustrative synthetic OHLC values · No exchange connection or live orders</span>
           } @else if (activePage() === 'scenario-runner') {
             <span>Isolated simulation only · no live trading</span>
-          } @else {
-            <span>Public GitHub pull requests · Local-only labels · No GitHub mutations</span>
           }
         </footer>
       }
