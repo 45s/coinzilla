@@ -1,8 +1,12 @@
 import { TradingConsoleMergeError } from "../domain/calculate-merged-limit-order.js"
 import { createBinanceSpotMergePort } from "../infrastructure/binance-spot-merge-port.js"
 import { createOrderMerger } from "../use-cases/merge-orders/create-order-merger.js"
-
-const mergeStatesByRuntime = new WeakMap()
+import {
+  createMultiAccountAdapter,
+  createStatus,
+  createWorkspaceSnapshot,
+  getMergeState,
+} from "./create-binance-spot-merge-console-runtime.js"
 
 function toErrorDto(error) {
   return {
@@ -463,205 +467,96 @@ function createScopedMergeMethods({ createMerger, brokerPort, identity, logger, 
   }
 }
 
-async function createWorkspaceSnapshot({ brokerPort, workspaceMerger, identity, allowOrderMutations, mergeState, symbol }) {
-  let markets
-  try {
-    markets = await brokerPort.getExchangeMarkets()
-  } catch (cause) {
-    return {
-      ok: false,
-      error: {
-        code: "BINANCE_SPOT_MERGE_MARKET_CATALOG_UNAVAILABLE",
-        message: "The Binance Spot market catalog could not be loaded.",
-        cause,
-      },
-    }
-  }
-  if (markets?.ok !== true || !Array.isArray(markets.data)) {
-    return {
-      ok: false,
-      error: {
-        code: markets?.errors?.[0]?.code ?? "BINANCE_SPOT_MERGE_MARKET_CATALOG_UNAVAILABLE",
-        message: markets?.errors?.[0]?.message ?? "The Binance Spot market catalog could not be verified.",
-      },
-    }
-  }
-
-  let mergeableOrders = { ok: true, data: [] }
-  if (typeof symbol === "string" && symbol.trim()) {
-    mergeableOrders = await workspaceMerger.listMergeableOrders({
-      symbol: symbol.trim().toUpperCase(),
-    })
-  }
-  if (mergeableOrders?.ok !== true || !Array.isArray(mergeableOrders.data)) {
-    return {
-      ok: false,
-      error: {
-        code: mergeableOrders?.errors?.[0]?.code ?? "BINANCE_SPOT_MERGE_ORDERS_UNAVAILABLE",
-        message: mergeableOrders?.errors?.[0]?.message ?? "Binance mergeable orders could not be verified.",
-      },
-    }
-  }
-
-  const status = createStatus({
-    brokerPort,
-    identity,
-    allowOrderMutations,
-    mergeState,
-  })
-  return {
-    ok: true,
-    data: {
-      provider: "binance",
-      marketType: "spot",
-      providerInstanceId: identity.providerInstanceId,
-      accountId: identity.accountId,
-      environment: identity.environment,
-      connected: true,
-      userDataReady: status.userDataReady,
-      userDataStatus: {
-        state: status.userDataReady ? "ready" : "not_ready",
-      },
-      allowLiveOrderMutations: status.orderMutationAuthorized,
-      orderMutationState: status.orderMutationState,
-      mergeAvailable: true,
-      reconciliationSupported: false,
-      data: {
-        markets,
-        mergeableOrders,
-      },
-      observedAt: new Date().toISOString(),
-    },
-  }
-}
-
-function createMultiAccountAdapter({ runtime, env, logger }) {
-  const runtimes = runtime.accountRuntimes.filter(accountRuntime =>
-    accountRuntime?.providerType === "binance"
-      && typeof accountRuntime.getTradingConsoleMergePort === "function")
-  const adapters = runtimes.map(accountRuntime => createBinanceSpotMergeConsoleAdapter({
-    runtime: accountRuntime,
-    env,
-    logger,
-  }))
-  const availableAdapters = adapters.filter(adapter => adapter.available === true)
-
-  function resolveAdapter(input) {
-    return availableAdapters.find(adapter => {
-      const status = adapter.getStatus()
-      return status.providerInstanceId === input?.providerInstanceId
-        && status.accountId === input?.accountId
-        && status.environment === input?.environment
-    })
-  }
-
-  if (availableAdapters.length === 1) {
-    return availableAdapters[0]
-  }
-
-  return Object.freeze({
-    available: availableAdapters.length > 0,
-    provider: "binance",
-    marketType: "spot",
-    getWorkspace: async () => ({
-      ok: false,
-      error: {
-        code: "BINANCE_SPOT_ACCOUNT_SELECTION_REQUIRED",
-        message: "The Trading page supports one active Binance Spot account. Use Open Orders to merge across multiple Binance accounts.",
-      },
-    }),
-    getStatus: () => Object.freeze({
-      available: availableAdapters.length > 0,
-      provider: "binance",
-      marketType: "spot",
-      accounts: availableAdapters.map(adapter => adapter.getStatus()),
-    }),
-    listMergeableOrders: async input => {
-      const results = await Promise.all(availableAdapters.map(adapter =>
-        adapter.listMergeableOrders(input)))
-      const failed = results.find(result => result?.ok !== true || !Array.isArray(result.data))
-      if (failed) {
-        return failed
-      }
-      return {
-        ok: true,
-        data: results.flatMap(result => result.data),
-      }
-    },
-    previewMergeOrders: async input => {
-      const adapter = resolveAdapter(input)
-      return adapter
-        ? adapter.previewMergeOrders(input)
-        : accountScopeFailure()
-    },
-    mergeOrders: async input => {
-      const adapter = resolveAdapter(input)
-      return adapter
-        ? adapter.mergeOrders(input)
-        : accountScopeFailure()
-    },
-    close: async () => {
-      await Promise.all(availableAdapters.map(adapter => adapter.close?.()))
-    },
-  })
-}
-
-function getMergeState(runtime) {
-  let mergeState = mergeStatesByRuntime.get(runtime)
-  if (!mergeState) {
-    mergeState = {
-      inProgress: false,
-      outcomeUnknown: false,
-      unknownSymbol: null,
-      unknownSourceOrderIds: [],
-    }
-    mergeStatesByRuntime.set(runtime, mergeState)
-  }
-  return mergeState
-}
-
-function readCapability(read) {
-  try {
-    return read() === true
-  } catch {
-    return false
-  }
-}
-
-function createStatus({ brokerPort, identity, allowOrderMutations, mergeState }) {
-  const userDataReady = typeof brokerPort.isUserDataReady === "function"
-    ? readCapability(() => brokerPort.isUserDataReady())
-    : readCapability(() => brokerPort.isMutationReady())
-  const mutationReady = readCapability(() => brokerPort.isMutationReady()) && allowOrderMutations
-  let orderMutationState = "BLOCKED"
-  if (mergeState.outcomeUnknown) {
-    orderMutationState = "RECONCILIATION_REQUIRED"
-  } else if (mergeState.inProgress) {
-    orderMutationState = "IN_PROGRESS"
-  } else if (mutationReady) {
-    orderMutationState = "READY"
-  }
-  return {
-    available: true,
-    provider: "binance",
-    marketType: "spot",
-    environment: identity.environment,
-    providerInstanceId: identity.providerInstanceId,
-    accountId: identity.accountId,
-    userDataReady,
-    orderMutationAuthorized: allowOrderMutations,
-    orderMutationState,
-  }
-}
-
 /**
  * Compose the Binance Spot manual-order merge use case over the active Harvester
  * broker runtime. This adapter does not create a second broker connection.
  */
+function createConfiguredAdapter({ runtime, brokerPort, env, logger }) {
+  const identity = {
+    providerType: brokerPort.providerType,
+    providerInstanceId: brokerPort.providerInstanceId,
+    accountId: brokerPort.accountId,
+    environment: brokerPort.environment,
+  }
+  const allowOrderMutations = env.BINANCE_TRADING_CONSOLE_ALLOW_ORDER_MUTATIONS === "true"
+  const createMerger = () => {
+    const port = createBinanceSpotMergePort({
+      broker: brokerPort,
+      identity,
+      allowOrderMutations,
+      logger,
+    })
+    return {
+      port,
+      merger: createOrderMerger({ port }),
+    }
+  }
+  const workspaceMerger = createMerger().merger
+  const mergeState = getMergeState(runtime)
+  const methods = createScopedMergeMethods({
+    createMerger,
+    brokerPort,
+    identity,
+    logger,
+    mergeState,
+  })
+  return Object.freeze({
+    available: true,
+    provider: "binance",
+    marketType: "spot",
+    getStatus: () => createStatus({
+      brokerPort,
+      identity,
+      allowOrderMutations,
+      mergeState,
+    }),
+    getWorkspace: ({ symbol } = {}) => createWorkspaceSnapshot({
+      brokerPort,
+      workspaceMerger,
+      identity,
+      allowOrderMutations,
+      mergeState,
+      symbol,
+    }),
+    reconcile: async () => ({
+      ok: false,
+      error: {
+        code: "BINANCE_SPOT_RECONCILIATION_RUNTIME_MANAGED",
+        message: "Binance private-session reconciliation is managed by the active Harvester runtime.",
+      },
+    }),
+    ...methods,
+    close: async () => undefined,
+  })
+}
+
 export function createBinanceSpotMergeConsoleAdapter({
   runtime,
   env = process.env,
   logger,
+} = {}) {
+  if (Array.isArray(runtime?.accountRuntimes)) {
+    return createMultiAccountAdapter({
+      runtime,
+      env,
+      logger,
+      createAdapter: createBinanceSpotMergeConsoleAdapter,
+      accountScopeFailure,
+    })
+  }
+  if (runtime?.providerType !== "binance" || typeof runtime.getTradingConsoleMergePort !== "function") {
+    return createUnavailableAdapter()
+  }
+  const brokerPort = runtime.getTradingConsoleMergePort()
+  if (!brokerPort) {
+    return createUnavailableAdapter()
+  }
+  return createConfiguredAdapter({
+    runtime,
+    brokerPort,
+    env,
+    logger,
+  })
 } = {}) {
   if (Array.isArray(runtime?.accountRuntimes)) {
     return createMultiAccountAdapter({
