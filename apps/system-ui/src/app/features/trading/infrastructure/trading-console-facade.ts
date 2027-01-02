@@ -45,6 +45,7 @@ export class TradingConsoleFacade {
       return {
         broker: state.broker,
         marketType: state.marketType,
+        symbol: state.symbol,
         ...(state.workspace?.providerInstanceId === undefined
           ? {}
           : { providerInstanceId: state.workspace.providerInstanceId }),
