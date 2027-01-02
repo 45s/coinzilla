@@ -97,8 +97,8 @@ function getSizingInput(context: TradingConsoleSizingContext): TradingConsoleSiz
 export class BitunixFuturesTradingCapability implements TradingConsoleCapabilities {
   getDefaultSelection(): TradingConsoleSelection {
     return {
-      broker: "binance",
-      marketType: "spot",
+      broker: "bitunix",
+      marketType: "futures",
     }
   }
 
