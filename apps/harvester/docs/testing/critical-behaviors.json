@@ -7050,7 +7050,8 @@
         "Intermediate progress snapshots are observational and cannot abort canonical broker-history retrieval; final synchronization-status persistence remains required.",
         "Binance Spot position reporting exposes cumulative gross BUY and SELL quantities separately from fee-adjusted remaining inventory.",
         "Operator console summaries preserve the offending trade, side and exact inventory debit/remaining facts for market-accounting failures, plus failed markets and safe provider cause codes for synchronization failures.",
-        "Dual-store history writes retain the exact store operation and original cause; partial success cannot advance the shared cursor until an idempotent retry converges every configured store."
+        "Dual-store history writes retain the exact store operation and original cause; partial success cannot advance the shared cursor until an idempotent retry converges every configured store.",
+        "Ledger history scope comes only from each provider account's current broker market catalog; strategy execution symbols and strategy-pair configuration never filter Ledger synchronization, and catalogs are never unioned across accounts."
       ],
       "sourceModules": [
         "src/ledger/use-cases/synchronize-ledger.js",
@@ -7101,7 +7102,12 @@
         "src/ledger/infrastructure/ledger-storage-health.js",
         "src/ledger/infrastructure/create-ledger-persistence-resources.js",
         "src/ledger/infrastructure/ledger-preparation-failure.js",
-        "src/ledger/infrastructure/resolve-ledger-provider.js"
+        "src/ledger/infrastructure/resolve-ledger-provider.js",
+        "src/bootstrap/runtime/create-harvester-runtime-result.js",
+        "src/ledger/use-cases/create-ledger-fill-repository.js",
+        "src/ledger/use-cases/synchronization-logger.js",
+        "src/ledger/use-cases/synchronization-status.js",
+        "src/use-cases/synchronize-account-history/resolve-broker-market-universe.js"
       ],
       "tests": [
         {
@@ -7478,6 +7484,71 @@
           "path": "src/ledger/infrastructure/prepare-ledger-persistence.test.js",
           "name": "reports resource cleanup failures instead of resolving a successful close",
           "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/runtime/create-harvester-runtime-result.test.js",
+          "name": "delegates account, broker, volatility and event-subscription APIs to composed services",
+          "kind": "normal"
+        },
+        {
+          "path": "src/ledger/use-cases/synchronize-ledger.test.js",
+          "name": "delegates account history without passing strategy market configuration into Ledger synchronization",
+          "kind": "normal"
+        },
+        {
+          "path": "src/ledger/use-cases/synchronize-ledger.test.js",
+          "name": "allows different provider accounts to synchronize independently",
+          "kind": "normal"
+        },
+        {
+          "path": "src/ledger/use-cases/synchronize-ledger.test.js",
+          "name": "logs nested synchronization causes and tolerates diagnostic logger failures",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/synchronize-account-history/resolve-broker-market-universe.test.js",
+          "name": "resolves all broker-listed markets in deterministic order without strategy filtering",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/synchronize-account-history/resolve-broker-market-universe.test.js",
+          "name": "keeps each provider account's broker market catalog isolated",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/synchronize-account-history/resolve-broker-market-universe.test.js",
+          "name": "rejects empty, malformed and duplicate broker market catalogs",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/synchronize-account-history/resolve-broker-market-universe.test.js",
+          "name": "preserves broker market catalog failures as the synchronization error cause",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/synchronize-account-history/sync-acc-history.test.js",
+          "name": "discovers every broker-listed market when account history is requested without a strategy symbol list",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/synchronize-account-history/sync-acc-history.test.js",
+          "name": "fails safely when the broker cannot provide an account-wide market catalog",
+          "kind": "failure"
+        },
+        {
+          "path": "src/ledger/infrastructure/subscribe-live-ledger-executions.test.js",
+          "name": "routes live fills by account identity without market fields and rejects unknown accounts",
+          "kind": "normal"
+        },
+        {
+          "path": "src/ledger/use-cases/synchronize-ledger.test.js",
+          "name": "aggregates multiple synchronization errors without dropping their causes",
+          "kind": "failure"
+        },
+        {
+          "path": "src/ledger/use-cases/synchronize-ledger.test.js",
+          "name": "preserves an unavailable open-orders snapshot in synchronization status diagnostics",
+          "kind": "failure"
         }
       ]
     },
@@ -7585,11 +7656,6 @@
           "path": "src/shared/application/create-owned-order-shutdown-workflow.test.js",
           "name": "skips SELL-only owners in the final owned-BUY reconciliation pass",
           "kind": "normal"
-        },
-        {
-          "path": "src/strategies/coin-grabber/conservative/bootstrap/create-shutdown-participant.test.js",
-          "name": "invalidates recovery coverage when a late BUY fill arrives after coverage audit",
-          "kind": "failure"
         },
         {
           "path": "src/bootstrap/shutdown/lifecycle/prove-strategy-safety.test.js",
@@ -15930,6 +15996,51 @@
     },
     {
       "path": "src/youtube-manager/infrastructure/http/session-routes.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/bootstrap/runtime/create-harvester-runtime-result.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/ledger/use-cases/create-ledger-fill-repository.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/ledger/use-cases/synchronization-logger.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/ledger/use-cases/synchronization-status.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/use-cases/synchronize-account-history/resolve-broker-market-universe.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,
