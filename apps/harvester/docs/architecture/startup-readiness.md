@@ -24,8 +24,6 @@ The key boundary is that user-data PREFLIGHT is necessary but not sufficient evi
 | Readiness fact | Authoritative producer/source | Existing consumer or safety gate | Required diagnostic evidence | Regression coverage |
 | --- | --- | --- | --- | --- |
 | Effective configuration and market selection | `resolve-harvester-options.js`, `load-app-config.js`, `validate-market-trading-readiness.js` | Bootstrap fails before broker connection for invalid configuration/market rules | Validated enabled markets, environment and safe setting names; no secret values | `resolve-harvester-options.test.js`, `validate-market-trading-readiness.test.js`, startup tests |
-
-The `App configuration validated` startup log reports `enabledStrategies` as a deterministic list of canonical strategy IDs and their effective enabled markets. It reports `tradingMode` separately. The legacy `strategyMode` field remains unchanged only in the existing lifecycle-event/persisted-session compatibility contract; it must not be presented as a complete summary of active strategies.
 | Durable state and prior process | `verifyOperationalStateStore()`, ADR-0001 Operational State Store, `projectHarvesterOperationalState()` | Existing process-restart gate; no automatic restoration | Store verification, previous-process observation, restoration disabled/observation-only consequence | startup tests; Operational State Store tests |
 | Broker/provider identity | `connectBroker()`, broker adapter and provider identity | Bootstrap connection and route-identity checks | Connected provider/environment identity and safe capability result where supported | `connect-broker.test.js`, startup and routing tests |
 | Account PREFLIGHT | `createAccountSnapshotManager()` | Durable account snapshot and Journal PREFLIGHT barrier | Snapshot source time, tracked asset count and audit completion | account snapshot manager tests; user-data startup tests |
@@ -38,6 +36,8 @@ The `App configuration validated` startup log reports `enabledStrategies` as a d
 | Engine market safety | `getOperatorMarketSnapshots()` | Existing per-market blocker and final submission gates | Existing blocker list and scope, without mutating the engine | `conservative-trading-engine.test.js`, operator read-model tests |
 | Journal PREFLIGHT | account snapshot manager and lifecycle EventBus flush barriers | Existing mandatory durable PREFLIGHT barrier | Report PASS only after the existing awaited barrier returns | account snapshot and user-data startup tests |
 | Trading mode and authorization | resolved `tradingEnabled`, operator-control authorization | Existing engine admission and operator authorization | Report separately; health must never grant either | startup and operator authorization tests |
+
+The `App configuration validated` startup log reports `enabledStrategies` as a deterministic list of canonical strategy IDs and their effective enabled markets. It reports `tradingMode` separately. The legacy `strategyMode` field remains unchanged only in the existing lifecycle-event/persisted-session compatibility contract; it must not be presented as a complete summary of active strategies.
 
 ## Status and scope semantics
 
