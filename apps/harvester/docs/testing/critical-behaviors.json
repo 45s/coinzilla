@@ -8825,7 +8825,8 @@
         "src/strategies/grid/use-cases/trace-order.js",
         "src/strategies/grid/use-cases/fill-accumulation.js",
         "src/strategies/grid/use-cases/fill-replacement-workflow.js",
-        "src/strategies/grid/bootstrap/grid-runtime-ports.js"
+        "src/strategies/grid/bootstrap/grid-runtime-ports.js",
+        "src/strategies/grid/use-cases/market-startup-workflow.js"
       ],
       "integrationRequired": true,
       "tests": [
@@ -16300,6 +16301,15 @@
     },
     {
       "path": "src/strategies/grid/bootstrap/grid-runtime-ports.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/grid/use-cases/market-startup-workflow.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,
