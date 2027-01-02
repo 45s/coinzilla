@@ -9271,6 +9271,11 @@
           "path": "src/shared/infrastructure/resolve-optional-component-environment-switch.test.js",
           "name": "accepts only exact lowercase boolean component settings",
           "kind": "normal"
+        },
+        {
+          "path": "src/bootstrap/config/apply-harvester-component-environment-overrides.test.js",
+          "name": "removes explicit execution routes for environment-disabled strategies before provider routing",
+          "kind": "normal"
         }
       ],
       "runtimeStatus": "active",
