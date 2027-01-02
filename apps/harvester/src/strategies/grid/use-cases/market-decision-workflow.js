@@ -1,10 +1,7 @@
 import { compareDecimal } from "@coinzilla/utils"
-import { findGridBuyPriceLevels } from "../domain/calculations.js"
-import {
-  createGridRuntimeError,
-  GRID_RUNTIME_ERROR_CODES,
-} from "../domain/runtime-error.js"
 import { traceGridOrder } from "./trace-order.js"
+
+const START_DELAY_MS = 10_000
 import {
   isMarketReady,
   isPositiveDecimalPrice,
