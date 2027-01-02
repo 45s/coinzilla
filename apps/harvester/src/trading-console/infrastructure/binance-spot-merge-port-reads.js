@@ -264,7 +264,14 @@ async function readOrderDetails({ broker, identity, logger, sourceOrderIds, symb
   }
 }
 
-function createReadOrders({ broker, identity, symbolsByOrderId, logger, resolveSymbols, readState }) {
+function createReadOrders({
+  broker,
+  identity,
+  symbolsByOrderId,
+  logger,
+  resolveSymbols,
+  readState,
+}) {
   return async function readOrders({ sourceOrderIds } = {}) {
     if (!Array.isArray(sourceOrderIds) || sourceOrderIds.length < 1) {
       return resultFailure({
