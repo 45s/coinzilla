@@ -2,7 +2,7 @@ import { ensure } from "@coinzilla/utils"
 
 import { createBinanceSpotMergeMutationMethods } from "./binance-spot-merge-port-mutations.js"
 import { createBinanceSpotMergeReadMethods } from "./binance-spot-merge-port-reads.js"
-import { resultFailure } from "./binance-spot-merge-port-utils.js"
+import { resultFailure } from "./binance-spot-merge-port-protocol.js"
 
 function setSelectedSymbol({ symbol, sourceOrderIds, symbolsByOrderId }) {
   try {
