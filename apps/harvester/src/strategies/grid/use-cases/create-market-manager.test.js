@@ -149,7 +149,15 @@ test("stops the initial BUY batch before order 100 when shutdown begins during t
 })
 
 test("does not mark Grid startup running when an initial BUY submission is unacknowledged", async () => {
-  const context = createContext()
+  const traceRecords = []
+  const context = createContext({
+    logger: {
+      debug: (record) => traceRecords.push(record),
+      info: () => {},
+      warn: () => {},
+      error: () => {},
+    },
+  })
   context.currentPrice = "12"
   const attempts = []
   const acceptedOrders = []
@@ -202,6 +210,15 @@ test("does not mark Grid startup running when an initial BUY submission is unack
     },
   ])
   assert.equal(acceptedOrders.length, 2)
+  const outcomeRecords = traceRecords.filter((record) =>
+    /(?:output|failure|decision|skipped)$/.test(
+      record.message?.replace("GRID_ORDER_TRACE ", ""),
+    ))
+  assert.ok(outcomeRecords.length > 0)
+  assert.ok(
+    outcomeRecords.every((record) => typeof record.REASON === "string"),
+    "Every Grid startup and initial-order outcome must include a human-readable REASON.",
+  )
 })
 
 
@@ -371,9 +388,11 @@ test("skips non-string, malformed, and unchanged Grid market prices with explici
 })
 
 test("waits without changing Grid levels when the market price is outside the configured range", async () => {
+  const debugRecords = []
   const warnings = []
   const context = createContext({
     logger: {
+      debug: (event) => debugRecords.push(event),
       warn: (event) => warnings.push(event),
     },
   })
@@ -389,8 +408,11 @@ test("waits without changing Grid levels when the market price is outside the co
 
   assert.equal(result.decision.outcome, "WAIT")
   assert.equal(result.decision.reasonCode, "GRID_PRICE_OUTSIDE_CONFIGURED_RANGE")
-  assert.equal(warnings.length, 1)
-  assert.equal(warnings[0].price, "15")
+  assert.equal(warnings.length, 0, "Normal out-of-range decisions must not be promoted to WARN.")
+  assert.ok(debugRecords.some((event) =>
+    event.message === "GRID_ORDER_TRACE market_price.decision.output" &&
+    event.reasonCode === "GRID_PRICE_OUTSIDE_CONFIGURED_RANGE"),
+  "The out-of-range decision must remain available as a DEBUG trace.")
 })
 
 test("rejects a start request after the Grid runtime has stopped", async () => {
@@ -405,4 +427,55 @@ test("rejects a start request after the Grid runtime has stopped", async () => {
   await assert.rejects(manager.start(), (error) =>
     error instanceof GridRuntimeError
       && error.code === GRID_RUNTIME_ERROR_CODES.RUNTIME_STOPPED)
+})
+
+
+test("blocks an initial Grid retry when the broker submission outcome is unknown", async () => {
+  const context = createContext()
+  context.currentPrice = "12"
+  const manager = createGridMarketManager({
+    context,
+    placeOrder: async () => ({
+      unknown: true,
+      deferred: true,
+      reasonCode: "HARVESTER_GRID_ORDER_SUBMISSION_OUTCOME_UNKNOWN",
+      reason: "The broker acknowledgement is missing; exact identity reconciliation is required.",
+    }),
+    processPendingFilledOrders: async () => {},
+  })
+
+  const result = await manager.start()
+
+  assert.equal(result.started, false)
+  assert.equal(result.deferred, true)
+  assert.equal(result.unknown, true)
+  assert.equal(result.reasonCode, "initial-order-submission-outcome-unknown")
+  assert.match(result.reason, /UNKNOWN/)
+  assert.match(result.reason, /exact broker\/client order identity reconciliation/i)
+})
+
+
+test("blocks all new Grid market-price decisions while a broker submission outcome is unresolved", async () => {
+  const context = createContext()
+  context.submissionUnresolved = true
+  context.currentPrice = "11"
+  let submissions = 0
+  const manager = createGridMarketManager({
+    context,
+    placeOrder: async () => {
+      submissions += 1
+      return { id: "must-not-submit" }
+    },
+    processPendingFilledOrders: async () => {},
+  })
+
+  const result = await manager.observePrice({
+    currentPrice: "12",
+    marketPriceTimestamp: 1_800_000_000_000,
+  })
+
+  assert.equal(result.decision.outcome, "BLOCKED")
+  assert.equal(result.decision.reasonCode, "GRID_SUBMISSION_OUTCOME_UNKNOWN")
+  assert.match(result.decision.explanation, /exact broker\/client order identity reconciliation/)
+  assert.equal(submissions, 0)
 })

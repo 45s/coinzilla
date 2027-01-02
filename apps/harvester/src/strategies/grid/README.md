@@ -155,5 +155,20 @@ Settings, execution, restoration, runtime and shutdown invariant failures use
 Grid-owned typed errors with stable codes and safe diagnostic context. Native
 errors remain limited to generic caller preconditions.
 
+Grid order diagnostics are opt-in with `DEBUG_GRID_ORDER=enabled`. The
+`GRID_ORDER_TRACE` stream is emitted only through `logger.debug`; it is never
+promoted to WARN. It records timestamped market-price inputs and decisions,
+the actual readiness predicates, warm-up/level selection, validation and
+duplicate checks, exact order submission inputs/outputs, shared-engine and
+broker acknowledgement results, canonical fill/commission accounting,
+fee-aware replacement planning, restoration/reconciliation and shutdown
+evidence. Every blocked/deferred/rejected/unknown decision carries its stable
+reason code and human-readable reason. Error records retain bounded safe cause
+chains and operation durations. The trace facade allowlists structured fields
+and excludes credentials, signatures, URLs, raw provider/account payloads and
+arbitrary objects. Diagnostics are observational only and never bypass or
+weaken Grid's readiness, ownership, durability, reconciliation or shutdown
+gates.
+
 No order is submitted by the logging or notification path. Notification delivery
 remains diagnostic-only and cannot change Grid execution or shutdown outcomes.
