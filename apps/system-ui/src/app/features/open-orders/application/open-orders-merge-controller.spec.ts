@@ -13,6 +13,7 @@ const candidate = (id: string, overrides: Partial<OpenOrdersMergeCandidate> = {}
     ...fields,
     account: {
       providerType: "binance",
+      connected: true,
       providerInstanceId: "binance-testnet",
       accountId: "primary",
       environment: "testnet",
@@ -54,6 +55,7 @@ describe("OpenOrdersMergeController", () => {
     expect(controller.canSelect(candidate("102", {
       account: {
         providerType: "bitunix",
+        connected: true,
         providerInstanceId: "bitunix",
         accountId: "primary",
         environment: "live",
@@ -61,6 +63,16 @@ describe("OpenOrdersMergeController", () => {
     }))).toBe(false)
     expect(controller.canSelect(candidate("103", { type: "MARKET" }))).toBe(false)
     expect(controller.canSelect(candidate("104", { brokerOrderId: "" }))).toBe(false)
+    expect(controller.canSelect(candidate("105", {
+      account: {
+        providerType: "binance",
+        connected: false,
+        providerInstanceId: "binance-testnet",
+        accountId: "primary",
+        environment: "testnet",
+      },
+    }))).toBe(false)
+    expect(controller.canSelect(candidate("106", { symbol: "—" }))).toBe(false)
   })
 
   it("keeps selection within one account, environment, symbol and side", () => {
@@ -71,6 +83,7 @@ describe("OpenOrdersMergeController", () => {
     controller.toggle(candidate("104", {
       account: {
         providerType: "binance",
+        connected: true,
         providerInstanceId: "binance-live",
         accountId: "primary",
         environment: "live",
