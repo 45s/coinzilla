@@ -143,6 +143,7 @@ function createRuntime({ userDataReady = true } = {}) {
   })
   return {
     calls,
+    orders,
     brokerPort,
     runtime: {
       providerType: "binance",
@@ -267,7 +268,10 @@ test("executes Binance Spot cancel-and-replace and logs verified readbacks", asy
   assert.ok(logs.some(record => record.stage === "preflight.re-read" && record.status === "completed"))
   assert.ok(logs.some(record => record.stage === "source-cancellation.readback" && record.status === "completed"))
   assert.ok(logs.some(record => record.stage === "replacement.dispatch" && record.status === "completed"))
-  assert.ok(logs.some(record => record.stage === "replacement.readback" && record.status === "completed"))
+  assert.ok(
+    logs.some(record => record.stage === "replacement.readback" && record.status === "completed"),
+    JSON.stringify(logs),
+  )
   assert.ok(logs.some(record => record.stage === "merge.execution" && record.status === "completed" && record.level === "info"))
   assert.ok(logs.some(record => record.replacementReadbackOrderId === "201"))
 })
@@ -300,7 +304,7 @@ test("keeps merge behavior independent from diagnostic logger failures", async (
   assert.equal(result.ok, true)
 })
 
-test("quarantines an unexpected execution exception as an unknown outcome", async () => {
+test("quarantines an unexpected cancellation exception as an unknown outcome", async () => {
   const { runtime, brokerPort, calls } = createRuntime()
   brokerPort.cancelOrder = async () => {
     calls.push(["cancel-throw"])
@@ -322,7 +326,7 @@ test("quarantines an unexpected execution exception as an unknown outcome", asyn
   })
 
   assert.equal(result.mutationOutcome, "UNKNOWN")
-  assert.equal(result.error.code, "TRADING_CONSOLE_MERGE_EXECUTION_OUTCOME_UNKNOWN")
+  assert.equal(result.error.code, "TRADING_CONSOLE_MERGE_CANCELLATION_OUTCOME_UNKNOWN")
   assert.equal(console.getStatus().orderMutationState, "RECONCILIATION_REQUIRED")
   assert.deepEqual(calls, [["cancel-throw"]])
 })
@@ -379,16 +383,31 @@ test("blocks all later merge attempts after an unknown cancellation outcome", as
 })
 
 test("serializes merge mutations for one active Binance runtime", async () => {
-  const { runtime, brokerPort } = createRuntime()
+  const { runtime, brokerPort, orders } = createRuntime()
   let resolveCancellation
   let notifyCancellationStarted
+  let firstCancellation = true
   const cancellationStarted = new Promise(resolve => {
     notifyCancellationStarted = resolve
   })
-  brokerPort.cancelOrder = async () => {
+  brokerPort.cancelOrder = async input => {
+    const confirmCancellation = () => {
+      const order = orders.find(item => item.brokerOrderId === String(input.orderId))
+      if (order) {
+        order.status = "CANCELED"
+      }
+      return {
+        ok: true,
+        mutationOutcome: "CONFIRMED",
+      }
+    }
+    if (!firstCancellation) {
+      return confirmCancellation()
+    }
+    firstCancellation = false
     notifyCancellationStarted()
     return new Promise(resolve => {
-      resolveCancellation = resolve
+      resolveCancellation = () => resolve(confirmCancellation())
     })
   }
   const console = createBinanceSpotMergeConsoleAdapter({
@@ -409,10 +428,7 @@ test("serializes merge mutations for one active Binance runtime", async () => {
   await cancellationStarted
   assert.equal(console.getStatus().orderMutationState, "IN_PROGRESS")
   const second = await console.mergeOrders(request)
-  resolveCancellation({
-    ok: true,
-    mutationOutcome: "CONFIRMED",
-  })
+  resolveCancellation()
   await first
 
   assert.equal(console.getStatus().orderMutationState, "READY")
