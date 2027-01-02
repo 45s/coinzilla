@@ -31,6 +31,7 @@ test("emits sanitized Grid traces through DEBUG with a deterministic timestamp",
     accumulatedQuoteQuantity: "8.427",
     fillReconciliationPendingCount: 2,
     activeOnly: false,
+    REASON: "Broker rejected the order because the price filter failed.",
     error: cause,
     apiKey: "must-not-be-logged",
     request: { signature: "must-not-be-logged" },
@@ -45,6 +46,10 @@ test("emits sanitized Grid traces through DEBUG with a deterministic timestamp",
   assert.equal(records[0].accumulatedQuoteQuantity, "8.427")
   assert.equal(records[0].fillReconciliationPendingCount, 2)
   assert.equal(records[0].activeOnly, false)
+  assert.equal(
+    records[0].REASON,
+    "Broker rejected the order because the price filter failed.",
+  )
   assert.equal(typeof records[0].errorStack, "string")
   assert.deepEqual(records[0].causeChain, [
     {
@@ -72,12 +77,12 @@ test("suppresses Grid trace records unless the exact bootstrap flag enables them
   })
 
   logger.debug({
-    message: "GRID_ORDER_TRACE order.submission.input",,
-    symbol: "HYPEUSDT", }),
+    message: "GRID_ORDER_TRACE order.submission.input",
+    symbol: "HYPEUSDT",
   })
   logger.debug({
-    message: "ordinary application debug record",,
-    symbol: "HYPEUSDT", }),
+    message: "ordinary application debug record",
+    symbol: "HYPEUSDT",
   })
 
   assert.deepEqual(records, [
@@ -97,8 +102,8 @@ test("never promotes Grid trace records to WARN when enabled", () => {
   })
 
   logger.debug({
-    message: "GRID_ORDER_TRACE diagnostics.configuration",,
-    outcome: "ENABLED", }),
+    message: "GRID_ORDER_TRACE diagnostics.configuration",
+    outcome: "ENABLED",
   })
 
   assert.equal(records.length, 1)
