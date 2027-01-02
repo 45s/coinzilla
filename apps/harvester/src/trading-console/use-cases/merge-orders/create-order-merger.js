@@ -93,10 +93,10 @@ async function readSelectedOrders({ port, sourceOrderIds } = {}) {
   })
 }
 
-async function readMarketRules({ port, symbol } = {}) {
+async function readMarketRules({ port, symbol, side } = {}) {
   let result
   try {
-    result = await port.readMarketRules({ symbol })
+    result = await port.readMarketRules({ symbol, side })
   } catch {
     return failure({
       code: "TRADING_CONSOLE_MERGE_MARKET_RULES_UNAVAILABLE",
@@ -132,6 +132,7 @@ async function prepareMerge({ port, calculate, sourceOrderIds } = {}) {
     return selected
   }
   const symbol = selected.data[0]?.symbol
+  const side = selected.data[0]?.side
   if (typeof symbol !== "string" || selected.data.some(order => order.symbol !== symbol)) {
     return failure({
       code: "TRADING_CONSOLE_MERGE_SELECTION_INVALID",
@@ -141,6 +142,7 @@ async function prepareMerge({ port, calculate, sourceOrderIds } = {}) {
   const rules = await readMarketRules({
     port,
     symbol,
+    side,
   })
   if (!rules.ok) {
     return rules
