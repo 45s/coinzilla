@@ -276,6 +276,8 @@ function calculateFilledOrderReplacement({ context, ownedOrder, executedOrder, a
       accumulatedQuoteQuantity: accumulated?.quoteQuantity,
       commission: accumulated?.commission,
       quoteCommission: accumulated?.quoteCommission,
+      makerRate: context.settings.fees?.makerRate,
+      takerRate: context.settings.fees?.takerRate,
       outcome: "PLANNING",
     },
   })
@@ -308,6 +310,10 @@ function calculateFilledOrderReplacement({ context, ownedOrder, executedOrder, a
       quoteQuantity: accounting.quoteQuantity,
       commission: accounting.commission,
       quoteCommission: accounting.quoteCommission,
+      makerRate: context.settings.fees?.makerRate,
+      takerRate: context.settings.fees?.takerRate,
+      replacementPrice: replacement.price,
+      replacementQuantity: replacement.quantity,
       outcome: replacement.price === "-1" ? "BOUNDARY_NO_REPLACEMENT" : "PLANNED",
       reasonCode: replacement.price === "-1" ? "GRID_BOUNDARY_LEVEL_REACHED" : "GRID_REPLACEMENT_PLANNED",
       reason: replacement.price === "-1"

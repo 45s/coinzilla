@@ -269,4 +269,9 @@ test("traces validation, submission, acknowledgement and outcome at DEBUG", asyn
   ]) {
     assert.ok(messages.includes(message), `Expected Grid order trace stage ${message}.`)
   }
+  assert.ok(
+    records.filter((record) => /(?:decision|output|failure|skipped)$/.test(record.message?.replace("GRID_ORDER_TRACE ", "")))
+      .every((record) => typeof record.REASON === "string"),
+    "Every Grid order decision/output trace must include a human-readable REASON.",
+  )
 })

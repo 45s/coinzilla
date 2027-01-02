@@ -35,7 +35,14 @@ import { createGridShutdownManager } from "./create-shutdown-manager.js"
 
 test("clears owned orders and pending reconciliation only after authoritative shutdown proof", async () => {
   let cancellationInput
+  const records = []
   const context = createContext({
+    logger: {
+      debug: (record) => records.push(record),
+      info: () => {},
+      warn: () => {},
+      error: () => {},
+    },
     cancelOwnedOrders: async (input) => {
       cancellationInput = input
       return {
@@ -66,4 +73,18 @@ test("clears owned orders and pending reconciliation only after authoritative sh
   assert.equal(context.submissionUnresolved, false)
   assert.equal(context.pendingFillReconciliation.size, 0)
   assert.deepEqual(context.levelsInfo.get("11").orders, [])
+  const messages = records.map((record) => record.message)
+  for (const message of [
+    "GRID_ORDER_TRACE shutdown.input",
+    "GRID_ORDER_TRACE shutdown.cancellation.input",
+    "GRID_ORDER_TRACE shutdown.cancellation.output",
+    "GRID_ORDER_TRACE shutdown.output",
+  ]) {
+    assert.ok(messages.includes(message), `Expected Grid shutdown trace stage ${message}.`)
+  }
+  assert.ok(
+    records.filter((record) => /(?:decision|output|failure|skipped)$/.test(record.message?.replace("GRID_ORDER_TRACE ", "")))
+      .every((record) => typeof record.REASON === "string"),
+    "Every Grid shutdown decision/output trace must include a human-readable REASON.",
+  )
 })
