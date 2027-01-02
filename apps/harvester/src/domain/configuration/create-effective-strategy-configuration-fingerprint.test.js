@@ -99,9 +99,18 @@ test("creates deterministic fingerprints and sorted enabled-market evidence", ()
 test("rejects missing or blank strategy names and invalid strategy objects", () => {
   for (const input of [
     { strategy: createValidStrategy() },
-    { strategyName: " ", strategy: createValidStrategy() },
-    { strategyName: "CG", strategy: null },
-    { strategyName: "CG", strategy: [] },
+    {
+      strategyName: " ",
+      strategy: createValidStrategy(),
+    },
+    {
+      strategyName: "CG",
+      strategy: null,
+    },
+    {
+      strategyName: "CG",
+      strategy: [],
+    },
   ]) {
     assert.throws(
       () => createEffectiveStrategyConfigurationFingerprint(input),
@@ -170,9 +179,28 @@ test("rejects malformed effective strategy records and market-pair maps", () => 
   const invalidStrategies = [
     { conservative: null },
     { conservative: { enabled: true } },
-    { conservative: { enabled: true, pairs: [] } },
-    { conservative: { enabled: "true", pairs: { ADAUSDT: { enabled: true } } } },
-    { conservative: { enabled: true, pairs: { ADAUSDT: { enabled: "true" } } } },
+    {
+      conservative: {
+        enabled: true,
+        pairs: [],
+      },
+    },
+    {
+      conservative: {
+        enabled: "true",
+        pairs: {
+          ADAUSDT: { enabled: true },
+        },
+      },
+    },
+    {
+      conservative: {
+        enabled: true,
+        pairs: {
+          ADAUSDT: { enabled: "true" },
+        },
+      },
+    },
   ]
 
   for (const strategies of invalidStrategies) {
