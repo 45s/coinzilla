@@ -153,4 +153,9 @@ describe('OpenOrdersComponent', () => {
     }]);
     expect(fixture.nativeElement.textContent).toContain('Open orders are unavailable.');
   });
+  it('provides a Trading Console entry point without repeating read-only disclaimers', () => {
+    const mergeLink = fixture.nativeElement.querySelector('[data-testid="merge-orders-link"]') as HTMLAnchorElement | null;
+    expect(mergeLink?.getAttribute('href'), 'Open Orders must link operators to the existing Trading Console merge workflow.').toBe('/trading/console');
+    expect(fixture.nativeElement.textContent, 'The open-orders page must not repeat the removed read-only footer disclaimer.').not.toContain('Read-only account-wide open orders from Harvester WebSocket snapshots.');
+  });
 });
