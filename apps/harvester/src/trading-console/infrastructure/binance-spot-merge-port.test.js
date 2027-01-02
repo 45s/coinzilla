@@ -554,17 +554,7 @@ test("distinguishes missing manual-order readback from provider read failure", a
   assert.equal(failedResult.errors[0].code, "BINANCE_ORDER_READ_FAILED")
 })
 
-test("fails closed for unavailable or incomplete Binance market rules and dynamic bounds", async () => {
-  const validRules = {
-    ok: true,
-    data: {
-      symbol: "BTCUSDT",
-      tickSize: "0.01",
-      stepSize: "0.00001",
-      supportedOrderTypes: ["LIMIT"],
-      unvalidatedConstraints: [],
-    },
-  }
+test("fails closed for unavailable or unsupported Binance market rules", () => {
   const validBounds = {
     ok: true,
     data: {
@@ -592,6 +582,21 @@ test("fails closed for unavailable or incomplete Binance market rules and dynami
     symbol: "BTCUSDT",
     side: "BUY",
   })
+  assert.equal(unavailable.errors[0].code, "TRADING_CONSOLE_MERGE_MARKET_RULES_UNAVAILABLE")
+  assert.equal(unsupported.errors[0].code, "TRADING_CONSOLE_MERGE_MARKET_RULES_INCOMPLETE")
+})
+
+test("fails closed for unknown and incomplete Binance dynamic price bounds", () => {
+  const validRules = {
+    ok: true,
+    data: {
+      symbol: "BTCUSDT",
+      tickSize: "0.01",
+      stepSize: "0.00001",
+      supportedOrderTypes: ["LIMIT"],
+      unvalidatedConstraints: [],
+    },
+  }
   const unknownBounds = mapMarketRules({
     result: validRules,
     boundsResult: {
@@ -619,12 +624,9 @@ test("fails closed for unavailable or incomplete Binance market rules and dynami
     symbol: "BTCUSDT",
     side: "BUY",
   })
-  assert.equal(unavailable.errors[0].code, "TRADING_CONSOLE_MERGE_MARKET_RULES_UNAVAILABLE")
-  assert.equal(unsupported.errors[0].code, "TRADING_CONSOLE_MERGE_MARKET_RULES_INCOMPLETE")
   assert.equal(unknownBounds.errors[0].code, "TRADING_CONSOLE_MERGE_MARKET_RULES_UNAVAILABLE")
   assert.equal(incompleteBounds.errors[0].code, "TRADING_CONSOLE_MERGE_MARKET_RULES_INCOMPLETE")
 })
-
 test("handles disabled decimal filters and contains diagnostic logger failures", () => {
   assert.equal(isZeroDecimal(undefined), true)
   assert.equal(isZeroDecimal("0.0000"), true)
