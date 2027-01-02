@@ -360,6 +360,28 @@ async function executeGridOrderSubmission({ context, level, side, price, quantit
   }
 }
 
+function resolveGridOrderDuplicateCheck({ context, level, side, price, quantity }) {
+  const key = `${price}_${side}`
+  const duplicate = resolveDuplicateOrder({
+    context,
+    key,
+    level,
+    side,
+  })
+  if (duplicate) {
+    traceGridDuplicateDecision({
+      context,
+      side,
+      price,
+      quantity,
+      duplicate,
+    })
+    return duplicate
+  }
+  traceGridDuplicateCheckClear({ context, side, price, quantity })
+  return undefined
+}
+
 async function placeGridOrder({ context, side, price, quantity }) {
   traceGridOrderDecisionInput({ context, side, price, quantity })
   const level = resolveGridOrderLevel({
@@ -378,29 +400,16 @@ async function placeGridOrder({ context, side, price, quantity }) {
   if (!valid) {
     return undefined
   }
-  const key = `${price}_${side}`
-  const duplicate = resolveDuplicateOrder({
+  const duplicate = resolveGridOrderDuplicateCheck({
     context,
-    key,
     level,
-    side,
-  })
-  if (duplicate) {
-    traceGridDuplicateDecision({
-      context,
-      side,
-      price,
-      quantity: resolvedQuantity,
-      duplicate,
-    })
-    return duplicate
-  }
-  traceGridDuplicateCheckClear({
-    context,
     side,
     price,
     quantity: resolvedQuantity,
   })
+  if (duplicate) {
+    return duplicate
+  }
   return executeGridOrderSubmission({
     context,
     level,
