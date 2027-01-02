@@ -71,10 +71,14 @@ test("suppresses Grid trace records unless the exact bootstrap flag enables them
     enabled: false,
   })
 
-  logger.debug({ message: "GRID_ORDER_TRACE order.submission.input",
-    symbol: "HYPEUSDT", })
-  logger.debug({ message: "ordinary application debug record",
-    symbol: "HYPEUSDT", })
+  logger.debug({
+    message: "GRID_ORDER_TRACE order.submission.input",,
+    symbol: "HYPEUSDT", }),
+  })
+  logger.debug({
+    message: "ordinary application debug record",,
+    symbol: "HYPEUSDT", }),
+  })
 
   assert.deepEqual(records, [
     { message: "ordinary application debug record", symbol: "HYPEUSDT" },
@@ -92,8 +96,10 @@ test("never promotes Grid trace records to WARN when enabled", () => {
     enabled: true,
   })
 
-  logger.debug({ message: "GRID_ORDER_TRACE diagnostics.configuration",
-    outcome: "ENABLED", })
+  logger.debug({
+    message: "GRID_ORDER_TRACE diagnostics.configuration",,
+    outcome: "ENABLED", }),
+  })
 
   assert.equal(records.length, 1)
   assert.equal(warnings.length, 0)
