@@ -403,8 +403,10 @@ function handleGridOrderSubmissionFailure({
   failure.outcomeUnknown = !definiteRejection
   failure.clientOrderId = error?.clientOrderId ?? error?.order?.clientOrderId
   failure.brokerOrderId = error?.brokerOrderId ?? error?.order?.brokerOrderId
-  failure.brokerErrorCode = error?.code
-  failure.brokerErrorMessage = error?.message
+  failure.brokerErrorCode = error?.cause?.code ??
+    (error instanceof GridRuntimeError ? undefined : error?.code)
+  failure.brokerErrorMessage = error?.cause?.message ??
+    (error instanceof GridRuntimeError ? undefined : error?.message)
   if (!definiteRejection) {
     context.submissionUnresolved = true
     context.unresolvedSubmissionOrder = createUnresolvedSubmissionOrder({
