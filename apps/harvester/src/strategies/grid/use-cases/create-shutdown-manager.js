@@ -83,7 +83,7 @@ function traceShutdownOutput({ context,
   })
 }
 
-function createShutdownCancellationInput(context, orders) {
+function createShutdownCancellationInput({ context, orders }) {
   return {
     strategyId: StrategyId.GRID,
     symbol: context.settings.symbol,
@@ -112,7 +112,9 @@ function traceShutdownCancellationInput({ context,
 
 function createShutdownCancellationFailure({ context,
   error }) {
-  if (error instanceof GridRuntimeError) return error
+  if (error instanceof GridRuntimeError) {
+    return error
+  }
   return createGridRuntimeError({
     code: GRID_RUNTIME_ERROR_CODES.RECONCILIATION_NOT_ACKNOWLEDGED,
     message: "Grid shutdown cancellation/reconciliation failed before terminal broker state could be confirmed.",
@@ -181,7 +183,9 @@ function traceShutdownCancellationOutput({ context,
 function assertShutdownTerminalState({ context,
   result,
   confirmed }) {
-  if (confirmed) return
+  if (confirmed) {
+    return
+  }
   throw result?.errors?.[0] ?? createGridRuntimeError({
     code: GRID_RUNTIME_ERROR_CODES.SHUTDOWN_NOT_TERMINAL,
     message: "Grid shutdown could not confirm terminal order state, submission outcomes and fill reconciliation.",
@@ -219,7 +223,10 @@ async function stopGridRuntime(context) {
     return { stopped: true,
       canceledOrders: 0 }
   }
-  const cancellationInput = createShutdownCancellationInput(context, settledOwnedOrders)
+  const cancellationInput = createShutdownCancellationInput({
+    context,
+    orders: settledOwnedOrders,
+  })
   traceShutdownCancellationInput({ context,
     cancellationInput })
   const result = await cancelAndReconcileGridOrders({
