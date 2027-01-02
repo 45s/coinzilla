@@ -167,6 +167,29 @@ function detailReadStage(phase) {
   return "source-order.detail-read"
 }
 
+function unavailableOrderRead({ result, identity, logger, symbol, brokerOrderId, stage, startedAt }) {
+  const notFound = result.ok === true
+  logPortStage({
+    logger,
+    identity,
+    stage,
+    status: notFound ? "blocked" : "failed",
+    details: {
+      symbol,
+      brokerOrderId,
+      reasonCode: notFound ? "ORDER_NOT_FOUND" : undefined,
+      errorCode: result.errors?.[0]?.code,
+      durationMs: Date.now() - startedAt,
+    },
+  })
+  return notFound
+    ? resultFailure({
+      code: "TRADING_CONSOLE_MERGE_SOURCE_ORDERS_CHANGED",
+      message: ["Binance order ", brokerOrderId, " is no longer available for authoritative verification."].join(""),
+    })
+    : result
+}
+
 async function readOneOrder({ broker, identity, logger, symbol, brokerOrderId, phase }) {
   const startedAt = Date.now()
   const stage = detailReadStage(phase)
@@ -188,26 +211,15 @@ async function readOneOrder({ broker, identity, logger, symbol, brokerOrderId, p
     operation: "manual order detail read",
   })
   if (result.ok !== true || !result.data) {
-    const notFound = result.ok === true
-    logPortStage({
-      logger,
+    return unavailableOrderRead({
+      result,
       identity,
+      logger,
+      symbol,
+      brokerOrderId,
       stage,
-      status: notFound ? "blocked" : "failed",
-      details: {
-        symbol,
-        brokerOrderId,
-        reasonCode: notFound ? "ORDER_NOT_FOUND" : undefined,
-        errorCode: result.errors?.[0]?.code,
-        durationMs: Date.now() - startedAt,
-      },
+      startedAt,
     })
-    return notFound
-      ? resultFailure({
-        code: "TRADING_CONSOLE_MERGE_SOURCE_ORDERS_CHANGED",
-        message: ["Binance order ", brokerOrderId, " is no longer available for authoritative verification."].join(""),
-      })
-      : result
   }
   logPortStage({
     logger,
