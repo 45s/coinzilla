@@ -721,8 +721,6 @@ button:focus-visible {
   display: grid;
   width: 18px;
   height: 18px;
-  width: 18px;
-  height: 18px;
   padding: 1px;
   place-items: center;
   border: 0;
