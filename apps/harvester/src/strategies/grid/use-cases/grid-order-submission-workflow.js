@@ -11,7 +11,10 @@ import {
   traceGridSubmissionOutput,
 } from "./grid-order-submission-tracing.js"
 import { recordSubmittedOrder } from "./grid-order-acknowledgement.js"
-import { handleGridOrderSubmissionFailure } from "./grid-order-failure.js"
+import {
+  createSubmittedGridOrderFailure,
+  handleGridOrderSubmissionFailure,
+} from "./grid-order-failure.js"
 
 async function submitOrder({ context,
   order }) {
@@ -82,58 +85,6 @@ function resolveDuplicateOrder({
     }
   }
   return undefined
-}
-
-function createSubmittedGridOrderFailure({ context,
-  submitted,
-  order,
-  side,
-  price }) {
-  const definiteRejection = submitted.rejected === true
-  const failure = submitted.error instanceof GridRuntimeError
-    ? submitted.error
-    : createGridRuntimeError({
-        code: definiteRejection
-          ? GRID_RUNTIME_ERROR_CODES.ORDER_SUBMISSION_REJECTED
-          : GRID_RUNTIME_ERROR_CODES.ORDER_SUBMISSION_OUTCOME_UNKNOWN,
-        message: definiteRejection
-          ? "Grid broker definitively rejected the submitted order."
-          : "Grid submission port returned an unknown outcome; exact broker/client order identity reconciliation is required.",
-        ...(submitted.error === undefined ? {} : { cause: submitted.error }),
-        context: {
-          symbol: context.settings.symbol,
-          side,
-          price,
-          orderType: order.type,
-          brokerErrorCode: submitted.error?.code ?? null,
-        },
-      })
-  failure.outcomeUnknown = !definiteRejection
-  failure.clientOrderId = submitted.clientOrderId ?? failure.clientOrderId
-  failure.brokerOrderId = submitted.brokerOrderId ?? failure.brokerOrderId
-  failure.brokerErrorCode = submitted.error?.code ?? failure.cause?.code
-  failure.brokerErrorMessage = submitted.error?.message ?? failure.cause?.message
-  if (!definiteRejection) {
-    context.submissionUnresolved = true
-    context.unresolvedSubmissionOrder = createUnresolvedSubmissionOrder({
-      error: failure,
-      side,
-      price,
-    })
-  }
-  context.logger.error({
-    message: "Grid order submission failed",
-    symbol: context.settings.symbol,
-    side,
-    price,
-    error: failure,
-  })
-  return {
-    ...submitted,
-    error: failure,
-    reasonCode: failure.code,
-    reason: failure.message,
-  }
 }
 
 function resolveSubmittedGridOrder({ context,

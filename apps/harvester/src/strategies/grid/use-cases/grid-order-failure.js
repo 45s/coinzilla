@@ -176,4 +176,64 @@ function handleGridOrderSubmissionFailure({ context,
 }
 
 
-export { handleGridOrderSubmissionFailure }
+function getSubmittedGridOrderFailureCode(definiteRejection) {
+  return definiteRejection
+    ? GRID_RUNTIME_ERROR_CODES.ORDER_SUBMISSION_REJECTED
+    : GRID_RUNTIME_ERROR_CODES.ORDER_SUBMISSION_OUTCOME_UNKNOWN
+}
+
+function getSubmittedGridOrderFailureMessage(definiteRejection) {
+  return definiteRejection
+    ? "Grid broker definitively rejected the submitted order."
+    : "Grid submission port returned an unknown outcome; exact broker/client order identity reconciliation is required."
+}
+
+function attachSubmittedGridOrderFailureMetadata({ failure, submitted }) {
+  failure.outcomeUnknown = submitted.rejected !== true
+  failure.clientOrderId = submitted.clientOrderId ?? failure.clientOrderId
+  failure.brokerOrderId = submitted.brokerOrderId ?? failure.brokerOrderId
+  failure.brokerErrorCode = submitted.error?.code ?? failure.cause?.code
+  failure.brokerErrorMessage = submitted.error?.message ?? failure.cause?.message
+}
+
+function createSubmittedGridOrderFailure({ context, submitted, order, side, price }) {
+  const definiteRejection = submitted.rejected === true
+  const failure = submitted.error instanceof GridRuntimeError
+    ? submitted.error
+    : createGridRuntimeError({
+        code: getSubmittedGridOrderFailureCode(definiteRejection),
+        message: getSubmittedGridOrderFailureMessage(definiteRejection),
+        ...(submitted.error === undefined ? {} : { cause: submitted.error }),
+        context: {
+          symbol: context.settings.symbol,
+          side,
+          price,
+          orderType: order.type,
+          brokerErrorCode: submitted.error?.code ?? null,
+        },
+      })
+  attachSubmittedGridOrderFailureMetadata({ failure, submitted })
+  if (!definiteRejection) {
+    markGridSubmissionUnresolved({
+      context,
+      failure,
+      side,
+      price,
+    })
+  }
+  context.logger.error({
+    message: "Grid order submission failed",
+    symbol: context.settings.symbol,
+    side,
+    price,
+    error: failure,
+  })
+  return {
+    ...submitted,
+    error: failure,
+    reasonCode: failure.code,
+    reason: failure.message,
+  }
+}
+
+export { createSubmittedGridOrderFailure, handleGridOrderSubmissionFailure }
