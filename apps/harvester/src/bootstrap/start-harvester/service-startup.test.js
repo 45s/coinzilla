@@ -117,16 +117,13 @@ nodeTest("does not activate trading when trading is disabled", async () => {
 })
 
 
-nodeTest("preserves exact decimal market prices when dispatching events to Grid", async () => {
+function createExactGridMarketPriceFixture() {
   const calls = []
   const price = "63.1234567890123456789"
   const engineResult = { ok: true }
   const portfolio = {
     processMarketPrice: async (input) => {
-      calls.push({
-        stage: "portfolio",
-        input,
-      })
+      calls.push({ stage: "portfolio", input })
       return engineResult
     },
   }
@@ -147,28 +144,10 @@ nodeTest("preserves exact decimal market prices when dispatching events to Grid"
       }
     },
   }
+  return { calls, price, engineResult, portfolio, gridRuntime }
+}
 
-  const result = await processHarvesterMarketPrice({
-    input: {
-      symbol: "HYPEUSDT",
-      priceEvent: {
-        price,
-        timestamp: 1_800_000_000_000,
-        eventId: "ticker-event-1",
-      },
-    },
-    portfolio,
-    startup: {
-      tradingEnabled: true,
-      gridRuntimes: new Map([["HYPEUSDT", gridRuntime]]),
-    },
-    resources: {
-      userDataState: { ready: true },
-    },
-  })
-
-  assert.equal(result.ok, true)
-  assert.equal(result.data.grid.decision.reasonCode, "GRID_STARTUP_DELAY")
+function assertExactGridMarketPriceDispatch({ calls, price }) {
   assert.deepEqual(calls, [
     {
       stage: "portfolio",
@@ -188,6 +167,31 @@ nodeTest("preserves exact decimal market prices when dispatching events to Grid"
       marketEventId: "ticker-event-1",
     },
   ], "Grid must receive the broker's exact decimal string and original event identity after the shared engine processes the event.")
+}
+
+nodeTest("preserves exact decimal market prices when dispatching events to Grid", async () => {
+  const { calls, price, engineResult, portfolio, gridRuntime } = createExactGridMarketPriceFixture()
+  const result = await processHarvesterMarketPrice({
+    input: {
+      symbol: "HYPEUSDT",
+      priceEvent: {
+        price,
+        timestamp: 1_800_000_000_000,
+        eventId: "ticker-event-1",
+      },
+    },
+    portfolio,
+    startup: {
+      tradingEnabled: true,
+      gridRuntimes: new Map([["HYPEUSDT", gridRuntime]]),
+    },
+    resources: {
+      userDataState: { ready: true },
+    },
+  })
+  assert.equal(result.ok, true)
+  assert.equal(result.data.grid.decision.reasonCode, "GRID_STARTUP_DELAY")
+  assertExactGridMarketPriceDispatch({ calls, price })
 })
 
 nodeTest("does not dispatch market prices to Grid before user-data readiness", async () => {
