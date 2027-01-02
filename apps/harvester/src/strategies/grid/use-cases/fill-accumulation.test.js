@@ -39,8 +39,16 @@ function createFill(overrides = {}) {
 
 test("accumulates complete canonical fill evidence exactly once", () => {
   const context = createContext()
-  accumulateFill({ context, orderId: "order-1", fill: createFill() })
-  accumulateFill({ context, orderId: "order-1", fill: createFill() })
+  accumulateFill({
+    context,
+    orderId: "order-1",
+    fill: createFill(),
+  })
+  accumulateFill({
+    context,
+    orderId: "order-1",
+    fill: createFill(),
+  })
 
   assert.deepEqual(context.accumulatedFills.get("order-1"), {
     quantity: "2",
@@ -69,7 +77,11 @@ test("defers incomplete commission evidence and records its canonical fill ident
 
 test("ignores fills without canonical identity", () => {
   const context = createContext()
-  accumulateFill({ context, orderId: "order-3", fill: { quantity: "1" } })
+  accumulateFill({
+    context,
+    orderId: "order-3",
+    fill: { quantity: "1" },
+  })
   assert.equal(context.accumulatedFills.size, 0)
   assert.equal(context.seenFillIds.size, 0)
 })
