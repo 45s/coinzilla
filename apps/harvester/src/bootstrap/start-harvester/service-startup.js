@@ -168,10 +168,38 @@ function traceGridDispatch({
   })
 }
 
-async function observeGridMarketPrice({ input, gridRuntime, startup, resources, engineResult } = {}) {
+function traceGridDispatchFailure({ startup, input, resources, engineResult, error }) {
+  traceGridDispatch({
+    startup,
+    input,
+    resources,
+    engineResult,
+    stage: "market_price.dispatch.failure",
+    outcome: "FAILED",
+    reasonCode: error?.code ?? "GRID_MARKET_PRICE_DISPATCH_FAILED",
+    explanation: error?.message ?? "Grid market-price dispatch failed without an error message.",
+  })
+}
+
+async function observeGridMarketPrice({
+  input,
+  gridRuntime,
+  startup,
+  resources,
+  engineResult,
+} = {}) {
   if (!gridRuntime) {
     const explanation = "Grid has an enabled execution route, but its runtime was not composed for this market."
-    traceGridDispatch({ startup, input, resources, engineResult, stage: "market_price.dispatch.output", outcome: "BLOCKED", reasonCode: "GRID_RUNTIME_NOT_AVAILABLE", explanation })
+    traceGridDispatch({
+      startup,
+      input,
+      resources,
+      engineResult,
+      stage: "market_price.dispatch.output",
+      outcome: "BLOCKED",
+      reasonCode: "GRID_RUNTIME_NOT_AVAILABLE",
+      explanation,
+    })
     return createGridDispatchDecision({
       outcome: "BLOCKED",
       reasonCode: "GRID_RUNTIME_NOT_AVAILABLE",
@@ -180,7 +208,16 @@ async function observeGridMarketPrice({ input, gridRuntime, startup, resources, 
   }
   if (startup.tradingEnabled !== true) {
     const explanation = "Grid did not observe the market price because trading is disabled for this process."
-    traceGridDispatch({ startup, input, resources, engineResult, stage: "market_price.dispatch.output", outcome: "SKIPPED", reasonCode: "GRID_TRADING_DISABLED", explanation })
+    traceGridDispatch({
+      startup,
+      input,
+      resources,
+      engineResult,
+      stage: "market_price.dispatch.output",
+      outcome: "SKIPPED",
+      reasonCode: "GRID_TRADING_DISABLED",
+      explanation,
+    })
     return createGridDispatchDecision({
       outcome: "SKIPPED",
       reasonCode: "GRID_TRADING_DISABLED",
@@ -189,7 +226,16 @@ async function observeGridMarketPrice({ input, gridRuntime, startup, resources, 
   }
   if (resources.userDataState.ready !== true) {
     const explanation = "Grid received the market event before account user-data readiness opened; no order action was attempted."
-    traceGridDispatch({ startup, input, resources, engineResult, stage: "market_price.dispatch.output", outcome: "WAIT", reasonCode: "GRID_USER_DATA_NOT_READY", explanation })
+    traceGridDispatch({
+      startup,
+      input,
+      resources,
+      engineResult,
+      stage: "market_price.dispatch.output",
+      outcome: "WAIT",
+      reasonCode: "GRID_USER_DATA_NOT_READY",
+      explanation,
+    })
     return createGridDispatchDecision({
       outcome: "WAIT",
       reasonCode: "GRID_USER_DATA_NOT_READY",
@@ -197,7 +243,10 @@ async function observeGridMarketPrice({ input, gridRuntime, startup, resources, 
     })
   }
   traceGridDispatch({
-    startup, input, resources, engineResult,
+    startup,
+    input,
+    resources,
+    engineResult,
     stage: "market_price.dispatch.input",
     outcome: "DISPATCHING",
     reasonCode: "GRID_MARKET_PRICE_DISPATCHED",
@@ -220,7 +269,16 @@ async function observeGridMarketPrice({ input, gridRuntime, startup, resources, 
       return result
     }
     const explanation = "Grid runtime returned without reporting the outcome of its market-price observation."
-    traceGridDispatch({ startup, input, resources, engineResult, stage: "market_price.dispatch.output", outcome: "BLOCKED", reasonCode: "GRID_RUNTIME_DECISION_NOT_REPORTED", explanation })
+    traceGridDispatch({
+      startup,
+      input,
+      resources,
+      engineResult,
+      stage: "market_price.dispatch.output",
+      outcome: "BLOCKED",
+      reasonCode: "GRID_RUNTIME_DECISION_NOT_REPORTED",
+      explanation,
+    })
     return createGridDispatchDecision({
       outcome: "BLOCKED",
       reasonCode: "GRID_RUNTIME_DECISION_NOT_REPORTED",
