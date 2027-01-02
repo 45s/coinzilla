@@ -140,7 +140,17 @@ function createGridDispatchDecision({
   }
 }
 
-function traceGridDispatch({
+function createGridEngineTraceDetails(engineResult) {
+  const decision = engineResult?.data?.decision
+  return {
+    sharedEngineResultOk: engineResult?.ok === true,
+    sharedEngineReasonCode: decision?.reasonCode,
+    sharedEngineAction: decision?.action,
+    sharedEngineReason: decision?.explanation,
+  }
+}
+
+function createGridDispatchTraceRecord({
   startup,
   input,
   resources,
@@ -150,7 +160,7 @@ function traceGridDispatch({
   reasonCode,
   explanation,
 } = {}) {
-  startup.gridOrderTraceLogger?.debug?.({
+  return {
     message: `GRID_ORDER_TRACE ${stage}`,
     symbol: input.symbol,
     currentPrice: input.priceEvent?.price,
@@ -158,14 +168,17 @@ function traceGridDispatch({
     marketEventId: input.priceEvent?.eventId,
     tradingEnabled: startup.tradingEnabled === true,
     userDataReady: resources.userDataState.ready === true,
-    sharedEngineResultOk: engineResult?.ok === true,
-    sharedEngineReasonCode: engineResult?.data?.decision?.reasonCode,
-    sharedEngineAction: engineResult?.data?.decision?.action,
-    sharedEngineReason: engineResult?.data?.decision?.explanation,
+    ...createGridEngineTraceDetails(engineResult),
     outcome,
     reasonCode,
     REASON: explanation ? `REASON: ${explanation}` : undefined,
-  })
+  }
+}
+
+function traceGridDispatch(options = {}) {
+  options.startup.gridOrderTraceLogger?.debug?.(
+    createGridDispatchTraceRecord(options),
+  )
 }
 
 function resolveGridMarketPriceBlocker({ input, gridRuntime, startup, resources, engineResult } = {}) {

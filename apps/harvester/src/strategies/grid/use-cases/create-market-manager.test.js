@@ -148,8 +148,7 @@ test("stops the initial BUY batch before order 100 when shutdown begins during t
   assert.equal(submitted.length, 99)
 })
 
-test("does not mark Grid startup running when an initial BUY submission is unacknowledged", async () => {
-  const traceRecords = []
+function createUnacknowledgedInitialBuyManager({ traceRecords, attempts, acceptedOrders }) {
   const context = createContext({
     logger: {
       debug: (record) => traceRecords.push(record),
@@ -159,8 +158,6 @@ test("does not mark Grid startup running when an initial BUY submission is unack
     },
   })
   context.currentPrice = "12"
-  const attempts = []
-  const acceptedOrders = []
   let rejectFirst = true
   const manager = createGridMarketManager({
     context,
@@ -179,6 +176,30 @@ test("does not mark Grid startup running when an initial BUY submission is unack
     },
     processPendingFilledOrders: async () => {},
   })
+  return { context, manager }
+}
+
+function assertInitialBuyRetryWasAcknowledged({ context, retry, attempts, acceptedOrders }) {
+  assert.equal(retry.started, true)
+  assert.equal(retry.initialBuyLevels, 2)
+  assert.equal(context.running, true)
+  assert.deepEqual(attempts, [
+    { side: "BUY", price: "11" },
+    { side: "BUY", price: "11" },
+    { side: "BUY", price: "10" },
+  ])
+  assert.equal(acceptedOrders.length, 2)
+}
+
+test("does not mark Grid startup running when an initial BUY submission is unacknowledged", async () => {
+  const traceRecords = []
+  const attempts = []
+  const acceptedOrders = []
+  const { context, manager } = createUnacknowledgedInitialBuyManager({
+    traceRecords,
+    attempts,
+    acceptedOrders,
+  })
 
   const first = await manager.start()
   assert.equal(first.started, false)
@@ -186,30 +207,15 @@ test("does not mark Grid startup running when an initial BUY submission is unack
   assert.equal(first.reason, "initial-order-submission-not-acknowledged")
   assert.equal(first.initialBuyLevels, 0)
   assert.equal(context.running, false)
-  assert.deepEqual(attempts, [{
-    side: "BUY",
-    price: "11",
-  }], "Initial placement must stop at the first unacknowledged order.")
+  assert.deepEqual(attempts, [{ side: "BUY", price: "11" }])
 
   const retry = await manager.start()
-  assert.equal(retry.started, true)
-  assert.equal(retry.initialBuyLevels, 2)
-  assert.equal(context.running, true)
-  assert.deepEqual(attempts, [
-    {
-      side: "BUY",
-      price: "11",
-    },
-    {
-      side: "BUY",
-      price: "11",
-    },
-    {
-      side: "BUY",
-      price: "10",
-    },
-  ])
-  assert.equal(acceptedOrders.length, 2)
+  assertInitialBuyRetryWasAcknowledged({
+    context,
+    retry,
+    attempts,
+    acceptedOrders,
+  })
   const outcomeRecords = traceRecords.filter((record) =>
     /(?:output|failure|decision|skipped)$/.test(
       record.message?.replace("GRID_ORDER_TRACE ", ""),
