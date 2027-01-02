@@ -281,7 +281,12 @@ async function readReplacement({
   }
 }
 
-function createSubmitOrderMethod({ broker, identity, symbolsByOrderId, logger }) {
+function createSubmitOrderMethod({
+  broker,
+  identity,
+  symbolsByOrderId,
+  logger,
+}) {
   return async function submitOrder(input = {}) {
     const startedAt = Date.now()
     const clientOrderId = ["czm-", randomUUID().replace(/-/g, "").slice(0, 28)].join("")
