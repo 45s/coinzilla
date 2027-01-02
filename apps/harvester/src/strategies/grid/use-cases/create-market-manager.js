@@ -254,6 +254,26 @@ function createStartOperation({ context, placeOrder }) {
         outcome: "REQUESTED",
       },
     })
+    if (context.submissionUnresolved) {
+      const result = {
+        started: false,
+        deferred: true,
+        unknown: true,
+        reasonCode: "GRID_SUBMISSION_OUTCOME_UNKNOWN",
+        reason: "A previous Grid broker submission has an unknown outcome; exact broker/client order identity reconciliation is required before retrying.",
+      }
+      traceGridOrder({
+        context,
+        stage: "startup.request.output",
+        details: {
+          outcome: "BLOCKED",
+          reasonCode: result.reasonCode,
+          reason: `REASON: ${result.reason}`,
+          durationMs: Math.max(0, context.now() - startedAt),
+        },
+      })
+      return result
+    }
     if (context.stopped || context.stopping) {
       const error = createGridRuntimeError({
         code: GRID_RUNTIME_ERROR_CODES.RUNTIME_STOPPED,
@@ -397,6 +417,12 @@ function resolvePriceObservationSkip({ context, currentPrice } = {}) {
     return {
       reasonCode: "GRID_RUNTIME_STOPPING",
       explanation: "Grid ignored the price event because its runtime is stopping.",
+    }
+  }
+  if (context.submissionUnresolved) {
+    return {
+      reasonCode: "GRID_SUBMISSION_OUTCOME_UNKNOWN",
+      explanation: "Grid is blocked because a previous broker submission has an unknown outcome; exact broker/client order identity reconciliation is required before any new order decision.",
     }
   }
   if (!isPositiveDecimalPrice(currentPrice)) {
@@ -808,7 +834,8 @@ async function observeGridPrice({
     })
     if (skip) {
       decision = createPriceObservationResult({
-        outcome: skip.reasonCode === "GRID_TRADING_NOT_READY" ? "WAIT" : "SKIPPED",
+        outcome: skip.reasonCode === "GRID_TRADING_NOT_READY" ? "WAIT" :
+          skip.reasonCode === "GRID_SUBMISSION_OUTCOME_UNKNOWN" ? "BLOCKED" : "SKIPPED",
         action: "NO_ACTION",
         ...skip,
       })

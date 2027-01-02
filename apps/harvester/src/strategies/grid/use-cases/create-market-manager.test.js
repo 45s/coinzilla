@@ -434,3 +434,29 @@ test("blocks an initial Grid retry when the broker submission outcome is unknown
   assert.match(result.decision.explanation, /UNKNOWN/)
   assert.match(result.decision.explanation, /exact broker\/client order identity reconciliation/)
 })
+
+
+test("blocks all new Grid market-price decisions while a broker submission outcome is unresolved", async () => {
+  const context = createContext()
+  context.submissionUnresolved = true
+  context.currentPrice = "11"
+  let submissions = 0
+  const manager = createGridMarketManager({
+    context,
+    placeOrder: async () => {
+      submissions += 1
+      return { id: "must-not-submit" }
+    },
+    processPendingFilledOrders: async () => {},
+  })
+
+  const result = await manager.observePrice({
+    currentPrice: "12",
+    marketPriceTimestamp: 1_800_000_000_000,
+  })
+
+  assert.equal(result.decision.outcome, "BLOCKED")
+  assert.equal(result.decision.reasonCode, "GRID_SUBMISSION_OUTCOME_UNKNOWN")
+  assert.match(result.decision.explanation, /exact broker\/client order identity reconciliation/)
+  assert.equal(submissions, 0)
+})

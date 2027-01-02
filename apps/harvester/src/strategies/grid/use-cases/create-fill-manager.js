@@ -209,6 +209,15 @@ orderKey }) {
 
 function deferFilledOrder({ context,
 orderKey }) {
+  if (context.submissionUnresolved) {
+    return {
+      matched: true,
+      deferred: true,
+      unknown: true,
+      reasonCode: "GRID_SUBMISSION_OUTCOME_UNKNOWN",
+      reason: "Grid fill replacement is blocked until the previous broker submission has an exact reconciled outcome.",
+    }
+  }
   if (context.pendingFillReconciliation.has(orderKey)) {
     return {
       matched: true,
