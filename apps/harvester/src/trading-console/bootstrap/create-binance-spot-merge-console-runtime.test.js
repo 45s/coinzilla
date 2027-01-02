@@ -262,7 +262,7 @@ test("routes one available Binance account directly and ignores non-Binance or i
   assert.equal(creations, 1)
 })
 
-test("aggregates multiple account statuses, lists, scopes preview and merge, and closes adapters", async () => {
+function createAggregateAccountFixture() {
   let closed = 0
   const firstScope = { ...identity }
   const secondScope = {
@@ -272,8 +272,12 @@ test("aggregates multiple account statuses, lists, scopes preview and merge, and
   }
   const first = createAccountAdapter({ scope: firstScope })
   const second = createAccountAdapter({ scope: secondScope })
-  first.close = async () => { closed += 1 }
-  second.close = async () => { closed += 1 }
+  first.close = async () => {
+    closed += 1
+  }
+  second.close = async () => {
+    closed += 1
+  }
   const aggregate = createMultiAccountAdapter({
     runtime: {
       accountRuntimes: [
@@ -294,9 +298,21 @@ test("aggregates multiple account statuses, lists, scopes preview and merge, and
     createAdapter: ({ runtime }) => runtime.scope === firstScope ? first : second,
     accountScopeFailure: () => ({
       ok: false,
-      error: { code: "ACCOUNT_SCOPE_MISMATCH" },
+      error: {
+        code: "ACCOUNT_SCOPE_MISMATCH",
+      },
     }),
   })
+  return {
+    aggregate,
+    firstScope,
+    secondScope,
+    getClosed: () => closed,
+  }
+}
+
+test("aggregates multiple account statuses, lists, scopes preview and merge, and closes adapters", async () => {
+  const { aggregate, firstScope, secondScope, getClosed } = createAggregateAccountFixture()
 
   assert.equal(aggregate.available, true)
   assert.deepEqual(aggregate.getStatus().accounts, [firstScope, secondScope])
@@ -325,7 +341,7 @@ test("aggregates multiple account statuses, lists, scopes preview and merge, and
   assert.equal(mismatch.error.code, "ACCOUNT_SCOPE_MISMATCH")
 
   await aggregate.close()
-  assert.equal(closed, 2)
+  assert.equal(getClosed(), 2)
 })
 
 test("returns a failed account-wide order read and represents no available accounts safely", async () => {
@@ -372,7 +388,11 @@ test("returns a failed account-wide order read and represents no available accou
   const unavailable = createMultiAccountAdapter({
     runtime: {
       accountRuntimes: [
-        { providerType: "binance", getTradingConsoleMergePort() {}, scope: firstScope },
+        {
+          providerType: "binance",
+          getTradingConsoleMergePort() {},
+          scope: firstScope,
+        },
       ],
     },
     env: {},
