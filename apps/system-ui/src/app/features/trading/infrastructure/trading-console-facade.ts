@@ -40,10 +40,22 @@ export class TradingConsoleFacade {
   })
   private readonly orderMergeController = createOrderMergeController({
     api: this.api,
-    getSelection: () => ({
-      broker: this.state().broker,
-      marketType: this.state().marketType,
-    }),
+    getSelection: () => {
+      const state = this.state()
+      return {
+        broker: state.broker,
+        marketType: state.marketType,
+        ...(state.workspace?.providerInstanceId === undefined
+          ? {}
+          : { providerInstanceId: state.workspace.providerInstanceId }),
+        ...(state.workspace?.accountId === undefined
+          ? {}
+          : { accountId: state.workspace.accountId }),
+        ...(state.workspace?.environment === undefined
+          ? {}
+          : { environment: state.workspace.environment }),
+      }
+    },
     getWorkspace: () => this.state().workspace,
     refresh: () => this.controller.refresh(),
     onStateChange: state => this.mergeState.set(state),
