@@ -35,6 +35,10 @@ function manualOrder({ brokerOrderId, overrides = {} }) {
 function createFakeBrokerReads({ orders, runtimeReady }) {
   return {
     isMutationReady: () => runtimeReady,
+    getExchangeMarkets: async () => ({
+      ok: true,
+      data: [{ symbol: "BTCUSDT" }],
+    }),
     getManualOpenOrders: async ({ symbol }) => ({
       ok: true,
       data: [...orders.values()].filter(order => order.symbol === symbol),
