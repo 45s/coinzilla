@@ -58,6 +58,36 @@ const unknownSubmission: CommentSubmission = {
 };
 
 describe('YouTubeManagerComponent', () => {
+  it('omits the redundant page title and account-workspace eyebrow', async () => {
+    await TestBed.configureTestingModule({
+      imports: [YouTubeManagerComponent],
+      providers: [
+        { provide: YouTubeManagerApi, useValue: {
+          getSession: vi.fn().mockResolvedValue({ authenticated: true }),
+          getVideoUrl: vi.fn().mockResolvedValue({ videoUrl: '', revision: 0 }),
+          saveVideoUrl: vi.fn(),
+          listAccounts: vi.fn().mockResolvedValue({ accounts: [] }),
+          listDrafts: vi.fn().mockResolvedValue({ drafts: [] }),
+          listSubmissions: vi.fn().mockResolvedValue({ submissions: [] }),
+        } },
+        { provide: YouTubeManagerBrowserPlatform, useValue: {
+          startInterval: vi.fn(() => () => undefined),
+          readOAuthCallbackResult: vi.fn().mockReturnValue(null),
+          fetchVideoTitle: vi.fn().mockResolvedValue(null),
+          loadAccountOrder: vi.fn().mockReturnValue([]),
+        } },
+      ],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(YouTubeManagerComponent);
+    fixture.detectChanges();
+    await vi.waitFor(() => expect(fixture.componentInstance.sessionState()).toBe('authenticated'));
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.querySelector('.page-title'), 'The redundant page title must not consume vertical space.').toBeNull();
+    expect(root.textContent, 'The account-workspace eyebrow must be removed.').not.toContain('YOUTUBE / ACCOUNT WORKSPACE');
+    fixture.destroy();
+    TestBed.resetTestingModule();
+  });
+
   let fixture: ComponentFixture<YouTubeManagerComponent>;
   let api: {
     getSession: ReturnType<typeof vi.fn>;
