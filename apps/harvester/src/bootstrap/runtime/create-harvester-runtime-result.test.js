@@ -10,15 +10,34 @@ function createRuntimeBroker({ accountSnapshot, includeOpenOrders, includeManual
     getPrices: () => ["prices"],
     getAccountSnapshot: () => accountSnapshot,
     getOpenOrders: () => ["open-order"],
-    getManualOpenOrders: () => ({ ok: true, data: [] }),
-    getManualOrder: () => ({ ok: true, data: null }),
-    getManualMarketRules: () => ({ ok: true, data: {} }),
+    getManualOpenOrders: () => ({
+      ok: true,
+      data: [],
+    }),
+    getManualOrder: () => ({
+      ok: true,
+      data: null,
+    }),
+    getManualMarketRules: () => ({
+      ok: true,
+      data: {},
+    }),
     getOrderPriceBounds: ({ symbol, side }) => ({
       ok: true,
-      data: { status: "NOT_APPLICABLE", symbol, side },
+      data: {
+        status: "NOT_APPLICABLE",
+        symbol,
+        side,
+      },
     }),
-    cancelOrder: () => ({ ok: true, mutationOutcome: "CONFIRMED" }),
-    placeOrder: () => ({ ok: true, mutationOutcome: "CONFIRMED" }),
+    cancelOrder: () => ({
+      ok: true,
+      mutationOutcome: "CONFIRMED",
+    }),
+    placeOrder: () => ({
+      ok: true,
+      mutationOutcome: "CONFIRMED",
+    }),
   }
   if (!includeOpenOrders) {
     delete broker.getOpenOrders
