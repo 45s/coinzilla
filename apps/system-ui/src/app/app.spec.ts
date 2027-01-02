@@ -195,6 +195,8 @@ describe('AppComponent', () => {
 
     await router.navigateByUrl('/github');
     fixture.detectChanges();
+    expect(pageContent().classList.contains('page-content-wide'),
+      'The GitHub PR workspace must retain its full-width layout.').toBe(true);
     expect(root.querySelector('.page-footer'),
       'The GitHub PRs page must not render the explanatory public/read-only footer.').toBeNull();
     expect(root.textContent).not.toContain('Public GitHub pull requests · Local-only labels · No GitHub mutations');
