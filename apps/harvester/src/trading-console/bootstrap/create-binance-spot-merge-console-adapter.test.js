@@ -221,6 +221,49 @@ test("rejects an aggregate-runtime account scope that does not match any active 
   assert.deepEqual(second.calls, [])
 })
 
+test("provides the Trading page with a verified Binance Spot market and mergeable-order workspace", async () => {
+  const { runtime } = createRuntime()
+  const console = createBinanceSpotMergeConsoleAdapter({
+    runtime,
+    env: {},
+  })
+
+  const result = await console.getWorkspace({
+    symbol: "BTCUSDT",
+  })
+
+  assert.equal(result.ok, true)
+  assert.equal(result.data.provider, "binance")
+  assert.equal(result.data.marketType, "spot")
+  assert.equal(result.data.providerInstanceId, identity.providerInstanceId)
+  assert.equal(result.data.accountId, identity.accountId)
+  assert.equal(result.data.mergeAvailable, true)
+  assert.equal(result.data.reconciliationSupported, false)
+  assert.equal(result.data.data.markets.data[0].symbol, "BTCUSDT")
+  assert.equal(result.data.data.mergeableOrders.data.length, 2)
+})
+
+test("requires account selection on the Trading page when multiple Binance accounts are active", async () => {
+  const first = createRuntime()
+  const second = createRuntime()
+  second.brokerPort.providerInstanceId = "binance-live-secondary"
+  second.brokerPort.accountId = "secondary"
+  second.brokerPort.environment = "live"
+  const console = createBinanceSpotMergeConsoleAdapter({
+    runtime: {
+      accountRuntimes: [first.runtime, second.runtime],
+    },
+    env: {},
+  })
+
+  const result = await console.getWorkspace({
+    symbol: "BTCUSDT",
+  })
+
+  assert.equal(result.ok, false)
+  assert.equal(result.error.code, "BINANCE_SPOT_ACCOUNT_SELECTION_REQUIRED")
+})
+
 test("composes Binance Spot preview over the active account-scoped runtime without mutation", async () => {
   const { runtime, calls } = createRuntime()
   const console = createBinanceSpotMergeConsoleAdapter({
