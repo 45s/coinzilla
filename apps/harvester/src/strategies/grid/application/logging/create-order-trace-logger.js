@@ -33,15 +33,15 @@ const SAFE_FIELDS = new Set([
   "flag", "logLevel",
   "fillReconciliationComplete", "submissionReconciliationComplete",
 ])
-const SAFE_TEXT = /^[A-Za-z0-9 _.,:;='"()\/-]{1,512}$/
-const SENSITIVE_VALUE = /(api.?key|secret|access.?token|password|signature|authorization|cookie|credential|bearer)\s*[:=]\s*\S+|https?:\/\/|mongodb(?:\+srv)?:\/\//i
+const SAFE_TEXT = /^[A-Za-z0-9 _.,:;='"()/-]{1,512}$/
+const SENSITIVE_VALUE = /(api.?key|secret|access.?token|password|signature|authorization|cookie|credential|bearer)\s*[:=]\s*\S+|https?://|mongodb(?:\+srv)?:///i
 
 function sanitizeString(value) {
   if (typeof value !== "string" || value.length === 0 || value.length > 512 ||
       SENSITIVE_VALUE.test(value)) {
     return undefined
   }
-  const sanitized = value.replace(/[^A-Za-z0-9 _.,:;='"()\/-]/g, "_")
+  const sanitized = value.replace(/[^A-Za-z0-9 _.,:;='"()/-]/g, "_")
   return SAFE_TEXT.test(sanitized) ? sanitized : undefined
 }
 
@@ -63,24 +63,24 @@ function sanitizeCauseChain(error) {
     const name = sanitizeString(current.name)
     const code = sanitizeString(current.code)
     const message = sanitizeString(current.message)
-    if (name) item.name = name
-    if (code) item.code = code
-    if (message) item.message = message
-    if (Object.keys(item).length > 0) chain.push(item)
+    if (name) { item.name = name }
+    if (code) { item.code = code }
+    if (message) { item.message = message }
+    if (Object.keys(item).length > 0) { chain.push(item) }
     current = current.cause
   }
   return chain.length > 0 ? chain : undefined
 }
 
 function sanitizeErrorStack(error) {
-  if (typeof error?.stack !== "string") return undefined
+  if (typeof error?.stack !== "string") { return undefined }
   const boundedStack = error.stack.split(/\r?\n/).slice(0, 6).join("; ")
-    .replace(/[^A-Za-z0-9 _.,:;='"()\/-]/g, "_")
+    .replace(/[^A-Za-z0-9 _.,:;='"()/-]/g, "_")
     .slice(0, 512)
   return sanitizeString(boundedStack)
 }
 
-function sanitizeGridOrderTrace(record, now) {
+function sanitizeGridOrderTrace({ record, now }) {
   const sanitized = {
     message: record.message,
     observedAt: new Date(now()).toISOString(),
@@ -96,7 +96,7 @@ function sanitizeGridOrderTrace(record, now) {
       const prices = value.slice(0, 100)
         .map(sanitizeString)
         .filter((item) => item !== undefined)
-      if (prices.length > 0) sanitized[key] = prices
+      if (prices.length > 0) { sanitized[key] = prices }
       continue
     }
     const safe = sanitizeScalar(value)
@@ -128,7 +128,7 @@ export function createGridOrderTraceLogger({ logger, enabled = false, now = Date
           record.message.startsWith(TRACE_PREFIX)) {
         if (enabled !== true) return undefined
         try {
-          return logger.debug?.(sanitizeGridOrderTrace(record, now))
+          return logger.debug?.(sanitizeGridOrderTrace({ record, now }))
         } catch {
           return undefined
         }
