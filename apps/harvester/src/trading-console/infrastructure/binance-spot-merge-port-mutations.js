@@ -290,7 +290,10 @@ function createSubmitOrderMethod({
   return async function submitOrder(input = {}) {
     const startedAt = Date.now()
     const clientOrderId = ["czm-", randomUUID().replace(/-/g, "").slice(0, 28)].join("")
-    const order = createReplacementOrder({ input, clientOrderId })
+    const order = createReplacementOrder({
+      input,
+      clientOrderId,
+    })
     logPortStage({
       logger,
       identity,
