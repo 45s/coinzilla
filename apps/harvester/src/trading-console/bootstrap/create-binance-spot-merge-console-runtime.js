@@ -1,5 +1,3 @@
-import { TradingConsoleMergeError } from "../domain/calculate-merged-limit-order.js"
-
 const mergeStatesByRuntime = new WeakMap()
 
 function readCapability(read) {
@@ -77,12 +75,21 @@ async function readMarketCatalog({ brokerPort }) {
   if (markets?.ok !== true || !Array.isArray(markets.data)) {
     return marketCatalogFailure(markets)
   }
-  return { ok: true, data: markets }
+  return {
+    ok: true,
+    data: markets,
+  }
 }
 
 async function readMergeableOrders({ workspaceMerger, symbol }) {
   if (typeof symbol !== "string" || !symbol.trim()) {
-    return { ok: true, data: { ok: true, data: [] } }
+    return {
+      ok: true,
+      data: {
+        ok: true,
+        data: [],
+      },
+    }
   }
   const result = await workspaceMerger.listMergeableOrders({
     symbol: symbol.trim().toUpperCase(),
@@ -96,7 +103,10 @@ async function readMergeableOrders({ workspaceMerger, symbol }) {
       },
     }
   }
-  return { ok: true, data: result }
+  return {
+    ok: true,
+    data: result,
+  }
 }
 
 function createWorkspaceData({ markets, mergeableOrders, status, identity }) {
@@ -205,7 +215,10 @@ function createAggregateAdapter({ availableAdapters, accountScopeFailure }) {
       marketType: "spot",
       accounts: aggregateAccountStatuses({ availableAdapters }),
     }),
-    listMergeableOrders: input => listAcrossAccounts({ availableAdapters, input }),
+    listMergeableOrders: input => listAcrossAccounts({
+      availableAdapters,
+      input,
+    }),
     previewMergeOrders: async input => {
       const adapter = resolve(input)
       return adapter ? adapter.previewMergeOrders(input) : accountScopeFailure()
@@ -233,5 +246,8 @@ export function createMultiAccountAdapter({ runtime, env, logger, createAdapter,
   if (availableAdapters.length === 1) {
     return availableAdapters[0]
   }
-  return createAggregateAdapter({ availableAdapters, accountScopeFailure })
+  return createAggregateAdapter({
+    availableAdapters,
+    accountScopeFailure,
+  })
 }
