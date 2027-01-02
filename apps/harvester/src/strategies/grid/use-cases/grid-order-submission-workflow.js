@@ -447,50 +447,59 @@ async function submitAndRecordGridOrder({ context, level, side, price, quantity 
   }
 }
 
-async function placeGridOrder({
-  context,
-  side,
-  price,
-  quantity,
-}) {
+function traceGridOrderDecisionInput({ context, side, price, quantity }) {
   traceGridOrder({
     context,
     stage: "order.decision.input",
-    details: { side,
+    details: {
+      side,
       price,
-      quantity },
+      quantity,
+    },
   })
-  const level = resolveGridOrderLevel({
-    levelsInfo: context.levelsInfo,
-    side,
-    price,
+}
+
+function getGridOrderValidationReasonCode(context) {
+  if (context.submissionUnresolved) {
+    return "GRID_SUBMISSION_OUTCOME_UNRESOLVED"
+  }
+  if (context.stopped) {
+    return "GRID_RUNTIME_STOPPED"
+  }
+  if (context.stopping) {
+    return "GRID_RUNTIME_STOPPING"
+  }
+  return "GRID_ORDER_VALIDATION_BLOCKED"
+}
+
+function traceGridOrderValidationBlocked({ context, side, price, quantity }) {
+  traceGridOrder({
+    context,
+    stage: "order.decision.output",
+    details: {
+      side,
+      price,
+      quantity,
+      outcome: "NO_SUBMISSION",
+      reasonCode: getGridOrderValidationReasonCode(context),
+      reason: "REASON: Grid order validation or runtime safety predicates prevented broker dispatch.",
+    },
   })
-  const resolvedQuantity = quantity ?? level?.positionSize
+}
+
+function validateGridOrderForSubmission({ context, side, price, quantity, level }) {
   try {
-    if (!validateOrderRequest({
+    const valid = validateOrderRequest({
       context,
       side,
       price,
-      quantity: resolvedQuantity,
+      quantity,
       level,
-    })) {
-      traceGridOrder({
-        context,
-        stage: "order.decision.output",
-        details: {
-          side,
-          price,
-          quantity: resolvedQuantity,
-          outcome: "NO_SUBMISSION",
-          reasonCode: context.submissionUnresolved
-            ? "GRID_SUBMISSION_OUTCOME_UNRESOLVED"
-            : context.stopped ? "GRID_RUNTIME_STOPPED" :
-              context.stopping ? "GRID_RUNTIME_STOPPING" : "GRID_ORDER_VALIDATION_BLOCKED",
-          reason: "REASON: Grid order validation or runtime safety predicates prevented broker dispatch.",
-        },
-      })
-      return undefined
+    })
+    if (!valid) {
+      traceGridOrderValidationBlocked({ context, side, price, quantity })
     }
+    return valid
   } catch (error) {
     traceGridOrder({
       context,
@@ -498,7 +507,7 @@ async function placeGridOrder({
       details: {
         side,
         price,
-        quantity: resolvedQuantity,
+        quantity,
         outcome: "FAILED",
         errorName: error?.name,
         errorCode: error?.code,
@@ -508,6 +517,129 @@ async function placeGridOrder({
     })
     throw error
   }
+}
+
+function traceGridDuplicateDecision({ context, side, price, quantity, duplicate }) {
+  traceGridOrder({
+    context,
+    stage: "order.duplicate_check.output",
+    details: {
+      side,
+      price,
+      quantity,
+      duplicate: true,
+      duplicateReason: duplicate.reason ?? (duplicate.alreadyPresent
+        ? "existing-order-already-present" : "same-side-order-in-flight"),
+      existingOrderId: duplicate.order?.id,
+      outcome: duplicate.deferred ? "DEFERRED" : "ALREADY_PRESENT",
+      reason: duplicate.deferred
+        ? "REASON: An equivalent Grid order is already in flight or awaiting fill reconciliation."
+        : "REASON: An equivalent owned Grid order is already registered at this price level.",
+    },
+  })
+}
+
+function traceGridDuplicateCheckClear({ context, side, price, quantity }) {
+  traceGridOrder({
+    context,
+    stage: "order.duplicate_check.output",
+    details: {
+      side,
+      price,
+      quantity,
+      duplicate: false,
+      outcome: "CLEAR",
+      reasonCode: "GRID_ORDER_DUPLICATE_CHECK_PASSED",
+      reason: "REASON: No equivalent owned or in-flight Grid order exists at this price level.",
+    },
+  })
+}
+
+function getGridOrderDecisionOutcome(result) {
+  if (result?.unknown) {
+    return "UNKNOWN"
+  }
+  if (result?.rejected) {
+    return "REJECTED"
+  }
+  if (result?.deferred) {
+    return "DEFERRED"
+  }
+  return result ? "ACKNOWLEDGED" : "NOT_ACKNOWLEDGED"
+}
+
+function getGridOrderDecisionReason(result) {
+  if (result?.reason) {
+    return result.reason
+  }
+  if (result?.error?.message) {
+    return result.error.message
+  }
+  return result
+    ? "REASON: Grid order submission returned a result."
+    : "REASON: Grid order submission did not return a broker acknowledgement."
+}
+
+function traceGridOrderDecisionOutput({ context, side, price, quantity, result }) {
+  traceGridOrder({
+    context,
+    stage: "order.decision.output",
+    details: {
+      side,
+      price,
+      quantity,
+      outcome: getGridOrderDecisionOutcome(result),
+      reasonCode: result?.reasonCode ?? result?.error?.code,
+      reason: getGridOrderDecisionReason(result),
+      orderId: getOrderIdentity(result),
+      clientOrderId: result?.clientOrderId,
+      brokerOrderId: result?.brokerOrderId,
+    },
+  })
+}
+
+async function executeGridOrderSubmission({ context, level, side, price, quantity }) {
+  const key = `${price}_${side}`
+  context.processing.add(key)
+  try {
+    const result = await submitAndRecordGridOrder({
+      context,
+      level,
+      side,
+      price,
+      quantity,
+    })
+    traceGridOrderDecisionOutput({
+      context,
+      side,
+      price,
+      quantity,
+      result,
+    })
+    return result
+  } finally {
+    context.processing.delete(key)
+  }
+}
+
+async function placeGridOrder({ context, side, price, quantity }) {
+  traceGridOrderDecisionInput({ context, side, price, quantity })
+  const level = resolveGridOrderLevel({
+    levelsInfo: context.levelsInfo,
+    side,
+    price,
+  })
+  const resolvedQuantity = quantity ?? level?.positionSize
+  const valid = validateGridOrderForSubmission({
+    context,
+    side,
+    price,
+    quantity: resolvedQuantity,
+    level,
+  })
+  if (!valid) {
+    return undefined
+  }
   const key = `${price}_${side}`
   const duplicate = resolveDuplicateOrder({
     context,
@@ -516,69 +648,28 @@ async function placeGridOrder({
     side,
   })
   if (duplicate) {
-    traceGridOrder({
+    traceGridDuplicateDecision({
       context,
-      stage: "order.duplicate_check.output",
-      details: {
-        side,
-        price,
-        quantity: resolvedQuantity,
-        duplicate: true,
-        duplicateReason: duplicate.reason ?? (duplicate.alreadyPresent
-          ? "existing-order-already-present" : "same-side-order-in-flight"),
-        existingOrderId: duplicate.order?.id,
-        outcome: duplicate.deferred ? "DEFERRED" : "ALREADY_PRESENT",
-        reason: duplicate.deferred
-          ? "REASON: An equivalent Grid order is already in flight or awaiting fill reconciliation."
-          : "REASON: An equivalent owned Grid order is already registered at this price level.",
-      },
+      side,
+      price,
+      quantity: resolvedQuantity,
+      duplicate,
     })
     return duplicate
   }
-  traceGridOrder({
+  traceGridDuplicateCheckClear({
     context,
-    stage: "order.duplicate_check.output",
-    details: {
-      side,
-      price,
-      quantity: resolvedQuantity,
-      duplicate: false,
-      outcome: "CLEAR",
-      reasonCode: "GRID_ORDER_DUPLICATE_CHECK_PASSED",
-      reason: "REASON: No equivalent owned or in-flight Grid order exists at this price level.",
-    },
+    side,
+    price,
+    quantity: resolvedQuantity,
   })
-  context.processing.add(key)
-  try {
-    const result = await submitAndRecordGridOrder({
-      context,
-      level,
-      side,
-      price,
-      quantity: resolvedQuantity,
-    })
-    traceGridOrder({
-      context,
-      stage: "order.decision.output",
-      details: {
-        side,
-        price,
-        quantity: resolvedQuantity,
-        outcome: result?.unknown ? "UNKNOWN" : result?.rejected ? "REJECTED" :
-          result?.deferred ? "DEFERRED" : result ? "ACKNOWLEDGED" : "NOT_ACKNOWLEDGED",
-        reasonCode: result?.reasonCode ?? result?.error?.code,
-        reason: result?.reason ?? result?.error?.message ??
-          (result ? "REASON: Grid order submission returned a result." :
-            "REASON: Grid order submission did not return a broker acknowledgement."),
-        orderId: getOrderIdentity(result),
-        clientOrderId: result?.clientOrderId,
-        brokerOrderId: result?.brokerOrderId,
-      },
-    })
-    return result
-  } finally {
-    context.processing.delete(key)
-  }
+  return executeGridOrderSubmission({
+    context,
+    level,
+    side,
+    price,
+    quantity: resolvedQuantity,
+  })
 }
 
 export function createGridOrderManager({ context } = {}) {
