@@ -80,6 +80,7 @@ export class TradingComponent implements OnInit {
 
   selectBroker(value: string): void {
     this.console.selectBroker(value as TradingBroker)
+    this.console.selectMarketType(value === "binance" ? "spot" : "futures")
   }
 
   selectMarketType(value: string): void {

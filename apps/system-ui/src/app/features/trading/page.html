@@ -3,11 +3,11 @@
     <div>
       <div class="eyebrow">MANUAL EXECUTION / OPERATOR WORKSPACE</div>
       <h1>Trading</h1>
-      <p>Broker diagnostics and direct, individually initiated Buy / Sell execution.</p>
+      <p>Broker diagnostics, open-order management and supported manual execution.</p>
     </div>
     <div class="heading-actions">
-      <button type="button" (click)="refresh()" [disabled]="loading() || !supportedSelection()">{{loading() ? 'Refreshing…' : 'Refresh account'}}</button>
-      <button type="button" (click)="reconcile()" [disabled]="reconciling() || !workspace()?.connected || !supportedSelection()" [hidden]="workspace()?.userDataReady && workspace()?.orderMutationState === 'READY'">{{reconciling() ? 'Reconciling…' : 'Retry private-session reconciliation'}}</button>
+      <button type="button" (click)="refresh()" [disabled]="loading() || !supportedSelection() || mergeState().busy">{{loading() ? 'Refreshing…' : 'Refresh account'}}</button>
+      <button type="button" (click)="reconcile()" [disabled]="reconciling() || !workspace()?.connected || !supportedSelection() || mergeState().busy" [hidden]="marketType() === 'spot' || (workspace()?.userDataReady && workspace()?.orderMutationState === 'READY')">{{reconciling() ? 'Reconciling…' : 'Retry private-session reconciliation'}}</button>
     </div>
   </header>
   <div class="dashboard-grid">
@@ -18,27 +18,30 @@
       </div>
       <div class="selectors">
         <label>Broker
-          <select [value]="broker()" (change)="selectBroker($any($event.target).value)">
+          <select [disabled]="mergeState().busy" [value]="broker()" (change)="selectBroker($any($event.target).value)">
+            <option value="binance">Binance Spot</option>
             <option value="bitunix">Bitunix</option>
-            <option value="binance">Binance — out of scope</option>
           </select>
         </label>
         <label>Market type
-          <select [value]="marketType()" (change)="selectMarketType($any($event.target).value)">
-            <option value="futures">Futures</option>
-            <option value="spot">Spot — out of scope</option>
+          <select [disabled]="mergeState().busy" [value]="marketType()" (change)="selectMarketType($any($event.target).value)">
+            @if (marketType() === 'spot') {
+              <option value="spot">Spot</option>
+            } @else {
+              <option value="futures">Futures</option>
+            }
           </select>
         </label>
         <div class="market-selector">
           <label for="market-search">Market / Symbol</label>
-          <input id="market-search" type="search" [value]="marketQuery()" (input)="setMarketQuery($any($event.target).value)"
+          <input id="market-search" type="search" [disabled]="mergeState().busy" [value]="marketQuery()" (input)="setMarketQuery($any($event.target).value)"
             placeholder="Search live markets…" autocomplete="off" aria-label="Search markets">
           <div class="market-filter-row">
             <span class="market-count">{{filteredSymbols().length}} / {{availableSymbols().length}} markets</span>
             <button type="button" class="favorite-filter" [class.active]="favoritesOnly()" (click)="toggleFavoritesOnly()">★ Favorites</button>
           </div>
           <select [value]="availableSymbols().includes(symbol()) ? symbol() : ''"
-            (change)="selectSymbol($any($event.target).value)" [disabled]="!filteredSymbols().length"
+            (change)="selectSymbol($any($event.target).value)" [disabled]="!filteredSymbols().length || mergeState().busy"
             aria-label="Select trading market">
             @if (!filteredSymbols().length) {
               <option value="" disabled>{{loading() ? 'Loading markets…' : (!availableSymbols().length ? 'No markets available' : (favoritesOnly() ? 'No favorites in the verified catalog' : 'No matching markets'))}}</option>
@@ -57,59 +60,63 @@
         @if (!availableSymbols().length) {
           <span class="market-empty" role="status">{{loading() ? 'Loading the live Futures market catalog…' : 'No verified markets are available. Refresh the workspace to retry.'}}</span>
         }
-        <label>Order type
-          <select [value]="orderType()" (change)="setOrderType($any($event.target).value)">
-            <option value="LIMIT">Limit</option>
-            <option value="MARKET">Market</option>
-          </select>
-        </label>
-        @if (supportsBalanceSizing()) {
-        <section class="futures-account-settings" aria-label="Current Futures account settings">
-          <div><span>LEVERAGE</span><strong>
-            @if (futuresSettings()?.longLeverage && futuresSettings()?.shortLeverage
-              && futuresSettings()?.longLeverage !== futuresSettings()?.shortLeverage) {
-              LONG {{futuresSettings()?.longLeverage}}x / SHORT {{futuresSettings()?.shortLeverage}}x
-            } @else {
-              {{futuresSettings()?.leverage ?? futuresSettings()?.longLeverage ?? '—'}}x
-            }
-          </strong></div>
-          <div><span>MARGIN MODE</span><strong>{{futuresSettings()?.marginMode ?? '—'}}</strong></div>
-        </section>
-        <div class="balance-sizing">
-          <span>SIZE BY AVAILABLE USDT BALANCE</span>
-          <div class="sizing-presets" aria-label="Initial margin percentage presets">
-            @for (percentage of [1, 2, 5, 10, 25, 50, 100]; track percentage) {
-              <button type="button" (click)="setBalancePercentage(percentage)">{{percentage}}%</button>
-            }
-          </div>
-          <small>Percentages allocate initial margin; leverage converts the budget to estimated contract quantity. Exchange filters remain authoritative; Exchange filters determine valid quantity increments and limits.</small>
-          @if (sizingMessage()) { <p role="status">{{sizingMessage()}}</p> }
-        </div>
-        }
-        <label>Quantity (base coin)
-          <input [value]="qty()" (input)="setQuantity($any($event.target).value)" inputmode="decimal" placeholder="Exact decimal, e.g. 1">
-        </label>
-        @if (orderType() === 'LIMIT') {
-          <label>Limit price (USDT)
-            <input [value]="price()" (input)="setPrice($any($event.target).value)" inputmode="decimal">
-          </label>
-          <label>Time in force
-            <select [value]="effect()" (change)="setEffect($any($event.target).value)">
-              <option>GTC</option><option>IOC</option><option>FOK</option><option>POST_ONLY</option>
+        @if (marketType() === 'futures') {
+          <label>Order type
+            <select [value]="orderType()" (change)="setOrderType($any($event.target).value)">
+              <option value="LIMIT">Limit</option>
+              <option value="MARKET">Market</option>
             </select>
           </label>
+          @if (supportsBalanceSizing()) {
+          <section class="futures-account-settings" aria-label="Current Futures account settings">
+            <div><span>LEVERAGE</span><strong>
+              @if (futuresSettings()?.longLeverage && futuresSettings()?.shortLeverage
+                && futuresSettings()?.longLeverage !== futuresSettings()?.shortLeverage) {
+                LONG {{futuresSettings()?.longLeverage}}x / SHORT {{futuresSettings()?.shortLeverage}}x
+              } @else {
+                {{futuresSettings()?.leverage ?? futuresSettings()?.longLeverage ?? '—'}}x
+              }
+            </strong></div>
+            <div><span>MARGIN MODE</span><strong>{{futuresSettings()?.marginMode ?? '—'}}</strong></div>
+          </section>
+          <div class="balance-sizing">
+            <span>SIZE BY AVAILABLE USDT BALANCE</span>
+            <div class="sizing-presets" aria-label="Initial margin percentage presets">
+              @for (percentage of [1, 2, 5, 10, 25, 50, 100]; track percentage) {
+                <button type="button" (click)="setBalancePercentage(percentage)">{{percentage}}%</button>
+              }
+            </div>
+            <small>Percentages allocate initial margin; leverage converts the budget to estimated contract quantity. Exchange filters remain authoritative; Exchange filters determine valid quantity increments and limits.</small>
+            @if (sizingMessage()) { <p role="status">{{sizingMessage()}}</p> }
+          </div>
+          }
+          <label>Quantity (base coin)
+            <input [value]="qty()" (input)="setQuantity($any($event.target).value)" inputmode="decimal" placeholder="Exact decimal, e.g. 1">
+          </label>
+          @if (orderType() === 'LIMIT') {
+            <label>Limit price (USDT)
+              <input [value]="price()" (input)="setPrice($any($event.target).value)" inputmode="decimal">
+            </label>
+            <label>Time in force
+              <select [value]="effect()" (change)="setEffect($any($event.target).value)">
+                <option>GTC</option><option>IOC</option><option>FOK</option><option>POST_ONLY</option>
+              </select>
+            </label>
+          }
+          <span>Configure the exact market, order type, quantity and limit price, then submit directly.</span>
+          <div class="order-actions" aria-label="Submit live order">
+            <button type="button" class="buy" (click)="submitOrder('BUY')" [disabled]="!canSubmitOrder() || submitting()">{{submitting() ? 'Submitting…' : 'BUY / LONG'}}</button>
+            <button type="button" class="sell" (click)="submitOrder('SELL')" [disabled]="!canSubmitOrder() || submitting()">{{submitting() ? 'Submitting…' : 'SELL / SHORT'}}</button>
+          </div>
+          @if (orderSubmissionBlockers().length) {
+            <ul class="order-blockers" aria-label="Why order submission is unavailable">
+              @for (blocker of orderSubmissionBlockers(); track blocker) { <li>{{blocker}}</li> }
+            </ul>
+          }
+          <p class="hint">BUY / LONG and SELL / SHORT submit the configured LIVE order immediately. Backend authorization, exchange filters, account snapshots and private-session reconciliation remain mandatory. Unknown outcomes stay blocked until canonical exchange status is terminal.</p>
+        } @else {
+          <p class="hint">Binance Spot is enabled for account-scoped open-order merging. Manual order entry is intentionally disabled in this delivery.</p>
         }
-        <span>Configure the exact market, order type, quantity and limit price, then submit directly.</span>
-        <div class="order-actions" aria-label="Submit live order">
-          <button type="button" class="buy" (click)="submitOrder('BUY')" [disabled]="!canSubmitOrder() || submitting()">{{submitting() ? 'Submitting…' : 'BUY / LONG'}}</button>
-          <button type="button" class="sell" (click)="submitOrder('SELL')" [disabled]="!canSubmitOrder() || submitting()">{{submitting() ? 'Submitting…' : 'SELL / SHORT'}}</button>
-        </div>
-        @if (orderSubmissionBlockers().length) {
-          <ul class="order-blockers" aria-label="Why order submission is unavailable">
-            @for (blocker of orderSubmissionBlockers(); track blocker) { <li>{{blocker}}</li> }
-          </ul>
-        }
-        <p class="hint">BUY / LONG and SELL / SHORT submit the configured LIVE order immediately. Backend authorization, exchange filters, account snapshots and private-session reconciliation remain mandatory. Unknown outcomes stay blocked until canonical exchange status is terminal.</p>
       </div>
     </aside>
     <main class="trading-content">

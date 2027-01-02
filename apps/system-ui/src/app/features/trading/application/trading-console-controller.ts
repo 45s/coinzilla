@@ -15,6 +15,9 @@ export interface FuturesTradingSettingsView {
 export interface TradingConsoleWorkspace {
   readonly provider?: string
   readonly marketType?: string
+  readonly providerInstanceId?: string
+  readonly accountId?: string
+  readonly reconciliationSupported?: boolean
   readonly symbol?: string
   readonly environment: string
   readonly connected: boolean
@@ -76,6 +79,7 @@ export interface TradingConsoleCapability {
   readonly symbol?: string
   readonly tradeSide: string
   readonly reduceOnly: boolean
+  readonly supportsManualOrderSubmission?: boolean
   getSizingInput?(context: TradingConsoleSizingContext): TradingConsoleSizingInput | null
   getFuturesSettings?(workspace: TradingConsoleWorkspace, symbol: string): FuturesTradingSettingsView | null
 }
@@ -347,6 +351,13 @@ function isPositiveDecimal(value: string): boolean {
 function orderSubmissionBlockers(state: TradingConsoleState, capabilities: TradingConsoleCapabilities): readonly string[] {
   const blockers: string[] = []
   if (!isSupportedSelection(state, capabilities)) return ["This broker and market type are not supported for manual orders."]
+  const capability = capabilities.get({
+    broker: state.broker,
+    marketType: state.marketType,
+  })
+  if (capability?.supportsManualOrderSubmission === false) {
+    return ["Manual order submission is not enabled for this market; use the supported order workflow."]
+  }
   const workspace = state.workspace
   if (!workspace) blockers.push(state.error ? "Workspace unavailable: " + state.error : "Load the broker workspace before submitting an order.")
   else {

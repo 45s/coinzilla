@@ -14,6 +14,39 @@
  */
 
 /**
+ * Exact provider-owned manual-order projection for workflows that must verify and
+ * recreate an existing order without relying on the legacy numeric Order entity.
+ *
+ * @typedef {object} BrokerManualOrderSnapshot
+ * @property {string} brokerOrderId - Unique only within the returned symbol; retain the symbol as part of the order identity.
+ * @property {string} clientOrderId
+ * @property {string} symbol
+ * @property {"BUY"|"SELL"} side
+ * @property {string} type
+ * @property {string} status
+ * @property {string} originalQuantity
+ * @property {string} executedQuantity
+ * @property {string} remainingQuantity
+ * @property {string} limitPrice
+ * @property {string} timeInForce
+ * @property {string} [expiryTime]
+ * @property {{selfTradePreventionMode?: string}} [executionPolicy]
+ */
+
+/**
+ * Current provider-verified price bounds for one symbol and order side.
+ *
+ * @typedef {object} BrokerOrderPriceBounds
+ * @property {"SUPPORTED"|"NOT_APPLICABLE"} status
+ * @property {string} symbol
+ * @property {"BUY"|"SELL"} side
+ * @property {string} [minPrice]
+ * @property {string} [maxPrice]
+ * @property {number} [observedAt]
+ * @property {string} [source]
+ */
+
+/**
  * Exchange-neutral operations required from every Broker implementation.
  *
  * @typedef {object} Broker
@@ -24,13 +57,15 @@
  * @property {() => Promise<BrokerOperationResult<unknown>>} getServerTime
  * @property {() => Promise<BrokerOperationResult<unknown>>} getExchangeMarkets
  * @property {(input?: object) => Promise<BrokerOperationResult<unknown>>} getOpenOrders
+ * @property {(input: {symbol: string}) => Promise<BrokerOperationResult<BrokerManualOrderSnapshot[]>>} [getManualOpenOrders]
+ * @property {(input: {symbol: string, orderId: string|number}) => Promise<BrokerOperationResult<BrokerManualOrderSnapshot|null>>} [getManualOrder]
  * @property {(input?: object) => Promise<BrokerOperationResult<unknown>>} getCanonicalOrder
  * @property {(input?: object) => Promise<BrokerOperationResult<unknown>>} getCanonicalOrderHistory
  * @property {(input?: object) => Promise<BrokerOperationResult<unknown>>} getFills
  * @property {(input: object) => Promise<BrokerOperationResult<unknown>>} getPrices
  * @property {(input?: object) => Promise<BrokerOperationResult<unknown>>} getCandles
  * @property {(input: object) => Promise<BrokerOperationResult<unknown>>} createCanonicalOrder
- * @property {(input: {symbol: string, side: "BUY"|"SELL"}) => Promise<BrokerOperationResult<object>>} [getOrderPriceBounds]
+ * @property {(input: {symbol: string, side: "BUY"|"SELL"}) => Promise<BrokerOperationResult<BrokerOrderPriceBounds>>} [getOrderPriceBounds]
  * @property {(input: object) => Promise<BrokerOperationResult<unknown>>} cancelOrder
  * @property {(input: object) => Promise<BrokerOperationResult<unknown>>} cancelAllOpenOrders
  * @property {(input: object) => Promise<BrokerOperationResult<unknown>>} subscribeForPrices
@@ -67,6 +102,8 @@ export const BROKER_METHODS = Object.freeze([
  */
 export const BROKER_OPTIONAL_METHODS = Object.freeze([
   "getOrderPriceBounds",
+  "getManualOpenOrders",
+  "getManualOrder",
 ])
 
 export const BROKER_COMPATIBILITY_METHODS = Object.freeze([

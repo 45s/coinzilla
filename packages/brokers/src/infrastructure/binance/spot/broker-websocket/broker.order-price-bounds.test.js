@@ -47,6 +47,7 @@ test("getOrderPriceBounds resolves side-specific bounds from the live reference 
   assert.equal(result.ok, true)
   assert.deepEqual(result.data, {
     status: "SUPPORTED",
+    symbol: "ADAUSDT",
     side: "SELL",
     minPrice: "9",
     maxPrice: "11",

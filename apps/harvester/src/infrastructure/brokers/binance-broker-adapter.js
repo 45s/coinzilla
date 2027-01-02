@@ -190,6 +190,15 @@ function createBrokerPort({ client, capabilities }) {
       side,
     })
   }
+  if (typeof client.getManualOpenOrders === "function") {
+    broker.getManualOpenOrders = input => client.getManualOpenOrders(input)
+  }
+  if (typeof client.getManualOrder === "function") {
+    broker.getManualOrder = input => client.getManualOrder(input)
+  }
+  if (typeof client.getSymbolFilters === "function") {
+    broker.getManualMarketRules = input => client.getSymbolFilters(input)
+  }
   return Object.freeze(broker)
 }
 
