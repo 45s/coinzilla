@@ -12,8 +12,14 @@ function createGridOrderTraceRecord({ context, stage, details }) {
   const record = {
     message: `GRID_ORDER_TRACE ${stage}`,
     strategyId: StrategyId.GRID,
-    symbol: resolveTraceSymbol({ context, details }),
-    settingsId: resolveTraceSettingsId({ context, details }),
+    symbol: resolveTraceSymbol({
+      context,
+      details,
+    }),
+    settingsId: resolveTraceSettingsId({
+      context,
+      details,
+    }),
     currentPrice: context?.currentPrice,
     running: context?.running,
     stopped: context?.stopped,
@@ -24,7 +30,12 @@ function createGridOrderTraceRecord({ context, stage, details }) {
     pendingFillReconciliationCount: context?.pendingFillReconciliation?.size,
     ...getSafeDetails(details),
   }
-  addHumanReadableReason({ record, stage, details, reason: details.REASON ?? details.reason })
+  addHumanReadableReason({
+    record,
+    stage,
+    details,
+    reason: details.REASON ?? details.reason,
+  })
   return record
 }
 
@@ -55,7 +66,12 @@ function addHumanReadableReason({ record, stage, details, reason }) {
 }
 
 /** Emit a bounded Grid-owned trace without allowing diagnostics to affect trading. */
-export function traceGridOrder({ context, logger, stage, details = {} } = {}) {
+export function traceGridOrder({
+  context,
+  logger,
+  stage,
+  details = {},
+} = {}) {
   const target = logger ?? context?.logger
   if (!target || typeof stage !== "string") {
     return
