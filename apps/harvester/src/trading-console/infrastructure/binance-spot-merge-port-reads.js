@@ -4,7 +4,7 @@ import {
   resultData,
   resultFailure,
   withAccountScope,
-} from "./binance-spot-merge-port-utils.js"
+} from "./binance-spot-merge-port-protocol.js"
 
 function normalizeManualOrders({ result, identity, symbolsByOrderId }) {
   if (result.ok !== true || !Array.isArray(result.data)) {
