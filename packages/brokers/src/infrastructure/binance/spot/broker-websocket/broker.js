@@ -22,6 +22,8 @@ import { adaptBookTickerMessage } from "./helpers/adapt-book-ticker.js"
 import { adaptKlineHistoryRow } from "./helpers/adapters/adapt-kline.js"
 import { createBinanceUserDataClientPort } from "../user-data-client-adapter.js"
 import { adaptCanonicalOrderHistory, createCanonicalOrderHistoryMarket, requireOrderHistoryArray, validateOrderHistoryCursorItems } from "./helpers/adapters/order-history.js"
+import { adaptBinanceManualOrder } from "./helpers/adapters/manual-order-snapshot.js"
+import { BinanceSpotManualOrderSnapshotError } from "./errors/binance-spot-manual-order-snapshot-error.js"
 
 /**
  * @param {import("./config/binance-websocket-config.js").BinanceWebSocketConfig} config
@@ -591,6 +593,94 @@ error })
   }
 
   /**
+   * Read exact provider-owned manual-order attributes for one Binance Spot symbol.
+   * This is intentionally separate from the legacy Order projection.
+   *
+   * @param {{symbol: string}} input
+   * @returns {Promise<BrokerResult<Readonly<object>[]>>}
+   */
+  async getManualOpenOrders({ symbol } = {}) {
+    try {
+      if (typeof symbol !== "string" || !symbol.trim()) {
+        throw new TypeError("getManualOpenOrders requires a non-empty symbol")
+      }
+      const normalizedSymbol = symbol.trim().toUpperCase()
+      const response = await this.tradingConnection.request(
+        "openOrders.status",
+        { symbol: normalizedSymbol },
+        { signed: true },
+      )
+      if (!Array.isArray(response?.data)) {
+        throw new BinanceSpotManualOrderSnapshotError({
+          symbol: normalizedSymbol,
+          cause: new Error("Manual open-order response must be an array"),
+        })
+      }
+      const orders = response.data.map(order => adaptBinanceManualOrder({
+        order,
+        symbol: normalizedSymbol,
+      }))
+      const identities = new Set()
+      for (const order of orders) {
+        if (identities.has(order.brokerOrderId)) {
+          throw new BinanceSpotManualOrderSnapshotError({
+            symbol: normalizedSymbol,
+            cause: new Error("Manual open-order response contains duplicate order IDs"),
+          })
+        }
+        identities.add(order.brokerOrderId)
+      }
+      return toResult({ data: Object.freeze(orders) })
+    } catch (error) {
+      handleErr({
+        where: "BinanceWebSocketBroker.getManualOpenOrders()",
+        error,
+      })
+      return toResult({ errors: [error] })
+    }
+  }
+
+  /**
+   * Read exact provider-owned attributes for one Binance Spot order.
+   *
+   * @param {{symbol: string, orderId: string|number}} input
+   * @returns {Promise<BrokerResult<Readonly<object>|null>>}
+   */
+  async getManualOrder({ symbol, orderId } = {}) {
+    try {
+      if (typeof symbol !== "string" || !symbol.trim()) {
+        throw new TypeError("getManualOrder requires a non-empty symbol")
+      }
+      const normalizedSymbol = symbol.trim().toUpperCase()
+      const normalizedOrderId = normalizeBinanceId(orderId, "requested manual order ID")
+      const response = await this.tradingConnection.request(
+        "order.status",
+        {
+          symbol: normalizedSymbol,
+          orderId: Number(normalizedOrderId),
+        },
+        { signed: true },
+      )
+      return toResult({
+        data: adaptBinanceManualOrder({
+          order: response?.data,
+          symbol: normalizedSymbol,
+          orderId: normalizedOrderId,
+        }),
+      })
+    } catch (error) {
+      if (Number(error?.code) === -2013) {
+        return toResult({ data: null })
+      }
+      handleErr({
+        where: "BinanceWebSocketBroker.getManualOrder()",
+        error,
+      })
+      return toResult({ errors: [error] })
+    }
+  }
+
+  /**
    * @param {{symbol: string, orderId?: string|number, clientOrderId?: string}} options - Exactly one order identifier is required.
    * @returns {Promise<BrokerResult<import("@coinzilla/entities").Order|null>>}
    */
@@ -1026,11 +1116,16 @@ error })
   async getOrderPriceBounds(input = {}) {
     const { symbol, side } = input
     try {
-      const data = await resolveCurrentOrderPriceBounds({
+      const bounds = await resolveCurrentOrderPriceBounds({
         symbol,
         side,
         tradingConnection: this.tradingConnection,
         now: this.now,
+      })
+      const data = Object.freeze({
+        ...bounds,
+        symbol,
+        side,
       })
       return toResult({ data })
     } catch (error) {

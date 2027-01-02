@@ -2,7 +2,7 @@ import assert from "node:assert/strict"
 import test from "node:test"
 import { createHarvesterRuntimeResult } from "./create-harvester-runtime-result.js"
 
-function createRuntimeResources({ accountSnapshot, tradingEngine, includeOpenOrders = true } = {}) {
+function createRuntimeBroker({ accountSnapshot, includeOpenOrders, includeManualOrderReads }) {
   const broker = {
     getCanonicalOrderHistory: () => ["orders"],
     getCanonicalOrder: () => ["order"],
@@ -10,17 +10,67 @@ function createRuntimeResources({ accountSnapshot, tradingEngine, includeOpenOrd
     getPrices: () => ["prices"],
     getAccountSnapshot: () => accountSnapshot,
     getOpenOrders: () => ["open-order"],
+    getManualOpenOrders: () => ({
+      ok: true,
+      data: [],
+    }),
+    getManualOrder: () => ({
+      ok: true,
+      data: null,
+    }),
+    getManualMarketRules: () => ({
+      ok: true,
+      data: {},
+    }),
+    getOrderPriceBounds: ({ symbol, side }) => ({
+      ok: true,
+      data: {
+        status: "NOT_APPLICABLE",
+        symbol,
+        side,
+      },
+    }),
+    cancelOrder: () => ({
+      ok: true,
+      mutationOutcome: "CONFIRMED",
+    }),
+    placeOrder: () => ({
+      ok: true,
+      mutationOutcome: "CONFIRMED",
+    }),
   }
   if (!includeOpenOrders) {
     delete broker.getOpenOrders
   }
+  if (!includeManualOrderReads) {
+    delete broker.getManualOpenOrders
+    delete broker.getManualOrder
+  }
+  return broker
+}
+
+function createRuntimeResources({
+  accountSnapshot,
+  tradingEngine,
+  includeOpenOrders = true,
+  includeManualOrderReads = true,
+} = {}) {
   return {
-    broker,
+    broker: createRuntimeBroker({
+      accountSnapshot,
+      includeOpenOrders,
+      includeManualOrderReads,
+    }),
     tradingEngine,
     userDataState: {
       ready: false,
+      preflightComplete: false,
+      tradingActivationDeferred: false,
+      accountRecoverySnapshotRequired: false,
+      accountRecoverySnapshotVerified: false,
       status: "CONNECTING",
     },
+    userDataSubscription: { disconnect() {} },
     subscriptions: [
       { symbol: "BTCUSDT" },
       { symbol: "BTCUSDT" },
@@ -175,6 +225,50 @@ test("does not advertise an optional open-order reader when the broker does not 
 
   assert.equal(typeof fixture.runtime.getBrokerHistoryReader().getOpenOrders, "undefined",
     "Optional open-order capability must only be exposed when the underlying broker implements it.")
+})
+
+test("exposes the account-scoped Binance merge port only with complete capabilities and safe runtime readiness", () => {
+  const fixture = createRuntimeFixture()
+  const { runtime, resources } = fixture
+  const port = runtime.getTradingConsoleMergePort()
+
+  assert.equal(port.providerType, "binance")
+  assert.equal(port.providerInstanceId, "binance-testnet-primary")
+  assert.equal(port.accountId, "account-primary")
+  assert.equal(port.environment, "testnet")
+  assert.equal(port.isUserDataReady(), false)
+  assert.equal(port.isMutationReady(), false)
+
+  resources.userDataState.ready = true
+  resources.userDataState.preflightComplete = true
+  assert.equal(port.isUserDataReady(), true)
+  assert.equal(port.isMutationReady(), true)
+
+  resources.userDataState.streamUnsafe = true
+  assert.equal(port.isUserDataReady(), false)
+  assert.equal(port.isMutationReady(), false)
+})
+
+test("blocks Binance merge readiness while account-recovery reconciliation is incomplete", () => {
+  const fixture = createRuntimeFixture()
+  const { runtime, resources } = fixture
+  const port = runtime.getTradingConsoleMergePort()
+  resources.userDataState.ready = true
+  resources.userDataState.preflightComplete = true
+  resources.userDataState.accountRecoverySnapshotRequired = true
+  resources.userDataState.accountRecoverySnapshotVerified = false
+
+  assert.equal(port.isUserDataReady(), false)
+  assert.equal(port.isMutationReady(), false)
+
+  resources.userDataState.accountRecoverySnapshotVerified = true
+  assert.equal(port.isUserDataReady(), true)
+  assert.equal(port.isMutationReady(), true)
+})
+
+test("does not expose the Binance merge port when exact manual-order reads are unavailable", () => {
+  const fixture = createRuntimeFixture({ includeManualOrderReads: false })
+  assert.equal(fixture.runtime.getTradingConsoleMergePort(), undefined)
 })
 
 test("completes startup only after market-data startup succeeds", async () => {

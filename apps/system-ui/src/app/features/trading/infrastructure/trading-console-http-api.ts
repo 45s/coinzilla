@@ -66,6 +66,10 @@ export class TradingConsoleHttpApi implements TradingConsoleApi, OrderMergeApi {
   ): Promise<MergeEnvelope<MergePreview>> {
     return this.post<MergePreview>(selectedRoute(selection), "/merge-preview", {
       sourceOrderIds,
+      symbol: selection.symbol,
+      providerInstanceId: selection.providerInstanceId,
+      accountId: selection.accountId,
+      environment: selection.environment,
     })
   }
 
@@ -75,6 +79,10 @@ export class TradingConsoleHttpApi implements TradingConsoleApi, OrderMergeApi {
   ): Promise<MergeEnvelope<unknown>> {
     return this.post<unknown>(selectedRoute(selection), "/merge", {
       sourceOrderIds,
+      symbol: selection.symbol,
+      providerInstanceId: selection.providerInstanceId,
+      accountId: selection.accountId,
+      environment: selection.environment,
       confirmation: "MERGE SELECTED ORDERS",
     })
   }
