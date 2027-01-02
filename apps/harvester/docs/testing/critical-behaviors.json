@@ -9279,7 +9279,7 @@
         },
         {
           "path": "src/domain/configuration/create-effective-strategy-configuration-fingerprint.test.js",
-          "name": "includes configured strategy pairs when the legacy strategy record omits its optional enabled flag",
+          "name": "rejects configured strategy records without an explicit enabled flag",
           "kind": "normal"
         },
         {
