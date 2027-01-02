@@ -59,6 +59,7 @@ quoteAsset })
 const appConfig = {
   strategies: {
     conservative: {
+      enabled: true,
       pairs: {
         BTCUSDT: { enabled: true,
 keepQuantity: 0.01,
