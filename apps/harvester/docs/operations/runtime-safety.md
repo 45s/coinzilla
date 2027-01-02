@@ -32,3 +32,17 @@ Start with the procedure matching the task. Do not treat a runbook as standing a
 - Recovery Seller execution and Telegram Command Center are suppressed while the master recovery component is off because both depend on durable operational-state facts.
 - External/unowned orders and balances are not adopted automatically.
 - Read-only tools do not authorize or imply permission to run destructive commands.
+
+## Shutdown failure diagnostics
+
+Every shutdown phase records correlated input/output diagnostics under `diagnosticArea: HARVESTER_SHUTDOWN`. The `SHUTDOWN_PHASE_INPUT` and `SHUTDOWN_PHASE_OUTPUT` events include phase/stage, timeout budget and deadline context, timestamps, elapsed duration, result status, and bounded structured result data. A thrown phase emits `SHUTDOWN_PHASE_THROWN` with the stable error code, nested cause summary, and timing.
+
+The final `Shutdown incomplete` record is the incident summary. Inspect, in order:
+
+- `stageFailures[].stage`, `stageFailures[].errors[]`, and `stageFailures[].result` for the exact failed phase, stable error/reason codes, nested causes, and captured phase output.
+- `strategyBlockers[]` for strategy/participant identity, market, blocker code/reason, and expected versus actual safety state.
+- `strategySafety[]` for each participant's current safety state and per-market proof revisions/diagnostics.
+- `pendingOperations[]` for operations that timed out or remain in flight; a pending participant must not be treated as safe merely because the final order sweep succeeded.
+- `unresolvedOrders[]` and order-sweep failure details for canonical order identity, side, status, quantities, ownership and terminality evidence.
+
+Diagnostic snapshots are depth-, size- and string-bounded and redact sensitive-key values. They are observational only: missing diagnostics or a logging failure never converts an unproven shutdown into success. Keep the process lock and runtime services when shutdown is incomplete; correct the reported blocker and request a fresh proof rather than force-killing the process.
