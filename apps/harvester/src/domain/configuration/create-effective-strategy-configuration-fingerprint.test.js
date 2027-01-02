@@ -219,6 +219,10 @@ test("merges duplicate markets across enabled strategies without losing an enabl
         enabled: true,
         pairs: { ADAUSDT: { enabled: true } },
       },
+      grid: {
+        enabled: true,
+        pairs: { ADAUSDT: { enabled: false } },
+      },
     },
   })
 
