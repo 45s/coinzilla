@@ -2232,6 +2232,13 @@ test("emits per-execution debug audit records with commission and before/after a
 
 function configureStartupHistoryBroker({ broker, calls }) {
   broker.capabilities = createBinanceCapabilities()
+  broker.getExchangeMarkets = async () => ({
+    ok: true,
+    data: [
+      createMarketMetadata("BTCUSDT").market,
+      createMarketMetadata("ETHUSDT").market,
+    ],
+  })
   broker.getCanonicalOrderHistory = async ({ symbol, orderId }) => {
     calls.push(`history:orders:${symbol}:${orderId}`)
     return {
