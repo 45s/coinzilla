@@ -463,6 +463,78 @@ function createScopedMergeMethods({ createMerger, brokerPort, identity, logger, 
   }
 }
 
+async function createWorkspaceSnapshot({ brokerPort, workspaceMerger, identity, allowOrderMutations, mergeState, symbol }) {
+  let markets
+  try {
+    markets = await brokerPort.getExchangeMarkets()
+  } catch (cause) {
+    return {
+      ok: false,
+      error: {
+        code: "BINANCE_SPOT_MERGE_MARKET_CATALOG_UNAVAILABLE",
+        message: "The Binance Spot market catalog could not be loaded.",
+        cause,
+      },
+    }
+  }
+  if (markets?.ok !== true || !Array.isArray(markets.data)) {
+    return {
+      ok: false,
+      error: {
+        code: markets?.errors?.[0]?.code ?? "BINANCE_SPOT_MERGE_MARKET_CATALOG_UNAVAILABLE",
+        message: markets?.errors?.[0]?.message ?? "The Binance Spot market catalog could not be verified.",
+      },
+    }
+  }
+
+  let mergeableOrders = { ok: true, data: [] }
+  if (typeof symbol === "string" && symbol.trim()) {
+    mergeableOrders = await workspaceMerger.listMergeableOrders({
+      symbol: symbol.trim().toUpperCase(),
+    })
+  }
+  if (mergeableOrders?.ok !== true || !Array.isArray(mergeableOrders.data)) {
+    return {
+      ok: false,
+      error: {
+        code: mergeableOrders?.errors?.[0]?.code ?? "BINANCE_SPOT_MERGE_ORDERS_UNAVAILABLE",
+        message: mergeableOrders?.errors?.[0]?.message ?? "Binance mergeable orders could not be verified.",
+      },
+    }
+  }
+
+  const status = createStatus({
+    brokerPort,
+    identity,
+    allowOrderMutations,
+    mergeState,
+  })
+  return {
+    ok: true,
+    data: {
+      provider: "binance",
+      marketType: "spot",
+      providerInstanceId: identity.providerInstanceId,
+      accountId: identity.accountId,
+      environment: identity.environment,
+      connected: true,
+      userDataReady: status.userDataReady,
+      userDataStatus: {
+        state: status.userDataReady ? "ready" : "not_ready",
+      },
+      allowLiveOrderMutations: status.orderMutationAuthorized,
+      orderMutationState: status.orderMutationState,
+      mergeAvailable: true,
+      reconciliationSupported: false,
+      data: {
+        markets,
+        mergeableOrders,
+      },
+      observedAt: new Date().toISOString(),
+    },
+  }
+}
+
 function createMultiAccountAdapter({ runtime, env, logger }) {
   const runtimes = runtime.accountRuntimes.filter(accountRuntime =>
     accountRuntime?.providerType === "binance"
@@ -487,6 +559,13 @@ function createMultiAccountAdapter({ runtime, env, logger }) {
     available: availableAdapters.length > 0,
     provider: "binance",
     marketType: "spot",
+    getWorkspace: async () => ({
+      ok: false,
+      error: {
+        code: "BINANCE_SPOT_ACCOUNT_SELECTION_REQUIRED",
+        message: "The Trading page supports one active Binance Spot account. Use Open Orders to merge across multiple Binance accounts.",
+      },
+    }),
     getStatus: () => Object.freeze({
       available: availableAdapters.length > 0,
       provider: "binance",
@@ -633,6 +712,30 @@ export function createBinanceSpotMergeConsoleAdapter({
       identity,
       allowOrderMutations,
       mergeState,
+    }),
+    getWorkspace: ({ symbol } = {}) => createWorkspaceSnapshot({
+      brokerPort,
+      workspaceMerger,
+      identity,
+      allowOrderMutations,
+      mergeState,
+      symbol,
+    }),
+    reconcile: async () => ({
+      ok: false,
+      error: {
+        code: "BINANCE_SPOT_RECONCILIATION_AUTOMATIC",
+        message: "Binance Spot private-session readiness is managed by Harvester and cannot be manually reconciled from this page.",
+      },
+    }),
+    placeOrder: async () => ({
+      ok: false,
+      mutationOutcome: "NOT_SENT",
+      orderOutcome: "NOT_SENT",
+      error: {
+        code: "BINANCE_SPOT_MANUAL_ORDER_ENTRY_NOT_ENABLED",
+        message: "Manual Binance order entry is not enabled in this delivery. Use the verified merge workflow.",
+      },
     }),
     listMergeableOrders: workspaceMerger.listMergeableOrders,
     ...methods,
