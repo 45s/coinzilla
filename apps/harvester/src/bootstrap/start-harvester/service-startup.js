@@ -168,7 +168,13 @@ function traceGridDispatch({
   })
 }
 
-function traceGridDispatchFailure({ startup, input, resources, engineResult, error }) {
+function traceGridDispatchFailure({
+      startup,
+      input,
+      resources,
+      engineResult,
+      error,
+    }) {
   traceGridDispatch({
     startup,
     input,
