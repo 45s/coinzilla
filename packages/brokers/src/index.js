@@ -4,6 +4,7 @@ export { BitunixSpotBroker, BitunixSpotConfig } from "./infrastructure/bitunix/s
 export { BitunixFuturesBroker, BitunixFuturesConfig, BitunixFuturesWebSocketClient } from "./infrastructure/bitunix/futures/index.js"
 export { BitunixSpotWebSocketClient, BitunixWebSocketError } from "./infrastructure/bitunix/spot/api/websocket-client.js"
 export { normalizeBinanceId } from "./infrastructure/binance/spot/adapters/normalize-binance-id.js"
+export { BinanceSpotManualOrderSnapshotError } from "./infrastructure/binance/spot/broker-websocket/errors/binance-spot-manual-order-snapshot-error.js"
 export {
   BrokerCapabilities,
   BROKER_CAPABILITY_TYPES,

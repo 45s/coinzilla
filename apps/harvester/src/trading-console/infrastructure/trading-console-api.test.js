@@ -309,7 +309,7 @@ test("merge endpoint requires explicit confirmation before invoking the broker-n
   assert.equal(invoked, false)
 })
 
-test("merge endpoint sends only broker order IDs after explicit confirmation", async () => {
+test("merge endpoint forwards selected broker IDs and explicit confirmation only", async () => {
   let received
   const response = createResponse()
   const sourceOrderIds = ["order-1", "order-2"]
@@ -336,7 +336,10 @@ test("merge endpoint sends only broker order IDs after explicit confirmation", a
     }),
   })
   assert.equal(response.status, 200)
-  assert.deepEqual(received, { sourceOrderIds })
+  assert.deepEqual(received, {
+    sourceOrderIds,
+    confirmation: "MERGE SELECTED ORDERS",
+  })
   assert.deepEqual(response.body.data, { merged: true })
 })
 
@@ -375,6 +378,48 @@ test("merge preview delegates only selected IDs to broker-authoritative reads", 
   assert.deepEqual(response.body.data.replacement, {
     quantity: "2",
     price: "1",
+  })
+})
+
+test("Binance Spot merge requests preserve exact provider account scope", async () => {
+  const response = createResponse()
+  let received
+  const sourceOrderIds = ["101", "102"]
+  const scope = {
+    providerInstanceId: "binance-testnet",
+    accountId: "primary",
+    environment: "testnet",
+    symbol: "BTCUSDT",
+  }
+  await handleTradingConsoleRequest({
+    request: createRequest({
+      method: "POST",
+      body: {
+        sourceOrderIds,
+        ...scope,
+        confirmation: "MERGE SELECTED ORDERS",
+      },
+    }),
+    response,
+    pathname: "/api/v1/trading/console/binance/spot/merge",
+    tradingConsoles: {
+      "binance:spot": createConsole({
+        mergeOrders: async input => {
+          received = input
+          return {
+            ok: true,
+            mutationOutcome: "CONFIRMED",
+            orderOutcome: "CONFIRMED",
+          }
+        },
+      }),
+    },
+  })
+  assert.equal(response.status, 200)
+  assert.deepEqual(received, {
+    sourceOrderIds,
+    ...scope,
+    confirmation: "MERGE SELECTED ORDERS",
   })
 })
 

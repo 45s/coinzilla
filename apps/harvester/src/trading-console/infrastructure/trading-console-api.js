@@ -132,6 +132,10 @@ async function dispatchMergePreview({ response, input, tradingConsole }) {
   try {
     const result = await tradingConsole.previewMergeOrders({
       sourceOrderIds: input?.sourceOrderIds,
+      ...(typeof input?.symbol === "string" ? { symbol: input.symbol } : {}),
+      ...(typeof input?.providerInstanceId === "string" ? { providerInstanceId: input.providerInstanceId } : {}),
+      ...(typeof input?.accountId === "string" ? { accountId: input.accountId } : {}),
+      ...(typeof input?.environment === "string" ? { environment: input.environment } : {}),
     })
     send({
       response,
@@ -174,6 +178,11 @@ async function dispatchMerge({
   try {
     const result = await tradingConsole.mergeOrders({
       sourceOrderIds: input?.sourceOrderIds,
+      ...(typeof input?.symbol === "string" ? { symbol: input.symbol } : {}),
+      ...(typeof input?.providerInstanceId === "string" ? { providerInstanceId: input.providerInstanceId } : {}),
+      ...(typeof input?.accountId === "string" ? { accountId: input.accountId } : {}),
+      ...(typeof input?.environment === "string" ? { environment: input.environment } : {}),
+      confirmation: input?.confirmation,
     })
     send({
       response,

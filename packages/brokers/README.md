@@ -206,6 +206,10 @@ try {
 
 These are one-shot RPC reads, not streaming subscriptions. No continuous public price/depth/K-line feed or private order/execution/balance event stream is implemented. The existing `BitunixSpotBroker` REST methods are unchanged and do not silently switch transports.
 
+## Exact Binance manual-order snapshots
+
+`getManualOpenOrders({ symbol })` and `getManualOrder({ symbol, orderId })` are Binance Spot-only optional Broker extensions for workflows that must recreate an existing manual order exactly. They return exact decimal strings for original, executed and remaining quantity and limit price, along with validated IDs, symbol, side, type, status, time-in-force, expiry and supported immutable execution policy. They do not alter the legacy `getOpenOrders()` / `Order` compatibility shape. Missing required fields, mismatched response identity, duplicate IDs, malformed decimals, iceberg, conditional, linked OCO/OTO order-list, smart-order-routed or strategy-managed semantics or unsupported self-trade-prevention values fail the read; callers must not infer GTC or reconstruct unsupported order semantics. The Trading Console merge use case further restricts eligible source orders to ordinary GTC LIMIT orders. Binance order IDs are scoped to a symbol, not globally unique; consumers must bind the requested symbol to every selected order ID and verify the returned symbol before mutation.
+
 ## Canonical order placement response
 
 The canonical `createCanonicalOrder()` contract requires the complete exchange order facts (exchange order ID, client order ID, type, side, original/executed quantities, price and status) to construct a `CanonicalOrder`. Binance Spot defaults `LIMIT` and `MARKET` to `FULL`, but defaults other order types such as `LIMIT_MAKER` to the minimal `ACK` response. ACK contains identifiers and transaction time only; it is not sufficient for canonical ownership tracking.
