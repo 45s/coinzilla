@@ -459,6 +459,19 @@ function traceGridRestorationFailure({ startup,
   })
 }
 
+function traceGridRestorationOutput({ startup, symbol, evidence }) {
+  traceGridOrder({
+    logger: startup.gridOrderTraceLogger,
+    stage: "restore_reconciliation.output",
+    details: {
+      symbol,
+      outcome: "RECONCILED",
+      activeOrderCount: evidence.activeOrders.length,
+      pendingFillReconciliationCount: evidence.snapshot.fillReconciliationPendingCount,
+    },
+  })
+}
+
 async function reconcileGridRestorationForMarket({ startup,
   engine,
   symbol,
@@ -505,16 +518,7 @@ async function reconcileGridRestorationForMarket({ startup,
       })
     }
     runtime.confirmSubmissionReconciled()
-    traceGridOrder({
-      logger: startup.gridOrderTraceLogger,
-      stage: "restore_reconciliation.output",
-      details: {
-        symbol,
-        outcome: "RECONCILED",
-        activeOrderCount: evidence.activeOrders.length,
-        pendingFillReconciliationCount: evidence.snapshot.fillReconciliationPendingCount,
-      },
-    })
+    traceGridRestorationOutput({ startup, symbol, evidence })
   } catch (error) {
     traceGridRestorationFailure({ startup,
       symbol,
