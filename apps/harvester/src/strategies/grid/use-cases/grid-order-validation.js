@@ -103,22 +103,37 @@ function validateOrderRuntimeState({ context,
   })
 }
 
-function validateOrderTerms({ context,
-  side,
-  price,
-  quantity,
-  level }) {
-  if (!validateOrderFinancialValue({ context,
+function validatePositiveOrderValue({ context, side, price, quantity, value, field, reasonCode, reason }) {
+  const valid = validateOrderFinancialValue({
+    context,
+    value,
+    field,
+  })
+  if (valid) {
+    return true
+  }
+  return rejectOrderValidation({
+    context,
+    side,
+    price,
+    quantity,
+    reasonCode,
+    reason,
+  })
+}
+
+function validateOrderTerms({ context, side, price, quantity, level }) {
+  if (!validatePositiveOrderValue({
+    context,
+    side,
+    price,
+    quantity,
     value: price,
-    field: "price" })) {
-    return rejectOrderValidation({
-      context,
-      side,
-      price,
-      quantity,
-      reasonCode: "GRID_ORDER_PRICE_NOT_POSITIVE",
-      reason: "Order price must be a positive exact decimal string.",
-    })
+    field: "price",
+    reasonCode: "GRID_ORDER_PRICE_NOT_POSITIVE",
+    reason: "Order price must be a positive exact decimal string.",
+  })) {
+    return false
   }
   if (side !== "BUY" && side !== "SELL") {
     throw createGridCalculationError({
@@ -153,19 +168,16 @@ function validateOrderTerms({ context,
       },
     })
   }
-  if (!validateOrderFinancialValue({ context,
+  return validatePositiveOrderValue({
+    context,
+    side,
+    price,
+    quantity,
     value: quantity,
-    field: "quantity" })) {
-    return rejectOrderValidation({
-      context,
-      side,
-      price,
-      quantity,
-      reasonCode: "GRID_ORDER_QUANTITY_NOT_POSITIVE",
-      reason: "Order quantity must be a positive exact decimal string.",
-    })
-  }
-  return true
+    field: "quantity",
+    reasonCode: "GRID_ORDER_QUANTITY_NOT_POSITIVE",
+    reason: "Order quantity must be a positive exact decimal string.",
+  })
 }
 
 function validateOrderRequest({ context,
