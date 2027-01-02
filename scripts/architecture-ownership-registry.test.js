@@ -24,6 +24,7 @@ const createFixture = (registry) => {
   writeFileSync(join(root, "app/AGENTS.md"), "# App\n")
   writeFileSync(join(root, "app/docs/README.md"), "# Docs\n")
   writeFileSync(join(root, "app/test/domain.test.js"), "export {}\n")
+  writeFileSync(join(root, "app/src/domain/index.js"), "export {}\n")
   mkdirSync(join(root, "architecture"), { recursive: true })
   writeFileSync(join(root, "architecture/ownership-registry.json"), JSON.stringify(registry))
   return root
@@ -91,6 +92,7 @@ const validRegistry = {
       workspace: "example",
       sourceRoots: ["app/src/domain"],
       publicContracts: ["domain API"],
+      publicEntrypoints: ["app/src/domain/index.js"],
       documentation: ["app/docs"],
       tests: ["app/test/domain.test.js"],
       verification: ["pnpm --filter @example/app test"],
@@ -124,6 +126,7 @@ test("rejects missing source, documentation and test ownership paths", (t) => {
     force: true,
   }))
   assert.deepEqual(findArchitectureRegistryViolations({ root }), [
+    "Context example-domain public entrypoint is outside its source roots: app/src/domain/index.js",
     "Context example-domain references missing documentation path: app/docs/missing",
     "Context example-domain references missing sourceRoots path: app/src/missing",
     "Context example-domain references missing tests path: app/test/missing.test.js",
@@ -267,5 +270,48 @@ test("rejects source roots shared by multiple bounded contexts", (t) => {
     findArchitectureRegistryViolations({ root }).some((value) =>
       value.includes("is owned by both example-domain and duplicate-owner"),
     ),
+  )
+})
+
+
+test("rejects public entrypoints outside owned roots or missing from source", (t) => {
+  const root = createFixture({
+    ...validRegistry,
+    contexts: [
+      {
+        ...validRegistry.contexts[0],
+        publicEntrypoints: ["app/src/missing/index.js"],
+      },
+    ],
+  })
+  t.after(() => rmSync(root, {
+    recursive: true,
+    force: true,
+  }))
+  const violations = findArchitectureRegistryViolations({ root })
+  assert.ok(violations.some((value) => value.includes("outside its source roots")))
+  assert.ok(violations.some((value) => value.includes("references missing public entrypoint")))
+})
+
+
+test("rejects public entrypoints claimed by multiple bounded contexts", (t) => {
+  const root = createFixture({
+    ...validRegistry,
+    contexts: [
+      ...validRegistry.contexts,
+      {
+        ...validRegistry.contexts[0],
+        id: "nested-context",
+        sourceRoots: ["app/src"],
+      },
+    ],
+  })
+  t.after(() => rmSync(root, {
+    recursive: true,
+    force: true,
+  }))
+  assert.ok(
+    findArchitectureRegistryViolations({ root }).some((value) =>
+      value.includes("Public entrypoint app/src/domain/index.js is owned by both")),
   )
 })

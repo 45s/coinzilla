@@ -494,3 +494,29 @@ error() {} },
   assert.equal(result.available, false)
   assert.equal(result.state, "initialization_failed")
 })
+
+
+it("reports resource cleanup failures instead of resolving a successful close", async () => {
+  const database = createDatabaseDouble()
+  database.close = async () => {
+    throw new Error("database close failed")
+  }
+  const result = await prepareLedgerPersistence({
+    env: {
+      HARVESTER_LEDGER_MONGODB_URI: "mongodb://localhost:27017",
+    },
+    createDatabase: () => database,
+    createMongoProvider: () => ({}),
+  })
+
+  assert.equal(result.available, true)
+  await assert.rejects(
+    result.close(),
+    (error) => {
+      assert.ok(error instanceof AggregateError)
+      assert.equal(error.errors.length, 1)
+      assert.equal(error.errors[0].message, "database close failed")
+      return true
+    },
+  )
+})

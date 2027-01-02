@@ -1151,7 +1151,8 @@
         "src/strategies/coin-grabber/conservative/domain/assert-terminal-recovery-sell-order.js",
         "src/use-cases/strategy-account-balance-context.js",
         "src/shared/application/recovery-sell-cancellation-command.js",
-        "src/shared/application/recovery-sell-cancellation-application.js"
+        "src/shared/application/recovery-sell-cancellation-application.js",
+        "src/bootstrap/portfolio/create-strategy-portfolio-capabilities-factory.js"
       ],
       "tests": [
         {
@@ -1328,6 +1329,11 @@
           "path": "src/strategies/coin-grabber/conservative/use-cases/update-trading-accounting.test.js",
           "name": "keeps the ADA trace accounting and realized P&L stable across duplicate delivery",
           "kind": "integration"
+        },
+        {
+          "path": "src/bootstrap/portfolio/create-strategy-portfolio-capabilities-factory.test.js",
+          "name": "portfolio capability composition exposes its public bootstrap factory",
+          "kind": "normal"
         }
       ],
       "runtimeStatus": "active",
@@ -6330,6 +6336,56 @@
           "path": "src/strategies/legacy-position-reducer/use-cases/create-runtime-evaluator.test.js",
           "name": "logs every exact reconciliation blocker before LPR BUY policy evaluation",
           "kind": "failure"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/use-cases/transition-sell-eligibility.test.js",
+          "name": "SELL eligibility preserves every independent order and runtime blocker",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/use-cases/transition-sell-action.test.js",
+          "name": "SELL action construction preserves the profitability floor and rounds to market tick",
+          "kind": "normal"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/use-cases/evaluate-buy-transition.test.js",
+          "name": "returns a non-submit BUY decision without invoking authorization or submission",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/use-cases/evaluate-buy-transition.test.js",
+          "name": "fails closed when the BUY policy returns an incomplete submit action",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/use-cases/evaluate-sell-transition.test.js",
+          "name": "returns a non-submit SELL decision without invoking authorization or submission",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/use-cases/evaluate-sell-transition.test.js",
+          "name": "wraps SELL policy exceptions with the typed LPR policy error",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/use-cases/submit-authorized-transition-action.test.js",
+          "name": "does not submit an action rejected by the final authorization gate",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/use-cases/submit-authorized-transition-action.test.js",
+          "name": "submits only after final authorization succeeds",
+          "kind": "normal"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/use-cases/evaluate-sell-transition.test.js",
+          "name": "creates and submits a profitable SELL action through final authorization",
+          "kind": "normal"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/use-cases/evaluate-sell-transition.test.js",
+          "name": "returns a decision without an outcome and logs the missing SELL policy result",
+          "kind": "failure"
         }
       ],
       "runtimeStatus": "active",
@@ -6387,7 +6443,12 @@
         "src/bootstrap/user-data/handle-post-fill-strategy-evaluation-failure.js",
         "src/strategies/legacy-position-reducer/use-cases/cancel-active-sell.js",
         "src/strategies/legacy-position-reducer/use-cases/sell-target-preview.js",
-        "src/strategies/legacy-position-reducer/use-cases/handle-terminal-partial-buy.js"
+        "src/strategies/legacy-position-reducer/use-cases/handle-terminal-partial-buy.js",
+        "src/strategies/legacy-position-reducer/use-cases/transition-sell-action.js",
+        "src/strategies/legacy-position-reducer/use-cases/transition-sell-eligibility.js",
+        "src/strategies/legacy-position-reducer/use-cases/evaluate-buy-transition.js",
+        "src/strategies/legacy-position-reducer/use-cases/evaluate-sell-transition.js",
+        "src/strategies/legacy-position-reducer/use-cases/submit-authorized-transition-action.js"
       ],
       "integrationRequired": true,
       "tests": [
@@ -6725,6 +6786,41 @@
           "path": "src/strategies/legacy-position-reducer/use-cases/handle-terminal-partial-buy.test.js",
           "name": "fails closed when durable STOP is unavailable or unacknowledged",
           "kind": "failure"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/use-cases/transition-sell-action.test.js",
+          "name": "SELL action construction preserves the profitability floor and rounds to market tick",
+          "kind": "normal"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/use-cases/transition-sell-action.test.js",
+          "name": "SELL action construction does not create an action for a non-submit decision",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/use-cases/transition-sell-eligibility.test.js",
+          "name": "SELL eligibility passes only when order, cycle, runtime and inventory gates pass",
+          "kind": "normal"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/use-cases/transition-sell-eligibility.test.js",
+          "name": "SELL eligibility reports independent runtime and inventory blockers",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/use-cases/create-transition-evaluator.test.js",
+          "name": "does not submit when authorization denies or returns an invalid result",
+          "kind": "failure"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/use-cases/create-transition-evaluator.test.js",
+          "name": "submits one owned SELL at the higher market price while preserving the profitable plan floor",
+          "kind": "normal"
+        },
+        {
+          "path": "src/strategies/legacy-position-reducer/use-cases/create-transition-evaluator.test.js",
+          "name": "does not submit a BUY after the SELL policy latches STOP",
+          "kind": "failure"
         }
       ],
       "runtimeStatus": "active",
@@ -6857,6 +6953,11 @@
           "path": "src/bootstrap/start-harvester-runtime-contexts.test.js",
           "name": "composes strategy-owned capabilities for the trading-engine Portfolio workflow",
           "kind": "normal"
+        },
+        {
+          "path": "src/bootstrap/portfolio/create-strategy-portfolio-capabilities-factory.test.js",
+          "name": "portfolio capability composition exposes its public bootstrap factory",
+          "kind": "normal"
         }
       ],
       "runtimeStatus": "active",
@@ -6965,7 +7066,13 @@
         "src/ledger/infrastructure/ledger-history-identity.js",
         "src/ledger/infrastructure/ledger-order-history-repository.js",
         "src/ledger/infrastructure/ledger-history-cursor-repository.js",
-        "src/ledger/infrastructure/ledger-history-cursor-values.js"
+        "src/ledger/infrastructure/ledger-history-cursor-values.js",
+        "src/ledger/infrastructure/ledger-storage-health-errors.js",
+        "src/ledger/infrastructure/ledger-storage-health-probe.js",
+        "src/ledger/infrastructure/ledger-storage-health.js",
+        "src/ledger/infrastructure/create-ledger-persistence-resources.js",
+        "src/ledger/infrastructure/ledger-preparation-failure.js",
+        "src/ledger/infrastructure/resolve-ledger-provider.js"
       ],
       "tests": [
         {
@@ -7251,6 +7358,96 @@
         {
           "path": "src/use-cases/trading-history/queries.test.js",
           "name": "rejects unsupported filters, invalid sides, and out-of-range pagination with stable query errors",
+          "kind": "failure"
+        },
+        {
+          "path": "src/ledger/infrastructure/ledger-storage-health.test.js",
+          "name": "unavailable Ledger storage exposes stable health and status diagnostics",
+          "kind": "normal"
+        },
+        {
+          "path": "src/ledger/infrastructure/ledger-storage-health-errors.test.js",
+          "name": "normalizes only useful diagnostic codes",
+          "kind": "normal"
+        },
+        {
+          "path": "src/ledger/infrastructure/ledger-storage-health-errors.test.js",
+          "name": "describes an empty and nested provider error chain",
+          "kind": "normal"
+        },
+        {
+          "path": "src/ledger/infrastructure/ledger-storage-health-errors.test.js",
+          "name": "caps error chains to ten entries",
+          "kind": "failure"
+        },
+        {
+          "path": "src/ledger/infrastructure/ledger-storage-health-errors.test.js",
+          "name": "uses an explicit health probe error code when supplied",
+          "kind": "normal"
+        },
+        {
+          "path": "src/ledger/infrastructure/ledger-storage-health-errors.test.js",
+          "name": "combines probe and cleanup failures without losing either cause",
+          "kind": "failure"
+        },
+        {
+          "path": "src/ledger/infrastructure/ledger-storage-health-errors.test.js",
+          "name": "health diagnostic logging is best-effort when logger methods throw",
+          "kind": "failure"
+        },
+        {
+          "path": "src/ledger/infrastructure/ledger-storage-health.test.js",
+          "name": "unavailable Ledger storage reports diagnostics through the persistence composition",
+          "kind": "failure"
+        },
+        {
+          "path": "src/ledger/infrastructure/ledger-storage-health.test.js",
+          "name": "disabled Ledger storage uses stable fallback diagnostics",
+          "kind": "failure"
+        },
+        {
+          "path": "src/ledger/infrastructure/ledger-storage-health-probe.test.js",
+          "name": "runs the complete CRUD probe and reads every Ledger collection",
+          "kind": "normal"
+        },
+        {
+          "path": "src/ledger/infrastructure/ledger-storage-health-probe.test.js",
+          "name": "reports the failed CRUD operation and still attempts disposable-record cleanup",
+          "kind": "failure"
+        },
+        {
+          "path": "src/ledger/infrastructure/prepare-ledger-persistence.test.js",
+          "name": "reports an explicit unavailable state when MongoDB is not configured",
+          "kind": "failure"
+        },
+        {
+          "path": "src/ledger/infrastructure/prepare-ledger-persistence.test.js",
+          "name": "composes Ledger repositories over the configured provider-neutral MongoDB database",
+          "kind": "normal"
+        },
+        {
+          "path": "src/ledger/infrastructure/prepare-ledger-persistence.test.js",
+          "name": "keeps Harvester startup available when MongoDB connection fails",
+          "kind": "failure"
+        },
+        {
+          "path": "src/ledger/infrastructure/resolve-ledger-provider.test.js",
+          "name": "resolves the isolated SQLite Ledger provider for an explicit trading mode",
+          "kind": "normal"
+        },
+        {
+          "path": "src/ledger/infrastructure/resolve-ledger-provider.test.js",
+          "name": "rejects SQLite provider resolution without an explicit supported trading mode",
+          "kind": "failure"
+        },
+        {
+          "path": "src/ledger/infrastructure/resolve-ledger-provider.test.js",
+          "name": "rejects unsupported Ledger provider names with the stable persistence code",
+          "kind": "failure"
+        },
+        {
+          "path": "src/ledger/infrastructure/prepare-ledger-persistence.test.js",
+          "name": "reports resource cleanup failures instead of resolving a successful close",
           "kind": "failure"
         }
       ]
@@ -8267,11 +8464,6 @@
           "path": "test/infrastructure/config/load-app-config.test.js",
           "name": "does not resolve or validate Coin Grabber markets when Coin Grabber is disabled",
           "kind": "normal"
-        },
-        {
-          "path": "test/infrastructure/config/load-app-config.test.js",
-          "name": "does not resolve market metadata for any preset when Grid is globally disabled",
-          "kind": "normal"
         }
       ],
       "runtimeStatus": "active",
@@ -8322,11 +8514,7 @@
       "sourceModules": [
         "src/use-cases/record-configuration-baseline.js",
         "src/use-cases/record-process-started.js",
-        "src/bootstrap/start-harvester/service-startup.js",
-        "src/application/events/lifecycle-event-dtos/runtime-lifecycle-events.js",
-        "src/bootstrap/process-runtime-status.js",
-        "src/bootstrap/notifications/subscribe-harvester-telegram-notifications.js",
-        "src/bootstrap/notifications/format-telegram-notification.js"
+        "src/bootstrap/start-harvester/service-startup.js"
       ],
       "tests": [
         {
@@ -8342,41 +8530,6 @@
         {
           "path": "src/bootstrap/operational-state/callbacks.test.js",
           "name": "composes every durable Operational State callback with the owning store and exact facts",
-          "kind": "integration"
-        },
-        {
-          "path": "src/application/events/lifecycle-event-dtos.test.js",
-          "name": "maps application-start facts to an allowlisted plain DTO",
-          "kind": "normal"
-        },
-        {
-          "path": "src/application/events/lifecycle-event-dtos.test.js",
-          "name": "rejects missing or unsupported trading mode in the started lifecycle event",
-          "kind": "failure"
-        },
-        {
-          "path": "src/bootstrap/process-runtime-status.test.js",
-          "name": "publishes runtime status with the enabled market list and trading readiness",
-          "kind": "normal"
-        },
-        {
-          "path": "src/bootstrap/notifications/format-telegram-notification.test.js",
-          "name": "uses the approved compact icon and layout for each notification type",
-          "kind": "normal"
-        },
-        {
-          "path": "src/bootstrap/notifications/subscribe-harvester-telegram-notifications.test.js",
-          "name": "maps Harvester lifecycle, broker, order, execution, and account events into actionable Telegram events",
-          "kind": "integration"
-        },
-        {
-          "path": "src/bootstrap/notifications/subscribe-harvester-telegram-notifications.test.js",
-          "name": "delivers BOT STARTED before order-submitted notifications emitted during provider startup",
-          "kind": "integration"
-        },
-        {
-          "path": "test/telegram-notifications.test.js",
-          "name": "sends allowlisted Harvester lifecycle, pause, fill, and recovery notifications",
           "kind": "integration"
         }
       ]
@@ -15272,7 +15425,106 @@
       }
     },
     {
-      "path": "src/bootstrap/process-runtime-status.js",
+      "path": "src/ledger/infrastructure/ledger-storage-health-errors.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/ledger/infrastructure/ledger-storage-health-probe.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/ledger/infrastructure/ledger-storage-health.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/legacy-position-reducer/use-cases/transition-sell-action.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/legacy-position-reducer/use-cases/transition-sell-eligibility.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/bootstrap/portfolio/create-strategy-portfolio-capabilities-factory.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/ledger/infrastructure/create-ledger-persistence-resources.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/ledger/infrastructure/ledger-preparation-failure.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/ledger/infrastructure/resolve-ledger-provider.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/legacy-position-reducer/use-cases/evaluate-buy-transition.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/legacy-position-reducer/use-cases/evaluate-sell-transition.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/legacy-position-reducer/use-cases/submit-authorized-transition-action.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,

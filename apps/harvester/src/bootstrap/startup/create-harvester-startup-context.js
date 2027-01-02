@@ -97,7 +97,7 @@ export async function prepareHarvesterStartupState({ dependencies, resolved } = 
 }
 
 async function createDefaultBinanceBrokerAdapter(options) {
-  const { createBinanceBrokerAdapter } = await import("../infrastructure/brokers/binance-broker-adapter.js")
+  const { createBinanceBrokerAdapter } = await import("../../infrastructure/brokers/binance-broker-adapter.js")
   return createBinanceBrokerAdapter(options)
 }
 

@@ -427,8 +427,50 @@ const validateContextSourceOwnership = ({ context, workspaceById, sourceRootOwne
   }
 }
 
+const validateContextPublicEntrypoints = ({ context, root, errors, publicEntrypointOwners }) => {
+  const { id, publicEntrypoints, sourceRoots } = context
+  if (!Array.isArray(publicEntrypoints)) {
+    errors.push(`Context ${id} must declare publicEntrypoints as an array`)
+    return
+  }
+  for (const entrypoint of publicEntrypoints) {
+    if (!isRepositoryPath(entrypoint)) {
+      errors.push(`Context ${id} has an invalid public entrypoint path: ${entrypoint}`)
+      continue
+    }
+    const isOwned = sourceRoots.some((sourceRoot) =>
+      entrypoint.startsWith(`${sourceRoot}/`))
+    const existingOwner = publicEntrypointOwners.get(entrypoint)
+    if (existingOwner && existingOwner !== id) {
+      errors.push(`Public entrypoint ${entrypoint} is owned by both ${existingOwner} and ${id}`)
+    } else {
+      publicEntrypointOwners.set(entrypoint, id)
+    }
+    if (!isOwned) {
+      errors.push(`Context ${id} public entrypoint is outside its source roots: ${entrypoint}`)
+    }
+    const absoluteEntrypoint = resolve(root, entrypoint)
+    if (!existsSync(absoluteEntrypoint) || !statSync(absoluteEntrypoint).isFile()) {
+      errors.push(`Context ${id} references missing public entrypoint: ${entrypoint}`)
+    }
+  }
+}
+
+const validateContextDocumentationAndTests = ({ context, root, errors }) => {
+  for (const field of ["documentation", "tests"]) {
+    validatePaths({
+      paths: context[field],
+      root,
+      owner: `Context ${context.id}`,
+      field,
+      errors,
+    })
+  }
+}
+
 const validateContextEntries = ({ registry, root, workspaceIds, workspaceById, errors }) => {
   const contextIds = new Set()
+  const publicEntrypointOwners = new Map()
   const contextWorkspaces = new Set()
   const sourceRootOwners = new Map()
   for (const context of registry.contexts) {
@@ -454,18 +496,9 @@ const validateContextEntries = ({ registry, root, workspaceIds, workspaceById, e
       sourceRootOwners,
       errors,
     })
-    validatePaths({
-      paths: context.documentation,
+    validateContextDocumentationAndTests({
+      context,
       root,
-      owner: `Context ${context.id}`,
-      field: "documentation",
-      errors,
-    })
-    validatePaths({
-      paths: context.tests,
-      root,
-      owner: `Context ${context.id}`,
-      field: "tests",
       errors,
     })
     for (const field of ["publicContracts", "verification"]) {
@@ -473,6 +506,12 @@ const validateContextEntries = ({ registry, root, workspaceIds, workspaceById, e
         errors.push(`Context ${context.id} must declare a non-empty ${field} array`)
       }
     }
+    validateContextPublicEntrypoints({
+      context,
+      root,
+      errors,
+      publicEntrypointOwners,
+    })
   }
   for (const workspaceId of workspaceIds) {
     if (!contextWorkspaces.has(workspaceId)) {
