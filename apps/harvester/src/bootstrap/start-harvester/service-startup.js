@@ -140,7 +140,16 @@ function createGridDispatchDecision({
   }
 }
 
-function traceGridDispatch({ startup, input, resources, stage, outcome, reasonCode, explanation } = {}) {
+function traceGridDispatch({
+  startup,
+  input,
+  resources,
+  engineResult,
+  stage,
+  outcome,
+  reasonCode,
+  explanation,
+} = {}) {
   startup.gridOrderTraceLogger?.debug?.({
     message: `GRID_ORDER_TRACE ${stage}`,
     symbol: input.symbol,
@@ -149,16 +158,20 @@ function traceGridDispatch({ startup, input, resources, stage, outcome, reasonCo
     marketEventId: input.priceEvent?.eventId,
     tradingEnabled: startup.tradingEnabled === true,
     userDataReady: resources.userDataState.ready === true,
+    sharedEngineResultOk: engineResult?.ok === true,
+    sharedEngineReasonCode: engineResult?.data?.decision?.reasonCode,
+    sharedEngineAction: engineResult?.data?.decision?.action,
+    sharedEngineReason: engineResult?.data?.decision?.explanation,
     outcome,
     reasonCode,
     REASON: explanation ? `REASON: ${explanation}` : undefined,
   })
 }
 
-async function observeGridMarketPrice({ input, gridRuntime, startup, resources } = {}) {
+async function observeGridMarketPrice({ input, gridRuntime, startup, resources, engineResult } = {}) {
   if (!gridRuntime) {
     const explanation = "Grid has an enabled execution route, but its runtime was not composed for this market."
-    traceGridDispatch({ startup, input, resources, stage: "market_price.dispatch.output", outcome: "BLOCKED", reasonCode: "GRID_RUNTIME_NOT_AVAILABLE", explanation })
+    traceGridDispatch({ startup, input, resources, engineResult, stage: "market_price.dispatch.output", outcome: "BLOCKED", reasonCode: "GRID_RUNTIME_NOT_AVAILABLE", explanation })
     return createGridDispatchDecision({
       outcome: "BLOCKED",
       reasonCode: "GRID_RUNTIME_NOT_AVAILABLE",
@@ -184,7 +197,7 @@ async function observeGridMarketPrice({ input, gridRuntime, startup, resources }
     })
   }
   traceGridDispatch({
-    startup, input, resources,
+    startup, input, resources, engineResult,
     stage: "market_price.dispatch.input",
     outcome: "DISPATCHING",
     reasonCode: "GRID_MARKET_PRICE_DISPATCHED",
@@ -198,7 +211,7 @@ async function observeGridMarketPrice({ input, gridRuntime, startup, resources }
     })
     if (result?.decision) {
       traceGridDispatch({
-        startup, input, resources,
+        startup, input, resources, engineResult,
         stage: "market_price.dispatch.output",
         outcome: result.decision.outcome,
         reasonCode: result.decision.reasonCode,
@@ -215,7 +228,7 @@ async function observeGridMarketPrice({ input, gridRuntime, startup, resources }
     })
   } catch (error) {
     traceGridDispatch({
-      startup, input, resources,
+      startup, input, resources, engineResult,
       stage: "market_price.dispatch.failure",
       outcome: "FAILED",
       reasonCode: error?.code ?? "GRID_MARKET_PRICE_DISPATCH_FAILED",
@@ -261,6 +274,7 @@ export async function processHarvesterMarketPrice({
     gridRuntime,
     startup,
     resources,
+    engineResult,
   })
   startup.logger?.debug?.({
     message: "Grid market-price decision completed",

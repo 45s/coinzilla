@@ -17,6 +17,8 @@ const SAFE_FIELDS = new Set([
   "validationReasonCode", "duplicate", "duplicateReason", "existingOrderId",
   "running", "stopped", "stopping", "submissionUnresolved", "ready",
   "tradingEnabled", "userDataReady", "userDataStopped", "shutdownRequested",
+  "sharedEngineResultOk", "sharedEngineReasonCode", "sharedEngineAction",
+  "sharedEngineReason",
   "marketIntakeStopped", "marketPaused", "activeOrderCount",
   "pendingFilledOrderCount", "pendingFillReconciliationCount",
   "fillId", "fillQuantity", "executedQuantity", "executedQuoteQuantity",
