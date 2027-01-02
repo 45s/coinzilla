@@ -31,9 +31,9 @@ function createResponse() {
     status: undefined,
     headers: undefined,
     body: undefined,
-    writeHead(status, headers) {
-      this.status = status
-      this.headers = headers
+    writeHead(...args) {
+      this.status = args[0]
+      this.headers = args[1]
     },
     end(body) {
       this.body = typeof body === "string" ? JSON.parse(body) : body
@@ -497,9 +497,18 @@ test("returns false for paths outside the Trading Console API", async () => {
 
 test("rejects empty, malformed and oversized JSON request bodies", async () => {
   const cases = [
-    { body: Buffer.alloc(0), status: 400 },
-    { body: Buffer.from("{invalid"), status: 400 },
-    { body: Buffer.alloc(16_385, "x"), status: 413 },
+    {
+      body: Buffer.alloc(0),
+      status: 400,
+    },
+    {
+      body: Buffer.from("{invalid"),
+      status: 400,
+    },
+    {
+      body: Buffer.alloc(16_385, "x"),
+      status: 413,
+    },
   ]
   for (const entry of cases) {
     const response = createResponse()
