@@ -74,7 +74,7 @@ function sanitizeCauseChain(error) {
 
 function sanitizeErrorStack(error) {
   if (typeof error?.stack !== "string") return undefined
-  const boundedStack = error.stack.split(/\\r?\\n/).slice(0, 6).join("; ").slice(0, 512)
+  const boundedStack = error.stack.split(/\r?\n/).slice(0, 6).join("; ").slice(0, 512)
   return sanitizeString(boundedStack)
 }
 
