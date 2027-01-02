@@ -19,6 +19,8 @@ test("creates an explicit market decision and checks configured range boundaries
       maxRangePrice: "20",
     },
   }
-  assert.equal(isPriceWithinGridRange({ context, currentPrice: "10" }), true)
-  assert.equal(isPriceWithinGridRange({ context, currentPrice: "21" }), false)
+  assert.equal(isPriceWithinGridRange({ context,
+    currentPrice: "10" }), true)
+  assert.equal(isPriceWithinGridRange({ context,
+    currentPrice: "21" }), false)
 })

@@ -5,7 +5,8 @@ import { createSubmittedGridOrderFailure } from "./order-failure.js"
 test("marks an unknown submission unresolved until reconciliation", () => {
   const context = {
     settings: { symbol: "BTCUSDT" },
-    logger: { error() {}, debug() {} },
+    logger: { error() {},
+      debug() {} },
     submissionUnresolved: false,
   }
   const result = createSubmittedGridOrderFailure({
