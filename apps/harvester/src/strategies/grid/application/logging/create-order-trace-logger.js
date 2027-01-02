@@ -33,7 +33,7 @@ const SAFE_FIELDS = new Set([
   "flag", "logLevel",
   "fillReconciliationComplete", "submissionReconciliationComplete",
 ])
-const SAFE_TEXT = /^[A-Za-z0-9 _.,:;='"()/-]{1,512}$/
+const SAFE_TEXT = /^[A-Za-z0-9 _.,:;='"()\\/-]{1,512}$/
 const SENSITIVE_VALUE = /(api.?key|secret|access.?token|password|signature|authorization|cookie|credential|bearer)\s*[:=]\s*\S+|https?://|mongodb(?:\+srv)?:///i
 
 function sanitizeString(value) {
@@ -41,7 +41,7 @@ function sanitizeString(value) {
       SENSITIVE_VALUE.test(value)) {
     return undefined
   }
-  const sanitized = value.replace(/[^A-Za-z0-9 _.,:;='"()/-]/g, "_")
+  const sanitized = value.replace(/[^A-Za-z0-9 _.,:;='"()\\/-]/g, "_")
   return SAFE_TEXT.test(sanitized) ? sanitized : undefined
 }
 
@@ -75,7 +75,7 @@ function sanitizeCauseChain(error) {
 function sanitizeErrorStack(error) {
   if (typeof error?.stack !== "string") { return undefined }
   const boundedStack = error.stack.split(/\r?\n/).slice(0, 6).join("; ")
-    .replace(/[^A-Za-z0-9 _.,:;='"()/-]/g, "_")
+    .replace(/[^A-Za-z0-9 _.,:;='"()\\/-]/g, "_")
     .slice(0, 512)
   return sanitizeString(boundedStack)
 }
