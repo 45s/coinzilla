@@ -78,6 +78,7 @@ describe('YouTubeManagerComponent', () => {
     createSubmissionKey: ReturnType<typeof vi.fn>;
     startInterval: ReturnType<typeof vi.fn>;
     navigate: ReturnType<typeof vi.fn>;
+    addAccountLoginHint: ReturnType<typeof vi.fn>;
     readOAuthCallbackResult: ReturnType<typeof vi.fn>;
     fetchVideoTitle: ReturnType<typeof vi.fn>;
     loadAccountOrder: ReturnType<typeof vi.fn>;
@@ -104,6 +105,11 @@ describe('YouTubeManagerComponent', () => {
       createSubmissionKey: vi.fn().mockReturnValue('00000000-0000-4000-8000-000000000001'),
       startInterval: vi.fn(() => () => undefined),
       navigate: vi.fn(),
+      addAccountLoginHint: vi.fn((url: string, email?: string) => {
+        const target = new URL(url);
+        if (email) target.searchParams.set('login_hint', email);
+        return target.toString();
+      }),
       readOAuthCallbackResult: vi.fn().mockReturnValue(null),
       fetchVideoTitle: vi.fn().mockResolvedValue('Video title'),
       loadAccountOrder: vi.fn().mockReturnValue([]),
@@ -184,7 +190,9 @@ describe('YouTubeManagerComponent', () => {
 
     expect(api.beginGoogleAuthorization, 'Use the existing server-owned OAuth/PKCE flow.')
       .toHaveBeenCalledOnce();
-    expect(platform.navigate, 'Hint Google to authorize the account represented by this card.')
+    expect(platform.addAccountLoginHint, 'The browser adapter must build the account-specific Google login hint.')
+      .toHaveBeenCalledWith('https://accounts.google.com/o/oauth2/v2/auth?client_id=test&prompt=consent', 'channel@example.com');
+    expect(platform.navigate, 'Navigate using the adapter-produced authorization URL.')
       .toHaveBeenCalledWith(expect.stringContaining('login_hint=channel%40example.com'));
   });
 
