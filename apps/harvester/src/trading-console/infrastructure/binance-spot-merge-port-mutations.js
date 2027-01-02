@@ -218,7 +218,7 @@ function logReplacementReadbackCompleted({
       symbol: input.symbol,
       brokerOrderId,
       clientOrderId,
-      status: readback.data.status,
+      orderStatus: readback.data.status,
       durationMs: Date.now() - startedAt,
     },
   })
