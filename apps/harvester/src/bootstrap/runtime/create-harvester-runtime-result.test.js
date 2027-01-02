@@ -22,6 +22,10 @@ function createRuntimeBroker({ accountSnapshot, includeOpenOrders, includeManual
       ok: true,
       data: {},
     }),
+    getExchangeMarkets: () => ({
+      ok: true,
+      data: [],
+    }),
     getOrderPriceBounds: ({ symbol, side }) => ({
       ok: true,
       data: {
