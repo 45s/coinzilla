@@ -155,6 +155,16 @@ function createRuntime({ userDataReady = true } = {}) {
 test("routes aggregate Harvester account runtimes to the exact Binance account selected in Open Orders", async () => {
   const first = createRuntime()
   const second = createRuntime()
+  const firstRead = first.brokerPort.getManualOpenOrders
+  const secondRead = second.brokerPort.getManualOpenOrders
+  first.brokerPort.getManualOpenOrders = async input => {
+    first.calls.push(["read", input])
+    return firstRead(input)
+  }
+  second.brokerPort.getManualOpenOrders = async input => {
+    second.calls.push(["read", input])
+    return secondRead(input)
+  }
   second.brokerPort.providerInstanceId = "binance-live-secondary"
   second.brokerPort.accountId = "secondary"
   second.brokerPort.environment = "live"
@@ -177,7 +187,7 @@ test("routes aggregate Harvester account runtimes to the exact Binance account s
   assert.equal(result.ok, true)
   assert.equal(result.data.replacement.symbol, "BTCUSDT")
   assert.deepEqual(first.calls, [])
-  assert.deepEqual(second.calls, [])
+  assert.deepEqual(second.calls, [["read", { symbol: "BTCUSDT" }]])
 })
 
 test("rejects an aggregate-runtime account scope that does not match any active Binance account", async () => {
