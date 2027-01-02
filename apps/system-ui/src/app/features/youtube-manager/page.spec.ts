@@ -159,8 +159,16 @@ describe('YouTubeManagerComponent', () => {
 
   it('places the video URL field in the page header and removes comment activity', () => {
     const root = fixture.nativeElement as HTMLElement;
+    const videoTarget = root.querySelector('.page-actions .page-video-target');
     expect(root.querySelector('.page-actions #youtube-video-url'),
       'The header input must be the primary place to select a YouTube video.').not.toBeNull();
+    expect(videoTarget?.children[0]?.classList.contains('video-url-input-wrap'),
+      'The URL input must occupy the first, one-third column.').toBe(true);
+    expect(videoTarget?.children[1]?.classList.contains('video-title-preview'),
+      'The video title must occupy the second, two-thirds column.').toBe(true);
+    expect(videoTarget?.children[1]?.textContent?.trim(),
+      'An empty selection must reserve the title column instead of collapsing the layout.')
+      .toBe('Video title will appear here');
     expect(root.querySelector('.history-panel'),
       'The separate Comment activity block must not be rendered.').toBeNull();
     expect(root.textContent, 'The removed activity heading must not remain in the page.')

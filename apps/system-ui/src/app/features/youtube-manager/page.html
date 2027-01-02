@@ -35,6 +35,8 @@
             <span class="video-title-preview" [title]="title">{{ title }}</span>
           } @else if (videoTitleError()) {
             <span class="video-title-preview video-title-unavailable">Video title unavailable</span>
+          } @else {
+            <span class="video-title-preview video-title-unavailable">Video title will appear here</span>
           }
         </div>
         <button type="button" class="google-connect-button" aria-label="Connect Google account" title="Connect Google account" [disabled]="saving()" (click)="connectGoogle()">
