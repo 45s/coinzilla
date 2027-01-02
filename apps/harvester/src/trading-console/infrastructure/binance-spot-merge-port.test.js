@@ -243,7 +243,7 @@ test("uses current side-specific Binance price bounds and ignores disabled zero-
     ok: true,
     data: {
       status: "SUPPORTED",
-      symbol,
+      symbol: "BTCUSDT",
       side,
       minPrice: "64000.00",
       maxPrice: "66000.00",
