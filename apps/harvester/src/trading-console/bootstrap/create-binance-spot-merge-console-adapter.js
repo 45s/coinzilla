@@ -1,0 +1,507 @@
+import { TradingConsoleMergeError } from "../domain/calculate-merged-limit-order.js"
+import { createBinanceSpotMergePort } from "../infrastructure/binance-spot-merge-port.js"
+import { createOrderMerger } from "../use-cases/merge-orders/create-order-merger.js"
+
+const mergeStatesByRuntime = new WeakMap()
+
+function toErrorDto(error) {
+  return {
+    name: error.name,
+    code: error.code,
+    message: error.message,
+  }
+}
+
+function toMergeResultDto(result) {
+  if (!result || typeof result !== "object") {
+    return result
+  }
+  return {
+    ...result,
+    ...(result.error === undefined || result.error === null
+      ? {}
+      : { error: toErrorDto(result.error) }),
+    ...(Array.isArray(result.errors)
+      ? { errors: result.errors.map(error => toErrorDto(error)) }
+      : {}),
+  }
+}
+
+function failureResult({ code, message, mutationOutcome = "NOT_SENT" }) {
+  const error = new TradingConsoleMergeError({
+    code,
+    message,
+  })
+  return {
+    ok: false,
+    mutationOutcome,
+    orderOutcome: "NOT_SENT",
+    error: toErrorDto(error),
+  }
+}
+
+function unavailableResult() {
+  return failureResult({
+    code: "BINANCE_SPOT_MERGE_UNAVAILABLE",
+    message: "The active Harvester runtime does not expose the validated Binance Spot manual-order capability.",
+  })
+}
+
+function createUnavailableAdapter() {
+  return Object.freeze({
+    available: false,
+    previewMergeOrders: async () => unavailableResult(),
+    mergeOrders: async () => unavailableResult(),
+    close: async () => undefined,
+  })
+}
+
+function normalizeMergeInput(input) {
+  if (!input || typeof input.symbol !== "string") {
+    return input
+  }
+  return {
+    ...input,
+    symbol: input.symbol.trim().toUpperCase(),
+  }
+}
+
+function accountScopeMatches({ input, brokerPort }) {
+  return input?.providerInstanceId === brokerPort.providerInstanceId
+    && input?.accountId === brokerPort.accountId
+    && input?.environment === brokerPort.environment
+    && typeof input?.symbol === "string"
+    && input.symbol.trim().length > 0
+}
+
+function accountScopeFailure() {
+  return failureResult({
+    code: "TRADING_CONSOLE_MERGE_ACCOUNT_SCOPE_MISMATCH",
+    message: "The selected orders must belong to one active Binance account, environment and symbol. Refresh Open Orders and select again.",
+  })
+}
+
+function mergeInProgressFailure() {
+  return failureResult({
+    code: "TRADING_CONSOLE_MERGE_IN_PROGRESS",
+    message: "Another Binance merge operation is already running for this active account.",
+  })
+}
+
+function mergeReconciliationFailure() {
+  return failureResult({
+    code: "TRADING_CONSOLE_MERGE_RECONCILIATION_REQUIRED",
+    message: "A previous Binance merge has an unknown cancellation or replacement outcome. Reconcile the live Open Orders state and restart Harvester before attempting another merge.",
+  })
+}
+
+function logOperation({
+  logger,
+  stage,
+  status,
+  identity,
+  sourceOrderIds,
+  symbol,
+  result,
+  startedAt,
+  reasonCode,
+}) {
+  const replacement = result?.data?.replacement
+  const record = {
+    component: "trading-console-binance-merge",
+    stage,
+    status,
+    provider: identity.providerType,
+    providerInstanceId: identity.providerInstanceId,
+    accountId: identity.accountId,
+    environment: identity.environment,
+    symbol,
+    sourceOrderIds,
+    sourceOrderCount: Array.isArray(sourceOrderIds) ? sourceOrderIds.length : 0,
+    replacementQuantity: replacement?.quantity,
+    replacementPrice: replacement?.price,
+    replacementTimeInForce: replacement?.timeInForce,
+    replacementBrokerOrderId: replacement?.brokerOrderId,
+    replacementReadbackOrderId: result?.data?.replacementOrder?.brokerOrderId,
+    cancelledOrderIds: result?.data?.cancelledOrderIds,
+    errorCode: result?.error?.code ?? result?.errors?.[0]?.code,
+    mutationOutcome: result?.mutationOutcome,
+    orderOutcome: result?.orderOutcome,
+    reasonCode,
+    durationMs: startedAt === undefined ? undefined : Date.now() - startedAt,
+  }
+  try {
+    if (status === "failed" || status === "unknown" || status === "blocked") {
+      logger?.warn?.(record)
+    } else if (stage === "merge.execution" && status === "completed") {
+      logger?.info?.(record)
+    } else {
+      logger?.debug?.(record)
+    }
+  } catch {
+    // Diagnostics must never interrupt a provider operation.
+  }
+}
+
+function seedSelectedSymbol({ mergePort, input, logger, identity, stage }) {
+  const selected = mergePort.setSelectedSymbol({
+    symbol: input.symbol,
+    sourceOrderIds: input.sourceOrderIds,
+  })
+  if (selected.ok !== true) {
+    logOperation({
+      logger,
+      stage,
+      status: "blocked",
+      identity,
+      sourceOrderIds: input.sourceOrderIds,
+      symbol: input.symbol,
+      result: selected,
+      reasonCode: "INVALID_SYMBOL_SCOPED_SELECTION",
+    })
+    return {
+      ok: false,
+      error: toErrorDto(selected.errors?.[0] ?? new TradingConsoleMergeError({
+        code: "TRADING_CONSOLE_MERGE_SELECTION_INVALID",
+        message: "The Binance merge selection is invalid.",
+      })),
+    }
+  }
+  return selected
+}
+
+function createPreviewMergeMethod({ createMerger, brokerPort, identity, logger, mergeState }) {
+  return async function previewMergeOrders(input = {}) {
+    const normalizedInput = normalizeMergeInput(input)
+    if (!accountScopeMatches({ input: normalizedInput, brokerPort })) {
+      logOperation({
+        logger,
+        stage: "merge.preview.scope-validation",
+        status: "blocked",
+        identity,
+        sourceOrderIds: normalizedInput.sourceOrderIds,
+        symbol: normalizedInput.symbol,
+        reasonCode: "ACCOUNT_SCOPE_MISMATCH",
+      })
+      return accountScopeFailure()
+    }
+    if (mergeState.outcomeUnknown) {
+      logOperation({
+        logger,
+        stage: "merge.preview",
+        status: "blocked",
+        identity,
+        sourceOrderIds: normalizedInput.sourceOrderIds,
+        symbol: normalizedInput.symbol,
+        reasonCode: "RECONCILIATION_REQUIRED",
+      })
+      return mergeReconciliationFailure()
+    }
+    const { port, merger } = createMerger()
+    const selected = seedSelectedSymbol({
+      mergePort: port,
+      input: normalizedInput,
+      logger,
+      identity,
+      stage: "merge.preview.symbol-validation",
+    })
+    if (selected.ok !== true) {
+      return selected
+    }
+    const startedAt = Date.now()
+    logOperation({
+      logger,
+      stage: "merge.preview",
+      status: "started",
+      identity,
+      sourceOrderIds: normalizedInput.sourceOrderIds,
+      symbol: normalizedInput.symbol,
+      startedAt,
+    })
+    const result = toMergeResultDto(await merger.previewOrders({
+      sourceOrderIds: normalizedInput.sourceOrderIds,
+    }))
+    logOperation({
+      logger,
+      stage: "merge.preview",
+      status: result.ok === true ? "completed" : "failed",
+      identity,
+      sourceOrderIds: normalizedInput.sourceOrderIds,
+      symbol: normalizedInput.symbol,
+      result,
+      startedAt,
+    })
+    if (result.ok === true) {
+      logOperation({
+        logger,
+        stage: "replacement.calculate",
+        status: "completed",
+        identity,
+        sourceOrderIds: normalizedInput.sourceOrderIds,
+        symbol: normalizedInput.symbol,
+        result,
+        startedAt,
+      })
+    }
+    return result
+  }
+}
+
+async function runMergeExecution({ createMerger, input, logger, identity }) {
+  const { port, merger } = createMerger()
+  const selected = seedSelectedSymbol({
+    mergePort: port,
+    input,
+    logger,
+    identity,
+    stage: "merge.execution.symbol-validation",
+  })
+  if (selected.ok !== true) {
+    return selected
+  }
+  const startedAt = Date.now()
+  logOperation({
+    logger,
+    stage: "merge.execution",
+    status: "started",
+    identity,
+    sourceOrderIds: input.sourceOrderIds,
+    symbol: input.symbol,
+    startedAt,
+  })
+  let result
+  try {
+    result = toMergeResultDto(await merger.mergeOrders({
+      sourceOrderIds: input.sourceOrderIds,
+      confirmation: input.confirmation,
+    }))
+  } catch (cause) {
+    result = {
+      ok: false,
+      mutationOutcome: "UNKNOWN",
+      orderOutcome: "UNKNOWN",
+      error: toErrorDto(new TradingConsoleMergeError({
+        code: "TRADING_CONSOLE_MERGE_EXECUTION_OUTCOME_UNKNOWN",
+        message: "Binance merge execution raised an unexpected error. Reconcile live Open Orders before any further attempt.",
+        cause,
+      })),
+    }
+  }
+  let status = "failed"
+  if (result.ok === true) {
+    status = "completed"
+  } else if (result.mutationOutcome === "UNKNOWN") {
+    status = "unknown"
+  }
+  logOperation({
+    logger,
+    stage: "merge.execution",
+    status,
+    identity,
+    sourceOrderIds: input.sourceOrderIds,
+    symbol: input.symbol,
+    result,
+    startedAt,
+  })
+  return result
+}
+
+function createExecutionMergeMethod({ createMerger, brokerPort, identity, logger, mergeState }) {
+  return async function mergeOrders(input = {}) {
+    const normalizedInput = normalizeMergeInput(input)
+    if (!accountScopeMatches({ input: normalizedInput, brokerPort })) {
+      logOperation({
+        logger,
+        stage: "merge.execution.scope-validation",
+        status: "blocked",
+        identity,
+        sourceOrderIds: normalizedInput.sourceOrderIds,
+        symbol: normalizedInput.symbol,
+        reasonCode: "ACCOUNT_SCOPE_MISMATCH",
+      })
+      return accountScopeFailure()
+    }
+    if (mergeState.outcomeUnknown) {
+      logOperation({
+        logger,
+        stage: "merge.execution",
+        status: "blocked",
+        identity,
+        sourceOrderIds: normalizedInput.sourceOrderIds,
+        symbol: normalizedInput.symbol,
+        reasonCode: "RECONCILIATION_REQUIRED",
+      })
+      return mergeReconciliationFailure()
+    }
+    if (mergeState.inProgress) {
+      logOperation({
+        logger,
+        stage: "merge.execution",
+        status: "blocked",
+        identity,
+        sourceOrderIds: normalizedInput.sourceOrderIds,
+        symbol: normalizedInput.symbol,
+        reasonCode: "MERGE_ALREADY_RUNNING",
+      })
+      return mergeInProgressFailure()
+    }
+    mergeState.inProgress = true
+    try {
+      const result = await runMergeExecution({
+        createMerger,
+        input: normalizedInput,
+        logger,
+        identity,
+      })
+      if (result.mutationOutcome === "UNKNOWN" || result.orderOutcome === "UNKNOWN") {
+        mergeState.outcomeUnknown = true
+        mergeState.unknownSymbol = normalizedInput.symbol
+        mergeState.unknownSourceOrderIds = Array.isArray(normalizedInput.sourceOrderIds)
+          ? [...normalizedInput.sourceOrderIds]
+          : []
+        logOperation({
+          logger,
+          stage: "merge.reconciliation-required",
+          status: "unknown",
+          identity,
+          sourceOrderIds: normalizedInput.sourceOrderIds,
+          symbol: normalizedInput.symbol,
+          result,
+          reasonCode: "UNKNOWN_MUTATION_OUTCOME",
+        })
+      }
+      return result
+    } finally {
+      mergeState.inProgress = false
+    }
+  }
+}
+
+function createScopedMergeMethods({ createMerger, brokerPort, identity, logger, mergeState }) {
+  return {
+    previewMergeOrders: createPreviewMergeMethod({
+      createMerger,
+      brokerPort,
+      identity,
+      logger,
+      mergeState,
+    }),
+    mergeOrders: createExecutionMergeMethod({
+      createMerger,
+      brokerPort,
+      identity,
+      logger,
+      mergeState,
+    }),
+  }
+}
+
+function getMergeState(runtime) {
+  let mergeState = mergeStatesByRuntime.get(runtime)
+  if (!mergeState) {
+    mergeState = {
+      inProgress: false,
+      outcomeUnknown: false,
+      unknownSymbol: null,
+      unknownSourceOrderIds: [],
+    }
+    mergeStatesByRuntime.set(runtime, mergeState)
+  }
+  return mergeState
+}
+
+function readCapability(read) {
+  try {
+    return read() === true
+  } catch {
+    return false
+  }
+}
+
+function createStatus({ brokerPort, identity, allowOrderMutations, mergeState }) {
+  const userDataReady = typeof brokerPort.isUserDataReady === "function"
+    ? readCapability(() => brokerPort.isUserDataReady())
+    : readCapability(() => brokerPort.isMutationReady())
+  const mutationReady = readCapability(() => brokerPort.isMutationReady()) && allowOrderMutations
+  let orderMutationState = "BLOCKED"
+  if (mergeState.outcomeUnknown) {
+    orderMutationState = "RECONCILIATION_REQUIRED"
+  } else if (mergeState.inProgress) {
+    orderMutationState = "IN_PROGRESS"
+  } else if (mutationReady) {
+    orderMutationState = "READY"
+  }
+  return {
+    available: true,
+    provider: "binance",
+    marketType: "spot",
+    environment: identity.environment,
+    providerInstanceId: identity.providerInstanceId,
+    accountId: identity.accountId,
+    userDataReady,
+    orderMutationAuthorized: allowOrderMutations,
+    orderMutationState,
+  }
+}
+
+/**
+ * Compose the Binance Spot manual-order merge use case over the active Harvester
+ * broker runtime. This adapter does not create a second broker connection.
+ */
+export function createBinanceSpotMergeConsoleAdapter({
+  runtime,
+  env = process.env,
+  logger,
+} = {}) {
+  if (runtime?.providerType !== "binance" || typeof runtime.getTradingConsoleMergePort !== "function") {
+    return createUnavailableAdapter()
+  }
+  const brokerPort = runtime.getTradingConsoleMergePort()
+  if (!brokerPort) {
+    return createUnavailableAdapter()
+  }
+
+  const identity = {
+    providerType: brokerPort.providerType,
+    providerInstanceId: brokerPort.providerInstanceId,
+    accountId: brokerPort.accountId,
+    environment: brokerPort.environment,
+  }
+  const allowOrderMutations = env.BINANCE_TRADING_CONSOLE_ALLOW_ORDER_MUTATIONS === "true"
+  const createMerger = () => {
+    const port = createBinanceSpotMergePort({
+      broker: brokerPort,
+      identity,
+      allowOrderMutations,
+      logger,
+    })
+    return {
+      port,
+      merger: createOrderMerger({ port }),
+    }
+  }
+  const workspaceMerger = createMerger().merger
+  const mergeState = getMergeState(runtime)
+  const methods = createScopedMergeMethods({
+    createMerger,
+    brokerPort,
+    identity,
+    logger,
+    mergeState,
+  })
+
+  return Object.freeze({
+    available: true,
+    provider: "binance",
+    marketType: "spot",
+    getStatus: () => createStatus({
+      brokerPort,
+      identity,
+      allowOrderMutations,
+      mergeState,
+    }),
+    listMergeableOrders: workspaceMerger.listMergeableOrders,
+    ...methods,
+    close: async () => undefined,
+  })
+}

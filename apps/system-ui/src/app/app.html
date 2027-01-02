@@ -168,13 +168,11 @@
             <span>Public Bitunix Futures market data · No order functionality</span>
           } @else if (activePage() === 'exchanges') {
             <span>Live read-only account data · Harvester WebSocket only</span>
-          } @else if (activePage() === 'open-orders') {
-            <span>Live open orders · Harvester WebSocket only · No order controls</span>
           } @else if (activePage() === 'trading-demo') {
             <span>Illustrative synthetic OHLC values · No exchange connection or live orders</span>
           } @else if (activePage() === 'scenario-runner') {
             <span>Isolated simulation only · no live trading</span>
-          } @else {
+          } @else if (activePage() !== 'open-orders') {
             <span>Public GitHub pull requests · Local-only labels · No GitHub mutations</span>
           }
         </footer>

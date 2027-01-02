@@ -91,6 +91,10 @@ The legacy REST broker, REST signing/query helpers, REST listen-key stream clien
 
 - `apps/harvester`, which wraps `BinanceWebSocketBroker` in its own infrastructure adapter and implements Harvester's application-owned `BrokerPort`.
 
+## Binance Spot manual-order merge capability
+
+The Binance Spot broker exposes optional `getManualOpenOrders({ symbol })` and `getManualOrder({ symbol, orderId })` reads for the Trading Console replacement workflow. They are separate from the legacy `Order` compatibility projection and preserve exact decimal strings, time-in-force, expiry and supported immutable execution policy. Both methods validate requested symbol/order identity. Missing required fields, malformed decimals, duplicate open-order IDs, unknown order status/type/side, iceberg quantity, conditional or linked OCO/OTO order-list fields, smart-order-routing or strategy-managed fields, and unsupported self-trade-prevention values fail closed. The generic Harvester merge use case is the only owner of merge policy; the Binance adapter owns raw DTO validation and protocol details.
+
 ## Bitunix Spot capability contract
 
 The package exports `BitunixSpotBroker`, `BitunixSpotConfig`, and the separate `BitunixSpotWebSocketClient`. The REST-backed broker exposes a partial query surface plus direct single-order REST placement and cancellation. The complete canonical execution lifecycle, client-order-ID support, and continuous market/private event streams remain unsupported. Its supported operations and explicit boundaries are:

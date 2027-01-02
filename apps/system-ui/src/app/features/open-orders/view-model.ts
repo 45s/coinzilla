@@ -4,6 +4,7 @@ export interface OpenOrderRow {
   readonly key: string;
   readonly account: ExchangeAccountData;
   readonly raw: Record<string, unknown>;
+  readonly brokerOrderId: string | null;
   readonly symbol: string;
   readonly side: string;
   readonly type: string;
@@ -56,11 +57,13 @@ function createOpenOrderRow({ account, value, index }: {
   const order = asRecord(value);
   const symbol = readText(order['symbol']);
   const side = readText(order['side']);
-  const orderId = order['exchangeOrderId'] ?? order['orderId'] ?? order['clientOrderId'] ?? order['id'];
+  const brokerOrderId = order['exchangeOrderId'] ?? order['orderId'] ?? order['id'];
+  const orderId = brokerOrderId ?? order['clientOrderId'];
   return {
-    key: orderId === null || orderId === undefined ? `${symbol}-${side}-${index}` : String(orderId),
+    key: [account.providerInstanceId, account.accountId, account.environment, symbol, orderId === null || orderId === undefined ? `${side}-${index}` : String(orderId)].join(":"),
     account,
     raw: order,
+    brokerOrderId: brokerOrderId === null || brokerOrderId === undefined ? null : String(brokerOrderId),
     symbol,
     side,
     type: readText(order['type'] ?? order['orderType']),
