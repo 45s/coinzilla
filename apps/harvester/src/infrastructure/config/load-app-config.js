@@ -6,6 +6,7 @@ import { validateAppConfig } from "./app-config.js"
 import { resolvePairSpecifications, validateTokenSpecifications } from "./token-specifications.js"
 import { validateTelegramApplicationConfig } from "./validate-telegram-config.js"
 
+const identityConfigTransform = (config) => config
 const DEFAULT_CONFIG_URL = new URL("../../../config/index.js", import.meta.url)
 const DEFAULT_TOKEN_SPECIFICATIONS_PATH = fileURLToPath(new URL("../../../token-specification.json", import.meta.url))
 
@@ -17,6 +18,16 @@ function resolveConfigUrl(source) {
     throw new TypeError("App config source must be a file URL or non-empty filesystem path")
   }
   return pathToFileURL(resolve(source))
+}
+
+function resolveConfigTransform(transformConfig) {
+  if (transformConfig === undefined) {
+    return identityConfigTransform
+  }
+  if (typeof transformConfig !== "function") {
+    throw new TypeError("transformConfig must be a function when supplied")
+  }
+  return transformConfig
 }
 
 function resolveLoadOptions(sourceOrOptions) {
@@ -35,6 +46,8 @@ function resolveLoadOptions(sourceOrOptions) {
   }
   return {
     source: options.source ?? DEFAULT_CONFIG_URL,
+    env: options.env ?? process.env,
+    transformConfig: resolveConfigTransform(options.transformConfig),
     tokenSpecificationsPath,
     strategyConfigValidators: options.strategyConfigValidators,
     shouldResolveMarketSpecification: options.strategyConfigValidators.shouldResolveMarketSpecification ?? (() => true),
@@ -174,8 +187,11 @@ function findMissingConfiguredMarkets({ strategies, tokenSpecifications, shouldR
 export async function loadAppConfig(sourceOrOptions = {}) {
   const options = resolveLoadOptions(sourceOrOptions)
   const sourceUrl = resolveConfigUrl(options.source)
-  const rawConfig = await importAppConfig({
+  const importedConfig = await importAppConfig({
     sourceUrl,
+  })
+  const rawConfig = options.transformConfig(importedConfig, {
+    env: options.env,
   })
   let tokenSpecifications = await readTokenSpecifications(resolve(options.tokenSpecificationsPath))
   const missingSymbols = findMissingConfiguredMarkets({

@@ -14,6 +14,7 @@ import { mapHarvesterProcessStartedData } from "./application/events/lifecycle-e
 import { defaultLogger } from "@coinzilla/utils"
 import { startHarvester } from "./bootstrap/start-harvester.js"
 import { loadAppConfig } from "./infrastructure/config/load-app-config.js"
+import { applyHarvesterComponentEnvironmentOverrides } from "./bootstrap/config/apply-harvester-component-environment-overrides.js"
 import { createHarvesterStrategyConfigValidators } from "././bootstrap/create-harvester-strategy-config-validators.js"
 import { configureHarvesterLogging } from "./infrastructure/logging/configure-harvester-logging.js"
 import { strategyLogMarkers } from "./bootstrap/strategy-metadata.js"
@@ -182,6 +183,11 @@ function createProviderAdapterFactories({ options } = {}) {
 function createDefaultLoadConfig({ options, env, logger }) {
   return (source) => loadAppConfig({
     source,
+    env,
+    transformConfig: (config) => applyHarvesterComponentEnvironmentOverrides({
+      config,
+      env,
+    }),
     strategyConfigValidators: createHarvesterStrategyConfigValidators(),
     synchronizeMarketSpecifications: ({ appConfig, missingSymbols, specificationPath }) =>
       synchronizeConfiguredMarketSpecifications({
