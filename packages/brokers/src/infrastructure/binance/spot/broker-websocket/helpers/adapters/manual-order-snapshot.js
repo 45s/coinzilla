@@ -30,7 +30,10 @@ function requireDecimal({ value, field, allowZero = false }) {
   if (!allowZero && coefficient === 0n) {
     throw new TypeError(["Binance manual order ", field, " must be greater than zero"].join(""))
   }
-  return { coefficient, scale: fraction.length }
+  return {
+    coefficient,
+    scale: fraction.length,
+  }
 }
 
 function subtractExact({ left, right, field }) {
@@ -76,8 +79,8 @@ function isZeroValue(value) {
   return false
 }
 
-function rejectUnsupportedExecutionSemantics(order) {
-  const orderListId = order.orderListId
+function rejectLinkedOrderListSemantics(order) {
+  const { orderListId } = order
   if (orderListId !== undefined && orderListId !== null
     && orderListId !== -1 && orderListId !== "-1") {
     throw new TypeError("Binance manual order belongs to a linked order list")
@@ -88,35 +91,62 @@ function rejectUnsupportedExecutionSemantics(order) {
       throw new TypeError(["Binance manual order contains linked order-list semantics (", field, ")"].join(""))
     }
   }
-  if (order.contingencyType !== undefined
-    && order.contingencyType !== null
-    && order.contingencyType !== ""
-    && order.contingencyType !== "NONE") {
+}
+
+function rejectUnsupportedContingency(order) {
+  const { contingencyType } = order
+  if (contingencyType !== undefined && contingencyType !== null
+    && contingencyType !== "" && contingencyType !== "NONE") {
     throw new TypeError("Binance manual order contains unsupported contingency semantics")
   }
-  if (order.usedSor === true || (order.workingFloor !== undefined && order.workingFloor !== "EXCHANGE")) {
+}
+
+function rejectUnsupportedRouting(order) {
+  const { usedSor, workingFloor } = order
+  if (usedSor === true || (workingFloor !== undefined && workingFloor !== "EXCHANGE")) {
     throw new TypeError("Binance manual order contains unsupported smart-order-routing semantics")
   }
-  const iceberg = order.icebergQty
-  if (iceberg !== undefined && iceberg !== null) {
-    requireDecimal({
-      value: iceberg,
-      field: "icebergQty",
-      allowZero: true,
-    })
-    if (BigInt(iceberg.replace(".", "")) !== 0n) {
-      throw new TypeError("Binance manual order contains unsupported immutable execution semantics (icebergQty)")
-    }
+}
+
+function rejectUnsupportedIceberg(order) {
+  const { icebergQty } = order
+  if (icebergQty === undefined || icebergQty === null) {
+    return
   }
-  for (const field of ["stopPrice", "trailingDelta", "strategyId", "strategyType", "pegPriceType", "pegOffsetValue", "pegOffsetType"]) {
+  requireDecimal({
+    value: icebergQty,
+    field: "icebergQty",
+    allowZero: true,
+  })
+  if (BigInt(icebergQty.replace(".", "")) !== 0n) {
+    throw new TypeError("Binance manual order contains unsupported immutable execution semantics (icebergQty)")
+  }
+}
+
+function rejectUnsupportedAdvancedFields(order) {
+  const fields = ["stopPrice", "trailingDelta", "strategyId", "strategyType", "pegPriceType", "pegOffsetValue", "pegOffsetType"]
+  for (const field of fields) {
     if (!isZeroValue(order[field])) {
       throw new TypeError(["Binance manual order contains unsupported immutable execution semantics (", field, ")"].join(""))
     }
   }
-  if (order.selfTradePreventionMode !== undefined
-    && !SELF_TRADE_PREVENTION_MODES.has(order.selfTradePreventionMode)) {
+}
+
+function validateSelfTradePrevention(order) {
+  const { selfTradePreventionMode } = order
+  if (selfTradePreventionMode !== undefined
+    && !SELF_TRADE_PREVENTION_MODES.has(selfTradePreventionMode)) {
     throw new TypeError("Binance manual order contains an unsupported selfTradePreventionMode")
   }
+}
+
+function rejectUnsupportedExecutionSemantics(order) {
+  rejectLinkedOrderListSemantics(order)
+  rejectUnsupportedContingency(order)
+  rejectUnsupportedRouting(order)
+  rejectUnsupportedIceberg(order)
+  rejectUnsupportedAdvancedFields(order)
+  validateSelfTradePrevention(order)
 }
 
 function normalizeIdentity({ order, symbol, orderId }) {
@@ -147,66 +177,70 @@ function normalizeIdentity({ order, symbol, orderId }) {
  * @param {{order: Record<string, unknown>, symbol: string, orderId?: string|number}} input
  * @returns {Readonly<object>}
  */
+function normalizeManualOrder({ order, symbol, orderId }) {
+  const { requestedSymbol, brokerOrderId } = normalizeIdentity({
+    order,
+    symbol,
+    orderId,
+  })
+  const side = typeof order.side === "string" ? order.side.toUpperCase() : ""
+  const type = typeof order.type === "string" ? order.type.toUpperCase() : ""
+  if (!ORDER_SIDES.has(side)) {
+    throw new TypeError("Binance manual order side is missing or unsupported")
+  }
+  if (!ORDER_TYPES.has(type)) {
+    throw new TypeError("Binance manual order type is missing or unsupported")
+  }
+  if (typeof order.timeInForce !== "string" || !order.timeInForce.trim()) {
+    throw new TypeError("Binance manual order timeInForce is missing")
+  }
+  const original = requireDecimal({ value: order.origQty, field: "origQty" })
+  const executed = requireDecimal({
+    value: order.executedQty,
+    field: "executedQty",
+    allowZero: true,
+  })
+  const remainingQuantity = subtractExact({
+    left: original,
+    right: executed,
+    field: "executedQty",
+  })
+  requireDecimal({ value: order.price, field: "price" })
+  rejectUnsupportedExecutionSemantics(order)
+  const expiryTime = normalizeExpiry(order)
+  const executionPolicy = order.selfTradePreventionMode === undefined
+    ? undefined
+    : Object.freeze({ selfTradePreventionMode: order.selfTradePreventionMode })
+  return Object.freeze({
+    brokerOrderId,
+    clientOrderId: order.clientOrderId,
+    symbol: requestedSymbol,
+    side,
+    type,
+    status: normalizeOrderStatus(order.status),
+    originalQuantity: order.origQty,
+    executedQuantity: order.executedQty,
+    remainingQuantity,
+    limitPrice: order.price,
+    timeInForce: order.timeInForce,
+    ...(expiryTime === undefined ? {} : { expiryTime }),
+    ...(executionPolicy === undefined ? {} : { executionPolicy }),
+  })
+}
+
+/**
+ * Normalize the complete immutable attributes required to preview and replace a manual Binance Spot order.
+ * Missing protocol fields are rejected; the adapter never assumes GTC or derives provider semantics.
+ *
+ * @param {{order: Record<string, unknown>, symbol: string, orderId?: string|number}} input
+ * @returns {Readonly<object>}
+ */
 export function adaptBinanceManualOrder({ order, symbol, orderId } = {}) {
   try {
     if (!order || typeof order !== "object" || Array.isArray(order)) {
       throw new TypeError("Binance manual order response must be an object")
     }
-    const { requestedSymbol, brokerOrderId } = normalizeIdentity({
-      order,
-      symbol,
-      orderId,
-    })
-    const side = typeof order.side === "string" ? order.side.toUpperCase() : ""
-    const type = typeof order.type === "string" ? order.type.toUpperCase() : ""
-    if (!ORDER_SIDES.has(side)) {
-      throw new TypeError("Binance manual order side is missing or unsupported")
-    }
-    if (!ORDER_TYPES.has(type)) {
-      throw new TypeError("Binance manual order type is missing or unsupported")
-    }
-    if (typeof order.timeInForce !== "string" || !order.timeInForce.trim()) {
-      throw new TypeError("Binance manual order timeInForce is missing")
-    }
-    const original = requireDecimal({
-      value: order.origQty,
-      field: "origQty",
-    })
-    const executed = requireDecimal({
-      value: order.executedQty,
-      field: "executedQty",
-      allowZero: true,
-    })
-    const remainingQuantity = subtractExact({
-      left: original,
-      right: executed,
-      field: "executedQty",
-    })
-    requireDecimal({
-      value: order.price,
-      field: "price",
-    })
-    rejectUnsupportedExecutionSemantics(order)
-    const expiryTime = normalizeExpiry(order)
-    const executionPolicy = order.selfTradePreventionMode === undefined
-      ? undefined
-      : Object.freeze({ selfTradePreventionMode: order.selfTradePreventionMode })
-
-    return Object.freeze({
-      brokerOrderId,
-      clientOrderId: order.clientOrderId,
-      symbol: requestedSymbol,
-      side,
-      type,
-      status: normalizeOrderStatus(order.status),
-      originalQuantity: order.origQty,
-      executedQuantity: order.executedQty,
-      remainingQuantity,
-      limitPrice: order.price,
-      timeInForce: order.timeInForce,
-      ...(expiryTime === undefined ? {} : { expiryTime }),
-      ...(executionPolicy === undefined ? {} : { executionPolicy }),
-    })
+    return normalizeManualOrder({ order, symbol, orderId })
   } catch (cause) {
     if (cause instanceof BinanceSpotManualOrderSnapshotError) {
       throw cause
