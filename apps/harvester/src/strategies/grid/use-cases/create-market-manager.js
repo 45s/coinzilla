@@ -1,5 +1,4 @@
-import { assertDecimalString,
- compareDecimal } from "@coinzilla/utils"
+import { compareDecimal } from "@coinzilla/utils"
 import { findGridBuyPriceLevels } from "../domain/calculations.js"
 import {
   createGridRuntimeError,
@@ -9,10 +8,11 @@ import { StrategyId } from "../../../shared/domain/strategy-ids.js"
 import { traceGridOrder } from "./trace-order.js"
 
 const START_DELAY_MS = 10_000
-const RATE_LIMIT_ORDER_INDEX = 99
-const BATCH_DELAY_MS = 10_000
-
-import { createStartOperation } from "./market-startup-workflow.js"
+import {
+  createStartOperation,
+  isMarketReady,
+  isPositiveDecimalPrice,
+} from "./market-startup-workflow.js"
 
 function resolvePriceObservationSkip({ context,
   currentPrice } = {}) {
