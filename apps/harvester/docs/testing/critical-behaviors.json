@@ -9555,7 +9555,9 @@
         "src/trading-console/infrastructure/binance-spot-merge-port-mutations.js",
         "src/trading-console/infrastructure/binance-spot-merge-port-protocol.js",
         "src/trading-console/infrastructure/trading-console-api.js",
-        "src/trading-console/use-cases/merge-orders/create-order-merger.js"
+        "src/trading-console/use-cases/merge-orders/create-order-merger.js",
+        "src/trading-console/bootstrap/binance-spot-merge-console-logging.js",
+        "src/trading-console/bootstrap/create-binance-spot-merge-console-runtime.js"
       ],
       "integrationRequired": true,
       "tests": [
@@ -16195,6 +16197,24 @@
     },
     {
       "path": "src/trading-console/use-cases/merge-orders/create-order-merger.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/trading-console/bootstrap/binance-spot-merge-console-logging.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/trading-console/bootstrap/create-binance-spot-merge-console-runtime.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,
