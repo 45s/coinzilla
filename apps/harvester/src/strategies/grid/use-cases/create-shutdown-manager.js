@@ -51,7 +51,7 @@ function clearRuntimeOrderState(context) {
   }
 }
 
-function traceShutdownInput({ context, startedAt, ownedOrders }) {
+function traceShutdownInput({ context, ownedOrders }) {
   traceGridOrder({
     context,
     stage: "shutdown.input",
@@ -187,7 +187,7 @@ async function waitForGridSubmissionsToSettle(context) {
 async function stopGridRuntime(context) {
   const startedAt = context.now()
   const ownedOrders = getOwnedOrders(context)
-  traceShutdownInput({ context, startedAt, ownedOrders })
+  traceShutdownInput({ context, ownedOrders })
   await waitForGridSubmissionsToSettle(context)
   const settledOwnedOrders = getOwnedOrders(context)
   if (!hasPendingWork({ context, ownedOrders: settledOwnedOrders })) {
