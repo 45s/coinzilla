@@ -64,6 +64,7 @@ describe('YouTubeManagerComponent', () => {
     getVideoUrl: ReturnType<typeof vi.fn>;
     saveVideoUrl: ReturnType<typeof vi.fn>;
     listAccounts: ReturnType<typeof vi.fn>;
+    beginGoogleAuthorization: ReturnType<typeof vi.fn>;
     listDrafts: ReturnType<typeof vi.fn>;
     listSubmissions: ReturnType<typeof vi.fn>;
     createDraft: ReturnType<typeof vi.fn>;
@@ -89,6 +90,7 @@ describe('YouTubeManagerComponent', () => {
       getVideoUrl: vi.fn().mockResolvedValue({ videoUrl: '', revision: 0 }),
       saveVideoUrl: vi.fn().mockImplementation(async ({ videoUrl, expectedRevision }) => ({ videoUrl, revision: expectedRevision + 1 })),
       listAccounts: vi.fn().mockResolvedValue({ accounts: [account] }),
+      beginGoogleAuthorization: vi.fn().mockResolvedValue({ authorizationUrl: 'https://accounts.google.com/o/oauth2/v2/auth?client_id=test&prompt=consent' }),
       listDrafts: vi.fn().mockResolvedValue({ drafts: [internalDraft] }),
       listSubmissions: vi.fn().mockResolvedValue({ submissions: [] }),
       createDraft: vi.fn().mockResolvedValue({ draft: internalDraft }),
@@ -162,6 +164,28 @@ describe('YouTubeManagerComponent', () => {
         ['Refresh', 'Disconnect Dashboard'].includes(button.textContent?.trim() ?? '')),
       'Session controls must be replaced by the video URL input.',
     ).toBe(false);
+  });
+
+  it('places a compact reconnect action immediately after the drag handle and targets the matching Google account', async () => {
+    const root = fixture.nativeElement as HTMLElement;
+    const identity = root.querySelector('.account-comment-card .account-identity');
+    const dragHandle = identity?.querySelector('.account-drag-handle');
+    const reconnect = identity?.querySelector<HTMLButtonElement>('.account-reconnect-button');
+
+    expect(reconnect, 'Each account must expose its own compact reconnect action.').not.toBeNull();
+    expect(reconnect?.previousElementSibling, 'Reconnect must sit directly after the six-dot drag handle.')
+      .toBe(dragHandle);
+    expect(reconnect?.getAttribute('aria-label'), 'The control must identify the account it reconnects.')
+      .toBe('Reconnect Google account for channel@example.com');
+
+    reconnect?.click();
+    await vi.waitFor(() => expect(platform.navigate, 'Reconnect must start the existing Google OAuth flow.')
+      .toHaveBeenCalledOnce());
+
+    expect(api.beginGoogleAuthorization, 'Use the existing server-owned OAuth/PKCE flow.')
+      .toHaveBeenCalledOnce();
+    expect(platform.navigate, 'Hint Google to authorize the account represented by this card.')
+      .toHaveBeenCalledWith(expect.stringContaining('login_hint=channel%40example.com'));
   });
 
   it("renders the persisted YouTube channel avatar and channel title in each account row", () => {
