@@ -107,16 +107,19 @@ export class TradingConsoleFacade {
   })
 
   selectBroker(value: TradingBroker): void {
+    if (this.mergeState().busy) return
     this.orderMergeController.clear()
     this.controller.selectBroker(value)
   }
 
   selectMarketType(value: TradingMarketType): void {
+    if (this.mergeState().busy) return
     this.orderMergeController.clear()
     this.controller.selectMarketType(value)
   }
 
   selectSymbol(value: string): void {
+    if (this.mergeState().busy) return
     this.orderMergeController.clear()
     this.controller.selectSymbol(value)
   }
@@ -150,6 +153,7 @@ export class TradingConsoleFacade {
   }
 
   refresh(): Promise<void> {
+    if (this.mergeState().busy) return Promise.resolve()
     this.orderMergeController.clear()
     return this.controller.refresh()
   }
