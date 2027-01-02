@@ -31,7 +31,10 @@ function removePendingCommission({ context, orderKey, fillId }) {
 function resolveCanonicalFillQuantity(fill) {
   const quantity = fill.quantity?.amount ?? fill.quantity ?? "0"
   try {
-    assertDecimalString({\n      value: quantity,\n      field: "quantity",\n    })
+    assertDecimalString({
+      value: quantity,
+      field: "quantity",
+    })
   } catch {
     throw createGridCalculationError({
       code: GRID_CALCULATION_ERROR_CODES.INVALID_ORDER_QUANTITY,
@@ -39,7 +42,10 @@ function resolveCanonicalFillQuantity(fill) {
       context: { field: "quantity" },
     })
   }
-  if (compareDecimal({\n    left: quantity,\n    right: "0",\n  }) <= 0) {
+  if (compareDecimal({
+    left: quantity,
+    right: "0",
+  }) <= 0) {
     throw createGridCalculationError({
       code: GRID_CALCULATION_ERROR_CODES.INVALID_ORDER_QUANTITY,
       message: "Grid requires positive canonical fill quantity",
@@ -49,7 +55,11 @@ function resolveCanonicalFillQuantity(fill) {
   return quantity
 }
 
-function traceFillInput({\n    context,\n    orderKey,\n    fill,\n  }) {
+function traceFillInput({
+    context,
+    orderKey,
+    fill,
+  }) {
   traceGridOrder({
     context,
     stage: "fill.accumulation.input",
@@ -68,7 +78,10 @@ function traceFillInput({\n    context,\n    orderKey,\n    fill,\n  }) {
   })
 }
 
-function traceFillSkipped({\n      context,\n      orderId,\n    }) {
+function traceFillSkipped({
+      context,
+      orderId,
+    }) {
   traceGridOrder({
     context,
     stage: "fill.accumulation.skipped",
@@ -95,7 +108,11 @@ function traceDuplicateFill({ context, orderKey, fillId }) {
   })
 }
 
-function deferIncompleteCommission({\n      context,\n      orderKey,\n      fill,\n    }) {
+function deferIncompleteCommission({
+      context,
+      orderKey,
+      fill,
+    }) {
   addPendingCommission({ context, orderKey, fill })
   traceGridOrder({
     context,
@@ -110,7 +127,11 @@ function deferIncompleteCommission({\n      context,\n      orderKey,\n      fil
   })
 }
 
-function updateAccumulatedFill({\n    context,\n    orderKey,\n    fill,\n  }) {
+function updateAccumulatedFill({
+    context,
+    orderKey,
+    fill,
+  }) {
   removePendingCommission({ context, orderKey, fillId: fill.id })
   const quantity = resolveCanonicalFillQuantity(fill)
   const commissionAccounting = resolveGridFillCommissionAccounting(fill)
@@ -120,7 +141,10 @@ function updateAccumulatedFill({\n    context,\n    orderKey,\n    fill,\n  }) {
     commission: "0",
     quoteCommission: "0",
   }
-  accumulated.quantity = addDecimal({\n    left: accumulated.quantity,\n    right: quantity,\n  })
+  accumulated.quantity = addDecimal({
+    left: accumulated.quantity,
+    right: quantity,
+  })
   accumulated.quoteQuantity = addDecimal({
     left: accumulated.quoteQuantity,
     right: commissionAccounting.quoteQuantity,
@@ -137,10 +161,19 @@ function updateAccumulatedFill({\n    context,\n    orderKey,\n    fill,\n  }) {
   seenFillIds.add(fill.id)
   context.seenFillIds.set(orderKey, seenFillIds)
   context.accumulatedFills.set(orderKey, accumulated)
-  return {\n    quantity,\n    commissionAccounting,\n  }
+  return {
+    quantity,
+    commissionAccounting,
+  }
 }
 
-function traceAccumulatedFill({\n    context,\n    orderKey,\n    fill,\n    quantity,\n    commissionAccounting,\n  }) {
+function traceAccumulatedFill({
+    context,
+    orderKey,
+    fill,
+    quantity,
+    commissionAccounting,
+  }) {
   traceGridOrder({
     context,
     stage: "fill.accumulation.output",
@@ -167,7 +200,11 @@ export function accumulateFill({ context, orderId, fill }) {
   traceFillInput({ context, orderKey, fill })
   const seenFillIds = context.seenFillIds.get(orderKey)
   if (seenFillIds?.has(fill.id)) {
-    traceDuplicateFill({\n      context,\n      orderKey,\n      fillId: fill.id,\n    })
+    traceDuplicateFill({
+      context,
+      orderKey,
+      fillId: fill.id,
+    })
     return
   }
   if (fill.commissionStatus !== "COMPLETE") {
