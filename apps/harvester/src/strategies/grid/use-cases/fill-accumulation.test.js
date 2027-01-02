@@ -17,13 +17,21 @@ function createContext() {
 function createFill(overrides = {}) {
   return {
     id: "fill-1",
-    quantity: { amount: "2" },
-    quoteQuantity: { amount: "20" },
+    quantity: {
+      amount: "2",
+    },
+    quoteQuantity: {
+      amount: "20",
+    },
     commissionStatus: "COMPLETE",
     commissions: [],
     market: {
-      baseAsset: { id: "BASE" },
-      quoteAsset: { id: "QUOTE" },
+      baseAsset: {
+        id: "BASE",
+      },
+      quoteAsset: {
+        id: "QUOTE",
+      },
     },
     ...overrides,
   }
