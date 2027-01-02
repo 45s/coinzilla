@@ -10,19 +10,14 @@ import {
 import { resolveGridFillCommissionAccounting } from "./commission-accounting.js"
 import { traceGridOrder } from "./trace-order.js"
 
-function addPendingCommission({ context,
-orderKey,
-fill }) {
+function addPendingCommission({ context, orderKey, fill }) {
   const pendingIds = context.pendingFillIdsByOrder.get(orderKey) ?? new Set()
   pendingIds.add(fill.id)
-  context.pendingFillIdsByOrder.set(orderKey,
-  pendingIds)
+  context.pendingFillIdsByOrder.set(orderKey, pendingIds)
   context.pendingFillReconciliation.add(orderKey)
 }
 
-function removePendingCommission({ context,
-orderKey,
-fillId }) {
+function removePendingCommission({ context, orderKey, fillId }) {
   const pendingIds = context.pendingFillIdsByOrder.get(orderKey)
   if (!pendingIds?.has(fillId)) {
     return
@@ -36,10 +31,7 @@ fillId }) {
 function resolveCanonicalFillQuantity(fill) {
   const quantity = fill.quantity?.amount ?? fill.quantity ?? "0"
   try {
-    assertDecimalString({
-      value: quantity,
-      field: "quantity",
-    })
+    assertDecimalString({ value: quantity, field: "quantity" })
   } catch {
     throw createGridCalculationError({
       code: GRID_CALCULATION_ERROR_CODES.INVALID_ORDER_QUANTITY,
@@ -47,10 +39,7 @@ function resolveCanonicalFillQuantity(fill) {
       context: { field: "quantity" },
     })
   }
-  if (compareDecimal({
-    left: quantity,
-    right: "0",
-  }) <= 0) {
+  if (compareDecimal({ left: quantity, right: "0" }) <= 0) {
     throw createGridCalculationError({
       code: GRID_CALCULATION_ERROR_CODES.INVALID_ORDER_QUANTITY,
       message: "Grid requires positive canonical fill quantity",
@@ -60,23 +49,7 @@ function resolveCanonicalFillQuantity(fill) {
   return quantity
 }
 
-export function accumulateFill({ context,
-orderId,
-fill }) {
-  if (!fill || typeof fill !== "object" || !fill.id) {
-    traceGridOrder({
-      context,
-      stage: "fill.accumulation.skipped",
-      details: {
-        orderId: String(orderId),
-        outcome: "SKIPPED",
-        reasonCode: "GRID_FILL_IDENTITY_MISSING",
-        reason: "REASON: Fill accumulation requires a canonical fill identity.",
-      },
-    })
-    return
-  }
-  const orderKey = String(orderId)
+function traceFillInput({ context, orderKey, fill }) {
   traceGridOrder({
     context,
     stage: "fill.accumulation.input",
@@ -93,41 +66,52 @@ fill }) {
       outcome: "RECEIVED",
     },
   })
-  const seenFillIds = context.seenFillIds.get(orderKey) ?? new Set()
-  if (seenFillIds.has(fill.id)) {
-    traceGridOrder({
-      context,
-      stage: "fill.accumulation.output",
-      details: {
-        orderId: orderKey,
-        fillId: fill.id,
-        outcome: "DUPLICATE_IGNORED",
-        reasonCode: "GRID_DUPLICATE_FILL",
-        reason: "REASON: This canonical fill identity has already been accumulated for the order.",
-      },
-    })
-    return
-  }
-  if (fill.commissionStatus !== "COMPLETE") {
-    addPendingCommission({ context,
-    orderKey,
-    fill })
-    traceGridOrder({
-      context,
-      stage: "fill.accumulation.output",
-      details: {
-        orderId: orderKey,
-        fillId: fill.id,
-        outcome: "WAIT",
-        reasonCode: "GRID_FILL_COMMISSION_INCOMPLETE",
-        reason: "REASON: Canonical fill commission evidence is incomplete; replacement planning is deferred until reconciliation.",
-      },
-    })
-    return
-  }
-  removePendingCommission({ context,
-  orderKey,
-  fillId: fill.id })
+}
+
+function traceFillSkipped({ context, orderId }) {
+  traceGridOrder({
+    context,
+    stage: "fill.accumulation.skipped",
+    details: {
+      orderId: String(orderId),
+      outcome: "SKIPPED",
+      reasonCode: "GRID_FILL_IDENTITY_MISSING",
+      reason: "REASON: Fill accumulation requires a canonical fill identity.",
+    },
+  })
+}
+
+function traceDuplicateFill({ context, orderKey, fillId }) {
+  traceGridOrder({
+    context,
+    stage: "fill.accumulation.output",
+    details: {
+      orderId: orderKey,
+      fillId,
+      outcome: "DUPLICATE_IGNORED",
+      reasonCode: "GRID_DUPLICATE_FILL",
+      reason: "REASON: This canonical fill identity has already been accumulated for the order.",
+    },
+  })
+}
+
+function deferIncompleteCommission({ context, orderKey, fill }) {
+  addPendingCommission({ context, orderKey, fill })
+  traceGridOrder({
+    context,
+    stage: "fill.accumulation.output",
+    details: {
+      orderId: orderKey,
+      fillId: fill.id,
+      outcome: "WAIT",
+      reasonCode: "GRID_FILL_COMMISSION_INCOMPLETE",
+      reason: "REASON: Canonical fill commission evidence is incomplete; replacement planning is deferred until reconciliation.",
+    },
+  })
+}
+
+function updateAccumulatedFill({ context, orderKey, fill }) {
+  removePendingCommission({ context, orderKey, fillId: fill.id })
   const quantity = resolveCanonicalFillQuantity(fill)
   const commissionAccounting = resolveGridFillCommissionAccounting(fill)
   const accumulated = context.accumulatedFills.get(orderKey) ?? {
@@ -136,10 +120,7 @@ fill }) {
     commission: "0",
     quoteCommission: "0",
   }
-  accumulated.quantity = addDecimal({
-    left: accumulated.quantity,
-    right: quantity,
-  })
+  accumulated.quantity = addDecimal({ left: accumulated.quantity, right: quantity })
   accumulated.quoteQuantity = addDecimal({
     left: accumulated.quoteQuantity,
     right: commissionAccounting.quoteQuantity,
@@ -152,11 +133,14 @@ fill }) {
     left: accumulated.quoteCommission,
     right: commissionAccounting.quoteCommission,
   })
+  const seenFillIds = context.seenFillIds.get(orderKey) ?? new Set()
   seenFillIds.add(fill.id)
-  context.seenFillIds.set(orderKey,
-  seenFillIds)
-  context.accumulatedFills.set(orderKey,
-  accumulated)
+  context.seenFillIds.set(orderKey, seenFillIds)
+  context.accumulatedFills.set(orderKey, accumulated)
+  return { quantity, commissionAccounting }
+}
+
+function traceAccumulatedFill({ context, orderKey, fill, quantity, commissionAccounting }) {
   traceGridOrder({
     context,
     stage: "fill.accumulation.output",
@@ -174,3 +158,22 @@ fill }) {
   })
 }
 
+export function accumulateFill({ context, orderId, fill }) {
+  if (!fill || typeof fill !== "object" || !fill.id) {
+    traceFillSkipped({ context, orderId })
+    return
+  }
+  const orderKey = String(orderId)
+  traceFillInput({ context, orderKey, fill })
+  const seenFillIds = context.seenFillIds.get(orderKey)
+  if (seenFillIds?.has(fill.id)) {
+    traceDuplicateFill({ context, orderKey, fillId: fill.id })
+    return
+  }
+  if (fill.commissionStatus !== "COMPLETE") {
+    deferIncompleteCommission({ context, orderKey, fill })
+    return
+  }
+  const { quantity, commissionAccounting } = updateAccumulatedFill({ context, orderKey, fill })
+  traceAccumulatedFill({ context, orderKey, fill, quantity, commissionAccounting })
+}
