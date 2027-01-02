@@ -228,7 +228,7 @@ test("retains broker identity when a submission outcome is unknown", async () =>
 
   assert.equal(result.unknown, true)
   assert.equal(result.deferred, true)
-  assert.equal(result.reasonCode, "UNKNOWN_SUBMISSION_OUTCOME")
+  assert.equal(result.reasonCode, GRID_RUNTIME_ERROR_CODES.ORDER_SUBMISSION_OUTCOME_UNKNOWN)
   assert.equal(context.submissionUnresolved, true)
   assert.deepEqual(context.unresolvedSubmissionOrder, {
     side: "BUY",
