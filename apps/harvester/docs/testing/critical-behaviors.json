@@ -9399,7 +9399,7 @@
         "src/trading-console/infrastructure/binance-spot-merge-port.js",
         "src/trading-console/infrastructure/binance-spot-merge-port-reads.js",
         "src/trading-console/infrastructure/binance-spot-merge-port-mutations.js",
-        "src/trading-console/infrastructure/binance-spot-merge-port-utils.js",
+        "src/trading-console/infrastructure/binance-spot-merge-port-protocol.js",
         "src/trading-console/infrastructure/trading-console-api.js",
         "src/trading-console/use-cases/merge-orders/create-order-merger.js"
       ],
@@ -15230,7 +15230,7 @@
       }
     },
     {
-      "path": "src/trading-console/infrastructure/binance-spot-merge-port-reads.js",
+      "path": "src/trading-console/infrastructure/binance-spot-merge-port-protocol.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,
@@ -15239,7 +15239,7 @@
       }
     },
     {
-      "path": "src/trading-console/infrastructure/binance-spot-merge-port-utils.js",
+      "path": "src/trading-console/infrastructure/binance-spot-merge-port-reads.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,
