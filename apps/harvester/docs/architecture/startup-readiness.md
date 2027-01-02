@@ -189,3 +189,8 @@ The connection check reports the measured handshake duration and any provider-su
 - Prior-process evidence remains observation-only; no automatic restart restoration is claimed or performed.
 
 The branch includes focused regressions for status-event bypass, deferred market-data startup, book/volatility evaluation gates, operator diagnostics and report scope. Exact-head test and CI results are pending.
+
+
+## Effective strategy startup log
+
+The validated-configuration startup record reports the effective enabled strategy IDs and their enabled markets in deterministic order. This is a diagnostic projection of resolved configuration, not a second strategy-selection mechanism. The legacy `strategyMode` value in the persisted `config.validated` lifecycle event remains a compatibility field and must not be interpreted as a complete active-strategy inventory. Regression coverage is maintained by `resolve-harvester-options.test.js` and `create-console-record-presentation.test.js`.
