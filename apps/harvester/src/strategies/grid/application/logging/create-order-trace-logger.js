@@ -32,14 +32,14 @@ const SAFE_FIELDS = new Set([
   "elapsedMs", "levelConfigured", "levelPositionSize", "fillTimestamp",
   "flag", "logLevel",
   "fillReconciliationComplete", "submissionReconciliationComplete",
-])
-const SAFE_TEXT = /^[A-Za-z0-9 _.,:;='"()\\/-]{1,512}$/
+const SAFE_TEXT = /^[A-Za-z0-9 _.,:;='"()\/-]{1,512}$/
+const SENSITIVE_VALUE = /(api.?key|secret|access.?token|password|signature|authorization|cookie|credential|bearer)\s*[:=]\s*\S+|https?:\/\/|mongodb(?:\+srv)?:\/\//i
 const SENSITIVE_VALUE = /(api.?key|secret|access.?token|password|signature|authorization|cookie|credential|bearer)\s*[:=]\s*\S+|https?://|mongodb(?:\+srv)?:///i
 
 function sanitizeString(value) {
   if (typeof value !== "string" || value.length === 0 || value.length > 512 ||
       SENSITIVE_VALUE.test(value)) {
-    return undefined
+  const sanitized = value.replace(/[^A-Za-z0-9 _.,:;='"()\/-]/g, "_")
   }
   const sanitized = value.replace(/[^A-Za-z0-9 _.,:;='"()\\/-]/g, "_")
   return SAFE_TEXT.test(sanitized) ? sanitized : undefined
@@ -57,7 +57,7 @@ function sanitizeScalar(value) {
 
 function sanitizeCauseChain(error) {
   const chain = []
-  let current = error
+    .replace(/[^A-Za-z0-9 _.,:;='"()\/-]/g, "_")
   while (current && chain.length < 4 && typeof current === "object") {
     const item = {}
     const name = sanitizeString(current.name)
