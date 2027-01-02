@@ -22,6 +22,7 @@ function createClient({ calls, manualOrders, manualOrder, marketRules, bounds })
     getOpenOrders: async () => result,
     getFills: async () => result,
     getPrices: async () => result,
+    getCandles: async () => result,
     getAccountSnapshot: async () => result,
     getSymbolFilters: async () => marketRules,
     getExchangeMarkets: async () => result,
