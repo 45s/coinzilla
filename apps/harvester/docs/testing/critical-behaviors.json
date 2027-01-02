@@ -8833,7 +8833,8 @@
         "src/strategies/grid/bootstrap/grid-submission-port.js",
         "src/strategies/grid/use-cases/grid-order-acknowledgement.js",
         "src/strategies/grid/use-cases/grid-order-failure.js",
-        "src/strategies/grid/use-cases/market-price-workflow.js"
+        "src/strategies/grid/use-cases/market-price-workflow.js",
+        "src/strategies/grid/use-cases/market-decision-workflow.js"
       ],
       "integrationRequired": true,
       "tests": [
@@ -16380,6 +16381,15 @@
     },
     {
       "path": "src/strategies/grid/use-cases/market-price-workflow.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/grid/use-cases/market-decision-workflow.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,
