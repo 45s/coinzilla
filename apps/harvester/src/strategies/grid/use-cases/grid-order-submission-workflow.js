@@ -11,86 +11,11 @@ import {
   getOrderIdentity,
   validateOrderRequest,
 } from "./grid-order-validation.js"
-
-function getGridSubmissionOutcome(result) {
-  if (result?.unknown === true) {
-    return "UNKNOWN"
-  }
-  if (result?.rejected === true) {
-    return "REJECTED"
-  }
-  if (result?.deferred === true) {
-    return "DEFERRED"
-  }
-  return "PORT_RETURNED"
-}
-
-function traceGridSubmissionInput({ context,
-  order,
-  startedAt }) {
-  traceGridOrder({
-    context,
-    stage: "order.submission.input",
-    details: {
-      side: order.side,
-      type: order.type,
-      timeInForce: order.timeInForce,
-      price: order.price,
-      quantity: order.quantity,
-      startedAt,
-      outcome: "DISPATCHING",
-      reason: "REASON: Grid order passed local validation and duplicate checks; the ownership-aware submission port is being invoked.",
-    },
-  })
-}
-
-function traceGridSubmissionOutput({ context,
-  order,
-  result,
-  startedAt }) {
-  traceGridOrder({
-    context,
-    stage: "order.submission.output",
-    details: {
-      side: order.side,
-      type: order.type,
-      price: order.price,
-      quantity: order.quantity,
-      outcome: getGridSubmissionOutcome(result),
-      deferred: result?.deferred === true,
-      rejected: result?.rejected === true,
-      unknown: result?.unknown === true,
-      reasonCode: result?.reasonCode ?? result?.error?.code,
-      reason: result?.reason ?? result?.error?.message,
-      clientOrderId: result?.clientOrderId,
-      brokerOrderId: result?.brokerOrderId,
-      orderId: result?.brokerOrderId ?? result?.orderId ?? result?.id,
-      error: result?.error,
-      durationMs: Math.max(0, context.now() - startedAt),
-    },
-  })
-}
-
-function traceGridSubmissionFailure({ context,
-  order,
-  error,
-  startedAt }) {
-  traceGridOrder({
-    context,
-    stage: "order.submission.threw",
-    details: {
-      side: order.side,
-      price: order.price,
-      quantity: order.quantity,
-      outcome: "THREW",
-      errorName: error?.name,
-      errorCode: error?.code,
-      errorMessage: error?.message,
-      error,
-      durationMs: Math.max(0, context.now() - startedAt),
-    },
-  })
-}
+import {
+  traceGridSubmissionFailure,
+  traceGridSubmissionInput,
+  traceGridSubmissionOutput,
+} from "./grid-order-submission-tracing.js"
 
 async function submitOrder({ context,
   order }) {
