@@ -91,11 +91,11 @@ function sanitizeErrorStack(error) {
 
 function sanitizeGridOrderTrace({ record, now }) {
   const sanitized = {
-    message: record.message,
+    message: sanitizeString(record.message) ?? TRACE_PREFIX.trim(),
     observedAt: new Date(now()).toISOString(),
   }
   for (const [key, value] of Object.entries(record)) {
-    if (key === "message" || key === "error" || key === "cause") {
+    if (key === "message" || key === "observedAt" || key === "error" || key === "cause") {
       continue
     }
     if (!SAFE_FIELDS.has(key)) {
