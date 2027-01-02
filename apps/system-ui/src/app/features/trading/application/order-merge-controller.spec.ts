@@ -77,6 +77,34 @@ describe("order merge controller", () => {
     expect(controller.availableOrders()).toHaveLength(2)
   })
 
+  it("prevents selecting BUY and SELL orders into one replacement", () => {
+    const { controller, setWorkspace } = setup()
+    const sellOrder: MergeableOrder = {
+      brokerOrderId: "order-sell",
+      symbol: "BTCUSDT",
+      side: "SELL",
+      type: "LIMIT",
+      status: "OPEN",
+      remainingQuantity: "1",
+      limitPrice: "120",
+      timeInForce: "GTC",
+    }
+    setWorkspace({
+      connected: true,
+      userDataReady: true,
+      allowLiveOrderMutations: true,
+      mergeAvailable: true,
+      orderMutationState: "READY",
+      data: { mergeableOrders: { ok: true, data: [...orders, sellOrder] } },
+    })
+
+    controller.selectOrder("order-1", true)
+    controller.selectOrder("order-sell", true)
+
+    expect(controller.getState().selectedOrderIds).toEqual(["order-1"])
+    expect(controller.getState().error).toContain("same market and side")
+  })
+
   it("requests a server-authoritative preview for selected order IDs", async () => {
     const { controller, previewMergeOrders } = setup()
     controller.selectOrder("order-1", true)
