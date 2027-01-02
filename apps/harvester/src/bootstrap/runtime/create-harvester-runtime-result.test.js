@@ -206,8 +206,14 @@ test("delegates account, broker, volatility and event-subscription APIs to compo
   const fixture = createRuntimeFixture()
   const { runtime, accountSnapshot, portfolioValue, listeners } = fixture
 
+  assert.equal(runtime.getOperator(), undefined, "Operator access must remain safe when no operator lifecycle is configured")
+  assert.equal(runtime.userDataStatus, "CONNECTING", "Runtime status must expose the live user-data state")
+  assert.deepEqual(runtime.recoveredState, {}, "Recovered state must delegate to the account workflow")
   assert.equal(runtime.portfolio, portfolioValue, "The Portfolio getter must delegate to the account workflow")
   assert.equal(runtime.getExchangeAccountSnapshot(), accountSnapshot, "Account snapshots must come from the composed broker")
+  assert.deepEqual(runtime.getExchangeOpenOrders(), ["open-order"], "Exchange open orders must delegate to the broker")
+  assert.equal(runtime.getOrderOwnership({ orderId: "101" }), undefined, "Order ownership remains optional")
+  assert.equal(runtime.getVolatilityProtectionState({ symbol: "BTCUSDT" }), undefined, "Volatility protection state remains optional")
   assert.equal(runtime.refreshAccountSnapshot(), accountSnapshot, "Refresh must delegate to the account snapshot manager")
   const historyReader = runtime.getBrokerHistoryReader()
   assert.deepEqual(historyReader.getCanonicalOrderHistory(), ["orders"], "Order-history reads must delegate to the broker port")
@@ -218,6 +224,7 @@ test("delegates account, broker, volatility and event-subscription APIs to compo
   }, "Market catalogs must be exposed to Ledger history synchronization")
   assert.deepEqual(historyReader.getOpenOrders(), ["open-order"], "Supported current open-order snapshots must be exposed to Ledger synchronization")
   assert.deepEqual(historyReader.getFills(), ["fills"], "Fill-history reads must delegate to the broker port")
+  assert.deepEqual(historyReader.getPrices(), ["prices"], "Price-history reads must delegate to the broker port")
   assert.deepEqual(runtime.getVolatilityData({ symbol: "BTCUSDT" }), { symbol: "BTCUSDT" }, "Volatility reads must delegate to candle history")
   assert.equal(runtime.stop(), "stopped", "Runtime stop must preserve the composed shutdown function")
 
