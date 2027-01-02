@@ -199,60 +199,72 @@ function handleThrownShutdownPhase({
   }
 }
 
+async function runShutdownPhaseAndRecordResult({
+  context,
+  phaseRunner,
+  recordShutdownFailure,
+  options,
+  startedAt,
+  input,
+}) {
+  const { phase, operation, stage, message, auditReason, isFailure, timeoutMs } = options
+  const result = await phaseRunner.runPhase({
+    phase,
+    operation,
+    isFailure,
+    timeoutMs,
+  })
+  const endedAt = context.now?.() ?? Date.now()
+  const failed = isShutdownPhaseFailure({ isFailure, phaseRunner, result })
+  logPhaseOutput({
+    context,
+    phase,
+    stage,
+    startedAt,
+    endedAt,
+    input,
+    result,
+    failed,
+  })
+  if (failed) {
+    recordPhaseFailure({
+      context,
+      auditReason,
+      recordShutdownFailure,
+      message,
+      stage,
+      result,
+      startedAt,
+      endedAt,
+    })
+  }
+  return result
+}
+
 async function runShutdownPhaseSafely({
   context,
   phaseRunner,
   logShutdownFailure: recordShutdownFailure,
   options,
 }) {
-  const { phase, operation, stage, message, auditReason, isFailure, timeoutMs } = options
+  const { phase, stage, auditReason, message } = options
   const startedAt = context.now?.() ?? Date.now()
   const input = createPhaseDiagnosticInput({
     phase,
     stage,
-    timeoutMs,
+    timeoutMs: options.timeoutMs,
     shutdownRequestedAt: context.shutdownRequestedAt,
   })
-  logPhaseInput({
-    context,
-    input,
-  })
+  logPhaseInput({ context, input })
   try {
-    const result = await phaseRunner.runPhase({
-      phase,
-      operation,
-      isFailure,
-      timeoutMs,
-    })
-    const endedAt = context.now?.() ?? Date.now()
-    const failed = isShutdownPhaseFailure({
-      isFailure,
-      phaseRunner,
-      result,
-    })
-    logPhaseOutput({
+    return await runShutdownPhaseAndRecordResult({
       context,
-      phase,
-      stage,
+      phaseRunner,
+      recordShutdownFailure,
+      options,
       startedAt,
-      endedAt,
       input,
-      result,
-      failed,
     })
-    if (failed) {
-      recordPhaseFailure({
-        context,
-        auditReason,
-        recordShutdownFailure,
-        message,
-        stage,
-        result,
-        startedAt,
-        endedAt,
-      })
-    }
-    return result
   } catch (error) {
     return handleThrownShutdownPhase({
       context,
