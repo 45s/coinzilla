@@ -1,6 +1,8 @@
 import { createHash } from "node:crypto"
 import { StrategyId } from "../../../shared/domain/strategy-ids.js"
 import { createStrategyLogger } from "../../../application/logging/create-strategy-logger.js"
+import { createGridOrderTraceLogger } from "../application/logging/create-grid-order-trace-logger.js"
+import { traceGridOrder } from "../use-cases/trace-grid-order.js"
 import {
   createGridRuntimeError,
   GRID_RUNTIME_ERROR_CODES,
@@ -68,26 +70,111 @@ function getGridOwnedOrders({
 function createGridSubmissionPort({
   engine,
   settings,
+  logger,
+  now = Date.now,
 }) {
   return async function submitGridOrder(order) {
-    const marketMetadata = engine.getCurrentMarketMetadata({
-      symbol: settings.symbol,
-    })
-    const result = await engine.submitStrategyDecision({
-      decision: {
-        actions: [{
-          side: order.side,
-          type: order.type,
-          quantity: order.quantity,
-          price: order.price,
-          strategyId: StrategyId.GRID,
-          positionId: settings.settingsId,
-          purpose: order.side === "BUY" ? "GRID_BUY" : "GRID_SELL",
-        }],
+    const startedAt = now()
+    traceGridOrder({
+      logger,
+      stage: "broker_submission.input",
+      details: {
+        symbol: settings.symbol,
+        settingsId: settings.settingsId,
+        side: order.side,
+        type: order.type,
+        timeInForce: order.timeInForce,
+        price: order.price,
+        quantity: order.quantity,
+        startedAt,
       },
-      marketMetadata,
     })
-    return resolveGridSubmissionResult(result)
+    try {
+      const marketMetadata = engine.getCurrentMarketMetadata({
+        symbol: settings.symbol,
+      })
+      traceGridOrder({
+        logger,
+        stage: "broker_submission.market_metadata",
+        details: {
+          symbol: settings.symbol,
+          marketMetadataAvailable: marketMetadata !== undefined && marketMetadata !== null,
+          supportedOrderTypeCount: marketMetadata?.supportedOrderTypes?.length ?? 0,
+        },
+      })
+      const result = await engine.submitStrategyDecision({
+        decision: {
+          actions: [{
+            side: order.side,
+            type: order.type,
+            quantity: order.quantity,
+            price: order.price,
+            strategyId: StrategyId.GRID,
+            positionId: settings.settingsId,
+            purpose: order.side === "BUY" ? "GRID_BUY" : "GRID_SELL",
+          }],
+        },
+        marketMetadata,
+      })
+      traceGridOrder({
+        logger,
+        stage: "broker_submission.engine_result",
+        details: {
+          symbol: settings.symbol,
+          side: order.side,
+          price: order.price,
+          quantity: order.quantity,
+          brokerResultOk: result?.ok === true,
+          deferred: result?.data?.deferred === true,
+          rejected: result?.data?.rejected === true,
+          reasonCode: result?.data?.reasonCode ?? result?.data?.reason,
+          reason: result?.data?.explanation ?? result?.data?.reason,
+          submittedOrderCount: result?.data?.submittedOrders?.length ?? 0,
+          error: result?.errors?.[0],
+          durationMs: Math.max(0, now() - startedAt),
+        },
+      })
+      const resolved = resolveGridSubmissionResult(result)
+      traceGridOrder({
+        logger,
+        stage: "broker_submission.resolved",
+        details: {
+          symbol: settings.symbol,
+          side: order.side,
+          price: order.price,
+          quantity: order.quantity,
+          outcome: resolved?.unknown === true ? "UNKNOWN" :
+            resolved?.rejected === true ? "REJECTED" :
+              resolved?.deferred === true ? "DEFERRED" : "ACKNOWLEDGED",
+          reasonCode: resolved?.reasonCode ?? resolved?.error?.code,
+          reason: resolved?.reason ?? resolved?.error?.message,
+          clientOrderId: resolved?.clientOrderId,
+          brokerOrderId: resolved?.brokerOrderId ?? resolved?.brokerOrderId,
+          orderId: resolved?.brokerOrderId ?? resolved?.orderId ?? resolved?.id,
+          error: resolved?.error,
+          durationMs: Math.max(0, now() - startedAt),
+        },
+      })
+      return resolved
+    } catch (error) {
+      traceGridOrder({
+        logger,
+        stage: "broker_submission.failure",
+        details: {
+          symbol: settings.symbol,
+          side: order.side,
+          price: order.price,
+          quantity: order.quantity,
+          outcome: "FAILED",
+          errorCode: error?.code,
+          errorName: error?.name,
+          errorMessage: error?.message,
+          error,
+          durationMs: Math.max(0, now() - startedAt),
+        },
+      })
+      throw error
+    }
   }
 }
 
@@ -312,16 +399,44 @@ function createGridCancellationPort({ engine, symbol, getRuntime }) {
   }
 }
 function isGridTradingReady({ startup, resources, engine, symbol }) {
-  if (startup.tradingEnabled !== true || resources.userDataState.ready !== true ||
-      resources.userDataState.stopped === true ||
-      resources.userDataState.shutdownRequested === true ||
-      resources.userDataState.marketIntakeStopped === true) {
-    return false
-  }
-  return !(engine.getPausedMarkets?.() ?? []).includes(symbol)
+  const userDataState = resources.userDataState
+  const marketPaused = (engine.getPausedMarkets?.() ?? []).includes(symbol)
+  const ready = startup.tradingEnabled === true &&
+    userDataState.ready === true &&
+    userDataState.stopped !== true &&
+    userDataState.shutdownRequested !== true &&
+    userDataState.marketIntakeStopped !== true &&
+    !marketPaused
+  const reasonCode = ready ? "GRID_TRADING_READY" :
+    startup.tradingEnabled !== true ? "GRID_TRADING_DISABLED" :
+      userDataState.ready !== true ? "GRID_USER_DATA_NOT_READY" :
+        userDataState.stopped === true ? "GRID_USER_DATA_STOPPED" :
+          userDataState.shutdownRequested === true ? "GRID_SHUTDOWN_REQUESTED" :
+            userDataState.marketIntakeStopped === true ? "GRID_MARKET_INTAKE_STOPPED" :
+              "GRID_MARKET_PAUSED"
+  traceGridOrder({
+    logger: startup.gridOrderTraceLogger,
+    stage: "readiness.evaluation",
+    details: {
+      symbol,
+      tradingEnabled: startup.tradingEnabled === true,
+      userDataReady: userDataState.ready === true,
+      userDataStopped: userDataState.stopped === true,
+      shutdownRequested: userDataState.shutdownRequested === true,
+      marketIntakeStopped: userDataState.marketIntakeStopped === true,
+      marketPaused,
+      ready,
+      outcome: ready ? "READY" : "WAIT",
+      reasonCode,
+      reason: ready
+        ? "REASON: All Grid process, account user-data and market pause readiness predicates are satisfied."
+        : `REASON: Grid readiness is closed because ${reasonCode}; no order submission is authorized.`,
+    },
+  })
+  return ready
 }
 
-function createGridRuntimeForMarket({ startup, resources, engine, symbol, pair }) {
+function createGridRuntimeForMarket({ startup, resources, engine, symbol, pair, logger }) {
   if (!pair.fees || typeof pair.fees !== "object" || Array.isArray(pair.fees)) {
     throw createGridSettingsError({
       code: GRID_SETTINGS_ERROR_CODES.INVALID_FEES,
@@ -353,15 +468,13 @@ function createGridRuntimeForMarket({ startup, resources, engine, symbol, pair }
     }),
   })
   startup.gridSettingsIds.set(symbol, settings.settingsId)
-  const logger = createStrategyLogger({
-    logger: startup.logger,
-    strategyId: StrategyId.GRID,
-  })
   const runtime = createGridRuntime({
     settings,
     submitLimitOrder: createGridSubmissionPort({
       engine,
       settings,
+      logger,
+      now: startup.now,
     }),
     cancelOwnedOrders: createGridCancellationPort({
       engine,
@@ -383,6 +496,22 @@ function createGridRuntimeForMarket({ startup, resources, engine, symbol, pair }
 function createGridRuntimes({ startup, resources, engine }) {
   const runtimes = startup.gridRuntimes ?? new Map()
   startup.gridSettingsIds = new Map()
+  const enabled = startup.env?.DEBUG_GRID_ORDER === "enabled"
+  const logger = createGridOrderTraceLogger({
+    logger: createStrategyLogger({
+      logger: startup.logger,
+      strategyId: StrategyId.GRID,
+    }),
+    enabled,
+    now: startup.now,
+  })
+  startup.gridOrderTraceLogger = logger
+  if (enabled) {
+    logger.debug({
+      message: "GRID_ORDER_TRACE diagnostics.configuration",
+      outcome: "ENABLED",
+    })
+  }
   for (const [symbol, pair] of Object.entries(startup.gridPairs ?? {})) {
     runtimes.set(symbol, createGridRuntimeForMarket({
       startup,
@@ -390,6 +519,7 @@ function createGridRuntimes({ startup, resources, engine }) {
       engine,
       symbol,
       pair,
+      logger,
     }))
   }
   startup.gridRuntimes = runtimes
@@ -398,6 +528,11 @@ function createGridRuntimes({ startup, resources, engine }) {
 function restoreGridOwnedOrders({ startup, engine }) {
   for (const [symbol, runtime] of startup.gridRuntimes ?? []) {
     const settingsId = startup.gridSettingsIds.get(symbol)
+    traceGridOrder({
+      logger: startup.gridOrderTraceLogger,
+      stage: "restore.input",
+      details: { symbol, settingsId, outcome: "STARTED" },
+    })
     const ownedOrders = engine.getOrders().filter((order) => {
       if (order.market?.symbol !== symbol) {
         return false
@@ -420,11 +555,20 @@ function restoreGridOwnedOrders({ startup, engine }) {
         })
       }
     }
-    runtime.restoreOwnedOrders(ownedOrders.filter((order) =>
-      !["CANCELED",
-      "CANCELLED",
-      "REJECTED",
-      "EXPIRED"].includes(order.status)))
+    const restorableOrders = ownedOrders.filter((order) =>
+      !["CANCELED", "CANCELLED", "REJECTED", "EXPIRED"].includes(order.status))
+    runtime.restoreOwnedOrders(restorableOrders)
+    traceGridOrder({
+      logger: startup.gridOrderTraceLogger,
+      stage: "restore.output",
+      details: {
+        symbol,
+        settingsId,
+        outcome: "RESTORED",
+        submittedOrderCount: restorableOrders.length,
+        activeOrderCount: restorableOrders.length,
+      },
+    })
   }
 }
 
@@ -460,13 +604,31 @@ async function reconcileRestoredGridOrders({
     const runtime = startup.gridRuntimes.get(symbol)
     runtime.setRestoring(true)
     try {
+      traceGridOrder({
+        logger: startup.gridOrderTraceLogger,
+        stage: "restore_reconciliation.input",
+        details: { symbol, outcome: "STARTED" },
+      })
       const result = await engine.reconcileOwnedOrders({
         symbol,
         strategyId: StrategyId.GRID,
         activeOnly: false,
       })
+      traceGridOrder({
+        logger: startup.gridOrderTraceLogger,
+        stage: "restore_reconciliation.engine_result",
+        details: {
+          symbol,
+          brokerResultOk: result?.ok === true,
+          error: result?.errors?.[0],
+        },
+      })
       if (result?.ok !== true) {
-        throw result?.errors?.[0] ?? new Error(`Grid owned-order restoration failed for ${symbol}`)
+        throw result?.errors?.[0] ?? createGridRuntimeError({
+          code: GRID_RUNTIME_ERROR_CODES.RECONCILIATION_NOT_ACKNOWLEDGED,
+          message: `Grid owned-order restoration was not acknowledged for ${symbol}`,
+          context: { symbol },
+        })
       }
       const snapshot = runtime.getSnapshot()
       const unresolvedOrders = getGridOwnedOrders({
@@ -488,6 +650,16 @@ async function reconcileRestoredGridOrders({
         })
       }
       runtime.confirmSubmissionReconciled()
+      traceGridOrder({
+        logger: startup.gridOrderTraceLogger,
+        stage: "restore_reconciliation.output",
+        details: {
+          symbol,
+          outcome: "RECONCILED",
+          activeOrderCount: getGridOwnedOrders({ engine, symbol }).length,
+          pendingFillReconciliationCount: snapshot.fillReconciliationPendingCount,
+        },
+      })
     } finally {
       runtime.setRestoring(false)
     }
