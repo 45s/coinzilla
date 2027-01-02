@@ -2,7 +2,7 @@ import assert from "node:assert/strict"
 import test from "node:test"
 import { createHarvesterRuntimeResult } from "./create-harvester-runtime-result.js"
 
-function createRuntimeResources({ accountSnapshot, tradingEngine, includeOpenOrders = true, includeManualOrderReads = true } = {}) {
+function createRuntimeBroker({ accountSnapshot, includeOpenOrders, includeManualOrderReads }) {
   const broker = {
     getCanonicalOrderHistory: () => ["orders"],
     getCanonicalOrder: () => ["order"],
@@ -10,34 +10,15 @@ function createRuntimeResources({ accountSnapshot, tradingEngine, includeOpenOrd
     getPrices: () => ["prices"],
     getAccountSnapshot: () => accountSnapshot,
     getOpenOrders: () => ["open-order"],
-    getManualOpenOrders: () => ({
-      ok: true,
-      data: [],
-    }),
-    getManualOrder: () => ({
-      ok: true,
-      data: null,
-    }),
-    getManualMarketRules: () => ({
-      ok: true,
-      data: {},
-    }),
+    getManualOpenOrders: () => ({ ok: true, data: [] }),
+    getManualOrder: () => ({ ok: true, data: null }),
+    getManualMarketRules: () => ({ ok: true, data: {} }),
     getOrderPriceBounds: ({ symbol, side }) => ({
       ok: true,
-      data: {
-        status: "NOT_APPLICABLE",
-        symbol,
-        side,
-      },
+      data: { status: "NOT_APPLICABLE", symbol, side },
     }),
-    cancelOrder: () => ({
-      ok: true,
-      mutationOutcome: "CONFIRMED",
-    }),
-    placeOrder: () => ({
-      ok: true,
-      mutationOutcome: "CONFIRMED",
-    }),
+    cancelOrder: () => ({ ok: true, mutationOutcome: "CONFIRMED" }),
+    placeOrder: () => ({ ok: true, mutationOutcome: "CONFIRMED" }),
   }
   if (!includeOpenOrders) {
     delete broker.getOpenOrders
@@ -46,8 +27,21 @@ function createRuntimeResources({ accountSnapshot, tradingEngine, includeOpenOrd
     delete broker.getManualOpenOrders
     delete broker.getManualOrder
   }
+  return broker
+}
+
+function createRuntimeResources({
+  accountSnapshot,
+  tradingEngine,
+  includeOpenOrders = true,
+  includeManualOrderReads = true,
+} = {}) {
   return {
-    broker,
+    broker: createRuntimeBroker({
+      accountSnapshot,
+      includeOpenOrders,
+      includeManualOrderReads,
+    }),
     tradingEngine,
     userDataState: {
       ready: false,
