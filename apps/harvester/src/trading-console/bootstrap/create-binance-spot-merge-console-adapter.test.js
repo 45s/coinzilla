@@ -85,9 +85,15 @@ function createRuntimeMutationPort({ orders, calls }) {
       calls.push(["cancel", input])
       const index = orders.findIndex(item => item.brokerOrderId === String(input.orderId))
       if (index >= 0) {
-        orders[index] = { ...orders[index], status: "CANCELED" }
+        orders[index] = {
+          ...orders[index],
+          status: "CANCELED",
+        }
       }
-      return { ok: true, mutationOutcome: "CONFIRMED" }
+      return {
+        ok: true,
+        mutationOutcome: "CONFIRMED",
+      }
     },
     placeOrder: async ({ order: replacement }) => {
       calls.push(["place", replacement])
@@ -107,7 +113,9 @@ function createRuntimeMutationPort({ orders, calls }) {
       return {
         ok: true,
         mutationOutcome: "CONFIRMED",
-        data: { brokerOrderId: "201" },
+        data: {
+          brokerOrderId: "201",
+        },
       }
     },
   }
