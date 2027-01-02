@@ -286,11 +286,7 @@ export class YouTubeManagerComponent {
     this.errorMessage.set(null);
     try {
       const authorizationUrl = await this.useCases.beginGoogleAuthorization();
-      const target = new URL(authorizationUrl);
-      if (account?.email) {
-        target.searchParams.set('login_hint', account.email);
-      }
-      this.platform.navigate(target.toString());
+      this.platform.navigate(this.platform.addAccountLoginHint(authorizationUrl, account?.email));
     } catch (error) {
       const fallback = account
         ? 'Google account reconnection could not be started.'
