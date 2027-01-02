@@ -1,0 +1,841 @@
+:host {
+  display: block;
+}
+
+.youtube-manager-page {
+  display: grid;
+  width: 100%;
+  gap: 16px;
+  color: var(--text-primary, var(--text));
+}
+
+.page-heading,
+.panel-heading,
+.page-actions,
+.account-card,
+.form-actions,
+.history-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.page-heading {
+  align-items: flex-start;
+}
+
+.eyebrow {
+  color: var(--text-muted, var(--muted));
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 1.4px;
+}
+
+.page-heading h1 {
+  margin: 7px 0 5px;
+  font-size: 30px;
+  letter-spacing: -1px;
+}
+
+.page-heading p,
+.panel-heading p {
+  margin: 0;
+  color: var(--text-muted, var(--muted));
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.page-actions,
+.account-actions {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.page-video-target {
+  width: min(420px, 42vw);
+  gap: 5px;
+  padding: 0;
+}
+
+.panel,
+.state-panel {
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface-raised, var(--surface));
+}
+
+.panel-heading {
+  min-height: 66px;
+  padding: 14px 16px;
+}
+
+.panel-heading h2 {
+  margin: 0 0 5px;
+  font-size: 13px;
+}
+
+.panel-heading p {
+  font-size: 10px;
+}
+
+.primary-button,
+.quiet-button {
+  min-height: 34px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font: inherit;
+  font-size: 10px;
+  font-weight: 750;
+  cursor: pointer;
+}
+
+.primary-button {
+  border-color: transparent;
+  background: var(--accent-blue, var(--accent));
+  color: var(--page-bg, #101925);
+}
+
+.quiet-button {
+  background: transparent;
+  color: var(--text-secondary, var(--text-soft));
+}
+
+.primary-button:disabled,
+.quiet-button:disabled {
+  cursor: default;
+  opacity: .45;
+}
+
+.danger-button {
+  color: var(--danger, #ef8b8b);
+}
+
+.status-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 8px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  color: var(--text-secondary, var(--text-soft));
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: .45px;
+  white-space: nowrap;
+}
+
+.status-tag.connected {
+  border-color: rgba(101, 214, 173, .35);
+  color: var(--accent-blue, #65d6ad);
+}
+
+.status-tag.warning {
+  border-color: rgba(225, 167, 94, .4);
+  color: var(--warning, #e1a75e);
+}
+
+.status-tag.failed {
+  border-color: rgba(239, 139, 139, .4);
+  color: var(--danger, #ef8b8b);
+}
+
+.pairing-form,
+.comment-form {
+  display: grid;
+  gap: 9px;
+  padding: 0 16px;
+}
+
+label {
+  color: var(--text-secondary, var(--text-soft));
+  font-size: 10px;
+  font-weight: 700;
+}
+
+input,
+select,
+textarea {
+  width: 100%;
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--control-bg, #151e2b);
+  color: var(--text-primary, var(--text));
+  padding: 10px 11px;
+  font: inherit;
+  font-size: 11px;
+}
+
+textarea {
+  resize: vertical;
+  line-height: 1.55;
+}
+
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+button:focus-visible {
+  outline: 2px solid var(--accent-blue, var(--accent));
+  outline-offset: 2px;
+}
+
+.security-note {
+  color: var(--text-muted, var(--muted));
+  font-size: 9px;
+  line-height: 1.55;
+}
+
+.accounts-panel {
+  overflow: hidden;
+}
+
+.video-target {
+  display: grid;
+  gap: 8px;
+  padding: 0 14px 14px;
+}
+
+.account-comment-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  padding: 0 14px 14px;
+}
+
+.account-comment-card {
+  display: grid;
+  min-width: 0;
+  gap: 10px;
+  padding: 13px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface, transparent);
+}
+
+.account-comment-heading,
+.inactive-account-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.account-publish-button {
+  justify-self: end;
+  min-width: 170px;
+}
+
+.existing-comment-note {
+  margin: 0;
+  color: var(--text-muted, var(--muted));
+  font-size: 9px;
+  line-height: 1.5;
+}
+
+.inactive-accounts {
+  display: grid;
+  gap: 8px;
+  padding: 0 14px 14px;
+}
+
+.inactive-account-row {
+  align-items: center;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+}
+
+.account-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+  padding: 0 14px 14px;
+}
+
+.account-card {
+  min-width: 0;
+  align-items: flex-start;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface, transparent);
+}
+
+.account-main {
+  display: grid;
+  min-width: 0;
+  gap: 4px;
+}
+
+.account-main strong,
+.history-row strong {
+  overflow-wrap: anywhere;
+  color: var(--text-primary, var(--text));
+  font-size: 11px;
+}
+
+.account-main span,
+.account-main small,
+.history-row span,
+.history-row small {
+  color: var(--text-muted, var(--muted));
+  font-size: 9px;
+}
+
+.account-actions {
+  align-items: flex-end;
+}
+
+.comment-form {
+  grid-template-columns: minmax(0, 1fr);
+  padding-bottom: 16px;
+}
+
+.field-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.field-heading span,
+.record-count {
+  color: var(--text-muted, var(--muted));
+  font-size: 9px;
+}
+
+.form-actions {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  margin-top: 3px;
+}
+
+.publish-button {
+  min-width: 150px;
+}
+
+.history-list {
+  display: grid;
+  gap: 8px;
+  padding: 0 14px 14px;
+}
+
+.history-row {
+  align-items: flex-start;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.history-row:last-child {
+  border-bottom: 0;
+}
+
+.history-row > div {
+  display: grid;
+  min-width: 0;
+  gap: 4px;
+}
+
+.empty-state {
+  padding: 18px 16px;
+  color: var(--text-muted, var(--muted));
+  font-size: 10px;
+}
+
+.state-panel {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 18px;
+  color: var(--text-secondary, var(--text-soft));
+  font-size: 11px;
+}
+
+.error-state {
+  display: grid;
+  justify-items: start;
+  align-items: start;
+}
+
+.error-state p {
+  margin: 0;
+  color: var(--text-muted, var(--muted));
+  line-height: 1.6;
+}
+
+.loading-mark {
+  width: 13px;
+  height: 13px;
+  border: 2px solid var(--line);
+  border-top-color: var(--accent-blue, var(--accent));
+  border-radius: 50%;
+  animation: youtube-spin .8s linear infinite;
+}
+
+.request-error,
+.request-notice {
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  font-size: 10px;
+  line-height: 1.5;
+}
+
+.request-error {
+  border-color: rgba(239, 139, 139, .4);
+  color: var(--danger, #ef8b8b);
+}
+
+.request-notice {
+  border-color: rgba(101, 214, 173, .35);
+  color: var(--accent-blue, #65d6ad);
+}
+
+@keyframes youtube-spin {
+  to { transform: rotate(360deg); }
+}
+
+@media (max-width: 760px) {
+  .page-heading,
+  .panel-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .page-actions {
+    justify-content: flex-start;
+  }
+
+  .page-video-target {
+    width: 100%;
+  }
+
+  .account-grid,
+  .account-comment-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .account-card,
+  .account-comment-heading,
+  .inactive-account-row,
+  .history-row {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+}
+
+/* Compact account rows keep the full account list visible without card-heavy spacing. */
+.youtube-manager-page {
+  gap: 10px;
+}
+
+.page-heading {
+  align-items: center;
+  gap: 18px;
+}
+
+.page-title {
+  flex: 0 0 auto;
+}
+
+.page-heading h1 {
+  margin: 3px 0 0;
+  font-size: 24px;
+}
+
+.page-actions {
+  flex: 1 1 auto;
+  min-width: 0;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: nowrap;
+  gap: 9px;
+}
+
+.page-video-target {
+  flex: 1 1 auto;
+  width: auto;
+  min-width: 0;
+}
+
+.page-video-target input {
+  height: 38px;
+}
+
+.google-connect-button {
+  display: inline-grid;
+  flex: 0 0 42px;
+  width: 42px;
+  height: 38px;
+  place-items: center;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--surface, #151e2b);
+  cursor: pointer;
+}
+
+.google-connect-button svg {
+  width: 25px;
+  height: 25px;
+}
+
+.google-connect-button:disabled {
+  cursor: default;
+  opacity: .45;
+}
+
+.accounts-panel {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  overflow: visible;
+}
+
+.account-comment-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+  padding: 0;
+}
+
+.account-comment-card {
+  display: grid;
+  grid-template-columns: minmax(190px, 230px) minmax(0, 1fr) 76px;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 4px 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface-raised, var(--surface));
+}
+
+.account-identity {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 9px;
+}
+
+.account-avatar {
+  position: relative;
+  display: grid;
+  flex: 0 0 34px;
+  width: 34px;
+  height: 34px;
+  place-items: center;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--control-bg, #151e2b);
+  color: var(--text-primary, var(--text));
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.account-avatar img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  object-fit: cover;
+}
+
+.account-main {
+  min-width: 0;
+  gap: 2px;
+}
+
+.account-main strong,
+.account-main span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.account-main strong {
+  font-size: 11px;
+}
+
+.account-main span {
+  font-size: 9px;
+}
+
+.account-comment-card textarea {
+  height: 36px;
+  min-height: 36px;
+  max-height: 72px;
+  padding: 8px 10px;
+  resize: vertical;
+  line-height: 18px;
+}
+
+.account-publish-button {
+  justify-self: stretch;
+  min-width: 0;
+  min-height: 34px;
+  padding: 0 8px;
+}
+
+@media (max-width: 760px) {
+  .page-heading {
+    align-items: stretch;
+  }
+
+  .page-actions {
+    width: 100%;
+    justify-content: stretch;
+  }
+
+  .page-video-target {
+    width: auto;
+  }
+
+  .account-comment-card {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 7px;
+    padding: 7px;
+  }
+
+  .account-identity {
+    grid-column: 1 / -1;
+  }
+
+  .account-comment-card textarea {
+    min-width: 0;
+  }
+}
+
+
+/* Keep the heading, video selector and Google action on one centered axis. */
+.page-heading,
+.page-title,
+.page-actions,
+.page-video-target {
+  align-items: center;
+}
+.video-title-preview {
+  display: block;
+  overflow: hidden;
+  max-width: 100%;
+  color: var(--text-secondary, var(--text-soft));
+  font-size: 10px;
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.video-title-unavailable {
+  color: var(--text-muted, var(--muted));
+}
+.account-comment-card[draggable="true"] {
+  cursor: grab;
+}
+.account-comment-card[draggable="true"]:active {
+  cursor: grabbing;
+}
+.account-drag-handle {
+  flex: 0 0 auto;
+  color: var(--text-muted, var(--muted));
+  cursor: grab;
+  font-size: 18px;
+  line-height: 1;
+  user-select: none;
+}
+@media (max-width: 760px) {
+  .page-heading {
+    align-items: stretch;
+  }
+}
+
+
+/* Keep the video URL control on the same visual axis as the page title. */
+.page-heading {
+  align-items: center;
+}
+
+.page-title {
+  display: flex;
+  min-height: 38px;
+  flex-direction: column;
+  justify-content: center;
+  transform: translateY(-7px);
+}
+
+.page-actions {
+  align-items: center;
+}
+
+.google-connect-button {
+  align-self: flex-start;
+}
+
+.page-video-target {
+  position: relative;
+  display: block;
+  align-self: center;
+  padding: 0 0 14px;
+}
+
+.page-video-target input {
+  display: block;
+  height: 38px;
+}
+
+.page-video-target .video-title-preview {
+  position: absolute;
+  top: 42px;
+  right: 0;
+  left: 0;
+}
+
+/* The lifetime indicator sits directly below the avatar and account identity. */
+.account-identity {
+  display: grid;
+  grid-template-columns: 12px 34px minmax(0, 1fr);
+  grid-template-rows: auto 4px;
+  align-items: center;
+  column-gap: 9px;
+  row-gap: 5px;
+}
+
+.account-drag-handle {
+  grid-column: 1;
+  grid-row: 1;
+}
+
+.account-avatar {
+  grid-column: 2;
+  grid-row: 1;
+}
+
+.account-main {
+  grid-column: 3;
+  grid-row: 1;
+}
+
+.account-token-health {
+  grid-column: 2 / -1;
+  grid-row: 2;
+  display: block;
+  width: 100%;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--line);
+}
+
+.account-token-health-fill {
+  display: block;
+  height: 100%;
+  min-width: 0;
+  border-radius: inherit;
+  transition: width 300ms linear, background-color 300ms ease;
+}
+
+.account-token-health-fill.health-red {
+  background: #ef4444;
+}
+
+.account-token-health-fill.health-orange {
+  background: #f59e0b;
+}
+
+.account-token-health-fill.health-lime {
+  background: #a3e635;
+}
+
+.account-token-health-fill.health-green {
+  background: #22c55e;
+}
+
+@media (max-width: 760px) {
+  .page-title {
+    transform: none;
+  }
+
+  .page-video-target {
+    padding-bottom: 14px;
+  }
+}
+
+
+/* Make the selected-video clear affordance visible without competing with the input. */
+.video-url-input-wrap {
+  position: relative;
+  min-width: 0;
+}
+
+.video-url-input-wrap input {
+  padding-right: 38px;
+}
+
+.clear-video-url-button {
+  position: absolute;
+  top: 50%;
+  right: 8px;
+  display: grid;
+  width: 23px;
+  height: 23px;
+  padding: 0;
+  place-items: center;
+  transform: translateY(-50%);
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text-muted, var(--muted));
+  cursor: pointer;
+}
+
+.clear-video-url-button:hover:not(:disabled) {
+  background: var(--line);
+  color: var(--text-primary, var(--text));
+}
+
+.clear-video-url-button:disabled {
+  cursor: default;
+  opacity: .45;
+}
+
+.clear-video-url-button svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+}
+
+/* Publish creates a comment; Edit changes an existing one. Keep their actions distinct. */
+.account-publish-button.action-publish {
+  border-color: #16a34a;
+  background: #22c55e;
+  color: #082b16;
+}
+
+.account-publish-button.action-edit {
+  border-color: #d97706;
+  background: #f59e0b;
+  color: #352006;
+}
+
+.account-publish-button.action-publish:disabled,
+.account-publish-button.action-edit:disabled {
+  opacity: .45;
+}
+
+
+/* Small vertical trim requested for the YouTube account list; preserve card styling. */
+.account-comment-grid {
+  gap: 1px;
+}
+
+.youtube-manager-page {
+  gap: 6px;
+}
+
+.page-video-target {
+  padding-bottom: 10px;
+}
