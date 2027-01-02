@@ -9317,6 +9317,16 @@
           "path": "src/bootstrap/config/apply-harvester-component-environment-overrides.test.js",
           "name": "preserves malformed and unknown execution-route entries for downstream validation",
           "kind": "normal"
+        },
+        {
+          "path": "src/bootstrap/trading-history/start-optional-trading-history-api.test.js",
+          "name": "contains logger failures while reporting that the optional API is disabled",
+          "kind": "normal"
+        },
+        {
+          "path": "src/bootstrap/trading-history/start-optional-trading-history-api.test.js",
+          "name": "recognizes an open SQLite store as available for the shared Ledger workflow",
+          "kind": "normal"
         }
       ],
       "runtimeStatus": "active",
