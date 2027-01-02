@@ -131,18 +131,31 @@ nodeTest("preserves exact decimal market prices when dispatching events to Grid"
     },
   }
   const gridRuntime = {
-    observePrice: async ({ currentPrice }) => {
+    observePrice: async ({ currentPrice, marketPriceTimestamp, marketEventId }) => {
       calls.push({
         stage: "grid",
         currentPrice,
+        marketPriceTimestamp,
+        marketEventId,
       })
+      return {
+        decision: {
+          outcome: "WAIT",
+          reasonCode: "GRID_STARTUP_DELAY",
+          explanation: "Grid is waiting for warm-up.",
+        },
+      }
     },
   }
 
   const result = await processHarvesterMarketPrice({
     input: {
       symbol: "HYPEUSDT",
-      priceEvent: { price },
+      priceEvent: {
+        price,
+        timestamp: 1_800_000_000_000,
+        eventId: "ticker-event-1",
+      },
     },
     portfolio,
     startup: {
@@ -155,20 +168,26 @@ nodeTest("preserves exact decimal market prices when dispatching events to Grid"
   })
 
   assert.equal(result.ok, true)
-  assert.equal(result.data.grid.decision.reasonCode, "GRID_RUNTIME_DECISION_NOT_REPORTED")
+  assert.equal(result.data.grid.decision.reasonCode, "GRID_STARTUP_DELAY")
   assert.deepEqual(calls, [
     {
       stage: "portfolio",
       input: {
         symbol: "HYPEUSDT",
-        priceEvent: { price },
+        priceEvent: {
+          price,
+          timestamp: 1_800_000_000_000,
+          eventId: "ticker-event-1",
+        },
       },
     },
     {
       stage: "grid",
       currentPrice: price,
+      marketPriceTimestamp: 1_800_000_000_000,
+      marketEventId: "ticker-event-1",
     },
-  ], "Grid must receive the broker's exact decimal string after the shared engine processes the event.")
+  ], "Grid must receive the broker's exact decimal string and original event identity after the shared engine processes the event.")
 })
 
 nodeTest("does not dispatch market prices to Grid before user-data readiness", async () => {

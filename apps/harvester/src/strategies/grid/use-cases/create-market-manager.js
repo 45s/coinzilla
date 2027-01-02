@@ -6,6 +6,7 @@ import {
   GRID_RUNTIME_ERROR_CODES,
 } from "../domain/runtime-error.js"
 import { StrategyId } from "../../../shared/domain/strategy-ids.js"
+import { traceGridOrder } from "./trace-order.js"
 
 const START_DELAY_MS = 10_000
 const RATE_LIMIT_ORDER_INDEX = 99
@@ -52,6 +53,7 @@ function createGridRuntimeStoppingStartResult(submittedOrders) {
 function resolveGridInitialSubmissionFailureDetails(submission = {}) {
   const {
     rejected: isRejected = false,
+    unknown = false,
     reason: submissionReason,
     reasonCode = null,
     error,
@@ -61,7 +63,9 @@ function resolveGridInitialSubmissionFailureDetails(submission = {}) {
     message: brokerReason = null,
   } = error ?? {}
   let reason = "initial-order-submission-not-acknowledged"
-  if (isRejected) {
+  if (unknown) {
+    reason = "initial-order-submission-outcome-unknown"
+  } else if (isRejected) {
     reason = "initial-order-submission-rejected"
   } else if (submissionReason) {
     reason = submissionReason
@@ -69,11 +73,13 @@ function resolveGridInitialSubmissionFailureDetails(submission = {}) {
   return {
     deferred: !isRejected,
     rejected: isRejected,
+    unknown,
     reason,
     reasonCode,
     submissionExplanation: submissionReason ?? null,
     brokerReasonCode,
     brokerReason,
+    error,
   }
 }
 
@@ -86,7 +92,8 @@ function createGridInitialOrderSubmissionFailure({ submission, submittedOrders }
 }
 
 function isGridOrderSubmissionUnavailable(submission) {
-  return !submission || submission.deferred === true || submission.rejected === true
+  return !submission || submission.deferred === true ||
+    submission.rejected === true || submission.unknown === true
 }
 
 async function submitGridInitialOrderCandidate({
@@ -97,17 +104,99 @@ async function submitGridInitialOrderCandidate({
   submittedOrders,
 } = {}) {
   if (isGridRuntimeStopping(context)) {
+    traceGridOrder({
+      context,
+      stage: "initial_buy.candidate.skipped",
+      details: {
+        side: "BUY",
+        price: candidate,
+        candidateIndex: index,
+        outcome: "SKIPPED",
+        reasonCode: "GRID_RUNTIME_STOPPING",
+        reason: "Initial BUY candidate was skipped because Grid shutdown was requested.",
+      },
+    })
     return createGridRuntimeStoppingStartResult(submittedOrders)
   }
   if (index === RATE_LIMIT_ORDER_INDEX) {
+    const waitStartedAt = context.now()
+    traceGridOrder({
+      context,
+      stage: "initial_buy.rate_limit_wait.input",
+      details: {
+        candidateIndex: index,
+        submittedOrders,
+        durationMs: BATCH_DELAY_MS,
+        outcome: "WAITING",
+        reason: "Grid is applying its configured batch delay before dispatching the next initial BUY candidate.",
+      },
+    })
     await context.wait(BATCH_DELAY_MS)
+    traceGridOrder({
+      context,
+      stage: "initial_buy.rate_limit_wait.output",
+      details: {
+        candidateIndex: index,
+        submittedOrders,
+        durationMs: Math.max(0, context.now() - waitStartedAt),
+        outcome: "COMPLETED",
+        reason: "REASON: The configured delay elapsed before the next initial BUY candidate was evaluated.",
+      },
+    })
     if (isGridRuntimeStopping(context)) {
+      traceGridOrder({
+        context,
+        stage: "initial_buy.candidate.skipped",
+        details: {
+          side: "BUY",
+          price: candidate,
+          candidateIndex: index,
+          outcome: "SKIPPED",
+          reasonCode: "GRID_RUNTIME_STOPPING",
+          reason: "Initial BUY candidate was skipped because Grid shutdown was requested during the batch delay.",
+        },
+      })
       return createGridRuntimeStoppingStartResult(submittedOrders)
     }
   }
+  traceGridOrder({
+    context,
+    stage: "initial_buy.candidate.input",
+    details: {
+      side: "BUY",
+      price: candidate,
+      candidateIndex: index,
+      submittedOrders,
+      candidateCount: context.initialBuyCandidateCount,
+      outcome: "SUBMITTING",
+    },
+  })
   const submission = await placeOrder({
     side: "BUY",
     price: candidate,
+  })
+  traceGridOrder({
+    context,
+    stage: "initial_buy.candidate.output",
+    details: {
+      side: "BUY",
+      price: candidate,
+      candidateIndex: index,
+      submittedOrders,
+      outcome: submission?.unknown ? "UNKNOWN" :
+        submission?.rejected ? "REJECTED" :
+          submission?.deferred ? "DEFERRED" : submission ? "ACKNOWLEDGED" : "NOT_ACKNOWLEDGED",
+      reasonCode: submission?.reasonCode ?? submission?.error?.code,
+      reason: submission?.reason ?? submission?.error?.message ?? (
+        submission
+          ? "REASON: The submission port acknowledged the initial BUY candidate."
+          : "REASON: The submission port returned no acknowledgement for the initial BUY candidate."
+      ),
+      orderId: submission?.brokerOrderId ?? submission?.orderId ?? submission?.id,
+      clientOrderId: submission?.clientOrderId,
+      brokerOrderId: submission?.brokerOrderId,
+      error: submission?.error,
+    },
   })
   if (isGridOrderSubmissionUnavailable(submission)) {
     return createGridInitialOrderSubmissionFailure({
@@ -125,6 +214,18 @@ async function startInitialOrders({
   const candidates = findGridBuyPriceLevels({
     currentPrice: context.currentPrice,
     levelsInfo: context.levelsInfo,
+  })
+  context.initialBuyCandidateCount = candidates.length
+  traceGridOrder({
+    context,
+    stage: "initial_buy.batch.input",
+    details: {
+      currentPrice: context.currentPrice,
+      candidateCount: candidates.length,
+      candidatePrices: candidates,
+      outcome: "STARTED",
+      reason: "REASON: Initial BUY candidates are the configured empty Grid levels below the accepted current market price.",
+    },
   })
   let submittedOrders = 0
   for (let index = 0; index < candidates.length; index += 1) {
@@ -146,46 +247,178 @@ async function startInitialOrders({
   }
 }
 
-function createStartOperation({ context,
-placeOrder }) {
+function createStartOperation({ context, placeOrder }) {
   return async function start() {
+    const startedAt = context.now()
+    traceGridOrder({
+      context,
+      stage: "startup.request.input",
+      details: {
+        startedAt,
+        currentPrice: context.currentPrice,
+        outcome: "REQUESTED",
+      },
+    })
+    if (context.submissionUnresolved) {
+      const result = {
+        started: false,
+        deferred: true,
+        unknown: true,
+        reasonCode: "GRID_SUBMISSION_OUTCOME_UNKNOWN",
+        reason: "A previous Grid broker submission has an unknown outcome; exact broker/client order identity reconciliation is required before retrying.",
+      }
+      traceGridOrder({
+        context,
+        stage: "startup.request.output",
+        details: {
+          outcome: "BLOCKED",
+          reasonCode: result.reasonCode,
+          reason: `REASON: ${result.reason}`,
+          durationMs: Math.max(0, context.now() - startedAt),
+        },
+      })
+      return result
+    }
     if (context.stopped || context.stopping) {
-      throw createGridRuntimeError({
+      const error = createGridRuntimeError({
         code: GRID_RUNTIME_ERROR_CODES.RUNTIME_STOPPED,
-        message: "Grid runtime is stopped",
+        message: "Grid runtime is stopped.",
         context: { symbol: context.settings.symbol },
       })
+      traceGridOrder({
+        context,
+        stage: "startup.request.failure",
+        details: {
+          outcome: "REJECTED",
+          reasonCode: error.code,
+          reason: `REASON: ${error.message}`,
+          error,
+        },
+      })
+      throw error
     }
     if (!isMarketReady(context)) {
-      return { started: false,
-      deferred: true,
-      reason: "trading-not-ready" }
+      const result = { started: false, deferred: true, reason: "trading-not-ready" }
+      traceGridOrder({
+        context,
+        stage: "startup.request.output",
+        details: {
+          outcome: "WAIT",
+          reasonCode: "GRID_TRADING_NOT_READY",
+          reason: "REASON: Grid account/user-data readiness is not open; initial BUY orders were not attempted.",
+          durationMs: Math.max(0, context.now() - startedAt),
+        },
+      })
+      return result
     }
     if (!isPositiveDecimalPrice(context.currentPrice)) {
-      return { started: false,
-      deferred: true,
-      reason: "market-price-unavailable" }
+      const result = { started: false, deferred: true, reason: "market-price-unavailable" }
+      traceGridOrder({
+        context,
+        stage: "startup.request.output",
+        details: {
+          outcome: "WAIT",
+          reasonCode: "GRID_MARKET_PRICE_UNAVAILABLE",
+          reason: "REASON: Grid has no positive exact-decimal market price from which to select initial BUY levels.",
+          durationMs: Math.max(0, context.now() - startedAt),
+        },
+      })
+      return result
     }
     if (context.running) {
-      return { started: true,
-      alreadyRunning: true }
+      const result = { started: true, alreadyRunning: true }
+      traceGridOrder({
+        context,
+        stage: "startup.request.output",
+        details: {
+          outcome: "ALREADY_RUNNING",
+          reasonCode: "GRID_ALREADY_RUNNING",
+          reason: "REASON: Grid runtime is already running; initial BUY orders are not repeated.",
+          durationMs: Math.max(0, context.now() - startedAt),
+        },
+      })
+      return result
     }
     if (context.startPromise) {
+      traceGridOrder({
+        context,
+        stage: "startup.request.output",
+        details: {
+          outcome: "JOINED_IN_FLIGHT_START",
+          reasonCode: "GRID_START_ALREADY_IN_FLIGHT",
+          reason: "REASON: Another caller already owns the initial Grid start operation; this caller joins its result.",
+        },
+      })
       return context.startPromise
     }
     context.startPromise = (async () => {
       context.running = true
-      const result = await startInitialOrders({ context,
-      placeOrder })
+      traceGridOrder({
+        context,
+        stage: "startup.initial_buy_batch.input",
+        details: {
+          currentPrice: context.currentPrice,
+          outcome: "STARTED",
+        },
+      })
+      const result = await startInitialOrders({ context, placeOrder })
       if (result.started !== true) {
         context.running = false
       }
+      traceGridOrder({
+        context,
+        stage: "startup.initial_buy_batch.output",
+        details: {
+          outcome: result.unknown ? "UNKNOWN" :
+            result.rejected ? "REJECTED" :
+              result.deferred ? "DEFERRED" : result.started ? "STARTED" : "NOT_STARTED",
+          reasonCode: result.reasonCode,
+          reason: result.reason ?? result.explanation ?? (
+            result.started === true
+              ? "REASON: Every required initial BUY candidate was acknowledged and registered."
+              : "REASON: Grid did not complete initial BUY placement; inspect the outcome and pending level evidence."
+          ),
+          submittedOrderCount: result.submittedOrders ?? 0,
+          error: result.error,
+          durationMs: Math.max(0, context.now() - startedAt),
+        },
+      })
       return result
     })()
     try {
-      return await context.startPromise
+      const result = await context.startPromise
+      traceGridOrder({
+        context,
+        stage: "startup.request.output",
+        details: {
+          outcome: result.unknown ? "UNKNOWN" :
+            result.rejected ? "REJECTED" :
+              result.deferred ? "DEFERRED" : result.started ? "STARTED" : "NOT_STARTED",
+          reasonCode: result.reasonCode,
+          reason: result.reason ?? result.explanation ?? (
+            result.started === true
+              ? "REASON: Grid startup completed with its required initial BUY orders acknowledged."
+              : "REASON: Grid startup did not complete initial BUY placement; inspect the outcome and pending level evidence."
+          ),
+          durationMs: Math.max(0, context.now() - startedAt),
+        },
+      })
+      return result
     } catch (error) {
       context.running = false
+      traceGridOrder({
+        context,
+        stage: "startup.request.failure",
+        details: {
+          outcome: "FAILED",
+          errorCode: error?.code,
+          errorName: error?.name,
+          errorMessage: error?.message,
+          reason: `REASON: Grid startup failed: ${error?.message ?? "no underlying error message was provided"}.`,
+          error,
+          durationMs: Math.max(0, context.now() - startedAt),
+        },
+      })
       throw error
     } finally {
       context.startPromise = undefined
@@ -198,6 +431,12 @@ function resolvePriceObservationSkip({ context, currentPrice } = {}) {
     return {
       reasonCode: "GRID_RUNTIME_STOPPING",
       explanation: "Grid ignored the price event because its runtime is stopping.",
+    }
+  }
+  if (context.submissionUnresolved) {
+    return {
+      reasonCode: "GRID_SUBMISSION_OUTCOME_UNKNOWN",
+      explanation: "Grid is blocked because a previous broker submission has an unknown outcome; exact broker/client order identity reconciliation is required before any new order decision.",
     }
   }
   if (!isPositiveDecimalPrice(currentPrice)) {
@@ -251,12 +490,46 @@ async function startIfWarm({
       context,
       start,
     }) {
+  const elapsedMs = context.stats.runningTimeInSeconds * 1000
   if (context.running) {
+    traceGridOrder({
+      context,
+      stage: "startup.warmup.decision",
+      details: {
+        elapsedMs,
+        thresholdMs: START_DELAY_MS,
+        outcome: "ALREADY_RUNNING",
+        reasonCode: "GRID_ALREADY_RUNNING",
+        reason: "REASON: Grid runtime is already running; initial BUY placement is not repeated.",
+      },
+    })
     return null
   }
-  if (context.stats.runningTimeInSeconds * 1000 > START_DELAY_MS) {
+  if (elapsedMs > START_DELAY_MS) {
+    traceGridOrder({
+      context,
+      stage: "startup.warmup.decision",
+      details: {
+        elapsedMs,
+        thresholdMs: START_DELAY_MS,
+        outcome: "READY",
+        reasonCode: "GRID_STARTUP_DELAY_ELAPSED",
+        reason: "REASON: Grid runtime warm-up duration exceeded the configured initial-order delay.",
+      },
+    })
     return start()
   }
+  traceGridOrder({
+    context,
+    stage: "startup.warmup.decision",
+    details: {
+      elapsedMs,
+      thresholdMs: START_DELAY_MS,
+      outcome: "WAIT",
+      reasonCode: "GRID_STARTUP_DELAY",
+      reason: "REASON: Grid runtime warm-up duration has not exceeded the configured initial-order delay.",
+    },
+  })
   return {
     started: false,
     deferred: true,
@@ -278,6 +551,9 @@ function resolveTransitionBuyPrice({
 }
 
 function resolveGridStartFailureReasonCode({ startResult } = {}) {
+  if (startResult.unknown === true) {
+    return "GRID_INITIAL_ORDER_SUBMISSION_OUTCOME_UNKNOWN"
+  }
   if (startResult.rejected === true) {
     return "GRID_INITIAL_ORDER_SUBMISSION_REJECTED"
   }
@@ -299,7 +575,7 @@ function resolveGridStartFailureOutcome({ startResult, reasonCode } = {}) {
   if (startResult.reason === "runtime-stopping") {
     return "SKIPPED"
   }
-  if (startResult.rejected === true) {
+  if (startResult.unknown === true || startResult.rejected === true) {
     return "BLOCKED"
   }
   if (startResult.deferred === true ||
@@ -312,6 +588,14 @@ function resolveGridStartFailureOutcome({ startResult, reasonCode } = {}) {
 function resolveGridStartFailureExplanation({ startResult, outcome } = {}) {
   if (outcome === "SKIPPED") {
     return "Grid stopped the initial BUY batch because runtime shutdown was requested."
+  }
+  if (startResult.unknown === true) {
+    const brokerReason = startResult.brokerReason ??
+      "the broker submission outcome could not be confirmed"
+    const brokerReasonCode = startResult.brokerReasonCode
+      ? ` (${startResult.brokerReasonCode})`
+      : ""
+    return `Grid initial BUY submission outcome is UNKNOWN${brokerReasonCode}: ${brokerReason}. Exact broker/client order identity reconciliation is required before retrying.`
   }
   if (startResult.rejected === true) {
     const brokerReason = startResult.brokerReason ?? "the broker rejected the initial BUY order"
@@ -421,6 +705,14 @@ function createGridTransitionDeferredDecision({ submission, buyPrice } = {}) {
 }
 
 function createGridTransitionSubmissionDecision({ submission, buyPrice } = {}) {
+  if (submission?.unknown === true) {
+    return createPriceObservationResult({
+      outcome: "BLOCKED",
+      action: "NO_ACTION",
+      reasonCode: "GRID_TRANSITION_BUY_OUTCOME_UNKNOWN",
+      explanation: `Grid replacement BUY at ${buyPrice} has an UNKNOWN broker outcome; exact broker/client order identity reconciliation is required before retrying. ${submission.reason ?? submission.error?.message ?? ""}`,
+    })
+  }
   if (submission?.rejected === true) {
     return createGridTransitionRejectedDecision({
       submission,
@@ -447,7 +739,29 @@ async function processGridLevelTransition({
   placeOrder,
   processPendingFilledOrders,
 } = {}) {
+  traceGridOrder({
+    context,
+    stage: "price_transition.input",
+    details: {
+      currentPrice,
+      previousPrice: context.currentPrice,
+      outcome: "EVALUATING",
+    },
+  })
+  const fillProcessingStartedAt = context.now()
   await processPendingFilledOrders()
+  traceGridOrder({
+    context,
+    stage: "price_transition.fill_processing.output",
+    details: {
+      currentPrice,
+      durationMs: Math.max(0, context.now() - fillProcessingStartedAt),
+      pendingFilledOrderCount: context.pendingFilledOrders.size,
+      pendingFillReconciliationCount: context.pendingFillReconciliation.size,
+      outcome: "COMPLETED",
+      reason: "REASON: Canonical pending-fill processing completed; unresolved fill counts are included in this output.",
+    },
+  })
   const buyPrice = resolveTransitionBuyPrice({
     context,
     currentPrice,
@@ -460,67 +774,137 @@ async function processGridLevelTransition({
       explanation: "Grid observed a fresh in-range price; no unoccupied prior BUY level is eligible for a replacement order.",
     })
   }
+  traceGridOrder({
+    context,
+    stage: "price_transition.candidate.output",
+    details: {
+      currentPrice,
+      candidatePrice: buyPrice,
+      side: "BUY",
+      outcome: "ELIGIBLE",
+      reasonCode: "GRID_LEVEL_TRANSITION_ELIGIBLE",
+      reason: "REASON: The prior configured BUY level is empty and the current level has no active SELL order.",
+    },
+  })
   const submission = await placeOrder({
     side: "BUY",
     price: buyPrice,
   })
-  return createGridTransitionSubmissionDecision({
+  const decision = createGridTransitionSubmissionDecision({
     submission,
     buyPrice,
   })
+  traceGridOrder({
+    context,
+    stage: "price_transition.decision.output",
+    details: {
+      currentPrice,
+      candidatePrice: buyPrice,
+      side: "BUY",
+      outcome: decision.decision.outcome,
+      action: decision.decision.action,
+      reasonCode: decision.decision.reasonCode,
+      reason: `REASON: ${decision.decision.explanation}`,
+      error: submission?.error,
+    },
+  })
+  return decision
 }
 
 async function observeGridPrice({
   context,
   currentPrice,
+  marketPriceTimestamp,
+  marketEventId,
   placeOrder,
   processPendingFilledOrders,
   start,
 } = {}) {
-  const skip = resolvePriceObservationSkip({
+  traceGridOrder({
     context,
-    currentPrice,
+    stage: "market_price.observation.input",
+    details: {
+      currentPrice,
+      marketPriceTimestamp,
+      marketEventId,
+      previousPrice: context.currentPrice,
+      minRangePrice: context.settings.minRangePrice,
+      maxRangePrice: context.settings.maxRangePrice,
+      levels: context.settings.levels,
+      investmentLimit: context.settings.investmentLimit,
+      makerRate: context.settings.fees?.makerRate,
+      takerRate: context.settings.fees?.takerRate,
+      pricePrecision: context.settings.pricePrecision,
+      quantityPrecision: context.settings.quantityPrecision,
+      priceIncrement: context.settings.priceIncrement,
+      quantityIncrement: context.settings.quantityIncrement,
+      outcome: "RECEIVED",
+    },
   })
-  if (skip) {
-    return createPriceObservationResult({
-      outcome: skip.reasonCode === "GRID_TRADING_NOT_READY" ? "WAIT" : "SKIPPED",
-      action: "NO_ACTION",
-      ...skip,
+  let decision
+  try {
+    const skip = resolvePriceObservationSkip({
+      context,
+      currentPrice,
     })
+    if (skip) {
+      decision = createPriceObservationResult({
+        outcome: skip.reasonCode === "GRID_TRADING_NOT_READY" ? "WAIT" :
+          skip.reasonCode === "GRID_SUBMISSION_OUTCOME_UNKNOWN" ? "BLOCKED" : "SKIPPED",
+        action: "NO_ACTION",
+        ...skip,
+      })
+    } else if (!isPriceWithinGridRange({ context, currentPrice })) {
+      decision = createPriceObservationResult({
+        outcome: "WAIT",
+        action: "NO_ACTION",
+        reasonCode: "GRID_PRICE_OUTSIDE_CONFIGURED_RANGE",
+        explanation: "Grid retained its current levels because the observed market price is outside the configured range.",
+      })
+    } else {
+      context.currentPrice = currentPrice
+      const startResult = await startIfWarm({ context, start })
+      const startDecision = createGridStartDecision({ startResult })
+      decision = startDecision ?? await processGridLevelTransition({
+        context,
+        currentPrice,
+        placeOrder,
+        processPendingFilledOrders,
+      })
+    }
+  } catch (error) {
+    traceGridOrder({
+      context,
+      stage: "market_price.decision.failure",
+      details: {
+        currentPrice,
+        marketPriceTimestamp,
+        marketEventId,
+        outcome: "FAILED",
+        errorCode: error?.code,
+        errorName: error?.name,
+        errorMessage: error?.message,
+        reason: `REASON: Grid market-price decision failed: ${error?.message ?? "no underlying error message was provided"}.`,
+        error,
+      },
+    })
+    throw error
   }
-  if (!isPriceWithinGridRange({
+  traceGridOrder({
     context,
-    currentPrice,
-  })) {
-    context.logger.warn({
-      message: "Grid price outside configured range",
-      symbol: context.settings.symbol,
-      price: currentPrice,
-      reasonCode: "GRID_PRICE_OUTSIDE_CONFIGURED_RANGE",
-      reason: "Grid retained its current levels because the observed market price is outside the configured range.",
-    })
-    return createPriceObservationResult({
-      outcome: "WAIT",
-      action: "NO_ACTION",
-      reasonCode: "GRID_PRICE_OUTSIDE_CONFIGURED_RANGE",
-      explanation: "Grid retained its current levels because the observed market price is outside the configured range.",
-    })
-  }
-  context.currentPrice = currentPrice
-  const startResult = await startIfWarm({
-    context,
-    start,
+    stage: "market_price.decision.output",
+    details: {
+      currentPrice,
+      marketPriceTimestamp,
+      marketEventId,
+      outcome: decision.decision.outcome,
+      action: decision.decision.action,
+      reasonCode: decision.decision.reasonCode,
+      reason: `REASON: ${decision.decision.explanation}`,
+      initialBuyLevels: decision.initialBuyLevels,
+    },
   })
-  const startDecision = createGridStartDecision({ startResult })
-  if (startDecision) {
-    return startDecision
-  }
-  return processGridLevelTransition({
-    context,
-    currentPrice,
-    placeOrder,
-    processPendingFilledOrders,
-  })
+  return decision
 }
 
 function createPriceObserver({
@@ -529,9 +913,11 @@ function createPriceObserver({
   processPendingFilledOrders,
   start,
 }) {
-  return ({ currentPrice } = {}) => observeGridPrice({
+  return ({ currentPrice, marketPriceTimestamp, marketEventId } = {}) => observeGridPrice({
     context,
     currentPrice,
+    marketPriceTimestamp,
+    marketEventId,
     placeOrder,
     processPendingFilledOrders,
     start,

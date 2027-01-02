@@ -40,7 +40,15 @@ function createContext(overrides = {}) {
 import { createGridFillManager } from "./create-fill-manager.js"
 
 test("applies a canonical owned fill and submits its paired Grid order", async () => {
-  const context = createContext()
+  const records = []
+  const context = createContext({
+    logger: {
+      debug: (record) => records.push(record),
+      info: () => {},
+      warn: () => {},
+      error: () => {},
+    },
+  })
   context.levelsInfo.get("11").orders.push({
     id: "buy-1",
     side: "BUY",
@@ -94,6 +102,25 @@ test("applies a canonical owned fill and submits its paired Grid order", async (
     },
   ])
   assert.deepEqual(context.levelsInfo.get("11").orders, [])
+  const messages = records.map((record) => record.message)
+  for (const message of [
+    "GRID_ORDER_TRACE order_event.input",
+    "GRID_ORDER_TRACE fill.accumulation.input",
+    "GRID_ORDER_TRACE fill.accumulation.output",
+    "GRID_ORDER_TRACE fill.replacement_plan.input",
+    "GRID_ORDER_TRACE fill.replacement_plan.output",
+    "GRID_ORDER_TRACE fill.replacement_submission.input",
+    "GRID_ORDER_TRACE fill.replacement_submission.output",
+    "GRID_ORDER_TRACE fill.replacement.decision",
+    "GRID_ORDER_TRACE order_event.output",
+  ]) {
+    assert.ok(messages.includes(message), `Expected Grid fill trace stage ${message}.`)
+  }
+  assert.ok(
+    records.filter((record) => /(?:decision|output|failure|skipped)$/.test(record.message?.replace("GRID_ORDER_TRACE ", "")))
+      .every((record) => typeof record.REASON === "string"),
+    "Every Grid fill decision/output trace must include a human-readable REASON.",
+  )
 })
 
 
@@ -797,4 +824,48 @@ test("rejects malformed canonical fill quantity with a typed Grid error", async 
     },
   }), (error) => error instanceof GridCalculationError
     && error.code === GRID_CALCULATION_ERROR_CODES.INVALID_ORDER_QUANTITY)
+})
+
+
+test("does not retry a filled-order replacement while another Grid submission is unresolved", async () => {
+  const context = createContext()
+  context.submissionUnresolved = true
+  const ownedOrder = {
+    id: "buy-unknown-replacement",
+    side: "BUY",
+    price: "11",
+  }
+  context.levelsInfo.get("11").orders.push(ownedOrder)
+  const submissions = []
+  const manager = createGridFillManager({
+    context,
+    placeOrder: async (order) => {
+      submissions.push(order)
+      return { id: "must-not-submit" }
+    },
+  })
+
+  const result = await manager.observeOrder({
+    executedOrder: {
+      symbol: "TESTUSDT",
+      status: "FILLED",
+      side: "BUY",
+      orderId: ownedOrder.id,
+      executedQuantity: { amount: "1" },
+    },
+    fill: {
+      id: "fill-unknown-replacement",
+      market: { baseAsset: { id: "BASE" } },
+      quantity: { amount: "1" },
+      quoteQuantity: { amount: "11" },
+      commissions: [],
+      commissionStatus: "COMPLETE",
+    },
+  })
+
+  assert.equal(result.deferred, true)
+  assert.equal(result.unknown, true)
+  assert.equal(result.reasonCode, "GRID_SUBMISSION_OUTCOME_UNKNOWN")
+  assert.deepEqual(submissions, [])
+  assert.equal(context.levelsInfo.get("11").orders[0], ownedOrder)
 })

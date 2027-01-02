@@ -349,3 +349,32 @@ test("returns typed Grid-owned failures for invalid execution side", () => {
       && error.code === GRID_CALCULATION_ERROR_CODES.INVALID_ORDER_SIDE,
   )
 })
+
+
+test("logs BUY commission evidence at DEBUG without promoting it to WARN", () => {
+  const debugRecords = []
+  const warningRecords = []
+  calculateGridReplacementOrder({
+    executedOrder: {
+      side: "BUY",
+      price: "11",
+      quantity: "2",
+      commission: "0.2",
+      orderId: "buy-commission-1",
+      symbol: "TESTUSDT",
+    },
+    settings: createSettings(),
+    logger: {
+      debug: (record) => debugRecords.push(record),
+      warn: (record) => warningRecords.push(record),
+    },
+  })
+
+  assert.equal(debugRecords.length, 1)
+  assert.equal(debugRecords[0].message, "GRID_ORDER_TRACE fill.buy_commission_evidence")
+  assert.equal(debugRecords[0].orderId, "buy-commission-1")
+  assert.equal(debugRecords[0].commission, "0.2")
+  assert.equal(typeof debugRecords[0].REASON, "string")
+  assert.equal(Object.hasOwn(debugRecords[0], "executedOrder"), false)
+  assert.equal(warningRecords.length, 0)
+})
