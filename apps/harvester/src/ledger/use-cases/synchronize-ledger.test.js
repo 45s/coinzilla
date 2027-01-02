@@ -7,6 +7,7 @@ import {
   Money,
   Quantity,
 } from "@coinzilla/entities"
+import { createCompletedStatus, resolveSynchronizationError } from "./synchronization-status.js"
 import { createLedgerSynchronization } from "./synchronize-ledger.js"
 
 const scope = Object.freeze({
@@ -813,4 +814,40 @@ it("delegates account history without passing strategy market configuration into
     "Ledger must not receive or filter a strategy-derived market list.")
   assert.equal(Object.hasOwn(forwardedInput, "getMarketMetadata"), false,
     "Ledger must delegate broker market discovery and metadata resolution to the account-history use case.")
+})
+
+
+it("aggregates multiple synchronization errors without dropping their causes", () => {
+  const errors = [
+    new Error("first broker failure"),
+    new Error("second broker failure"),
+  ]
+  const resolved = resolveSynchronizationError({
+    result: {
+      errors,
+    },
+  })
+
+  assert.ok(resolved instanceof AggregateError)
+  assert.deepEqual(resolved.errors, errors)
+})
+
+it("preserves an unavailable open-orders snapshot in synchronization status diagnostics", () => {
+  const diagnostics = {
+    openOrdersSnapshotAvailable: false,
+    failures: [{
+      symbol: "BTCUSDT",
+      errorCode: "BROKER_HISTORY_UNAVAILABLE",
+    }],
+  }
+  const status = createCompletedStatus({
+    runId: "run-status-diagnostics",
+    startedAt: 1,
+    completedAt: 2,
+    status: "partially_completed",
+    diagnostics,
+  })
+
+  assert.equal(status.openOrdersSnapshotAvailable, false)
+  assert.deepEqual(status.historyDiagnostics, diagnostics)
 })
