@@ -9276,6 +9276,11 @@
           "path": "src/bootstrap/config/apply-harvester-component-environment-overrides.test.js",
           "name": "removes explicit execution routes for environment-disabled strategies before provider routing",
           "kind": "normal"
+        },
+        {
+          "path": "src/domain/configuration/create-effective-strategy-configuration-fingerprint.test.js",
+          "name": "includes configured strategy pairs when the legacy strategy record omits its optional enabled flag",
+          "kind": "normal"
         }
       ],
       "runtimeStatus": "active",
