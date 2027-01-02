@@ -11,9 +11,9 @@ const ORDER_STATUS_MAP = Object.freeze({
   EXPIRED: "EXPIRED",
   EXPIRED_IN_MATCH: "EXPIRED",
 })
-const ORDER_TYPES = new Set(["LIMIT", "LIMIT_MAKER", "MARKET"])
-const ORDER_SIDES = new Set(["BUY", "SELL"])
-const SELF_TRADE_PREVENTION_MODES = new Set([
+const ORDER_TYPES = Object.freeze(["LIMIT", "LIMIT_MAKER", "MARKET"])
+const ORDER_SIDES = Object.freeze(["BUY", "SELL"])
+const SELF_TRADE_PREVENTION_MODES = Object.freeze([
   "NONE",
   "EXPIRE_TAKER",
   "EXPIRE_MAKER",
@@ -135,7 +135,7 @@ function rejectUnsupportedAdvancedFields(order) {
 function validateSelfTradePrevention(order) {
   const { selfTradePreventionMode } = order
   if (selfTradePreventionMode !== undefined
-    && !SELF_TRADE_PREVENTION_MODES.has(selfTradePreventionMode)) {
+    && !SELF_TRADE_PREVENTION_MODES.includes(selfTradePreventionMode)) {
     throw new TypeError("Binance manual order contains an unsupported selfTradePreventionMode")
   }
 }
@@ -185,10 +185,10 @@ function normalizeManualOrder({ order, symbol, orderId }) {
   })
   const side = typeof order.side === "string" ? order.side.toUpperCase() : ""
   const type = typeof order.type === "string" ? order.type.toUpperCase() : ""
-  if (!ORDER_SIDES.has(side)) {
+  if (!ORDER_SIDES.includes(side)) {
     throw new TypeError("Binance manual order side is missing or unsupported")
   }
-  if (!ORDER_TYPES.has(type)) {
+  if (!ORDER_TYPES.includes(type)) {
     throw new TypeError("Binance manual order type is missing or unsupported")
   }
   if (typeof order.timeInForce !== "string" || !order.timeInForce.trim()) {
