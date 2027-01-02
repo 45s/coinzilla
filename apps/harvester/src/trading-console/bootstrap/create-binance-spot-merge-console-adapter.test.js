@@ -392,9 +392,9 @@ test("serializes merge mutations for one active Binance runtime", async () => {
   })
   brokerPort.cancelOrder = async input => {
     const confirmCancellation = () => {
-      const order = orders.find(item => item.brokerOrderId === String(input.orderId))
-      if (order) {
-        order.status = "CANCELED"
+      const existingOrder = orders.find(item => item.brokerOrderId === String(input.orderId))
+      if (existingOrder) {
+        existingOrder.status = "CANCELED"
       }
       return {
         ok: true,
