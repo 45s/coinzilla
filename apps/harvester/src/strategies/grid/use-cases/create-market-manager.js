@@ -282,6 +282,142 @@ async function runInitialGridStart({ context, placeOrder, startedAt }) {
   return result
 }
 
+function getGridStartOutcome(result) {
+  if (result.unknown) return "UNKNOWN"
+  if (result.rejected) return "REJECTED"
+  if (result.deferred) return "DEFERRED"
+  return result.started ? "STARTED" : "NOT_STARTED"
+}
+
+function getGridStartReason(result, completed) {
+  if (result.reason) return result.reason
+  if (result.explanation) return result.explanation
+  if (result.started === true) {
+    return completed
+      ? "REASON: Grid startup completed with its required initial BUY orders acknowledged."
+      : "REASON: Every required initial BUY candidate was acknowledged and registered."
+  }
+  return completed
+    ? "REASON: Grid startup did not complete initial BUY placement; inspect the outcome and pending level evidence."
+    : "REASON: Grid did not complete initial BUY placement; inspect the outcome and pending level evidence."
+}
+
+function traceGridStartResult({ context, result, startedAt, completed }) {
+  traceGridOrder({
+    context,
+    stage: completed ? "startup.request.output" : "startup.initial_buy_batch.output",
+    details: {
+      outcome: getGridStartOutcome(result),
+      reasonCode: result.reasonCode,
+      reason: getGridStartReason(result, completed),
+      submittedOrderCount: completed ? undefined : result.submittedOrders ?? 0,
+      error: completed ? undefined : result.error,
+      durationMs: Math.max(0, context.now() - startedAt),
+    },
+  })
+}
+
+function createGridStartGateResult({ context, startedAt }) {
+  if (context.submissionUnresolved) {
+    const result = {
+      started: false,
+      deferred: true,
+      unknown: true,
+      reasonCode: "GRID_SUBMISSION_OUTCOME_UNKNOWN",
+      reason: "A previous Grid broker submission has an unknown outcome; exact broker/client order identity reconciliation is required before retrying.",
+    }
+    traceGridOrder({
+      context,
+      stage: "startup.request.output",
+      details: {
+        outcome: "BLOCKED",
+        reasonCode: result.reasonCode,
+        reason: `REASON: ${result.reason}`,
+        durationMs: Math.max(0, context.now() - startedAt),
+      },
+    })
+    return result
+  }
+  if (!isMarketReady(context)) {
+    return traceGridStartWait({
+      context,
+      startedAt,
+      reason: "trading-not-ready",
+      reasonCode: "GRID_TRADING_NOT_READY",
+      explanation: "Grid account/user-data readiness is not open; initial BUY orders were not attempted.",
+    })
+  }
+  if (!isPositiveDecimalPrice(context.currentPrice)) {
+    return traceGridStartWait({
+      context,
+      startedAt,
+      reason: "market-price-unavailable",
+      reasonCode: "GRID_MARKET_PRICE_UNAVAILABLE",
+      explanation: "Grid has no positive exact-decimal market price from which to select initial BUY levels.",
+    })
+  }
+  if (context.running) {
+    const result = { started: true, alreadyRunning: true }
+    traceGridOrder({
+      context,
+      stage: "startup.request.output",
+      details: {
+        outcome: "ALREADY_RUNNING",
+        reasonCode: "GRID_ALREADY_RUNNING",
+        reason: "REASON: Grid runtime is already running; initial BUY orders are not repeated.",
+        durationMs: Math.max(0, context.now() - startedAt),
+      },
+    })
+    return result
+  }
+  return undefined
+}
+
+function traceGridStartWait({ context, startedAt, reason, reasonCode, explanation }) {
+  const result = { started: false, deferred: true, reason }
+  traceGridOrder({
+    context,
+    stage: "startup.request.output",
+    details: {
+      outcome: "WAIT",
+      reasonCode,
+      reason: `REASON: ${explanation}`,
+      durationMs: Math.max(0, context.now() - startedAt),
+    },
+  })
+  return result
+}
+
+function traceGridStartFailure({ context, error, startedAt }) {
+  traceGridOrder({
+    context,
+    stage: "startup.request.failure",
+    details: {
+      outcome: "FAILED",
+      errorCode: error?.code,
+      errorName: error?.name,
+      errorMessage: error?.message,
+      reason: `REASON: Grid startup failed: ${error?.message ?? "no underlying error message was provided"}.`,
+      error,
+      durationMs: Math.max(0, context.now() - startedAt),
+    },
+  })
+}
+
+async function awaitGridStart({ context, startedAt }) {
+  try {
+    const result = await context.startPromise
+    traceGridStartResult({ context, result, startedAt, completed: true })
+    return result
+  } catch (error) {
+    context.running = false
+    traceGridStartFailure({ context, error, startedAt })
+    throw error
+  } finally {
+    context.startPromise = undefined
+  }
+}
+
 function createStartOperation({ context, placeOrder }) {
   return async function start() {
     const startedAt = context.now()
@@ -294,26 +430,6 @@ function createStartOperation({ context, placeOrder }) {
         outcome: "REQUESTED",
       },
     })
-    if (context.submissionUnresolved) {
-      const result = {
-        started: false,
-        deferred: true,
-        unknown: true,
-        reasonCode: "GRID_SUBMISSION_OUTCOME_UNKNOWN",
-        reason: "A previous Grid broker submission has an unknown outcome; exact broker/client order identity reconciliation is required before retrying.",
-      }
-      traceGridOrder({
-        context,
-        stage: "startup.request.output",
-        details: {
-          outcome: "BLOCKED",
-          reasonCode: result.reasonCode,
-          reason: `REASON: ${result.reason}`,
-          durationMs: Math.max(0, context.now() - startedAt),
-        },
-      })
-      return result
-    }
     if (context.stopped || context.stopping) {
       const error = createGridRuntimeError({
         code: GRID_RUNTIME_ERROR_CODES.RUNTIME_STOPPED,
@@ -332,48 +448,8 @@ function createStartOperation({ context, placeOrder }) {
       })
       throw error
     }
-    if (!isMarketReady(context)) {
-      const result = { started: false, deferred: true, reason: "trading-not-ready" }
-      traceGridOrder({
-        context,
-        stage: "startup.request.output",
-        details: {
-          outcome: "WAIT",
-          reasonCode: "GRID_TRADING_NOT_READY",
-          reason: "REASON: Grid account/user-data readiness is not open; initial BUY orders were not attempted.",
-          durationMs: Math.max(0, context.now() - startedAt),
-        },
-      })
-      return result
-    }
-    if (!isPositiveDecimalPrice(context.currentPrice)) {
-      const result = { started: false, deferred: true, reason: "market-price-unavailable" }
-      traceGridOrder({
-        context,
-        stage: "startup.request.output",
-        details: {
-          outcome: "WAIT",
-          reasonCode: "GRID_MARKET_PRICE_UNAVAILABLE",
-          reason: "REASON: Grid has no positive exact-decimal market price from which to select initial BUY levels.",
-          durationMs: Math.max(0, context.now() - startedAt),
-        },
-      })
-      return result
-    }
-    if (context.running) {
-      const result = { started: true, alreadyRunning: true }
-      traceGridOrder({
-        context,
-        stage: "startup.request.output",
-        details: {
-          outcome: "ALREADY_RUNNING",
-          reasonCode: "GRID_ALREADY_RUNNING",
-          reason: "REASON: Grid runtime is already running; initial BUY orders are not repeated.",
-          durationMs: Math.max(0, context.now() - startedAt),
-        },
-      })
-      return result
-    }
+    const gateResult = createGridStartGateResult({ context, startedAt })
+    if (gateResult) return gateResult
     if (context.startPromise) {
       traceGridOrder({
         context,
@@ -386,49 +462,8 @@ function createStartOperation({ context, placeOrder }) {
       })
       return context.startPromise
     }
-    context.startPromise = runInitialGridStart({
-      context,
-      placeOrder,
-      startedAt,
-    })
-    try {
-      const result = await context.startPromise
-      traceGridOrder({
-        context,
-        stage: "startup.request.output",
-        details: {
-          outcome: result.unknown ? "UNKNOWN" :
-            result.rejected ? "REJECTED" :
-              result.deferred ? "DEFERRED" : result.started ? "STARTED" : "NOT_STARTED",
-          reasonCode: result.reasonCode,
-          reason: result.reason ?? result.explanation ?? (
-            result.started === true
-              ? "REASON: Grid startup completed with its required initial BUY orders acknowledged."
-              : "REASON: Grid startup did not complete initial BUY placement; inspect the outcome and pending level evidence."
-          ),
-          durationMs: Math.max(0, context.now() - startedAt),
-        },
-      })
-      return result
-    } catch (error) {
-      context.running = false
-      traceGridOrder({
-        context,
-        stage: "startup.request.failure",
-        details: {
-          outcome: "FAILED",
-          errorCode: error?.code,
-          errorName: error?.name,
-          errorMessage: error?.message,
-          reason: `REASON: Grid startup failed: ${error?.message ?? "no underlying error message was provided"}.`,
-          error,
-          durationMs: Math.max(0, context.now() - startedAt),
-        },
-      })
-      throw error
-    } finally {
-      context.startPromise = undefined
-    }
+    context.startPromise = runInitialGridStart({ context, placeOrder, startedAt })
+    return awaitGridStart({ context, startedAt })
   }
 }
 
