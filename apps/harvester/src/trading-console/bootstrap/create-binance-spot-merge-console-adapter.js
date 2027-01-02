@@ -359,7 +359,10 @@ function rejectExecutionRequest({ input, brokerPort, mergeState, logger, identit
   let failure
   let reasonCode
   let stage = "merge.execution"
-  if (!accountScopeMatches({ input, brokerPort })) {
+  if (!accountScopeMatches({
+    input,
+    brokerPort,
+  })) {
     failure = accountScopeFailure()
     stage = "merge.execution.scope-validation"
     reasonCode = "ACCOUNT_SCOPE_MISMATCH"
