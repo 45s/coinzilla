@@ -244,11 +244,7 @@ test("does not advertise an optional open-order reader when the broker does not 
     "Optional open-order capability must only be exposed when the underlying broker implements it.")
 })
 
-test("exposes the account-scoped Binance merge port only with complete capabilities and safe runtime readiness", () => {
-  const fixture = createRuntimeFixture()
-  const { runtime, resources } = fixture
-  const port = runtime.getTradingConsoleMergePort()
-
+function assertBinanceMergePortDelegates(port) {
   assert.equal(port.providerType, "binance")
   assert.equal(port.providerInstanceId, "binance-testnet-primary")
   assert.equal(port.accountId, "account-primary")
@@ -300,6 +296,13 @@ test("exposes the account-scoped Binance merge port only with complete capabilit
     ok: true,
     mutationOutcome: "CONFIRMED",
   })
+}
+
+test("exposes the account-scoped Binance merge port only with complete capabilities and safe runtime readiness", () => {
+  const fixture = createRuntimeFixture()
+  const { runtime, resources } = fixture
+  const port = runtime.getTradingConsoleMergePort()
+  assertBinanceMergePortDelegates(port)
   assert.equal(port.isUserDataReady(), false)
   assert.equal(port.isMutationReady(), false)
 
