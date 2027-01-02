@@ -376,10 +376,11 @@ function createUnresolvedSubmissionOrder({
 function handleGridOrderSubmissionFailure({
   context,
   error,
+  order,
   side,
   price,
 }) {
-  const definiteRejection = classifySubmissionFailure({ error }).definiteRejection === true
+  const definiteRejection = classifySubmissionFailure({ error, order }).definiteRejection === true
   if (!definiteRejection) {
     error.outcomeUnknown = true
     context.submissionUnresolved = true
@@ -467,6 +468,7 @@ async function submitAndRecordGridOrder({
     return handleGridOrderSubmissionFailure({
       context,
       error,
+      order,
       side,
       price,
     })

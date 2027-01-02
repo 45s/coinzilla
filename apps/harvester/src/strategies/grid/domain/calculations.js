@@ -356,7 +356,7 @@ function logGridBuyCommissionEvidence({ side, commission, quoteCommission, execu
     right: "0",
   }) > 0
   if (hasBaseCommission || hasQuoteCommission) {
-    logger.debug({
+    logger?.debug?.({
       message: "GRID_ORDER_TRACE fill.buy_commission_evidence",
       symbol: executedOrder.symbol,
       side,
