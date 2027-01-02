@@ -1111,7 +1111,7 @@ function createEnvironmentDisabledRouteConfig() {
     enabled: true,
     tradingEnvironment: TRADING_ENVIRONMENTS.TESTNET,
   }
-  const createRoute = (strategyId, symbol) => ({
+  const createRoute = ({ strategyId, symbol }) => ({
     strategyId,
     symbol,
     providerInstanceId: providers[0].providerInstanceId,
@@ -1133,9 +1133,18 @@ function createEnvironmentDisabledRouteConfig() {
       },
       executionRouting: {
         routes: [
-          createRoute(StrategyId.COIN_GRABBER, "BTCUSDT"),
-          createRoute(StrategyId.LEGACY_POSITION_REDUCER, "LINEAUSDT"),
-          createRoute(StrategyId.GRID, "HYPEUSDT"),
+          createRoute({
+            strategyId: StrategyId.COIN_GRABBER,
+            symbol: "BTCUSDT",
+          }),
+          createRoute({
+            strategyId: StrategyId.LEGACY_POSITION_REDUCER,
+            symbol: "LINEAUSDT",
+          }),
+          createRoute({
+            strategyId: StrategyId.GRID,
+            symbol: "HYPEUSDT",
+          }),
         ],
       },
     }),
