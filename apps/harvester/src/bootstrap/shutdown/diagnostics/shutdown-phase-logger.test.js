@@ -64,6 +64,10 @@ function assertPhaseLogRecords({ records,
   )
   const operationalRecords = records.filter(({ level }) => level !== "debug")
   assert.ok(
+    operationalRecords.every((record) => typeof record.timestamp === "string" && Number.isFinite(Date.parse(record.timestamp))),
+    "Every phase transition must include a valid UTC timestamp.",
+  )
+  assert.ok(
     operationalRecords.every((record) => record.shutdownCorrelationId === "shutdown-phase-log-session"),
     "Every phase transition must preserve its shutdown correlation identity.",
   )

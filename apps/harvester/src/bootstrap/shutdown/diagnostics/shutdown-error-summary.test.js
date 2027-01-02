@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 
-import { summarizeShutdownError, summarizeUnresolvedOrder } from "./shutdown-error-summary.js"
+import { summarizeShutdownDiagnosticValue, summarizeShutdownError, summarizeUnresolvedOrder } from "./shutdown-error-summary.js"
 import { summarizeShutdownError as summarizeCompatibilityError } from "../shutdown-diagnostics.js"
 
 test("keeps the legacy shutdown summary entry point compatible", () => {
@@ -98,4 +98,68 @@ test("summarizes nested shutdown errors with stable codes and bounded message de
       stack: cause.stack.slice(0, 8192),
     },
   }, "Shutdown diagnostics must preserve the immediate cause and stable failure identity.")
+})
+
+
+test("preserves actionable participant blockers and redacts sensitive nested values", () => {
+  const error = Object.assign(new Error("strategy shutdown safety could not be proven"), {
+    code: "STRATEGY_SHUTDOWN_SAFETY_UNPROVEN",
+    strategyBlockers: [{
+      strategyId: "LEGACY_POSITION_REDUCER",
+      status: "UNSAFE",
+      markets: [{
+        symbol: "DOGEUSDT",
+        blockers: [{
+          code: "RECOVERY_SELL_COVERAGE_UNPROVEN",
+          reason: "No authoritative recovery SELL coverage",
+          expectedState: "SAFE_TO_SHUTDOWN",
+          actualState: "UNSAFE",
+          diagnosticInput: { apiKey: "never-log-this",
+            orderCount: 2 },
+        }],
+      }],
+    }],
+    shutdownDiagnostics: {
+      strategyId: "LEGACY_POSITION_REDUCER",
+      participantId: "lpr:DOGEUSDT",
+      markets: [{
+        symbol: "DOGEUSDT",
+        blockers: ["RECOVERY_SELL_COVERAGE_UNPROVEN"],
+        failure: {
+          failureCode: "RECOVERY_SELL_COVERAGE_UNPROVEN",
+        },
+      }],
+    },
+  })
+
+  const summary = summarizeShutdownError({ error })
+
+  assert.equal(summary.code, "STRATEGY_SHUTDOWN_SAFETY_UNPROVEN")
+  assert.equal(summary.strategyId, "LEGACY_POSITION_REDUCER")
+  assert.equal(
+    summary.strategyBlockers[0].markets[0].blockers[0].code,
+    "RECOVERY_SELL_COVERAGE_UNPROVEN",
+  )
+  assert.equal(
+    summary.strategyBlockers[0].markets[0].blockers[0].diagnosticInput.apiKey,
+    "[REDACTED]",
+  )
+  assert.equal(
+    summary.strategyBlockers[0].markets[0].blockers[0].diagnosticInput.orderCount,
+    2,
+  )
+})
+
+
+test("bounds cyclic Error causes inside nested diagnostic snapshots", () => {
+  const error = new Error("cyclic diagnostic cause")
+  error.cause = error
+
+  const summary = summarizeShutdownDiagnosticValue({
+    value: { failure: error },
+  })
+
+  assert.equal(summary.failure.name, "Error")
+  assert.equal(JSON.stringify(summary).includes("[MAX_DEPTH]"), true)
+  assert.ok(JSON.stringify(summary).length < 10_000)
 })

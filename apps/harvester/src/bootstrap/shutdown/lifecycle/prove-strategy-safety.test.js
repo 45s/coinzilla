@@ -879,7 +879,7 @@ test("uses an explicit fallback failure when a shutdown operation returns no err
           error,
           operation: "cancelOwnedBuysForShutdown",
         })?.message,
-        "No authoritative success result",
+        "The final owned-order shutdown operation returned no authoritative success result",
       )
       return true
     },

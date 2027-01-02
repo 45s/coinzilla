@@ -367,11 +367,6 @@
           "kind": "failure"
         },
         {
-          "path": "src/bootstrap/create-harvester-strategy-submission-ownership-validator.test.js",
-          "name": "rejects an LPR owner using a Conservative-only purpose",
-          "kind": "failure"
-        },
-        {
           "path": "src/infrastructure/brokers/binance-broker-adapter.test.js",
           "name": "preserves an explicitly unknown broker exception without provider-specific reclassification",
           "kind": "failure"
@@ -4056,6 +4051,31 @@
           "path": "src/bootstrap/providers/provider-account-runtime-lifecycle.test.js",
           "name": "multi-account runtime withholds aggregate STOPPED when one provider stop is unconfirmed",
           "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/shutdown/diagnostics/shutdown-diagnostics.test.js",
+          "name": "diagnostic logger failures do not prevent shutdown phase execution",
+          "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/shutdown/diagnostics/shutdown-diagnostics.test.js",
+          "name": "records every rejected, failed, and unclassified result from a failed shutdown phase",
+          "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/shutdown/diagnostics/shutdown-diagnostics.test.js",
+          "name": "retains the original thrown phase error and emits its diagnostic event",
+          "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/shutdown/diagnostics/shutdown-diagnostics.test.js",
+          "name": "retains a failed phase result when the shutdown error logger throws",
+          "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/shutdown/diagnostics/shutdown-diagnostics.test.js",
+          "name": "keeps the final shutdown summary when safety and pending-operation snapshots throw",
+          "kind": "failure"
         }
       ],
       "runtimeStatus": "active",
@@ -6282,16 +6302,6 @@
           "kind": "failure"
         },
         {
-          "path": "src/strategies/legacy-position-reducer/use-cases/resolve-transition-evaluator.test.js",
-          "name": "prefers the canonical evaluator and accepts the historical evaluator at the compatibility boundary",
-          "kind": "normal"
-        },
-        {
-          "path": "src/strategies/legacy-position-reducer/use-cases/resolve-transition-evaluator.test.js",
-          "name": "rejects conflicting canonical and historical evaluators",
-          "kind": "failure"
-        },
-        {
           "path": "test/scenarios/legacy-position-reducer/runtime/rs-runtime-ada-external-order-block-001-production-lpr-honors-its-pair-policy/execution.test.js",
           "name": "RS-RUNTIME-ADA-EXTERNAL-ORDER-BLOCK-001 executes the canonical production LPR no-action decision through HSR",
           "kind": "integration"
@@ -6554,11 +6564,6 @@
         {
           "path": "test/scenarios/legacy-position-reducer/market-tick-buy-fill/completed-after-partial-fills/execution.test.js",
           "name": "RS-RUNTIME-GRAPH-006 proves LPR BUY completes after multiple partial fills through the production Harvester runtime",
-          "kind": "integration"
-        },
-        {
-          "path": "test/scenarios/legacy-position-reducer/market-tick-buy-fill/second-partial-buy-fill/execution.test.js",
-          "name": "RS-RUNTIME-GRAPH-009 proves a second partial BUY fill recalculates the single active SELL",
           "kind": "integration"
         },
         {
@@ -6952,11 +6957,6 @@
           "path": "src/strategies/coin-grabber/aggressive/bootstrap/create-shutdown-participant.test.js",
           "name": "keeps shutdown blocked when a GC market cannot prove originating-lot SELL coverage",
           "kind": "failure"
-        },
-        {
-          "path": "src/bootstrap/start-harvester-runtime-contexts.test.js",
-          "name": "composes strategy-owned capabilities for the trading-engine Portfolio workflow",
-          "kind": "normal"
         },
         {
           "path": "src/bootstrap/portfolio/create-strategy-portfolio-capabilities-factory.test.js",
@@ -7561,7 +7561,9 @@
         "src/shared/application/recovery-sell-cancellation-command.js",
         "src/shared/application/recovery-sell-cancellation-application.js",
         "src/bootstrap/shutdown/lifecycle/prove-strategy-safety-owned-order-sweep.js",
-        "src/strategies/coin-grabber/conservative/use-cases/shutdown-recovery-sell-inventory.js"
+        "src/strategies/coin-grabber/conservative/use-cases/shutdown-recovery-sell-inventory.js",
+        "src/bootstrap/shutdown/lifecycle/final-owned-order-sweep-diagnostics.js",
+        "src/bootstrap/shutdown/lifecycle/final-owned-order-sweep-operations.js"
       ],
       "integrationRequired": true,
       "tests": [
@@ -7629,11 +7631,6 @@
           "path": "src/shared/application/create-owned-order-shutdown-workflow.test.js",
           "name": "skips SELL-only owners in the final owned-BUY reconciliation pass",
           "kind": "normal"
-        },
-        {
-          "path": "src/strategies/coin-grabber/conservative/bootstrap/create-shutdown-participant.test.js",
-          "name": "invalidates recovery coverage when a late BUY fill arrives after coverage audit",
-          "kind": "failure"
         },
         {
           "path": "src/bootstrap/shutdown/lifecycle/prove-strategy-safety.test.js",
@@ -7868,6 +7865,56 @@
         {
           "path": "src/strategies/coin-grabber/conservative/use-cases/shutdown-recovery-sell-coverage.test.js",
           "name": "does not cancel a Recovery SELL when its canonical Position ownership cannot be verified",
+          "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/shutdown/lifecycle/prove-strategy-safety-owned-order-sweep-diagnostics.test.js",
+          "name": "logs owned BUY decision and authoritative terminality before and after the final sweep",
+          "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/shutdown/lifecycle/prove-strategy-safety-owned-order-sweep-diagnostics.test.js",
+          "name": "logs owner-verified Recovery SELL retention without treating it as terminal",
+          "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/shutdown/lifecycle/prove-strategy-safety-owned-order-sweep-diagnostics.test.js",
+          "name": "logs ownership-ambiguous orders as unproven and preserves the blocker",
+          "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/shutdown/lifecycle/prove-strategy-safety-owned-order-sweep-diagnostics.test.js",
+          "name": "logs failed cancellation operation codes alongside unresolved order evidence",
+          "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/shutdown/lifecycle/prove-strategy-safety-owned-order-sweep-diagnostics.test.js",
+          "name": "diagnostic sink failures do not interrupt final owned-order safety proof",
+          "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/shutdown/lifecycle/prove-strategy-safety-owned-order-sweep-diagnostics.test.js",
+          "name": "distinguishes a failed final registry read from an order missing after reconciliation",
+          "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/shutdown/lifecycle/prove-strategy-safety-owned-order-sweep-diagnostics.test.js",
+          "name": "does not label an order absent from a successful registry read as terminal",
+          "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/shutdown/lifecycle/prove-strategy-safety-owned-order-sweep-diagnostics.test.js",
+          "name": "reports identity-unavailable orders without fabricating a terminality match",
+          "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/shutdown/lifecycle/prove-strategy-safety-owned-order-sweep-diagnostics.test.js",
+          "name": "classifies a missing final order-operation result as an owned unknown outcome",
+          "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/shutdown/lifecycle/prove-strategy-safety-owned-order-sweep-diagnostics.test.js",
+          "name": "reconciles reported blockers by canonical broker order ID before client ID",
           "kind": "failure"
         }
       ],
@@ -15970,6 +16017,24 @@
     },
     {
       "path": "src/use-cases/synchronize-account-history/resolve-broker-market-universe.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/bootstrap/shutdown/lifecycle/final-owned-order-sweep-diagnostics.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/bootstrap/shutdown/lifecycle/final-owned-order-sweep-operations.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,
