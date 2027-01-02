@@ -1,13 +1,5 @@
-import { addDecimal,
- assertDecimalString,
- compareDecimal,
- divideDecimal } from "@coinzilla/utils"
-import { calculateGridReplacementOrder } from "../domain/calculations.js"
-import {
-  createGridCalculationError,
-  GRID_CALCULATION_ERROR_CODES,
-  GridCalculationError,
-} from "../domain/calculation-error.js"
+import { compareDecimal } from "@coinzilla/utils"
+import { GridCalculationError } from "../domain/calculation-error.js"
 import {
   createGridRuntimeError,
   GRID_RUNTIME_ERROR_CODES,
@@ -17,6 +9,10 @@ import { StrategyId } from "../../../shared/domain/strategy-ids.js"
 import { traceGridOrder } from "./trace-order.js"
 
 import { accumulateFill } from "./fill-accumulation.js"
+import {
+  findOwnedFilledOrderOrClearState,
+  processResolvedFilledOrder,
+} from "./fill-replacement-workflow.js"
 
 function deferFilledOrder({ context,
 orderKey }) {
@@ -54,11 +50,6 @@ orderKey }) {
  * Prefer accumulated canonical fill evidence; leave missing required values for
  * the caller's fail-closed validation rather than inventing a quote notional.
  */
-import {
-  clearFillState,
-  findOwnedFilledOrderOrClearState,
-  processResolvedFilledOrder,
-} from "./fill-replacement-workflow.js"
 async function processFilledOrder({
   context,
   orderKey,
