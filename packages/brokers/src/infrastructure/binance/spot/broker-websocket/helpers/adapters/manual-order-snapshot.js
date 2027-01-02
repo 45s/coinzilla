@@ -248,7 +248,11 @@ export function adaptBinanceManualOrder({ order, symbol, orderId } = {}) {
     if (!order || typeof order !== "object" || Array.isArray(order)) {
       throw new TypeError("Binance manual order response must be an object")
     }
-    return normalizeManualOrder({ order, symbol, orderId })
+    return normalizeManualOrder({
+      order,
+      symbol,
+      orderId,
+    })
   } catch (cause) {
     if (cause instanceof BinanceSpotManualOrderSnapshotError) {
       throw cause
