@@ -268,6 +268,20 @@ function createEffectiveAppConfig({
   }
 }
 
+function resolveEnabledStrategyDiagnostics({ strategies } = {}) {
+  return Object.keys(strategies ?? {})
+    .filter((strategyId) => strategies[strategyId]?.enabled === true)
+    .sort()
+    .map((strategyId) => ({
+      strategyId,
+      markets: Object.entries(strategies[strategyId]?.pairs ?? {})
+        .filter(([, pair]) => pair?.enabled === true)
+        .map(([symbol]) => symbol)
+        .sort(),
+    }))
+    .filter(({ markets }) => markets.length > 0)
+}
+
 function createConfigurationEvidence({ appConfig,
 tradingMode,
 tradingEnabled }) {
@@ -275,6 +289,9 @@ tradingEnabled }) {
     strategies: appConfig.strategies,
   })
   const enabledSymbols = [...effectiveConfiguration.enabledMarkets]
+  const enabledStrategies = resolveEnabledStrategyDiagnostics({
+    strategies: appConfig.strategies,
+  })
   const validatedConfigurationData = mapConfigValidatedData({
     enabledMarkets: enabledSymbols,
     strategyMode: "conservative",
@@ -291,6 +308,7 @@ tradingEnabled }) {
   return {
     effectiveConfiguration,
     enabledSymbols,
+    enabledStrategies,
     validatedConfigurationData,
   }
 }
@@ -308,14 +326,15 @@ function logValidatedConfiguration({ logger,
 environment,
 brokerName,
 tradingMode,
-enabledSymbols }) {
+enabledSymbols,
+enabledStrategies }) {
   const log = {
     message: "App configuration validated",
     environment,
     broker: brokerName,
     tradingMode,
     enabledSymbols,
-    strategyMode: `conservative-${tradingMode}`,
+    enabledStrategies,
   }
   if (typeof logger?.system === "function") {
     logger.system(log)
@@ -340,6 +359,7 @@ function publishConfigurationEvidence({
     brokerName: runtime.brokerName,
     tradingMode: runtime.tradingMode,
     enabledSymbols: evidence.enabledSymbols,
+    enabledStrategies: evidence.enabledStrategies,
   })
 }
 
