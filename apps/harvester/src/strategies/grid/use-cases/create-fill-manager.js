@@ -90,7 +90,7 @@ fill }) {
       quoteCommission: fill.quoteCommission?.amount ?? fill.quoteCommission,
       commissionAsset: fill.commissionAsset?.code ?? fill.commissionAsset,
       commissionStatus: fill.commissionStatus,
-      marketPriceTimestamp: fill.timestamp,
+      fillTimestamp: fill.timestamp,
       outcome: "RECEIVED",
     },
   })
@@ -742,6 +742,8 @@ placeOrder } = {}) {
         fillQuantity: fill?.quantity?.amount ?? fill?.quantity,
         commission: fill?.commission?.amount ?? fill?.commission,
         commissionStatus: fill?.commissionStatus,
+        fillTimestamp: fill?.timestamp,
+        orderTimestamp: executedOrder?.updateTime ?? executedOrder?.time ?? executedOrder?.timestamp,
         outcome: "RECEIVED",
       },
     })

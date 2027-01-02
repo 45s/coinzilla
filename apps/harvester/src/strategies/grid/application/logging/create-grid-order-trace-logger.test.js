@@ -36,6 +36,7 @@ test("emits sanitized Grid traces through DEBUG with a deterministic timestamp",
   assert.equal(records[0].observedAt, "2027-01-15T08:00:00.000Z")
   assert.equal(records[0].symbol, "HYPEUSDT")
   assert.equal(records[0].price, "68.5")
+  assert.equal(typeof records[0].errorStack, "string")
   assert.deepEqual(records[0].causeChain, [
     { name: "Error", code: "PERCENT_PRICE_BY_SIDE", message: "Exchange rejected the order." },
     { name: "Error", code: "PRICE_FILTER", message: "Price filter rejected the submitted limit." },

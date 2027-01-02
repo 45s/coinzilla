@@ -24,7 +24,8 @@ const SAFE_FIELDS = new Set([
   "fillId", "fillQuantity", "executedQuantity", "executedQuoteQuantity",
   "quoteQuantity", "commission", "quoteCommission", "commissionAsset",
   "commissionStatus", "replacementPrice", "replacementQuantity",
-  "errorName", "errorCode", "errorMessage", "reasonText", "status",
+  "errorName", "errorCode", "errorMessage", "errorStack", "reasonText", "status",
+  "orderTimestamp",
   "reconciled", "remainingOrderCount", "unresolvedOrderCount",
   "marketMetadataAvailable", "supportedOrderTypeCount", "thresholdMs",
   "pricePrecision", "quantityPrecision",
@@ -71,6 +72,12 @@ function sanitizeCauseChain(error) {
   return chain.length > 0 ? chain : undefined
 }
 
+function sanitizeErrorStack(error) {
+  if (typeof error?.stack !== "string") return undefined
+  const boundedStack = error.stack.split(/\\r?\\n/).slice(0, 6).join("; ").slice(0, 512)
+  return sanitizeString(boundedStack)
+}
+
 function sanitizeGridOrderTrace(record, now) {
   const sanitized = {
     message: record.message,
@@ -93,8 +100,11 @@ function sanitizeGridOrderTrace(record, now) {
     const safe = sanitizeScalar(value)
     if (safe !== undefined) sanitized[key] = safe
   }
-  const causeChain = sanitizeCauseChain(record.error ?? record.cause)
+  const error = record.error ?? record.cause
+  const causeChain = sanitizeCauseChain(error)
   if (causeChain) sanitized.causeChain = causeChain
+  const errorStack = sanitizeErrorStack(error)
+  if (errorStack) sanitized.errorStack = errorStack
   return sanitized
 }
 
