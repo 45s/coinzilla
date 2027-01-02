@@ -1,4 +1,4 @@
-import { summarizeShutdownError, summarizeUnresolvedOrder } from "./shutdown-error-summary.js"
+import { summarizeShutdownDiagnosticValue, summarizeShutdownError, summarizeUnresolvedOrder } from "./shutdown-error-summary.js"
 import { createPhaseRunner, DEFAULT_SHUTDOWN_PHASE_TIMEOUT_MS } from "../phases/create-phase-runner.js"
 
 function getResultErrors({ result, fallbackMessage }) {
@@ -21,12 +21,46 @@ async function runShutdownPhaseSafely({ context, phaseRunner, logShutdownFailure
     isFailure,
     timeoutMs,
   } = options
+  const startedAt = context.now?.() ?? Date.now()
+  const input = {
+    phase,
+    stage: stage ?? phase ?? "UNKNOWN",
+    timeoutMs: timeoutMs ?? null,
+    deadlineAt: Number.isFinite(context.shutdownRequestedAt) && Number.isFinite(timeoutMs)
+      ? context.shutdownRequestedAt + timeoutMs
+      : null,
+  }
+  context.logger.debug?.({
+    message: "Harvester shutdown phase execution input",
+    diagnosticArea: "HARVESTER_SHUTDOWN",
+    diagnosticEvent: "SHUTDOWN_PHASE_INPUT",
+    shutdownCorrelationId: context.shutdownCorrelationId,
+    timestamp: new Date().toISOString(),
+    input,
+  })
   try {
     const result = await phaseRunner.runPhase({
       phase,
       operation,
       isFailure,
       timeoutMs,
+    })
+    const endedAt = context.now?.() ?? Date.now()
+    const output = summarizeShutdownDiagnosticValue(result)
+    context.logger.debug?.({
+      message: "Harvester shutdown phase execution output",
+      diagnosticArea: "HARVESTER_SHUTDOWN",
+      diagnosticEvent: "SHUTDOWN_PHASE_OUTPUT",
+      shutdownCorrelationId: context.shutdownCorrelationId,
+      timestamp: new Date().toISOString(),
+      phase,
+      stage: stage ?? phase ?? "UNKNOWN",
+      startedAt,
+      endedAt,
+      durationMs: Math.max(0, endedAt - startedAt),
+      input,
+      output,
+      resultStatus: result?.ok === false ? "FAILED" : "COMPLETED",
     })
     const failed = isFailure
       ? isFailure(result)
@@ -52,11 +86,26 @@ async function runShutdownPhaseSafely({ context, phaseRunner, logShutdownFailure
       recordShutdownFailure({
         message,
         stage,
-        result: { errors },
+        result: { errors, output, startedAt, endedAt, durationMs: Math.max(0, endedAt - startedAt) },
       })
     }
     return result
   } catch (error) {
+    const endedAt = context.now?.() ?? Date.now()
+    context.logger.error?.({
+      message: "Harvester shutdown phase execution threw",
+      diagnosticArea: "HARVESTER_SHUTDOWN",
+      diagnosticEvent: "SHUTDOWN_PHASE_THROWN",
+      shutdownCorrelationId: context.shutdownCorrelationId,
+      timestamp: new Date().toISOString(),
+      phase,
+      stage: stage ?? phase ?? "UNKNOWN",
+      startedAt,
+      endedAt,
+      durationMs: Math.max(0, endedAt - startedAt),
+      input,
+      error: summarizeShutdownError({ error }),
+    })
     if (auditReason && !context.auditReasons.includes(auditReason)) {
       context.auditReasons.push(auditReason)
     }
@@ -64,6 +113,7 @@ async function runShutdownPhaseSafely({ context, phaseRunner, logShutdownFailure
       message,
       stage,
       error,
+      result: { startedAt, endedAt, durationMs: Math.max(0, endedAt - startedAt), input },
     })
     return {
       ok: false,
@@ -104,12 +154,14 @@ function logShutdownFailure({ context, message, stage, result, error }) {
     stage: stage ?? "UNKNOWN",
     failure,
     errors: errorDetails,
+    ...(result ? { result: summarizeShutdownDiagnosticValue(result) } : {}),
   })
   context.logger.error?.({
     message,
     stage,
     failure,
     errors: errorDetails,
+    ...(result ? { result: summarizeShutdownDiagnosticValue(result) } : {}),
     originalErrors: errors,
     shutdownCorrelationId: context.shutdownCorrelationId,
   })
@@ -154,6 +206,7 @@ function createStageFailureDiagnostics(context) {
       stage: failure.stage,
       failure: failure.failure ? Object.freeze({ ...failure.failure }) : null,
       errors: Object.freeze(failure.errors.map((error) => Object.freeze({ ...error }))),
+      ...(failure.result ? { result: summarizeShutdownDiagnosticValue(failure.result) } : {}),
     }))),
   }
 }
@@ -192,10 +245,12 @@ function createShutdownDiagnostics({ context, cleanupErrors }) {
     userData: createUserDataShutdownDiagnostics(context.state),
     unresolvedOrders: Object.freeze(context.unresolvedOrders.map((order) =>
       Object.freeze(summarizeUnresolvedOrder(order)))),
-    strategyBlockers: context.strategyShutdownError?.shutdownDiagnostics?.strategyBlockers ??
-      Object.freeze([]),
-    strategySafety: context.strategyShutdownCoordinator?.getSafetySnapshot?.() ?? Object.freeze([]),
-    pendingOperations: context.phaseRunner?.getPendingOperationsSnapshot?.() ?? Object.freeze([]),
+    strategyBlockers: summarizeShutdownDiagnosticValue(
+      context.strategyShutdownError?.strategyBlockers ??
+      context.strategyShutdownError?.shutdownDiagnostics?.strategyBlockers ??
+      context.strategyShutdownCoordinator?.getSafetySnapshot?.() ?? []),
+    strategySafety: summarizeShutdownDiagnosticValue(context.strategyShutdownCoordinator?.getSafetySnapshot?.() ?? []),
+    pendingOperations: summarizeShutdownDiagnosticValue(context.phaseRunner?.getPendingOperationsSnapshot?.() ?? []),
   })
 }
 
