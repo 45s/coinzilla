@@ -51,20 +51,24 @@ orderKey }) {
  * Prefer accumulated canonical fill evidence; leave missing required values for
  * the caller's fail-closed validation rather than inventing a quote notional.
  */
-function traceFilledOrderDecision({ context, orderKey, result }) {
+function traceFilledOrderDecision({
+    context,
+    orderKey,
+    result,
+  }) {
   traceGridOrder({
     context,
     stage: "fill.replacement.decision",
     details: {
       orderId: orderKey,
-      outcome: resolveFillProcessingOutcome(result, "COMPLETED"),
+      outcome: resolveFillProcessingOutcome({ result, completedOutcome: "COMPLETED" }),
       reasonCode: result?.reasonCode,
       reason: result?.reason ? `REASON: ${result.reason}` : undefined,
     },
   })
 }
 
-function resolveFillProcessingOutcome(result, completedOutcome) {
+function resolveFillProcessingOutcome({ result, completedOutcome }) {
   if (result?.unknown) {
     return "UNKNOWN"
   }
@@ -166,7 +170,7 @@ processFilledOrderOnce }) {
       details: {
         orderId: orderKey,
         status: executedOrder.status,
-        outcome: resolveFillProcessingOutcome(result, "PROCESSED"),
+        outcome: resolveFillProcessingOutcome({ result, completedOutcome: "PROCESSED" }),
         reasonCode: result?.reasonCode,
         reason: result?.reason ? `REASON: ${result.reason}` : undefined,
       },
@@ -227,16 +231,28 @@ function getGridOrderEventIdentity(executedOrder) {
     executedOrder?.brokerOrderId ?? executedOrder?.clientOrderId
 }
 
-function getGridOrderTraceOrderDetails(executedOrder) {
+function getGridOrderTraceIdentityDetails(executedOrder) {
   return {
     orderId: getGridOrderEventIdentity(executedOrder),
     clientOrderId: executedOrder?.clientOrderId,
     brokerOrderId: executedOrder?.brokerOrderId,
     side: executedOrder?.side,
     status: executedOrder?.status,
+  }
+}
+
+function getGridOrderTraceExecutionDetails(executedOrder) {
+  return {
     price: executedOrder?.price?.amount ?? executedOrder?.price,
     executedQuantity: executedOrder?.executedQuantity?.amount ?? executedOrder?.executedQuantity,
     orderTimestamp: executedOrder?.updateTime ?? executedOrder?.time ?? executedOrder?.timestamp,
+  }
+}
+
+function getGridOrderTraceOrderDetails(executedOrder) {
+  return {
+    ...getGridOrderTraceIdentityDetails(executedOrder),
+    ...getGridOrderTraceExecutionDetails(executedOrder),
   }
 }
 
@@ -275,7 +291,10 @@ function traceSkippedGridOrderEvent({ context, reasonCode, reason, orderId }) {
   })
 }
 
-function resolveGridOrderEventOwnership({ context, executedOrder }) {
+function resolveGridOrderEventOwnership({
+    context,
+    executedOrder,
+  }) {
   if (context.stopped || !executedOrder ||
       executedOrder.symbol !== context.settings.symbol) {
     traceSkippedGridOrderEvent({
@@ -374,7 +393,12 @@ function createGridFillProcessingFailure({ context, executedOrder, fill, error }
   })
 }
 
-function traceGridFillProcessingFailure({ context, executedOrder, fill, failure }) {
+function traceGridFillProcessingFailure({
+      context,
+      executedOrder,
+      fill,
+      failure,
+    }) {
   traceGridOrder({
     context,
     stage: "order_event.failure",
@@ -398,8 +422,16 @@ async function processOwnedGridOrderEvent({ context, executedOrder, fill, placeO
     return undefined
   }
   const { orderId, orderKey } = ownership
-  accumulateFill({ context, orderId, fill })
-  markFillReconciliationState({ context, orderKey, executedOrder })
+  accumulateFill({
+    context,
+    orderId,
+    fill,
+  })
+  markFillReconciliationState({
+    context,
+    orderKey,
+    executedOrder,
+  })
   if (executedOrder.status !== "FILLED") {
     traceNonTerminalGridOrderEvent({
       context,
