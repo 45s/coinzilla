@@ -27,10 +27,15 @@ export function traceGridOrder({ context, logger, stage, details = {} } = {}) {
       pendingFillReconciliationCount: context?.pendingFillReconciliation?.size,
       ...safeDetails,
     }
+    const requiresHumanReason = /(?:decision|output)$/.test(stage)
     if (typeof humanReason === "string" && humanReason.length > 0) {
       record.REASON = humanReason.startsWith("REASON:")
         ? humanReason
         : `REASON: ${humanReason}`
+    } else if (requiresHumanReason) {
+      const outcome = typeof details.outcome === "string" ? details.outcome : "RECORDED"
+      const reasonCode = typeof details.reasonCode === "string" ? ` (${details.reasonCode})` : ""
+      record.REASON = `REASON: Grid recorded ${outcome.toLowerCase().replaceAll("_", " ")} at ${stage}${reasonCode}.`
     }
     target.debug?.(record)
   } catch {
