@@ -33,6 +33,7 @@
     "src/bootstrap/subscriptions/subscribe-to-market-data.js",
     "src/bootstrap/user-data/",
     "src/bootstrap/user-data/subscribe-to-user-data.js",
+    "src/domain/configuration/",
     "src/domain/configuration/create-effective-strategy-configuration-fingerprint.js",
     "src/domain/fills/",
     "src/domain/orders/",
@@ -104,6 +105,7 @@
     "src/strategies/legacy-position-reducer/domain/",
     "src/strategies/legacy-position-reducer/use-cases/create-stop-workflow.js",
     "src/strategies/legacy-position-reducer/use-cases/resolve-stop.js",
+    "src/trading-console/",
     "src/use-cases/",
     "src/use-cases/audit-recovered-account-state.js",
     "src/use-cases/collect-owned-order-snapshots.js",
@@ -118,9 +120,8 @@
     "src/use-cases/resolve-user-data-account-blockers.helpers.js",
     "src/use-cases/resolve-user-data-account-blockers.js",
     "src/use-cases/synchronize-account-history/",
-    "src/youtube-manager/bootstrap/initialize-optional-youtube-manager.js",
-    "src/domain/configuration/",
-    "src/youtube-manager/"
+    "src/youtube-manager/",
+    "src/youtube-manager/bootstrap/initialize-optional-youtube-manager.js"
   ],
   "behaviors": [
     {
@@ -9387,6 +9388,69 @@
         "HARVESTER_YOUTUBE_MANAGER_ENABLED=false prevents YouTube Manager feature/database initialization and omits its request handler from the shared listener without disabling other API routes.",
         "Optional component switches are startup-only deployment selectors, not runtime toggles, hot reload controls or safety kill switches."
       ]
+    },
+    {
+      "id": "BINANCE_SPOT_OPEN_ORDER_MERGE",
+      "title": "Account-scoped Binance Spot Open Orders cancel-and-replace merge",
+      "sourceModules": [
+        "src/bootstrap/runtime/create-harvester-runtime-result.js",
+        "src/trading-console/bootstrap/create-binance-spot-merge-console-adapter.js",
+        "src/trading-console/domain/calculate-merged-limit-order.js",
+        "src/trading-console/infrastructure/binance-spot-merge-port.js",
+        "src/trading-console/infrastructure/binance-spot-merge-port-reads.js",
+        "src/trading-console/infrastructure/binance-spot-merge-port-mutations.js",
+        "src/trading-console/infrastructure/binance-spot-merge-port-utils.js",
+        "src/trading-console/infrastructure/trading-console-api.js",
+        "src/trading-console/use-cases/merge-orders/create-order-merger.js"
+      ],
+      "integrationRequired": true,
+      "tests": [
+        {
+          "path": "src/trading-console/bootstrap/create-binance-spot-merge-console-adapter.test.js",
+          "name": "executes Binance Spot cancel-and-replace and logs verified readbacks",
+          "kind": "normal"
+        },
+        {
+          "path": "src/trading-console/bootstrap/create-binance-spot-merge-console-adapter.test.js",
+          "name": "blocks execution when the active Harvester runtime is not fully reconciled",
+          "kind": "failure"
+        },
+        {
+          "path": "src/trading-console/infrastructure/binance-spot-merge-port.test.js",
+          "name": "fails closed when current price bounds belong to another symbol or side",
+          "kind": "failure"
+        },
+        {
+          "path": "src/trading-console/use-cases/merge-orders/create-order-merger.test.js",
+          "name": "does not retry an unknown replacement submission outcome",
+          "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/runtime/create-harvester-runtime-result.test.js",
+          "name": "exposes the account-scoped Binance merge port only with complete capabilities and safe runtime readiness",
+          "kind": "normal"
+        },
+        {
+          "path": "src/bootstrap/runtime/create-harvester-runtime-result.test.js",
+          "name": "does not expose the Binance merge port when exact manual-order reads are unavailable",
+          "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/trading-history/start-trading-history-api.test.js",
+          "name": "registers the Binance Spot merge console over the active account-scoped runtime port",
+          "kind": "integration"
+        }
+      ],
+      "runtimeStatus": "active",
+      "invariants": [
+        "Only Binance Spot orders from one active provider instance, account, environment, symbol and side can enter a merge selection; every source is re-read by symbol-scoped broker order ID.",
+        "Preview and execution use authoritative manual-order details, current exchange and account filters, and side-specific live price bounds; browser snapshot values are selection hints only.",
+        "The replacement quantity is the exact sum of remaining source quantities and the replacement price is calculated from exact remaining-value weighting, then checked against current tick, quantity, notional and dynamic price constraints.",
+        "Execution requires explicit operator confirmation, explicit mutation authorization, reconciled private user-data readiness and an authoritative second preflight immediately before cancellation.",
+        "Each source cancellation is verified before one exact GTC LIMIT replacement is submitted; the replacement is then read back and compared with requested immutable terms before success is reported.",
+        "Any race, partial fill, identity mismatch, definite rejection or unknown mutation outcome stops the workflow; unknown outcomes are quarantined and never automatically retried.",
+        "Structured diagnostics record stage, stable error code, account scope, symbol, source order IDs/count, duration and mutation outcome without logging credentials, signatures or raw provider payloads."
+      ]
     }
   ],
   "coverageBaseline": {
@@ -9717,6 +9781,24 @@
       }
     },
     {
+      "path": "src/bootstrap/config/apply-harvester-component-environment-overrides.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/bootstrap/config/resolve-execution-route-symbols.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
       "path": "src/bootstrap/config/resolve-harvester-options.js",
       "baselineStatus": "new",
       "minimum": {
@@ -9968,6 +10050,15 @@
       }
     },
     {
+      "path": "src/bootstrap/portfolio/create-strategy-portfolio-capabilities-factory.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
       "path": "src/bootstrap/process-startup-resources.js",
       "baselineStatus": "new",
       "minimum": {
@@ -10109,6 +10200,15 @@
         "lines": 100,
         "branches": 100,
         "functions": 100
+      }
+    },
+    {
+      "path": "src/bootstrap/runtime/create-harvester-runtime-result.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
       }
     },
     {
@@ -10670,6 +10770,15 @@
       }
     },
     {
+      "path": "src/bootstrap/trading-history/start-optional-trading-history-api.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
       "path": "src/bootstrap/trading-history/start-trading-history-api.js",
       "baselineStatus": "new",
       "minimum": {
@@ -10802,6 +10911,15 @@
         "lines": 95.82,
         "branches": 89.9,
         "functions": 100
+      }
+    },
+    {
+      "path": "src/domain/configuration/create-effective-strategy-configuration-fingerprint.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
       }
     },
     {
@@ -11408,6 +11526,15 @@
       }
     },
     {
+      "path": "src/ledger/infrastructure/create-ledger-persistence-resources.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
       "path": "src/ledger/infrastructure/ledger-composite-repositories.js",
       "baselineStatus": "new",
       "minimum": {
@@ -11426,7 +11553,43 @@
       }
     },
     {
+      "path": "src/ledger/infrastructure/ledger-history-cursor-repository.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/ledger/infrastructure/ledger-history-cursor-values.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/ledger/infrastructure/ledger-history-identity.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
       "path": "src/ledger/infrastructure/ledger-history-repositories.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/ledger/infrastructure/ledger-order-history-repository.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,
@@ -11444,7 +11607,43 @@
       }
     },
     {
+      "path": "src/ledger/infrastructure/ledger-preparation-failure.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
       "path": "src/ledger/infrastructure/ledger-projection-convergence.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/ledger/infrastructure/ledger-storage-health-errors.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/ledger/infrastructure/ledger-storage-health-probe.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/ledger/infrastructure/ledger-storage-health.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,
@@ -11490,6 +11689,15 @@
     },
     {
       "path": "src/ledger/infrastructure/prepare-ledger-persistence.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/ledger/infrastructure/resolve-ledger-provider.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,
@@ -12125,6 +12333,15 @@
         "lines": 100,
         "branches": 100,
         "functions": 100
+      }
+    },
+    {
+      "path": "src/shared/infrastructure/resolve-optional-component-environment-switch.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
       }
     },
     {
@@ -14567,6 +14784,24 @@
       "baselineSource": "Measured on the exact PR #2119 implementation head in Test Coverage workflow run 48723102577, Harvester job 149774148616. These extracted modules have no develop-source predecessor; floors follow the existing measured-baseline policy."
     },
     {
+      "path": "src/strategies/legacy-position-reducer/use-cases/evaluate-buy-transition.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/legacy-position-reducer/use-cases/evaluate-sell-transition.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
       "path": "src/strategies/legacy-position-reducer/use-cases/evaluate-transition-for-market.js",
       "baseline": {
         "lines": 100,
@@ -14846,6 +15081,15 @@
       }
     },
     {
+      "path": "src/strategies/legacy-position-reducer/use-cases/submit-authorized-transition-action.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
       "path": "src/strategies/legacy-position-reducer/use-cases/terminal-mixed-sell-accounting.js",
       "baseline": {
         "lines": 83.2,
@@ -14876,6 +15120,24 @@
     },
     {
       "path": "src/strategies/legacy-position-reducer/use-cases/transition-policy-diagnostic-data.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/legacy-position-reducer/use-cases/transition-sell-action.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/legacy-position-reducer/use-cases/transition-sell-eligibility.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,
@@ -14938,6 +15200,78 @@
         "lines": 100,
         "branches": 100,
         "functions": 100
+      }
+    },
+    {
+      "path": "src/trading-console/bootstrap/create-binance-spot-merge-console-adapter.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/trading-console/domain/calculate-merged-limit-order.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/trading-console/infrastructure/binance-spot-merge-port-mutations.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/trading-console/infrastructure/binance-spot-merge-port-reads.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/trading-console/infrastructure/binance-spot-merge-port-utils.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/trading-console/infrastructure/binance-spot-merge-port.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/trading-console/infrastructure/trading-console-api.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/trading-console/use-cases/merge-orders/create-order-merger.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
       }
     },
     {
@@ -15643,196 +15977,7 @@
       }
     },
     {
-      "path": "src/ledger/infrastructure/ledger-history-identity.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/ledger/infrastructure/ledger-order-history-repository.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/ledger/infrastructure/ledger-history-cursor-repository.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/ledger/infrastructure/ledger-history-cursor-values.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/bootstrap/config/apply-harvester-component-environment-overrides.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/bootstrap/config/resolve-execution-route-symbols.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/bootstrap/trading-history/start-optional-trading-history-api.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/domain/configuration/create-effective-strategy-configuration-fingerprint.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
       "path": "src/youtube-manager/bootstrap/initialize-optional-youtube-manager.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/ledger/infrastructure/ledger-storage-health-errors.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/ledger/infrastructure/ledger-storage-health-probe.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/ledger/infrastructure/ledger-storage-health.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/strategies/legacy-position-reducer/use-cases/transition-sell-action.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/strategies/legacy-position-reducer/use-cases/transition-sell-eligibility.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/bootstrap/portfolio/create-strategy-portfolio-capabilities-factory.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/ledger/infrastructure/create-ledger-persistence-resources.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/ledger/infrastructure/ledger-preparation-failure.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/ledger/infrastructure/resolve-ledger-provider.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/strategies/legacy-position-reducer/use-cases/evaluate-buy-transition.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/strategies/legacy-position-reducer/use-cases/evaluate-sell-transition.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/strategies/legacy-position-reducer/use-cases/submit-authorized-transition-action.js",
-      "baselineStatus": "new",
-      "minimum": {
-        "lines": 80,
-        "branches": 80,
-        "functions": 80
-      }
-    },
-    {
-      "path": "src/shared/infrastructure/resolve-optional-component-environment-switch.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,
