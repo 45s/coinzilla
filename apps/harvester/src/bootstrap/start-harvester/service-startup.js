@@ -140,55 +140,198 @@ function createGridDispatchDecision({
   }
 }
 
-async function observeGridMarketPrice({ input, gridRuntime, startup, resources } = {}) {
+function createGridEngineTraceDetails(engineResult) {
+  const decision = engineResult?.data?.decision
+  return {
+    sharedEngineResultOk: engineResult?.ok === true,
+    sharedEngineReasonCode: decision?.reasonCode,
+    sharedEngineAction: decision?.action,
+    sharedEngineReason: decision?.explanation,
+  }
+}
+
+function createGridDispatchTraceRecord({
+  startup,
+  input,
+  resources,
+  engineResult,
+  stage,
+  outcome,
+  reasonCode,
+  explanation,
+} = {}) {
+  return {
+    message: `GRID_ORDER_TRACE ${stage}`,
+    symbol: input.symbol,
+    currentPrice: input.priceEvent?.price,
+    marketPriceTimestamp: input.priceEvent?.timestamp,
+    marketEventId: input.priceEvent?.eventId,
+    tradingEnabled: startup.tradingEnabled === true,
+    userDataReady: resources.userDataState.ready === true,
+    ...createGridEngineTraceDetails(engineResult),
+    outcome,
+    reasonCode,
+    REASON: explanation ? `REASON: ${explanation}` : undefined,
+  }
+}
+
+function traceGridDispatch(options = {}) {
+  options.startup.gridOrderTraceLogger?.debug?.(
+    createGridDispatchTraceRecord(options),
+  )
+}
+
+function resolveGridMarketPriceBlocker({ input, gridRuntime, startup, resources, engineResult } = {}) {
+  let blocker
   if (!gridRuntime) {
-    return createGridDispatchDecision({
+    blocker = {
       outcome: "BLOCKED",
       reasonCode: "GRID_RUNTIME_NOT_AVAILABLE",
       explanation: "Grid has an enabled execution route, but its runtime was not composed for this market.",
-    })
-  }
-  if (startup.tradingEnabled !== true) {
-    return createGridDispatchDecision({
+    }
+  } else if (startup.tradingEnabled !== true) {
+    blocker = {
       outcome: "SKIPPED",
       reasonCode: "GRID_TRADING_DISABLED",
       explanation: "Grid did not observe the market price because trading is disabled for this process.",
-    })
-  }
-  if (resources.userDataState.ready !== true) {
-    return createGridDispatchDecision({
+    }
+  } else if (resources.userDataState.ready !== true) {
+    blocker = {
       outcome: "WAIT",
       reasonCode: "GRID_USER_DATA_NOT_READY",
       explanation: "Grid received the market event before account user-data readiness opened; no order action was attempted.",
-    })
+    }
   }
+  if (!blocker) {
+    return undefined
+  }
+  traceGridDispatch({
+    startup,
+    input,
+    resources,
+    engineResult,
+    stage: "market_price.dispatch.output",
+    ...blocker,
+  })
+  return createGridDispatchDecision(blocker)
+}
+
+function createMissingGridDispatchDecision({ input, startup, resources, engineResult }) {
+  const explanation = "Grid runtime returned without reporting the outcome of its market-price observation."
+  traceGridDispatch({
+    startup,
+    input,
+    resources,
+    engineResult,
+    stage: "market_price.dispatch.output",
+    outcome: "BLOCKED",
+    reasonCode: "GRID_RUNTIME_DECISION_NOT_REPORTED",
+    explanation,
+  })
+  return createGridDispatchDecision({
+    outcome: "BLOCKED",
+    reasonCode: "GRID_RUNTIME_DECISION_NOT_REPORTED",
+    explanation,
+  })
+}
+
+function handleGridMarketPriceDispatchFailure({ error, input, startup, resources, engineResult }) {
+  traceGridDispatch({
+    startup,
+    input,
+    resources,
+    engineResult,
+    stage: "market_price.dispatch.failure",
+    outcome: "FAILED",
+    reasonCode: error?.code ?? "GRID_MARKET_PRICE_DISPATCH_FAILED",
+    explanation: error?.message ?? "Grid market-price dispatch failed without an error message.",
+  })
+  startup.logger?.error?.({
+    message: "Grid price observer failed",
+    strategyId: StrategyId.GRID,
+    symbol: input.symbol,
+    reasonCode: "GRID_PRICE_OBSERVER_FAILED",
+    reason: "Grid could not complete its market-price observation; no successful strategy decision was recorded.",
+    error,
+  })
+  return createGridDispatchDecision({
+    outcome: "FAILED",
+    reasonCode: "GRID_PRICE_OBSERVER_FAILED",
+    explanation: "Grid could not complete its market-price observation; inspect the associated runtime error.",
+  })
+}
+
+async function dispatchGridMarketPrice({ input, gridRuntime, startup, resources, engineResult } = {}) {
+  traceGridDispatch({
+    startup,
+    input,
+    resources,
+    engineResult,
+    stage: "market_price.dispatch.input",
+    outcome: "DISPATCHING",
+    reasonCode: "GRID_MARKET_PRICE_DISPATCHED",
+    explanation: "Grid dispatches the exact accepted market price after the shared engine processes the event and account user-data readiness is open.",
+  })
   try {
     const result = await gridRuntime.observePrice({
       currentPrice: input.priceEvent?.price,
+      marketPriceTimestamp: input.priceEvent?.timestamp,
+      marketEventId: input.priceEvent?.eventId,
     })
-    if (result?.decision) {
-      return result
+    if (!result?.decision) {
+      return createMissingGridDispatchDecision({
+        input,
+        startup,
+        resources,
+        engineResult,
+      })
     }
-    return createGridDispatchDecision({
-      outcome: "BLOCKED",
-      reasonCode: "GRID_RUNTIME_DECISION_NOT_REPORTED",
-      explanation: "Grid runtime returned without reporting the outcome of its market-price observation.",
+    traceGridDispatch({
+      startup,
+      input,
+      resources,
+      engineResult,
+      stage: "market_price.dispatch.output",
+      outcome: result.decision.outcome,
+      reasonCode: result.decision.reasonCode,
+      explanation: result.decision.explanation,
     })
+    return result
   } catch (error) {
-    startup.logger?.error?.({
-      message: "Grid price observer failed",
-      strategyId: StrategyId.GRID,
-      symbol: input.symbol,
-      reasonCode: "GRID_PRICE_OBSERVER_FAILED",
-      reason: "Grid could not complete its market-price observation; no successful strategy decision was recorded.",
+    return handleGridMarketPriceDispatchFailure({
       error,
-    })
-    return createGridDispatchDecision({
-      outcome: "FAILED",
-      reasonCode: "GRID_PRICE_OBSERVER_FAILED",
-      explanation: "Grid could not complete its market-price observation; inspect the associated runtime error.",
+      input,
+      startup,
+      resources,
+      engineResult,
     })
   }
+}
+
+async function observeGridMarketPrice({
+  input,
+  gridRuntime,
+  startup,
+  resources,
+  engineResult,
+} = {}) {
+  const blocker = resolveGridMarketPriceBlocker({
+    input,
+    gridRuntime,
+    startup,
+    resources,
+    engineResult,
+  })
+  if (blocker) {
+    return blocker
+  }
+  return dispatchGridMarketPrice({
+    input,
+    gridRuntime,
+    startup,
+    resources,
+    engineResult,
+  })
 }
 
 /**
@@ -215,6 +358,7 @@ export async function processHarvesterMarketPrice({
     gridRuntime,
     startup,
     resources,
+    engineResult,
   })
   startup.logger?.debug?.({
     message: "Grid market-price decision completed",

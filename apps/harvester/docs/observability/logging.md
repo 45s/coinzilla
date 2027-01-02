@@ -517,6 +517,37 @@ suppress trace emission, and it never changes trading behavior. Unrelated
 application records retain their original severity. The traces are evidence
 for diagnosis only and never authorize, block, or otherwise influence trading.
 
+## Grid decision and order trace
+
+Grid has an independent opt-in `GRID_ORDER_TRACE` diagnostic stream. Set
+`DEBUG_GRID_ORDER=enabled` to emit these records through `logger.debug` in
+the terminal and the session DEBUG/TRACE diagnostics. The value is resolved
+once during Grid runtime composition. Unset, empty, or any other value keeps
+the Grid trace stream disabled. Unlike the historical LPR terminal promotion,
+Grid traces are never promoted to WARN; operational ERROR records retain their
+normal severity.
+
+The trace correlates each market-price observation with its original event
+timestamp/identity, configured range and budget, runtime state, account
+user-data readiness predicates, warm-up decision, eligible level, and final
+strategy decision/reason. Order traces cover local validation, duplicate and
+in-flight checks, exact-decimal LIMIT/GTC request terms, submission-port
+dispatch, shared-engine result, broker acknowledgement identity, local level
+registration, deferral/rejection/UNKNOWN outcomes, and elapsed time. Fill
+traces retain canonical fill identity, quantity, quote notional and commission
+status, fee-aware replacement inputs/outputs, and replacement submission
+results. Restore, reconciliation and shutdown traces record the evidence
+needed to explain why the runtime can or cannot safely proceed.
+
+Each record carries canonical `strategyId=grid`, market/settings identity and
+an observation timestamp. Error traces retain a bounded safe name/code/message
+cause chain. The logger allowlists fields and drops arbitrary nested payloads,
+credentials, signatures, URLs and unsafe provider messages. Diagnostic
+emission is failure-isolated: it cannot authorize, suppress, retry, resize,
+reprice or otherwise change an order or safety decision. An UNKNOWN submission
+continues to block new submissions until exact broker/client order identity
+reconciliation proves its terminal outcome.
+
 ## Strategy labels and ownership
 
 Terminal strategy markers and Telegram notification labels come from the same bootstrap-owned strategy metadata registry:
