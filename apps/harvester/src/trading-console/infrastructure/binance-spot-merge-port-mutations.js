@@ -200,7 +200,15 @@ function logReplacementReadbackFailure({
   return failure
 }
 
-function logReplacementReadbackCompleted({ logger, identity, input, clientOrderId, brokerOrderId, readback, startedAt }) {
+function logReplacementReadbackCompleted({
+  logger,
+  identity,
+  input,
+  clientOrderId,
+  brokerOrderId,
+  readback,
+  startedAt,
+}) {
   logPortStage({
     logger,
     identity,
