@@ -8,6 +8,9 @@ import {
 
 test("preserves unset and blank optional component settings", () => {
   assert.equal(resolveOptionalComponentEnvironmentSwitch({
+    setting: "FEATURE_ENABLED",
+  }), undefined)
+  assert.equal(resolveOptionalComponentEnvironmentSwitch({
     env: {},
     setting: "FEATURE_ENABLED",
   }), undefined)
