@@ -9327,6 +9327,51 @@
           "path": "src/bootstrap/trading-history/start-optional-trading-history-api.test.js",
           "name": "recognizes an open SQLite store as available for the shared Ledger workflow",
           "kind": "normal"
+        },
+        {
+          "path": "src/domain/configuration/create-effective-strategy-configuration-fingerprint.test.js",
+          "name": "creates deterministic fingerprints and sorted enabled-market evidence",
+          "kind": "normal"
+        },
+        {
+          "path": "src/domain/configuration/create-effective-strategy-configuration-fingerprint.test.js",
+          "name": "rejects missing or blank strategy names and invalid strategy objects",
+          "kind": "normal"
+        },
+        {
+          "path": "src/domain/configuration/create-effective-strategy-configuration-fingerprint.test.js",
+          "name": "rejects non-plain objects and secret-bearing strategy settings",
+          "kind": "normal"
+        },
+        {
+          "path": "src/domain/configuration/create-effective-strategy-configuration-fingerprint.test.js",
+          "name": "rejects non-finite and non-JSON-compatible strategy settings",
+          "kind": "normal"
+        },
+        {
+          "path": "src/domain/configuration/create-effective-strategy-configuration-fingerprint.test.js",
+          "name": "rejects invalid market-pair maps and invalid market entries",
+          "kind": "normal"
+        },
+        {
+          "path": "src/domain/configuration/create-effective-strategy-configuration-fingerprint.test.js",
+          "name": "rejects missing and empty effective Harvester strategy maps",
+          "kind": "normal"
+        },
+        {
+          "path": "src/domain/configuration/create-effective-strategy-configuration-fingerprint.test.js",
+          "name": "rejects malformed effective strategy records and market-pair maps",
+          "kind": "normal"
+        },
+        {
+          "path": "src/domain/configuration/create-effective-strategy-configuration-fingerprint.test.js",
+          "name": "fails closed when all configured strategies or markets are disabled",
+          "kind": "normal"
+        },
+        {
+          "path": "src/domain/configuration/create-effective-strategy-configuration-fingerprint.test.js",
+          "name": "merges duplicate markets across enabled strategies without losing an enabled owner",
+          "kind": "normal"
         }
       ],
       "runtimeStatus": "active",
