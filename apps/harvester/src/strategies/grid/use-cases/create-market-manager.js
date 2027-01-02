@@ -196,46 +196,149 @@ async function startInitialOrders({
   }
 }
 
-function createStartOperation({ context,
-placeOrder }) {
+function createStartOperation({ context, placeOrder }) {
   return async function start() {
+    const startedAt = context.now()
+    traceGridOrder({
+      context,
+      stage: "startup.request.input",
+      details: {
+        startedAt,
+        currentPrice: context.currentPrice,
+        outcome: "REQUESTED",
+      },
+    })
     if (context.stopped || context.stopping) {
-      throw createGridRuntimeError({
+      const error = createGridRuntimeError({
         code: GRID_RUNTIME_ERROR_CODES.RUNTIME_STOPPED,
-        message: "Grid runtime is stopped",
+        message: "Grid runtime is stopped.",
         context: { symbol: context.settings.symbol },
       })
+      traceGridOrder({
+        context,
+        stage: "startup.request.failure",
+        details: {
+          outcome: "REJECTED",
+          reasonCode: error.code,
+          reason: `REASON: ${error.message}`,
+          error,
+        },
+      })
+      throw error
     }
     if (!isMarketReady(context)) {
-      return { started: false,
-      deferred: true,
-      reason: "trading-not-ready" }
+      const result = { started: false, deferred: true, reason: "trading-not-ready" }
+      traceGridOrder({
+        context,
+        stage: "startup.request.output",
+        details: {
+          outcome: "WAIT",
+          reasonCode: "GRID_TRADING_NOT_READY",
+          reason: "REASON: Grid account/user-data readiness is not open; initial BUY orders were not attempted.",
+          durationMs: Math.max(0, context.now() - startedAt),
+        },
+      })
+      return result
     }
     if (!isPositiveDecimalPrice(context.currentPrice)) {
-      return { started: false,
-      deferred: true,
-      reason: "market-price-unavailable" }
+      const result = { started: false, deferred: true, reason: "market-price-unavailable" }
+      traceGridOrder({
+        context,
+        stage: "startup.request.output",
+        details: {
+          outcome: "WAIT",
+          reasonCode: "GRID_MARKET_PRICE_UNAVAILABLE",
+          reason: "REASON: Grid has no positive exact-decimal market price from which to select initial BUY levels.",
+          durationMs: Math.max(0, context.now() - startedAt),
+        },
+      })
+      return result
     }
     if (context.running) {
-      return { started: true,
-      alreadyRunning: true }
+      const result = { started: true, alreadyRunning: true }
+      traceGridOrder({
+        context,
+        stage: "startup.request.output",
+        details: {
+          outcome: "ALREADY_RUNNING",
+          reasonCode: "GRID_ALREADY_RUNNING",
+          reason: "REASON: Grid runtime is already running; initial BUY orders are not repeated.",
+          durationMs: Math.max(0, context.now() - startedAt),
+        },
+      })
+      return result
     }
     if (context.startPromise) {
+      traceGridOrder({
+        context,
+        stage: "startup.request.output",
+        details: {
+          outcome: "JOINED_IN_FLIGHT_START",
+          reasonCode: "GRID_START_ALREADY_IN_FLIGHT",
+          reason: "REASON: Another caller already owns the initial Grid start operation; this caller joins its result.",
+        },
+      })
       return context.startPromise
     }
     context.startPromise = (async () => {
       context.running = true
-      const result = await startInitialOrders({ context,
-      placeOrder })
+      traceGridOrder({
+        context,
+        stage: "startup.initial_buy_batch.input",
+        details: {
+          currentPrice: context.currentPrice,
+          outcome: "STARTED",
+        },
+      })
+      const result = await startInitialOrders({ context, placeOrder })
       if (result.started !== true) {
         context.running = false
       }
+      traceGridOrder({
+        context,
+        stage: "startup.initial_buy_batch.output",
+        details: {
+          outcome: result.unknown ? "UNKNOWN" :
+            result.rejected ? "REJECTED" :
+              result.deferred ? "DEFERRED" : result.started ? "STARTED" : "NOT_STARTED",
+          reasonCode: result.reasonCode,
+          reason: result.reason ?? result.explanation,
+          submittedOrderCount: result.submittedOrders ?? 0,
+          error: result.error,
+          durationMs: Math.max(0, context.now() - startedAt),
+        },
+      })
       return result
     })()
     try {
-      return await context.startPromise
+      const result = await context.startPromise
+      traceGridOrder({
+        context,
+        stage: "startup.request.output",
+        details: {
+          outcome: result.unknown ? "UNKNOWN" :
+            result.rejected ? "REJECTED" :
+              result.deferred ? "DEFERRED" : result.started ? "STARTED" : "NOT_STARTED",
+          reasonCode: result.reasonCode,
+          reason: result.reason ?? result.explanation,
+          durationMs: Math.max(0, context.now() - startedAt),
+        },
+      })
+      return result
     } catch (error) {
       context.running = false
+      traceGridOrder({
+        context,
+        stage: "startup.request.failure",
+        details: {
+          outcome: "FAILED",
+          errorCode: error?.code,
+          errorName: error?.name,
+          errorMessage: error?.message,
+          error,
+          durationMs: Math.max(0, context.now() - startedAt),
+        },
+      })
       throw error
     } finally {
       context.startPromise = undefined

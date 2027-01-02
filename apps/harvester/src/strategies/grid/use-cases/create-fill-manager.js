@@ -214,8 +214,12 @@ orderKey }) {
     symbol: context.settings.symbol,
     strategyId: StrategyId.GRID,
   })) {
-    return { matched: true,
-    deferred: true }
+    return {
+      matched: true,
+      deferred: true,
+      reasonCode: "GRID_TRADING_NOT_READY",
+      reason: "Grid fill replacement is deferred because account/user-data readiness is closed.",
+    }
   }
   return undefined
 }
@@ -566,6 +570,16 @@ async function processFilledOrder({
     orderKey,
   })
   if (deferred) {
+    traceGridOrder({
+      context,
+      stage: "fill.replacement.decision",
+      details: {
+        orderId: orderKey,
+        outcome: "DEFERRED",
+        reasonCode: deferred.reasonCode ?? "GRID_FILL_REPLACEMENT_DEFERRED",
+        reason: `REASON: ${deferred.reason ?? "Fill replacement predicates are not satisfied."}`,
+      },
+    })
     return deferred
   }
   const ownedOrderState = findOwnedFilledOrderOrClearState({
@@ -574,9 +588,19 @@ async function processFilledOrder({
     clientOrderId,
   })
   if (!ownedOrderState) {
+    traceGridOrder({
+      context,
+      stage: "fill.replacement.decision",
+      details: {
+        orderId: orderKey,
+        outcome: "SKIPPED",
+        reasonCode: "GRID_FILLED_ORDER_NOT_OWNED",
+        reason: "REASON: No active Grid level owns the filled order identity; replacement is not authorized.",
+      },
+    })
     return undefined
   }
-  return processResolvedFilledOrder({
+  const result = await processResolvedFilledOrder({
     context,
     orderKey,
     executedOrder,
@@ -584,25 +608,61 @@ async function processFilledOrder({
     placeOrder,
     ownedOrderState,
   })
+  traceGridOrder({
+    context,
+    stage: "fill.replacement.decision",
+    details: {
+      orderId: orderKey,
+      outcome: result?.unknown ? "UNKNOWN" :
+        result?.deferred ? "DEFERRED" : "COMPLETED",
+      reasonCode: result?.reasonCode,
+      reason: result?.reason ? `REASON: ${result.reason}` : undefined,
+    },
+  })
+  return result
 }
 
 async function processPendingFilledOrders({ context,
 placeOrder,
 processFilledOrderOnce }) {
-  if (!context.isTradingReady({
+  const ready = context.isTradingReady({
     symbol: context.settings.symbol,
     strategyId: StrategyId.GRID,
-  })) {
-    return
-  }
-  for (const [orderKey,
-  executedOrder] of context.pendingFilledOrders) {
-    await processFilledOrderOnce({
+  })
+  traceGridOrder({
+    context,
+    stage: "fill.pending_processing.input",
+    details: {
+      ready,
+      pendingFilledOrderCount: context.pendingFilledOrders.size,
+      pendingFillReconciliationCount: context.pendingFillReconciliation.size,
+      outcome: ready ? "PROCESSING" : "WAIT",
+      reasonCode: ready ? "GRID_FILL_PROCESSING_READY" : "GRID_TRADING_NOT_READY",
+      reason: ready
+        ? "REASON: Grid readiness is open; pending canonical filled orders may be processed."
+        : "REASON: Grid readiness is closed; pending canonical fills remain deferred.",
+    },
+  })
+  if (!ready) return
+  for (const [orderKey, executedOrder] of context.pendingFilledOrders) {
+    const result = await processFilledOrderOnce({
       context,
       orderKey,
       executedOrder,
       clientOrderId: executedOrder.clientOrderId,
       placeOrder,
+    })
+    traceGridOrder({
+      context,
+      stage: "fill.pending_processing.output",
+      details: {
+        orderId: orderKey,
+        status: executedOrder.status,
+        outcome: result?.unknown ? "UNKNOWN" :
+          result?.deferred ? "DEFERRED" : "PROCESSED",
+        reasonCode: result?.reasonCode,
+        reason: result?.reason ? `REASON: ${result.reason}` : undefined,
+      },
     })
   }
 }
