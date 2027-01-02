@@ -195,6 +195,7 @@ test("blocks execution when the active Harvester runtime is not fully reconciled
     providerInstanceId: identity.providerInstanceId,
     accountId: identity.accountId,
     environment: identity.environment,
+    symbol: "BTCUSDT",
     confirmation: "MERGE SELECTED ORDERS",
   })
 
@@ -277,8 +278,9 @@ test("keeps merge behavior independent from diagnostic logger failures", async (
 
 test("quarantines an unexpected execution exception as an unknown outcome", async () => {
   const { runtime, brokerPort, calls } = createRuntime()
-  brokerPort.isMutationReady = () => {
-    throw new Error("runtime readiness transport failed")
+  brokerPort.cancelOrder = async () => {
+    calls.push(["cancel-throw"])
+    throw new Error("cancellation transport failed after dispatch")
   }
   const console = createBinanceSpotMergeConsoleAdapter({
     runtime,
@@ -407,6 +409,7 @@ test("requires explicit mutation authorization and private-session readiness", a
     providerInstanceId: identity.providerInstanceId,
     accountId: identity.accountId,
     environment: identity.environment,
+    symbol: "BTCUSDT",
     confirmation: "MERGE SELECTED ORDERS",
   })
 
