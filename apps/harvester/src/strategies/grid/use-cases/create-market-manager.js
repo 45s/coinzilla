@@ -119,7 +119,9 @@ async function waitForInitialBuyBatchDelay({ context,
   candidate,
   index,
   submittedOrders }) {
-  if (index !== RATE_LIMIT_ORDER_INDEX) return false
+  if (index !== RATE_LIMIT_ORDER_INDEX) {
+    return false
+  }
   const waitStartedAt = context.now()
   traceGridOrder({
     context,
@@ -144,7 +146,9 @@ async function waitForInitialBuyBatchDelay({ context,
       reason: "REASON: The configured delay elapsed before the next initial BUY candidate was evaluated.",
     },
   })
-  if (!isGridRuntimeStopping(context)) return false
+  if (!isGridRuntimeStopping(context)) {
+    return false
+  }
   traceSkippedInitialBuyCandidate({
     context,
     candidate,
@@ -155,15 +159,25 @@ async function waitForInitialBuyBatchDelay({ context,
 }
 
 function getInitialBuySubmissionOutcome(submission) {
-  if (submission?.unknown) return "UNKNOWN"
-  if (submission?.rejected) return "REJECTED"
-  if (submission?.deferred) return "DEFERRED"
+  if (submission?.unknown) {
+    return "UNKNOWN"
+  }
+  if (submission?.rejected) {
+    return "REJECTED"
+  }
+  if (submission?.deferred) {
+    return "DEFERRED"
+  }
   return submission ? "ACKNOWLEDGED" : "NOT_ACKNOWLEDGED"
 }
 
 function getInitialBuySubmissionReason(submission) {
-  if (submission?.reason) return submission.reason
-  if (submission?.error?.message) return submission.error.message
+  if (submission?.reason) {
+    return submission.reason
+  }
+  if (submission?.error?.message) {
+    return submission.error.message
+  }
   return submission
     ? "REASON: The submission port acknowledged the initial BUY candidate."
     : "REASON: The submission port returned no acknowledgement for the initial BUY candidate."
@@ -313,15 +327,25 @@ async function runInitialGridStart({ context,
 }
 
 function getGridStartOutcome(result) {
-  if (result.unknown) return "UNKNOWN"
-  if (result.rejected) return "REJECTED"
-  if (result.deferred) return "DEFERRED"
+  if (result.unknown) {
+    return "UNKNOWN"
+  }
+  if (result.rejected) {
+    return "REJECTED"
+  }
+  if (result.deferred) {
+    return "DEFERRED"
+  }
   return result.started ? "STARTED" : "NOT_STARTED"
 }
 
-function getGridStartReason(result, completed) {
-  if (result.reason) return result.reason
-  if (result.explanation) return result.explanation
+function getGridStartReason({ result, completed }) {
+  if (result.reason) {
+    return result.reason
+  }
+  if (result.explanation) {
+    return result.explanation
+  }
   if (result.started === true) {
     return completed
       ? "REASON: Grid startup completed with its required initial BUY orders acknowledged."
@@ -342,7 +366,7 @@ function traceGridStartResult({ context,
     details: {
       outcome: getGridStartOutcome(result),
       reasonCode: result.reasonCode,
-      reason: getGridStartReason(result, completed),
+      reason: getGridStartReason({ result, completed }),
       submittedOrderCount: completed ? undefined : result.submittedOrders ?? 0,
       error: completed ? undefined : result.error,
       durationMs: Math.max(0, context.now() - startedAt),
@@ -500,7 +524,9 @@ function createStartOperation({ context,
     }
     const gateResult = createGridStartGateResult({ context,
       startedAt })
-    if (gateResult) return gateResult
+    if (gateResult) {
+      return gateResult
+    }
     if (context.startPromise) {
       traceGridOrder({
         context,
