@@ -865,3 +865,115 @@ test("confirms an unknown Grid submission only after its exact broker and client
   assert.equal(stopped.stopped, true)
   assert.equal(runtime.getSnapshot().submissionUnresolved, false)
 })
+
+
+test("emits opt-in Grid decision and order lifecycle diagnostics through DEBUG only", async () => {
+  const debugRecords = []
+  const warningRecords = []
+  const errorRecords = []
+  const startup = createScenarioStartup()
+  startup.env = { DEBUG_GRID_ORDER: "enabled" }
+  startup.logger = {
+    debug: (record) => debugRecords.push(record),
+    info: () => {},
+    warn: (record) => warningRecords.push(record),
+    error: (record) => errorRecords.push(record),
+    system: () => {},
+  }
+  const resources = {
+    userDataState: {
+      ready: true,
+      stopped: false,
+      shutdownRequested: false,
+      marketIntakeStopped: false,
+    },
+  }
+  const engine = createScenarioEngine({
+    orders: [],
+    reconciliations: [],
+  })
+  createGridRuntimeComposition({ startup, resources, engine })
+  startup.clock.now = 31_000
+
+  const result = await startup.gridRuntimes.get("BTCUSDT").observePrice({
+    currentPrice: "12",
+  })
+
+  assert.equal(
+    result.decision.outcome,
+    "ACCEPTED",
+    "A ready Grid runtime past warm-up must accept its eligible initial BUY batch.",
+  )
+  const messages = debugRecords.map((record) => record.message)
+  for (const message of [
+    "GRID_ORDER_TRACE diagnostics.configuration",
+    "GRID_ORDER_TRACE market_price.observation.input",
+    "GRID_ORDER_TRACE market_price.decision.output",
+    "GRID_ORDER_TRACE order.validation.output",
+    "GRID_ORDER_TRACE order.submission.input",
+    "GRID_ORDER_TRACE order.submission.output",
+    "GRID_ORDER_TRACE order.acknowledgement.output",
+  ]) {
+    assert.ok(
+      messages.includes(message),
+      `Opt-in Grid diagnostics must include the ${message} lifecycle stage.`,
+    )
+  }
+  assert.ok(
+    debugRecords.every((record) => record.strategyId === StrategyId.GRID),
+    "Every Grid trace must retain canonical Grid strategy ownership.",
+  )
+  assert.ok(
+    debugRecords.every((record) => typeof record.observedAt === "string"),
+    "Every Grid trace must carry its operation observation timestamp.",
+  )
+  assert.equal(
+    warningRecords.length,
+    0,
+    "Grid diagnostic tracing must never promote DEBUG records to WARN.",
+  )
+  assert.equal(
+    errorRecords.length,
+    0,
+    "A successful Grid order lifecycle must not emit error records.",
+  )
+})
+
+test("keeps Grid order traces disabled unless DEBUG_GRID_ORDER is exactly enabled", async () => {
+  const debugRecords = []
+  const startup = createScenarioStartup()
+  startup.logger = {
+    debug: (record) => debugRecords.push(record),
+    info: () => {},
+    warn: () => {},
+    error: () => {},
+    system: () => {},
+  }
+  const resources = {
+    userDataState: {
+      ready: true,
+      stopped: false,
+      shutdownRequested: false,
+      marketIntakeStopped: false,
+    },
+  }
+  createGridRuntimeComposition({
+    startup,
+    resources,
+    engine: createScenarioEngine({
+      orders: [],
+      reconciliations: [],
+    }),
+  })
+  startup.clock.now = 31_000
+
+  await startup.gridRuntimes.get("BTCUSDT").observePrice({
+    currentPrice: "12",
+  })
+
+  assert.equal(
+    debugRecords.some((record) => record.message?.startsWith("GRID_ORDER_TRACE ")),
+    false,
+    "Grid must not emit opt-in order traces when DEBUG_GRID_ORDER is unset.",
+  )
+})
