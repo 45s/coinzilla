@@ -441,16 +441,17 @@ async function submitAndRecordGridOrder({
   price,
   quantity,
 }) {
+  const order = {
+    side,
+    type: "LIMIT",
+    price,
+    quantity,
+    timeInForce: "GTC",
+  }
   try {
     const submitted = await submitOrder({
       context,
-      order: {
-        side,
-        type: "LIMIT",
-        price,
-        quantity,
-        timeInForce: "GTC",
-      },
+      order,
     })
     if (submitted?.deferred === true || submitted?.rejected === true ||
         submitted?.unknown === true) {
