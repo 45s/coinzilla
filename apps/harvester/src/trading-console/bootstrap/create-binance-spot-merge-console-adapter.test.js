@@ -191,7 +191,10 @@ test("routes aggregate Harvester account runtimes to the exact Binance account s
   assert.equal(result.ok, true)
   assert.equal(result.data.replacement.symbol, "BTCUSDT")
   assert.deepEqual(first.calls, [])
-  assert.deepEqual(second.calls, [["read", { symbol: "BTCUSDT", orderId: "101" }], ["read", { symbol: "BTCUSDT", orderId: "102" }]])
+  assert.deepEqual(second.calls, [
+    ["read", { symbol: "BTCUSDT", orderId: "101" }],
+    ["read", { symbol: "BTCUSDT", orderId: "102" }],
+  ])
 })
 
 test("rejects an aggregate-runtime account scope that does not match any active Binance account", async () => {
