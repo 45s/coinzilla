@@ -261,24 +261,7 @@ async function runInitialGridStart({ context, placeOrder, startedAt }) {
   if (result.started !== true) {
     context.running = false
   }
-  traceGridOrder({
-    context,
-    stage: "startup.initial_buy_batch.output",
-    details: {
-      outcome: result.unknown ? "UNKNOWN" :
-        result.rejected ? "REJECTED" :
-          result.deferred ? "DEFERRED" : result.started ? "STARTED" : "NOT_STARTED",
-      reasonCode: result.reasonCode,
-      reason: result.reason ?? result.explanation ?? (
-        result.started === true
-          ? "REASON: Every required initial BUY candidate was acknowledged and registered."
-          : "REASON: Grid did not complete initial BUY placement; inspect the outcome and pending level evidence."
-      ),
-      submittedOrderCount: result.submittedOrders ?? 0,
-      error: result.error,
-      durationMs: Math.max(0, context.now() - startedAt),
-    },
-  })
+  traceGridStartResult({ context, result, startedAt, completed: false })
   return result
 }
 
