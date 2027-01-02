@@ -143,7 +143,7 @@ export function createGridOrderTraceLogger({
   return Object.freeze(Object.fromEntries(LOG_METHODS.map((method) => [
     method,
     (...args) => {
-      const record = args[0]
+      const [record] = args
       if (method === "debug" &&
           typeof record?.message === "string" &&
           record.message.startsWith(TRACE_PREFIX)) {
