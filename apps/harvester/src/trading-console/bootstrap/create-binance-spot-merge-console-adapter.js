@@ -463,6 +463,66 @@ function createScopedMergeMethods({ createMerger, brokerPort, identity, logger, 
   }
 }
 
+function createMultiAccountAdapter({ runtime, env, logger }) {
+  const runtimes = runtime.accountRuntimes.filter(accountRuntime =>
+    accountRuntime?.providerType === "binance"
+      && typeof accountRuntime.getTradingConsoleMergePort === "function")
+  const adapters = runtimes.map(accountRuntime => createBinanceSpotMergeConsoleAdapter({
+    runtime: accountRuntime,
+    env,
+    logger,
+  }))
+  const availableAdapters = adapters.filter(adapter => adapter.available === true)
+
+  function resolveAdapter(input) {
+    return availableAdapters.find(adapter => {
+      const status = adapter.getStatus()
+      return status.providerInstanceId === input?.providerInstanceId
+        && status.accountId === input?.accountId
+        && status.environment === input?.environment
+    })
+  }
+
+  return Object.freeze({
+    available: availableAdapters.length > 0,
+    provider: "binance",
+    marketType: "spot",
+    getStatus: () => Object.freeze({
+      available: availableAdapters.length > 0,
+      provider: "binance",
+      marketType: "spot",
+      accounts: availableAdapters.map(adapter => adapter.getStatus()),
+    }),
+    listMergeableOrders: async input => {
+      const results = await Promise.all(availableAdapters.map(adapter =>
+        adapter.listMergeableOrders(input)))
+      const failed = results.find(result => result?.ok !== true || !Array.isArray(result.data))
+      if (failed) {
+        return failed
+      }
+      return {
+        ok: true,
+        data: results.flatMap(result => result.data),
+      }
+    },
+    previewMergeOrders: async input => {
+      const adapter = resolveAdapter(input)
+      return adapter
+        ? adapter.previewMergeOrders(input)
+        : accountScopeFailure(),
+    },
+    mergeOrders: async input => {
+      const adapter = resolveAdapter(input)
+      return adapter
+        ? adapter.mergeOrders(input)
+        : accountScopeFailure(),
+    },
+    close: async () => {
+      await Promise.all(availableAdapters.map(adapter => adapter.close?.()))
+    },
+  })
+}
+
 function getMergeState(runtime) {
   let mergeState = mergeStatesByRuntime.get(runtime)
   if (!mergeState) {
@@ -520,6 +580,13 @@ export function createBinanceSpotMergeConsoleAdapter({
   env = process.env,
   logger,
 } = {}) {
+  if (Array.isArray(runtime?.accountRuntimes)) {
+    return createMultiAccountAdapter({
+      runtime,
+      env,
+      logger,
+    })
+  }
   if (runtime?.providerType !== "binance" || typeof runtime.getTradingConsoleMergePort !== "function") {
     return createUnavailableAdapter()
   }
