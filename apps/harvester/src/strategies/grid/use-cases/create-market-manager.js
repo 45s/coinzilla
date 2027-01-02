@@ -6,7 +6,7 @@ import {
   GRID_RUNTIME_ERROR_CODES,
 } from "../domain/runtime-error.js"
 import { StrategyId } from "../../../shared/domain/strategy-ids.js"
-import { traceGridOrder } from "./trace-grid-order.js"
+import { traceGridOrder } from "./trace-order.js"
 
 const START_DELAY_MS = 10_000
 const RATE_LIMIT_ORDER_INDEX = 99
