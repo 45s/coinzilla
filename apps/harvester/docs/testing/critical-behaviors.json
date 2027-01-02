@@ -9281,6 +9281,11 @@
           "path": "src/domain/configuration/create-effective-strategy-configuration-fingerprint.test.js",
           "name": "includes configured strategy pairs when the legacy strategy record omits its optional enabled flag",
           "kind": "normal"
+        },
+        {
+          "path": "src/bootstrap/providers/resolve-execution-symbols-by-provider.test.js",
+          "name": "removes environment-disabled explicit strategy routes before provider-account routing",
+          "kind": "normal"
         }
       ],
       "runtimeStatus": "active",
