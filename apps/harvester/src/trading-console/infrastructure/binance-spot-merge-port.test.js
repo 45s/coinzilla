@@ -217,6 +217,28 @@ test("uses the selected symbol to disambiguate per-symbol Binance order IDs", as
   assert.deepEqual(result.data.map(order => order.symbol), ["ETHUSDT", "ETHUSDT"])
 })
 
+test("resolves unseeded Binance order symbols from an awaited account-wide open-order snapshot", async () => {
+  const { port, broker } = createFixture()
+  let accountReadCount = 0
+  const readAccountOrders = broker.getOpenOrders
+  broker.getOpenOrders = async input => {
+    accountReadCount += 1
+    return readAccountOrders(input)
+  }
+
+  const result = await port.readOrders({
+    sourceOrderIds: ["101", "102"],
+  })
+
+  assert.equal(result.ok, true, "Unseeded source IDs must resolve from the authoritative account-wide snapshot.")
+  assert.equal(accountReadCount, 1, "The account-wide open-order read must be awaited exactly once.")
+  assert.deepEqual(
+    result.data.map(order => order.symbol),
+    ["BTCUSDT", "BTCUSDT"],
+    "Every source detail read must use the symbol returned by the account-wide snapshot.",
+  )
+})
+
 test("uses current side-specific Binance price bounds and ignores disabled zero-valued filters", async () => {
   const { port, broker } = createFixture()
   broker.getManualMarketRules = async () => ({
