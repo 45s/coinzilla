@@ -344,7 +344,7 @@ test("aggregates multiple account statuses, lists, scopes preview and merge, and
   assert.equal(getClosed(), 2)
 })
 
-test("returns a failed account-wide order read and represents no available accounts safely", async () => {
+test("returns a failed account-wide order read", async () => {
   const firstScope = { ...identity }
   const secondScope = {
     providerInstanceId: "binance-secondary",
@@ -384,7 +384,10 @@ test("returns a failed account-wide order read and represents no available accou
   })
   const result = await aggregate.listMergeableOrders({ symbol: "BTCUSDT" })
   assert.equal(result.error.code, "ORDER_READ_FAILED")
+})
 
+test("represents no available Binance accounts safely", async () => {
+  const firstScope = { ...identity }
   const unavailable = createMultiAccountAdapter({
     runtime: {
       accountRuntimes: [
