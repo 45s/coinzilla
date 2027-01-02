@@ -4,7 +4,6 @@ import {
   createGridCalculationError,
   GRID_CALCULATION_ERROR_CODES,
 } from "../domain/calculation-error.js"
-import { StrategyId } from "../../../shared/domain/strategy-ids.js"
 import { traceGridOrder } from "./trace-order.js"
 
 export function findOwnedLevel({ context,
@@ -224,9 +223,13 @@ function isFilledOrderReplacementDeferred(submission) {
     submission.rejected === true || submission.unknown === true
 }
 
-function getFilledOrderReplacementOutcome(submission, deferred) {
-  if (submission?.unknown) return "UNKNOWN"
-  if (submission?.rejected) return "REJECTED"
+function getFilledOrderReplacementOutcome({ submission, deferred }) {
+  if (submission?.unknown) {
+    return "UNKNOWN"
+  }
+  if (submission?.rejected) {
+    return "REJECTED"
+  }
   return deferred ? "DEFERRED" : "ACKNOWLEDGED"
 }
 
@@ -238,7 +241,7 @@ function traceFilledOrderReplacementSubmission({ context, replacement, submissio
       side: replacement.side,
       price: replacement.price,
       quantity: replacement.quantity,
-      outcome: getFilledOrderReplacementOutcome(submission, deferred),
+      outcome: getFilledOrderReplacementOutcome({ submission, deferred }),
       reasonCode: submission?.reasonCode ?? submission?.error?.code,
       reason: submission?.reason ?? submission?.error?.message,
       orderId: submission?.brokerOrderId ?? submission?.orderId ?? submission?.id,
