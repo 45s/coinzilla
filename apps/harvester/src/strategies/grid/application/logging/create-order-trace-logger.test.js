@@ -109,3 +109,24 @@ test("never promotes Grid trace records to WARN when enabled", () => {
   assert.equal(records.length, 1)
   assert.equal(warnings.length, 0)
 })
+
+test("does not allow caller-controlled trace messages or timestamps to bypass sanitization", () => {
+  const records = []
+  const logger = createGridOrderTraceLogger({
+    logger: { debug: (record) => records.push(record) },
+    enabled: true,
+    now: () => 1_800_000_000_000,
+  })
+
+  logger.debug({
+    message: "GRID_ORDER_TRACE apiKey=must-not-be-logged",
+    observedAt: "caller-controlled timestamp",
+    outcome: "BLOCKED",
+  })
+
+  assert.equal(records.length, 1)
+  assert.equal(records[0].message, "GRID_ORDER_TRACE")
+  assert.equal(records[0].observedAt, "2027-01-15T08:00:00.000Z")
+  assert.equal(JSON.stringify(records[0]).includes("must-not-be-logged"), false)
+  assert.equal(JSON.stringify(records[0]).includes("caller-controlled"), false)
+})
