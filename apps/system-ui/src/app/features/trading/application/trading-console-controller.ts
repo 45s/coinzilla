@@ -351,6 +351,13 @@ function isPositiveDecimal(value: string): boolean {
 function orderSubmissionBlockers(state: TradingConsoleState, capabilities: TradingConsoleCapabilities): readonly string[] {
   const blockers: string[] = []
   if (!isSupportedSelection(state, capabilities)) return ["This broker and market type are not supported for manual orders."]
+  const capability = capabilities.get({
+    broker: state.broker,
+    marketType: state.marketType,
+  })
+  if (capability?.supportsManualOrderSubmission === false) {
+    return ["Manual order entry is not enabled for this Binance Spot delivery; use the verified merge workflow."]
+  }
   const workspace = state.workspace
   if (!workspace) blockers.push(state.error ? "Workspace unavailable: " + state.error : "Load the broker workspace before submitting an order.")
   else {
