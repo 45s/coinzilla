@@ -240,19 +240,36 @@ function findReconciledGridSubmission({ engine, symbol, unresolvedSubmissionOrde
   ))
 }
 
-function getGridCancellationErrors({ failedCancellations, remainingOrders, reconciliation }) {
+function getGridCancellationErrors({
+  symbol,
+  failedCancellations,
+  remainingOrders,
+  reconciliation,
+}) {
   const remainingOrderIds = new Set(remainingOrders.map((order) =>
     order.brokerOrderId ?? order.clientOrderId))
   const errors = failedCancellations
     .filter(({ order }) => remainingOrderIds.has(order.brokerOrderId ?? order.clientOrderId))
-    .map(({ error }) => error ?? new Error("Grid-owned order cancellation was not acknowledged"))
+    .map(({ error }) => error ?? createGridRuntimeError({
+      code: GRID_RUNTIME_ERROR_CODES.CANCELLATION_NOT_ACKNOWLEDGED,
+      message: "Grid-owned order cancellation was not acknowledged.",
+      context: { symbol },
+    }))
   if (reconciliation?.ok !== true) {
     errors.push(...(reconciliation?.errors ?? [
-      new Error("Grid-owned order and fill reconciliation was not acknowledged"),
+      createGridRuntimeError({
+        code: GRID_RUNTIME_ERROR_CODES.RECONCILIATION_NOT_ACKNOWLEDGED,
+        message: "Grid-owned order and fill reconciliation was not acknowledged.",
+        context: { symbol },
+      }),
     ]))
   }
   if (remainingOrders.length > 0) {
-    errors.push(new Error("Grid shutdown left owned orders active"))
+    errors.push(createGridRuntimeError({
+      code: GRID_RUNTIME_ERROR_CODES.SHUTDOWN_NOT_TERMINAL,
+      message: "Grid shutdown left owned orders active.",
+      context: { symbol, remainingOrderCount: remainingOrders.length },
+    }))
   }
   return errors
 }
@@ -316,6 +333,7 @@ function buildGridCancellationResult({
     !order.brokerOrderId ||
     ["PENDING", "UNKNOWN", "CANCEL_PENDING", "CANCEL_UNKNOWN"].includes(order.status))
   const errors = getGridCancellationErrors({
+    symbol,
     failedCancellations,
     remainingOrders,
     reconciliation,
@@ -330,7 +348,11 @@ function buildGridCancellationResult({
     unresolvedOrders,
   })
   if (unresolvedSubmissionRemaining) {
-    errors.push(new Error("Grid shutdown cannot prove the unresolved submission reached a terminal broker state"))
+    errors.push(createGridRuntimeError({
+      code: GRID_RUNTIME_ERROR_CODES.ORDER_SUBMISSION_OUTCOME_UNKNOWN,
+      message: "Grid shutdown cannot prove the unresolved submission reached a terminal broker state.",
+      context: { symbol },
+    }))
   }
   const remainingFillReconciliation = getRemainingGridFillReconciliation({
     getRuntime,
@@ -338,7 +360,11 @@ function buildGridCancellationResult({
     pendingFilledOrders,
   })
   if (remainingFillReconciliation.length > 0) {
-    errors.push(new Error("Grid shutdown cannot complete with unresolved canonical fill evidence"))
+    errors.push(createGridRuntimeError({
+      code: GRID_RUNTIME_ERROR_CODES.FILL_RECONCILIATION_INCOMPLETE,
+      message: "Grid shutdown cannot complete with unresolved canonical fill evidence.",
+      context: { symbol, pendingFillReconciliationCount: remainingFillReconciliation.length },
+    }))
   }
   const confirmed = errors.length === 0 && !unresolvedSubmissionRemaining
   return {
@@ -352,7 +378,7 @@ function buildGridCancellationResult({
   }
 }
 
-function createGridCancellationPort({ engine, symbol, getRuntime }) {
+function createGridCancellationPort({ engine, symbol, getRuntime, logger }) {
   return async function cancelGridOwnedOrders(options = {}) {
     const {
       unresolvedSubmission = false,
@@ -360,12 +386,33 @@ function createGridCancellationPort({ engine, symbol, getRuntime }) {
       fillReconciliationPending = [],
       pendingFilledOrders = [],
     } = options
+    traceGridOrder({
+      logger,
+      stage: "cancellation.input",
+      details: {
+        symbol,
+        outcome: "STARTED",
+        unresolvedOrderCount: unresolvedSubmission ? 1 : 0,
+        activeOrderCount: options.orders?.length ?? 0,
+        pendingFilledOrderCount: pendingFilledOrders.length,
+        pendingFillReconciliationCount: fillReconciliationPending.length,
+      },
+    })
     const initialReconciliation = await reconcileGridOrders({
       engine,
       symbol,
     })
+    traceGridOrder({
+      logger,
+      stage: "cancellation.initial_reconciliation.output",
+      details: {
+        symbol,
+        brokerResultOk: initialReconciliation?.ok === true,
+        error: initialReconciliation?.errors?.[0],
+      },
+    })
     if (initialReconciliation?.ok !== true) {
-      return buildGridCancellationResult({
+      const blocked = buildGridCancellationResult({
         engine,
         symbol,
         getRuntime,
@@ -376,6 +423,18 @@ function createGridCancellationPort({ engine, symbol, getRuntime }) {
         fillReconciliationPending,
         pendingFilledOrders,
       })
+      traceGridOrder({
+        logger,
+        stage: "cancellation.output",
+        details: {
+          symbol,
+          outcome: "BLOCKED",
+          remainingOrderCount: blocked.remainingOrders.length,
+          unresolvedOrderCount: blocked.unresolvedOrders.length,
+          error: blocked.errors[0],
+        },
+      })
+      return blocked
     }
     const failedCancellations = await cancelActiveGridOrders({
       engine,
@@ -385,7 +444,7 @@ function createGridCancellationPort({ engine, symbol, getRuntime }) {
       engine,
       symbol,
     })
-    return buildGridCancellationResult({
+    const result = buildGridCancellationResult({
       engine,
       symbol,
       getRuntime,
@@ -396,6 +455,20 @@ function createGridCancellationPort({ engine, symbol, getRuntime }) {
       fillReconciliationPending,
       pendingFilledOrders,
     })
+    traceGridOrder({
+      logger,
+      stage: "cancellation.output",
+      details: {
+        symbol,
+        outcome: result.ok ? "CONFIRMED" : "BLOCKED",
+        reconciled: result.reconciled,
+        remainingOrderCount: result.remainingOrders.length,
+        unresolvedOrderCount: result.unresolvedOrders.length,
+        pendingFillReconciliationCount: result.remainingFillReconciliation.length,
+        error: result.errors[0],
+      },
+    })
+    return result
   }
 }
 function isGridTradingReady({ startup, resources, engine, symbol }) {
@@ -479,6 +552,7 @@ function createGridRuntimeForMarket({ startup, resources, engine, symbol, pair, 
     cancelOwnedOrders: createGridCancellationPort({
       engine,
       symbol,
+      logger,
       getRuntime: () => startup.gridRuntimes?.get(symbol),
     }),
     isTradingReady: () => isGridTradingReady({
@@ -557,7 +631,24 @@ function restoreGridOwnedOrders({ startup, engine }) {
     }
     const restorableOrders = ownedOrders.filter((order) =>
       !["CANCELED", "CANCELLED", "REJECTED", "EXPIRED"].includes(order.status))
-    runtime.restoreOwnedOrders(restorableOrders)
+    try {
+      runtime.restoreOwnedOrders(restorableOrders)
+    } catch (error) {
+      traceGridOrder({
+        logger: startup.gridOrderTraceLogger,
+        stage: "restore.failure",
+        details: {
+          symbol,
+          settingsId,
+          outcome: "FAILED",
+          errorCode: error?.code,
+          errorName: error?.name,
+          errorMessage: error?.message,
+          error,
+        },
+      })
+      throw error
+    }
     traceGridOrder({
       logger: startup.gridOrderTraceLogger,
       stage: "restore.output",
@@ -660,6 +751,20 @@ async function reconcileRestoredGridOrders({
           pendingFillReconciliationCount: snapshot.fillReconciliationPendingCount,
         },
       })
+    } catch (error) {
+      traceGridOrder({
+        logger: startup.gridOrderTraceLogger,
+        stage: "restore_reconciliation.failure",
+        details: {
+          symbol,
+          outcome: "FAILED",
+          errorCode: error?.code,
+          errorName: error?.name,
+          errorMessage: error?.message,
+          error,
+        },
+      })
+      throw error
     } finally {
       runtime.setRestoring(false)
     }
