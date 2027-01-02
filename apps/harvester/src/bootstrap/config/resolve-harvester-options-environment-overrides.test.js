@@ -97,6 +97,7 @@ test("removes an explicitly disabled Grid route while preserving an enabled CG r
     TRADING_MODE: TRADING_ENVIRONMENTS.TESTNET,
     TELEGRAM_USER_ID: "123456789",
     HARVESTER_GRID_ENABLED: "false",
+    HARVESTER_LPR_ENABLED: "false",
     HARVESTER_CG_CONSERVATIVE_ENABLED: "true",
   }
   const appConfig = await loadAppConfig({
