@@ -194,7 +194,10 @@ function normalizeManualOrder({ order, symbol, orderId }) {
   if (typeof order.timeInForce !== "string" || !order.timeInForce.trim()) {
     throw new TypeError("Binance manual order timeInForce is missing")
   }
-  const original = requireDecimal({ value: order.origQty, field: "origQty" })
+  const original = requireDecimal({
+    value: order.origQty,
+    field: "origQty",
+  })
   const executed = requireDecimal({
     value: order.executedQty,
     field: "executedQty",
@@ -205,12 +208,17 @@ function normalizeManualOrder({ order, symbol, orderId }) {
     right: executed,
     field: "executedQty",
   })
-  requireDecimal({ value: order.price, field: "price" })
+  requireDecimal({
+    value: order.price,
+    field: "price",
+  })
   rejectUnsupportedExecutionSemantics(order)
   const expiryTime = normalizeExpiry(order)
   const executionPolicy = order.selfTradePreventionMode === undefined
     ? undefined
-    : Object.freeze({ selfTradePreventionMode: order.selfTradePreventionMode })
+    : Object.freeze({
+      selfTradePreventionMode: order.selfTradePreventionMode,
+    })
   return Object.freeze({
     brokerOrderId,
     clientOrderId: order.clientOrderId,
