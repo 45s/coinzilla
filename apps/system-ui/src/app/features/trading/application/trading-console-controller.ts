@@ -79,6 +79,7 @@ export interface TradingConsoleCapability {
   readonly symbol?: string
   readonly tradeSide: string
   readonly reduceOnly: boolean
+  readonly supportsManualOrderSubmission?: boolean
   getSizingInput?(context: TradingConsoleSizingContext): TradingConsoleSizingInput | null
   getFuturesSettings?(workspace: TradingConsoleWorkspace, symbol: string): FuturesTradingSettingsView | null
 }
