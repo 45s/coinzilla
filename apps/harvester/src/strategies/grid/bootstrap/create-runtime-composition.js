@@ -2,7 +2,7 @@ import { createHash } from "node:crypto"
 import { StrategyId } from "../../../shared/domain/strategy-ids.js"
 import { createStrategyLogger } from "../../../application/logging/create-strategy-logger.js"
 import { createGridOrderTraceLogger } from "../application/logging/create-grid-order-trace-logger.js"
-import { traceGridOrder } from "../use-cases/trace-grid-order.js"
+import { traceGridOrder } from "../use-cases/trace-order.js"
 import {
   createGridRuntimeError,
   GRID_RUNTIME_ERROR_CODES,
