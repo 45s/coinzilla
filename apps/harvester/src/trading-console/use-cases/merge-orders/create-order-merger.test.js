@@ -198,7 +198,7 @@ test("cancels and verifies every source order before submitting one exact replac
 test("passes the selected order side into authoritative market-rule preflight", async () => {
   const state = fixture()
   let observedSide
-  const readMarketRules = state.port.readMarketRules
+  const { readMarketRules } = state.port
   state.port.readMarketRules = async input => {
     observedSide = input.side
     return readMarketRules(input)
