@@ -39,6 +39,60 @@ function createContext(overrides = {}) {
 
 import { createGridFillManager } from "./create-fill-manager.js"
 
+function createOwnedFillOrderEvent() {
+  return {
+    executedOrder: {
+      symbol: "TESTUSDT",
+      status: "FILLED",
+      side: "BUY",
+      orderId: "buy-1",
+      executedQuantity: {
+        amount: "1",
+      },
+    },
+    fill: {
+      id: "fill-1",
+      market: {
+        baseAsset: {
+          id: "BASE",
+        },
+      },
+      quantity: {
+        amount: "1",
+      },
+      quoteQuantity: {
+        amount: "11",
+      },
+      commissions: [],
+      commissionStatus: "COMPLETE",
+    },
+  }
+}
+
+function assertGridFillTraceRecords(records) {
+  const messages = records.map((record) => record.message)
+  const expectedMessages = [
+    "GRID_ORDER_TRACE order_event.input",
+    "GRID_ORDER_TRACE fill.accumulation.input",
+    "GRID_ORDER_TRACE fill.accumulation.output",
+    "GRID_ORDER_TRACE fill.replacement_plan.input",
+    "GRID_ORDER_TRACE fill.replacement_plan.output",
+    "GRID_ORDER_TRACE fill.replacement_submission.input",
+    "GRID_ORDER_TRACE fill.replacement_submission.output",
+    "GRID_ORDER_TRACE fill.replacement.decision",
+    "GRID_ORDER_TRACE order_event.output",
+  ]
+  for (const message of expectedMessages) {
+    assert.ok(messages.includes(message), `Expected Grid fill trace stage ${message}.`)
+  }
+  const decisionRecords = records.filter((record) =>
+    /(?:decision|output|failure|skipped)$/.test(record.message?.replace("GRID_ORDER_TRACE ", "")))
+  assert.ok(
+    decisionRecords.every((record) => typeof record.REASON === "string"),
+    "Every Grid fill decision/output trace must include a human-readable REASON.",
+  )
+}
+
 test("applies a canonical owned fill and submits its paired Grid order", async () => {
   const records = []
   const context = createContext({
@@ -65,33 +119,7 @@ test("applies a canonical owned fill and submits its paired Grid order", async (
     },
   })
 
-  const result = await manager.observeOrder({
-    executedOrder: {
-      symbol: "TESTUSDT",
-      status: "FILLED",
-      side: "BUY",
-      orderId: "buy-1",
-      executedQuantity: {
-        amount: "1",
-      },
-    },
-    fill: {
-      id: "fill-1",
-      market: {
-        baseAsset: {
-          id: "BASE",
-        },
-      },
-      quantity: {
-        amount: "1",
-      },
-      quoteQuantity: {
-        amount: "11",
-      },
-      commissions: [],
-      commissionStatus: "COMPLETE",
-    },
-  })
+  const result = await manager.observeOrder(createOwnedFillOrderEvent())
 
   assert.equal(result.matched, true)
   assert.deepEqual(submitted, [
@@ -102,25 +130,7 @@ test("applies a canonical owned fill and submits its paired Grid order", async (
     },
   ])
   assert.deepEqual(context.levelsInfo.get("11").orders, [])
-  const messages = records.map((record) => record.message)
-  for (const message of [
-    "GRID_ORDER_TRACE order_event.input",
-    "GRID_ORDER_TRACE fill.accumulation.input",
-    "GRID_ORDER_TRACE fill.accumulation.output",
-    "GRID_ORDER_TRACE fill.replacement_plan.input",
-    "GRID_ORDER_TRACE fill.replacement_plan.output",
-    "GRID_ORDER_TRACE fill.replacement_submission.input",
-    "GRID_ORDER_TRACE fill.replacement_submission.output",
-    "GRID_ORDER_TRACE fill.replacement.decision",
-    "GRID_ORDER_TRACE order_event.output",
-  ]) {
-    assert.ok(messages.includes(message), `Expected Grid fill trace stage ${message}.`)
-  }
-  assert.ok(
-    records.filter((record) => /(?:decision|output|failure|skipped)$/.test(record.message?.replace("GRID_ORDER_TRACE ", "")))
-      .every((record) => typeof record.REASON === "string"),
-    "Every Grid fill decision/output trace must include a human-readable REASON.",
-  )
+  assertGridFillTraceRecords(records)
 })
 
 
