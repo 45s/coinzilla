@@ -10,7 +10,9 @@ export function traceGridOrder({ context, logger, stage, details = {} } = {}) {
   const target = logger ?? context?.logger
   if (!target || typeof stage !== "string") return
   try {
-    target.debug?.({
+    const { reason, REASON, ...safeDetails } = details
+    const humanReason = REASON ?? reason
+    const record = {
       message: `GRID_ORDER_TRACE ${stage}`,
       strategyId: StrategyId.GRID,
       symbol: context?.settings?.symbol ?? details.symbol,
@@ -23,8 +25,14 @@ export function traceGridOrder({ context, logger, stage, details = {} } = {}) {
       activeOrderCount: context ? countActiveOrders(context) : undefined,
       pendingFilledOrderCount: context?.pendingFilledOrders?.size,
       pendingFillReconciliationCount: context?.pendingFillReconciliation?.size,
-      ...details,
-    })
+      ...safeDetails,
+    }
+    if (typeof humanReason === "string" && humanReason.length > 0) {
+      record.REASON = humanReason.startsWith("REASON:")
+        ? humanReason
+        : `REASON: ${humanReason}`
+    }
+    target.debug?.(record)
   } catch {
     // Trace emission must never change an order decision or runtime transition.
   }

@@ -104,11 +104,57 @@ async function submitGridInitialOrderCandidate({
   submittedOrders,
 } = {}) {
   if (isGridRuntimeStopping(context)) {
+    traceGridOrder({
+      context,
+      stage: "initial_buy.candidate.skipped",
+      details: {
+        side: "BUY",
+        price: candidate,
+        candidateIndex: index,
+        outcome: "SKIPPED",
+        reasonCode: "GRID_RUNTIME_STOPPING",
+        reason: "Initial BUY candidate was skipped because Grid shutdown was requested.",
+      },
+    })
     return createGridRuntimeStoppingStartResult(submittedOrders)
   }
   if (index === RATE_LIMIT_ORDER_INDEX) {
+    const waitStartedAt = context.now()
+    traceGridOrder({
+      context,
+      stage: "initial_buy.rate_limit_wait.input",
+      details: {
+        candidateIndex: index,
+        submittedOrders,
+        durationMs: BATCH_DELAY_MS,
+        outcome: "WAITING",
+        reason: "Grid is applying its configured batch delay before dispatching the next initial BUY candidate.",
+      },
+    })
     await context.wait(BATCH_DELAY_MS)
+    traceGridOrder({
+      context,
+      stage: "initial_buy.rate_limit_wait.output",
+      details: {
+        candidateIndex: index,
+        submittedOrders,
+        durationMs: Math.max(0, context.now() - waitStartedAt),
+        outcome: "COMPLETED",
+      },
+    })
     if (isGridRuntimeStopping(context)) {
+      traceGridOrder({
+        context,
+        stage: "initial_buy.candidate.skipped",
+        details: {
+          side: "BUY",
+          price: candidate,
+          candidateIndex: index,
+          outcome: "SKIPPED",
+          reasonCode: "GRID_RUNTIME_STOPPING",
+          reason: "Initial BUY candidate was skipped because Grid shutdown was requested during the batch delay.",
+        },
+      })
       return createGridRuntimeStoppingStartResult(submittedOrders)
     }
   }
@@ -747,6 +793,10 @@ async function observeGridPrice({
       investmentLimit: context.settings.investmentLimit,
       makerRate: context.settings.fees?.makerRate,
       takerRate: context.settings.fees?.takerRate,
+      pricePrecision: context.settings.pricePrecision,
+      quantityPrecision: context.settings.quantityPrecision,
+      priceIncrement: context.settings.priceIncrement,
+      quantityIncrement: context.settings.quantityIncrement,
       outcome: "RECEIVED",
     },
   })

@@ -151,7 +151,7 @@ function traceGridDispatch({ startup, input, resources, stage, outcome, reasonCo
     userDataReady: resources.userDataState.ready === true,
     outcome,
     reasonCode,
-    reason: explanation ? `REASON: ${explanation}` : undefined,
+    REASON: explanation ? `REASON: ${explanation}` : undefined,
   })
 }
 

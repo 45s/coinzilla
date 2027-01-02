@@ -4,7 +4,7 @@ const LOG_METHODS = Object.freeze([
 ])
 const SAFE_FIELDS = new Set([
   "strategyId", "symbol", "settingsId", "stage", "outcome", "action",
-  "reasonCode", "reason", "explanation", "observedAt", "startedAt",
+  "reasonCode", "reason", "REASON", "explanation", "observedAt", "startedAt",
   "completedAt", "durationMs", "marketPriceTimestamp", "marketEventId",
   "currentPrice", "previousPrice", "minRangePrice", "maxRangePrice",
   "investmentLimit", "makerRate", "takerRate", "priceIncrement",
@@ -25,6 +25,7 @@ const SAFE_FIELDS = new Set([
   "errorName", "errorCode", "errorMessage", "reasonText", "status",
   "reconciled", "remainingOrderCount", "unresolvedOrderCount",
   "marketMetadataAvailable", "supportedOrderTypeCount", "thresholdMs",
+  "pricePrecision", "quantityPrecision",
   "elapsedMs", "levelConfigured", "levelPositionSize", "fillTimestamp",
   "candidateCount", "flag", "logLevel",
   "fillReconciliationComplete", "submissionReconciliationComplete",
