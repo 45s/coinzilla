@@ -157,24 +157,47 @@ async function cancelAndReconcileGridOrders({ context,
   }
 }
 
-function traceShutdownCancellationOutput({ context,
-  result,
-  confirmed }) {
+function getShutdownCancellationOutcome(confirmed) {
+  return confirmed ? "CONFIRMED" : "BLOCKED"
+}
+
+function getShutdownCancellationStatus(result) {
+  return {
+    reconciled: result?.reconciled === true,
+    fillReconciliationComplete: result?.remainingFillReconciliation?.length === 0,
+    submissionReconciliationComplete: result?.unresolvedSubmission === false,
+  }
+}
+
+function getShutdownCancellationCounts(result) {
+  return {
+    remainingOrderCount: result?.remainingOrders?.length ?? -1,
+    unresolvedOrderCount: result?.unresolvedOrders?.length ?? -1,
+  }
+}
+
+function getShutdownCancellationReason(confirmed) {
+  if (confirmed) {
+    return {
+      reasonCode: "GRID_SHUTDOWN_TERMINAL_STATE_CONFIRMED",
+      reason: "REASON: Every owned order is terminal and all submission/fill reconciliation obligations are complete.",
+    }
+  }
+  return {
+    reasonCode: "GRID_SHUTDOWN_TERMINAL_STATE_UNCONFIRMED",
+    reason: "REASON: Shutdown remains blocked because terminal broker state or canonical fill/submission reconciliation is not proven.",
+  }
+}
+
+function traceShutdownCancellationOutput({ context, result, confirmed }) {
   traceGridOrder({
     context,
     stage: "shutdown.cancellation.output",
     details: {
-      outcome: confirmed ? "CONFIRMED" : "BLOCKED",
-      reconciled: result?.reconciled === true,
-      remainingOrderCount: result?.remainingOrders?.length ?? -1,
-      unresolvedOrderCount: result?.unresolvedOrders?.length ?? -1,
-      fillReconciliationComplete: result?.remainingFillReconciliation?.length === 0,
-      submissionReconciliationComplete: result?.unresolvedSubmission === false,
-      reasonCode: confirmed ? "GRID_SHUTDOWN_TERMINAL_STATE_CONFIRMED" :
-        "GRID_SHUTDOWN_TERMINAL_STATE_UNCONFIRMED",
-      reason: confirmed
-        ? "REASON: Every owned order is terminal and all submission/fill reconciliation obligations are complete."
-        : "REASON: Shutdown remains blocked because terminal broker state or canonical fill/submission reconciliation is not proven.",
+      outcome: getShutdownCancellationOutcome(confirmed),
+      ...getShutdownCancellationStatus(result),
+      ...getShutdownCancellationCounts(result),
+      ...getShutdownCancellationReason(confirmed),
       error: result?.errors?.[0],
     },
   })
