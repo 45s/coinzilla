@@ -69,7 +69,8 @@ function getGridOwnedOrders({
   }).filter((order) => !isGridTerminalOrder(order))
 }
 
-import { createGridCancellationPort, createGridSubmissionPort } from "./grid-runtime-ports.js"
+import { createGridCancellationPort } from "./grid-runtime-ports.js"
+import { createGridSubmissionPort } from "./grid-submission-port.js"
 
 function getGridReadinessReason({ ready, startup, userDataState }) {
   if (ready) {
