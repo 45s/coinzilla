@@ -34,6 +34,7 @@ const CONSOLE_DETAIL_KEYS = Object.freeze([
   "readiness",
   "symbols",
   "enabledSymbols",
+  "enabledStrategies",
   "side",
   "price",
   "quantity",
@@ -307,7 +308,7 @@ function summarizeStandardConsoleData({ data, message } = {}) {
           }
         }
         if (Array.isArray(value)) {
-          return [key, key === "enabledSymbols" ? value : value.slice(0, 3)]
+          return [key, key === "enabledSymbols" || key === "enabledStrategies" ? value : value.slice(0, 3)]
         }
         return [key, value]
       }),
