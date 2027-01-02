@@ -99,3 +99,43 @@ test("summarizes nested shutdown errors with stable codes and bounded message de
     },
   }, "Shutdown diagnostics must preserve the immediate cause and stable failure identity.")
 })
+
+
+test("preserves actionable participant blockers and redacts sensitive nested values", () => {
+  const error = Object.assign(new Error("strategy shutdown safety could not be proven"), {
+    code: "STRATEGY_SHUTDOWN_SAFETY_UNPROVEN",
+    strategyBlockers: [{
+      strategyId: "LEGACY_POSITION_REDUCER",
+      status: "UNSAFE",
+      markets: [{
+        symbol: "DOGEUSDT",
+        blockers: [{
+          code: "RECOVERY_SELL_COVERAGE_UNPROVEN",
+          reason: "No authoritative recovery SELL coverage",
+          expectedState: "SAFE_TO_SHUTDOWN",
+          actualState: "UNSAFE",
+          diagnosticInput: { apiKey: "never-log-this", orderCount: 2 },
+        }],
+      }],
+    }],
+    shutdownDiagnostics: {
+      strategyId: "LEGACY_POSITION_REDUCER",
+      participantId: "lpr:DOGEUSDT",
+      markets: [{
+        symbol: "DOGEUSDT",
+        blockers: ["RECOVERY_SELL_COVERAGE_UNPROVEN"],
+        failure: { failureCode: "RECOVERY_SELL_COVERAGE_UNPROVEN" },
+      }],
+    },
+  })
+
+  const summary = summarizeShutdownError({ error })
+
+  assert.equal(summary.code, "STRATEGY_SHUTDOWN_SAFETY_UNPROVEN")
+  assert.equal(summary.strategyId, "LEGACY_POSITION_REDUCER")
+  assert.equal(summary.strategyBlockers[0].markets[0].blockers[0].code,
+    "RECOVERY_SELL_COVERAGE_UNPROVEN")
+  assert.equal(summary.strategyBlockers[0].markets[0].blockers[0].diagnosticInput.apiKey,
+    "[REDACTED]")
+  assert.equal(summary.strategyBlockers[0].markets[0].blockers[0].diagnosticInput.orderCount, 2)
+})
