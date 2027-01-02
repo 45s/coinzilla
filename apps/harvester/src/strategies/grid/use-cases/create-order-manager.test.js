@@ -6,6 +6,10 @@ import {
   GridCalculationError,
 } from "../domain/calculation-error.js"
 import { createGridRuntimeState } from "./runtime-state.js"
+import {
+  GRID_RUNTIME_ERROR_CODES,
+  GridRuntimeError,
+} from "../domain/runtime-error.js"
 
 function createContext(overrides = {}) {
   const settings = createGridSettings({
@@ -85,7 +89,10 @@ test("does not treat a client order id as a broker submission acknowledgement", 
     price: "11",
   })
 
-  assert.equal(result, undefined)
+  assert.equal(result.unknown, true)
+  assert.equal(result.deferred, true)
+  assert.ok(result.error instanceof GridRuntimeError)
+  assert.equal(result.error.code, GRID_RUNTIME_ERROR_CODES.ORDER_ACKNOWLEDGEMENT_IDENTITY_MISSING)
   assert.equal(context.submissionUnresolved, true)
   assert.deepEqual(context.unresolvedSubmissionOrder, {
     side: "BUY",
@@ -200,7 +207,7 @@ test("does not mark a definite submission rejection as unresolved", async () => 
       price: "11",
     })
 
-  assert.equal(result, undefined)
+  assert.equal(result.rejected, true)
   assert.equal(context.submissionUnresolved, false)
 })
 
@@ -219,11 +226,47 @@ test("retains broker identity when a submission outcome is unknown", async () =>
       price: "11",
     })
 
-  assert.equal(result, undefined)
+  assert.equal(result.unknown, true)
+  assert.equal(result.deferred, true)
+  assert.equal(result.reasonCode, "UNKNOWN_SUBMISSION_OUTCOME")
   assert.equal(context.submissionUnresolved, true)
   assert.deepEqual(context.unresolvedSubmissionOrder, {
     side: "BUY",
     price: "11",
     brokerOrderId: "broker-unknown",
   })
+})
+
+
+test("traces validation, submission, acknowledgement and outcome at DEBUG", async () => {
+  const records = []
+  const context = createContext({
+    logger: {
+      debug: (record) => records.push(record),
+      info: () => {},
+      warn: () => {},
+      error: () => {},
+    },
+  })
+  const manager = createGridOrderManager({ context })
+
+  const result = await manager.placeOrder({
+    side: "BUY",
+    price: "11",
+  })
+
+  assert.equal(result.id, "order-1")
+  const messages = records.map((record) => record.message)
+  for (const message of [
+    "GRID_ORDER_TRACE order.decision.input",
+    "GRID_ORDER_TRACE order.validation.input",
+    "GRID_ORDER_TRACE order.validation.output",
+    "GRID_ORDER_TRACE order.duplicate_check.output",
+    "GRID_ORDER_TRACE order.submission.input",
+    "GRID_ORDER_TRACE order.submission.output",
+    "GRID_ORDER_TRACE order.acknowledgement.output",
+    "GRID_ORDER_TRACE order.decision.output",
+  ]) {
+    assert.ok(messages.includes(message), `Expected Grid order trace stage ${message}.`)
+  }
 })

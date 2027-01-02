@@ -1,3 +1,5 @@
+import { StrategyId } from "../../../shared/domain/strategy-ids.js"
+
 function countActiveOrders(context) {
   return [...(context?.levelsInfo?.values?.() ?? [])]
     .reduce((count, level) => count + (level.orders?.length ?? 0), 0)
@@ -10,7 +12,7 @@ export function traceGridOrder({ context, logger, stage, details = {} } = {}) {
   try {
     target.debug?.({
       message: `GRID_ORDER_TRACE ${stage}`,
-      strategyId: "grid",
+      strategyId: StrategyId.GRID,
       symbol: context?.settings?.symbol ?? details.symbol,
       settingsId: context?.settings?.settingsId ?? details.settingsId,
       currentPrice: context?.currentPrice,

@@ -164,7 +164,7 @@ nodeTest("preserves exact decimal market prices when dispatching events to Grid"
   })
 
   assert.equal(result.ok, true)
-  assert.equal(result.data.grid.decision.reasonCode, "GRID_RUNTIME_DECISION_NOT_REPORTED")
+  assert.equal(result.data.grid.decision.reasonCode, "GRID_STARTUP_DELAY")
   assert.deepEqual(calls, [
     {
       stage: "portfolio",

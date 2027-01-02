@@ -406,3 +406,26 @@ test("rejects a start request after the Grid runtime has stopped", async () => {
     error instanceof GridRuntimeError
       && error.code === GRID_RUNTIME_ERROR_CODES.RUNTIME_STOPPED)
 })
+
+
+test("blocks an initial Grid retry when the broker submission outcome is unknown", async () => {
+  const context = createContext()
+  context.currentPrice = "12"
+  const manager = createGridMarketManager({
+    context,
+    placeOrder: async () => ({
+      unknown: true,
+      deferred: true,
+      reasonCode: "HARVESTER_GRID_ORDER_SUBMISSION_OUTCOME_UNKNOWN",
+      reason: "The broker acknowledgement is missing; exact identity reconciliation is required.",
+    }),
+    processPendingFilledOrders: async () => {},
+  })
+
+  const result = await manager.start()
+
+  assert.equal(result.decision.outcome, "BLOCKED")
+  assert.equal(result.decision.reasonCode, "GRID_INITIAL_ORDER_SUBMISSION_OUTCOME_UNKNOWN")
+  assert.match(result.decision.explanation, /UNKNOWN/)
+  assert.match(result.decision.explanation, /exact broker\/client order identity reconciliation/)
+})
