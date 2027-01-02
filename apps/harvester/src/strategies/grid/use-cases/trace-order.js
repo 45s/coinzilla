@@ -12,8 +12,8 @@ function createGridOrderTraceRecord({ context, stage, details }) {
   const record = {
     message: `GRID_ORDER_TRACE ${stage}`,
     strategyId: StrategyId.GRID,
-    symbol: context?.settings?.symbol ?? details.symbol,
-    settingsId: context?.settings?.settingsId ?? details.settingsId,
+    symbol: resolveTraceSymbol({ context, details }),
+    settingsId: resolveTraceSettingsId({ context, details }),
     currentPrice: context?.currentPrice,
     running: context?.running,
     stopped: context?.stopped,
@@ -29,8 +29,16 @@ function createGridOrderTraceRecord({ context, stage, details }) {
 }
 
 function getSafeDetails(details) {
-  const { reason, REASON, ...safeDetails } = details
-  return safeDetails
+  return Object.fromEntries(Object.entries(details)
+    .filter(([key]) => key !== "reason" && key !== "REASON"))
+}
+
+function resolveTraceSymbol({ context, details }) {
+  return context?.settings?.symbol ?? details.symbol
+}
+
+function resolveTraceSettingsId({ context, details }) {
+  return context?.settings?.settingsId ?? details.settingsId
 }
 
 function addHumanReadableReason({ record, stage, details, reason }) {
