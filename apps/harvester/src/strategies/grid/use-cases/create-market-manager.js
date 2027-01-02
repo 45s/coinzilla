@@ -247,6 +247,41 @@ async function startInitialOrders({
   }
 }
 
+async function runInitialGridStart({ context, placeOrder, startedAt }) {
+  context.running = true
+  traceGridOrder({
+    context,
+    stage: "startup.initial_buy_batch.input",
+    details: {
+      currentPrice: context.currentPrice,
+      outcome: "STARTED",
+    },
+  })
+  const result = await startInitialOrders({ context, placeOrder })
+  if (result.started !== true) {
+    context.running = false
+  }
+  traceGridOrder({
+    context,
+    stage: "startup.initial_buy_batch.output",
+    details: {
+      outcome: result.unknown ? "UNKNOWN" :
+        result.rejected ? "REJECTED" :
+          result.deferred ? "DEFERRED" : result.started ? "STARTED" : "NOT_STARTED",
+      reasonCode: result.reasonCode,
+      reason: result.reason ?? result.explanation ?? (
+        result.started === true
+          ? "REASON: Every required initial BUY candidate was acknowledged and registered."
+          : "REASON: Grid did not complete initial BUY placement; inspect the outcome and pending level evidence."
+      ),
+      submittedOrderCount: result.submittedOrders ?? 0,
+      error: result.error,
+      durationMs: Math.max(0, context.now() - startedAt),
+    },
+  })
+  return result
+}
+
 function createStartOperation({ context, placeOrder }) {
   return async function start() {
     const startedAt = context.now()
@@ -351,40 +386,11 @@ function createStartOperation({ context, placeOrder }) {
       })
       return context.startPromise
     }
-    context.startPromise = (async () => {
-      context.running = true
-      traceGridOrder({
-        context,
-        stage: "startup.initial_buy_batch.input",
-        details: {
-          currentPrice: context.currentPrice,
-          outcome: "STARTED",
-        },
-      })
-      const result = await startInitialOrders({ context, placeOrder })
-      if (result.started !== true) {
-        context.running = false
-      }
-      traceGridOrder({
-        context,
-        stage: "startup.initial_buy_batch.output",
-        details: {
-          outcome: result.unknown ? "UNKNOWN" :
-            result.rejected ? "REJECTED" :
-              result.deferred ? "DEFERRED" : result.started ? "STARTED" : "NOT_STARTED",
-          reasonCode: result.reasonCode,
-          reason: result.reason ?? result.explanation ?? (
-            result.started === true
-              ? "REASON: Every required initial BUY candidate was acknowledged and registered."
-              : "REASON: Grid did not complete initial BUY placement; inspect the outcome and pending level evidence."
-          ),
-          submittedOrderCount: result.submittedOrders ?? 0,
-          error: result.error,
-          durationMs: Math.max(0, context.now() - startedAt),
-        },
-      })
-      return result
-    })()
+    context.startPromise = runInitialGridStart({
+      context,
+      placeOrder,
+      startedAt,
+    })
     try {
       const result = await context.startPromise
       traceGridOrder({
