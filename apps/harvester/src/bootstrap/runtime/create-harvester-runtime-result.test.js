@@ -246,6 +246,50 @@ test("exposes the account-scoped Binance merge port only with complete capabilit
   assert.equal(port.providerInstanceId, "binance-testnet-primary")
   assert.equal(port.accountId, "account-primary")
   assert.equal(port.environment, "testnet")
+  assert.deepEqual(port.getManualOpenOrders({ symbol: "BTCUSDT" }), {
+    ok: true,
+    data: [],
+  })
+  assert.deepEqual(port.getManualOrder({
+    symbol: "BTCUSDT",
+    orderId: "101",
+  }), {
+    ok: true,
+    data: null,
+  })
+  assert.deepEqual(port.getManualMarketRules({ symbol: "BTCUSDT" }), {
+    ok: true,
+    data: {},
+  })
+  assert.deepEqual(port.getExchangeMarkets(), {
+    ok: true,
+    data: [],
+  })
+  assert.deepEqual(port.getOpenOrders({ symbol: "BTCUSDT" }), ["open-order"])
+  assert.deepEqual(port.getOrderPriceBounds({
+    symbol: "BTCUSDT",
+    side: "BUY",
+  }), {
+    ok: true,
+    data: {
+      status: "NOT_APPLICABLE",
+      symbol: "BTCUSDT",
+      side: "BUY",
+    },
+  })
+  assert.deepEqual(port.cancelOrder({ symbol: "BTCUSDT", orderId: "101" }), {
+    ok: true,
+    mutationOutcome: "CONFIRMED",
+  })
+  assert.deepEqual(port.placeOrder({
+    symbol: "BTCUSDT",
+    side: "BUY",
+    quantity: "0.01",
+    price: "65000",
+  }), {
+    ok: true,
+    mutationOutcome: "CONFIRMED",
+  })
   assert.equal(port.isUserDataReady(), false)
   assert.equal(port.isMutationReady(), false)
 
