@@ -445,108 +445,6 @@ function createConfiguredAdapter({ runtime, brokerPort, env, logger }) {
     reconcile: async () => ({
       ok: false,
       error: {
-        code: "BINANCE_SPOT_RECONCILIATION_RUNTIME_MANAGED",
-        message: "Binance private-session reconciliation is managed by the active Harvester runtime.",
-      },
-    }),
-    ...methods,
-    close: async () => undefined,
-  })
-}
-
-export function createBinanceSpotMergeConsoleAdapter({
-  runtime,
-  env = process.env,
-  logger,
-} = {}) {
-  if (Array.isArray(runtime?.accountRuntimes)) {
-    return createMultiAccountAdapter({
-      runtime,
-      env,
-      logger,
-      createAdapter: createBinanceSpotMergeConsoleAdapter,
-      accountScopeFailure,
-    })
-  }
-  if (runtime?.providerType !== "binance" || typeof runtime.getTradingConsoleMergePort !== "function") {
-    return createUnavailableAdapter()
-  }
-  const brokerPort = runtime.getTradingConsoleMergePort()
-  if (!brokerPort) {
-    return createUnavailableAdapter()
-  }
-  return createConfiguredAdapter({
-    runtime,
-    brokerPort,
-    env,
-    logger,
-  })
-} = {}) {
-  if (Array.isArray(runtime?.accountRuntimes)) {
-    return createMultiAccountAdapter({
-      runtime,
-      env,
-      logger,
-    })
-  }
-  if (runtime?.providerType !== "binance" || typeof runtime.getTradingConsoleMergePort !== "function") {
-    return createUnavailableAdapter()
-  }
-  const brokerPort = runtime.getTradingConsoleMergePort()
-  if (!brokerPort) {
-    return createUnavailableAdapter()
-  }
-
-  const identity = {
-    providerType: brokerPort.providerType,
-    providerInstanceId: brokerPort.providerInstanceId,
-    accountId: brokerPort.accountId,
-    environment: brokerPort.environment,
-  }
-  const allowOrderMutations = env.BINANCE_TRADING_CONSOLE_ALLOW_ORDER_MUTATIONS === "true"
-  const createMerger = () => {
-    const port = createBinanceSpotMergePort({
-      broker: brokerPort,
-      identity,
-      allowOrderMutations,
-      logger,
-    })
-    return {
-      port,
-      merger: createOrderMerger({ port }),
-    }
-  }
-  const workspaceMerger = createMerger().merger
-  const mergeState = getMergeState(runtime)
-  const methods = createScopedMergeMethods({
-    createMerger,
-    brokerPort,
-    identity,
-    logger,
-    mergeState,
-  })
-
-  return Object.freeze({
-    available: true,
-    provider: "binance",
-    marketType: "spot",
-    getStatus: () => createStatus({
-      brokerPort,
-      identity,
-      allowOrderMutations,
-      mergeState,
-    }),
-    getWorkspace: ({ symbol } = {}) => createWorkspaceSnapshot({
-      brokerPort,
-      workspaceMerger,
-      identity,
-      allowOrderMutations,
-      mergeState,
-      symbol,
-    }),
-    reconcile: async () => ({
-      ok: false,
-      error: {
         code: "BINANCE_SPOT_RECONCILIATION_AUTOMATIC",
         message: "Binance Spot private-session readiness is managed by Harvester and cannot be manually reconciled from this page.",
       },
@@ -564,4 +462,10 @@ export function createBinanceSpotMergeConsoleAdapter({
     ...methods,
     close: async () => undefined,
   })
+}
+
+export function createBinanceSpotMergeConsoleAdapter({
+  runtime,
+  env = process.env,
+  logger,
 }
