@@ -16278,6 +16278,24 @@
         "branches": 80,
         "functions": 80
       }
+    },
+    {
+      "path": "src/strategies/grid/use-cases/fill-accumulation.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/grid/use-cases/fill-replacement-workflow.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
     }
   ],
   "runtimeScope": {
