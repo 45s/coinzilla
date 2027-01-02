@@ -218,10 +218,28 @@ async function runShutdownPhaseSafely({
     input,
   })
   try {
-    const result = await phaseRunner.runPhase({ phase, operation, isFailure, timeoutMs })
+    const result = await phaseRunner.runPhase({
+      phase,
+      operation,
+      isFailure,
+      timeoutMs,
+    })
     const endedAt = context.now?.() ?? Date.now()
-    const failed = isShutdownPhaseFailure({ isFailure, phaseRunner, result })
-    logPhaseOutput({ context, phase, stage, startedAt, endedAt, input, result, failed })
+    const failed = isShutdownPhaseFailure({
+      isFailure,
+      phaseRunner,
+      result,
+    })
+    logPhaseOutput({
+      context,
+      phase,
+      stage,
+      startedAt,
+      endedAt,
+      input,
+      result,
+      failed,
+    })
     if (failed) {
       recordPhaseFailure({
         context,
