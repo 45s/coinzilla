@@ -387,3 +387,44 @@ test("keeps the final shutdown summary when safety and pending-operation snapsho
     "PENDING_OPERATIONS_SNAPSHOT_UNAVAILABLE",
   )
 })
+
+test("collects fulfilled nested arrays and ignores successful nested phase results", async () => {
+  const nestedError = new Error("nested participant failed")
+  const context = {
+    now: () => 180,
+    shutdownRequestedAt: 160,
+    shutdownCorrelationId: "nested-phase-results-session",
+    auditReasons: [],
+    stageFailures: [],
+    logger: { error() {} },
+  }
+  const phaseRunner = {
+    async runPhase() {
+      return [
+        { status: "fulfilled",
+          value: [nestedError] },
+        { status: "fulfilled",
+          value: { ok: true } },
+      ]
+    },
+    isPhaseFailure() {
+      return true
+    },
+  }
+  const recorder = createFailureRecorder({ context,
+    phaseRunner })
+
+  const result = await recorder.runPhaseSafely({
+    phase: "STRATEGY_SAFETY_PROOF",
+    stage: "STRATEGY_SAFETY_PROOF",
+    message: "Strategy safety proof failed",
+    operation: async () => [],
+  })
+
+  assert.equal(result.length, 2)
+  assert.deepEqual(
+    context.stageFailures[0].errors.map((entry) => entry.message),
+    [nestedError.message],
+  )
+})
+\n
