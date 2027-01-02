@@ -89,7 +89,7 @@
       </nav>
     }
     </div>
-    <section class="page-content" [class.page-content-wide]="activePage() === 'overview' || activePage() === 'bots' || activePage() === 'orders' || activePage() === 'exchanges' || activePage() === 'open-orders' || activePage() === 'scenario-runner' || activePage() === 'youtube-manager' || activePage() === 'trading-demo'">
+    <section class="page-content" [class.page-content-wide]="activePage() === 'overview' || activePage() === 'bots' || activePage() === 'orders' || activePage() === 'exchanges' || activePage() === 'open-orders' || activePage() === 'scenario-runner' || activePage() === 'github-prs' || activePage() === 'youtube-manager' || activePage() === 'trading-demo'">
       @if (activePage() === 'overview') {
         <app-overview />
       } @else if (activePage() === 'operator') {
@@ -119,7 +119,7 @@
           <app-trading-history [resource]="resource" />
         }
       }
-      @if (activePage() === 'operator' || activePage() === 'markets' || activePage() === 'exchanges' || activePage() === 'open-orders' || activePage() === 'scenario-runner' || activePage() === 'github-prs' || activePage() === 'trading-demo') {
+      @if (activePage() === 'operator' || activePage() === 'markets' || activePage() === 'exchanges' || activePage() === 'open-orders' || activePage() === 'scenario-runner' || activePage() === 'trading-demo') {
         <footer class="page-footer">
           @if (activePage() === 'operator') {
             <span>Local operator controls · Commands require confirmation</span>
