@@ -499,7 +499,7 @@ function resolveGridFeeRate(settings) {
 export function calculateGridReplacementOrder({
   executedOrder,
   settings,
-  logger = { warn() {} },
+  logger = { debug() {} },
 } = {}) {
   const validated = validateReplacementInput({
     executedOrder,
