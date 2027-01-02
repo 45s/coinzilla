@@ -476,14 +476,20 @@ test("emits redacted stage diagnostics without logging provider payloads", async
 
 test("fails closed for malformed manual-order lists and duplicate broker identities", async () => {
   const malformed = createFixture()
-  malformed.broker.getManualOpenOrders = async () => ({ ok: true, data: { orders: [] } })
+  malformed.broker.getManualOpenOrders = async () => ({
+    ok: true,
+    data: { orders: [] },
+  })
   const malformedResult = await malformed.port.listMergeableOrders({ symbol: "BTCUSDT" })
   assert.equal(malformedResult.ok, false)
   assert.equal(malformedResult.errors[0].code, "BINANCE_SPOT_MERGE_PROVIDER_READ_FAILED")
 
   const duplicate = createFixture()
   const repeated = manualOrder({ brokerOrderId: "101" })
-  duplicate.broker.getManualOpenOrders = async () => ({ ok: true, data: [repeated, repeated] })
+  duplicate.broker.getManualOpenOrders = async () => ({
+    ok: true,
+    data: [repeated, repeated],
+  })
   const duplicateResult = await duplicate.port.listMergeableOrders({ symbol: "BTCUSDT" })
   assert.equal(duplicateResult.ok, false)
   assert.equal(duplicateResult.errors[0].code, "TRADING_CONSOLE_MERGE_PREFLIGHT_INVALID")
@@ -499,13 +505,19 @@ test("rejects missing symbols and invalid authoritative order-read inputs", asyn
 
 test("fails closed when account-wide open orders are malformed or no longer contain selected IDs", async () => {
   const malformed = createFixture()
-  malformed.broker.getOpenOrders = async () => ({ ok: true, data: null })
+  malformed.broker.getOpenOrders = async () => ({
+    ok: true,
+    data: null,
+  })
   const malformedResult = await malformed.port.readOrders({ sourceOrderIds: ["unknown-1"] })
   assert.equal(malformedResult.ok, false)
   assert.equal(malformedResult.errors[0].code, "TRADING_CONSOLE_MERGE_PREFLIGHT_FAILED")
 
   const missing = createFixture()
-  missing.broker.getOpenOrders = async () => ({ ok: true, data: [] })
+  missing.broker.getOpenOrders = async () => ({
+    ok: true,
+    data: [],
+  })
   const missingResult = await missing.port.readOrders({ sourceOrderIds: ["unknown-2"] })
   assert.equal(missingResult.ok, false)
   assert.equal(missingResult.errors[0].code, "TRADING_CONSOLE_MERGE_SOURCE_ORDERS_CHANGED")
@@ -513,17 +525,29 @@ test("fails closed when account-wide open orders are malformed or no longer cont
 
 test("distinguishes missing manual-order readback from provider read failure", async () => {
   const missing = createFixture()
-  missing.port.setSelectedSymbol({ symbol: "BTCUSDT", sourceOrderIds: ["101", "102"] })
-  missing.broker.getManualOrder = async () => ({ ok: true, data: null })
+  missing.port.setSelectedSymbol({
+    symbol: "BTCUSDT",
+    sourceOrderIds: ["101", "102"],
+  })
+  missing.broker.getManualOrder = async () => ({
+    ok: true,
+    data: null,
+  })
   const missingResult = await missing.port.readOrders({ sourceOrderIds: ["101"] })
   assert.equal(missingResult.ok, false)
   assert.equal(missingResult.errors[0].code, "TRADING_CONSOLE_MERGE_SOURCE_ORDERS_CHANGED")
 
   const failed = createFixture()
-  failed.port.setSelectedSymbol({ symbol: "BTCUSDT", sourceOrderIds: ["101", "102"] })
+  failed.port.setSelectedSymbol({
+    symbol: "BTCUSDT",
+    sourceOrderIds: ["101", "102"],
+  })
   failed.broker.getManualOrder = async () => ({
     ok: false,
-    errors: [{ code: "BINANCE_ORDER_READ_FAILED", message: "provider read failed" }],
+    errors: [{
+      code: "BINANCE_ORDER_READ_FAILED",
+      message: "provider read failed",
+    }],
   })
   const failedResult = await failed.port.readOrders({ sourceOrderIds: ["101"] })
   assert.equal(failedResult.ok, false)
@@ -543,7 +567,11 @@ test("fails closed for unavailable or incomplete Binance market rules and dynami
   }
   const validBounds = {
     ok: true,
-    data: { status: "NOT_APPLICABLE", symbol: "BTCUSDT", side: "BUY" },
+    data: {
+      status: "NOT_APPLICABLE",
+      symbol: "BTCUSDT",
+      side: "BUY",
+    },
   }
   const unavailable = mapMarketRules({
     result: { ok: false },
@@ -552,14 +580,28 @@ test("fails closed for unavailable or incomplete Binance market rules and dynami
     side: "BUY",
   })
   const unsupported = mapMarketRules({
-    result: { ok: true, data: { symbol: "BTCUSDT", tickSize: "0.01", stepSize: "0.01" } },
+    result: {
+      ok: true,
+      data: {
+        symbol: "BTCUSDT",
+        tickSize: "0.01",
+        stepSize: "0.01",
+      },
+    },
     boundsResult: validBounds,
     symbol: "BTCUSDT",
     side: "BUY",
   })
   const unknownBounds = mapMarketRules({
     result: validRules,
-    boundsResult: { ok: true, data: { status: "UNKNOWN", symbol: "BTCUSDT", side: "BUY" } },
+    boundsResult: {
+      ok: true,
+      data: {
+        status: "UNKNOWN",
+        symbol: "BTCUSDT",
+        side: "BUY",
+      },
+    },
     symbol: "BTCUSDT",
     side: "BUY",
   })
@@ -567,7 +609,12 @@ test("fails closed for unavailable or incomplete Binance market rules and dynami
     result: validRules,
     boundsResult: {
       ok: true,
-      data: { status: "SUPPORTED", symbol: "BTCUSDT", side: "BUY", minPrice: "1" },
+      data: {
+        status: "SUPPORTED",
+        symbol: "BTCUSDT",
+        side: "BUY",
+        minPrice: "1",
+      },
     },
     symbol: "BTCUSDT",
     side: "BUY",
@@ -609,7 +656,10 @@ test("preserves provider failures from manual-list and account-wide open-order r
   const manualFailure = createFixture()
   manualFailure.broker.getManualOpenOrders = async () => ({
     ok: false,
-    errors: [{ code: "BINANCE_MANUAL_LIST_FAILED", message: "manual list unavailable" }],
+    errors: [{
+      code: "BINANCE_MANUAL_LIST_FAILED",
+      message: "manual list unavailable",
+    }],
   })
   const manualResult = await manualFailure.port.listMergeableOrders({ symbol: "BTCUSDT" })
   assert.equal(manualResult.ok, false)
@@ -618,7 +668,10 @@ test("preserves provider failures from manual-list and account-wide open-order r
   const accountFailure = createFixture()
   accountFailure.broker.getOpenOrders = async () => ({
     ok: false,
-    errors: [{ code: "BINANCE_ACCOUNT_ORDERS_FAILED", message: "account list unavailable" }],
+    errors: [{
+      code: "BINANCE_ACCOUNT_ORDERS_FAILED",
+      message: "account list unavailable",
+    }],
   })
   const accountResult = await accountFailure.port.readOrders({ sourceOrderIds: ["unseeded-order"] })
   assert.equal(accountResult.ok, false)
@@ -632,7 +685,10 @@ test("ignores incomplete account-wide order rows and blocks unresolved source id
     data: [
       { id: "101" },
       { symbol: "BTCUSDT" },
-      { id: "102", symbol: "BTCUSDT" },
+      {
+        id: "102",
+        symbol: "BTCUSDT",
+      },
     ],
   })
   const result = await port.readOrders({ sourceOrderIds: ["101", "102"] })
