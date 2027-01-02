@@ -325,3 +325,37 @@ test("rejects invalid exchange-account update listeners", () => {
     /Exchange account update listener must be a function/,
   )
 })
+
+
+test("delegates available aggressive controls and market-data lifecycle operations", () => {
+  const calls = []
+  const fixture = createRuntimeFixture({
+    tradingEngine: {
+      stopAggressiveMarket: input => {
+        calls.push(["stop", input])
+        return { ok: true, data: { stopped: true } }
+      },
+      resumeAggressiveMarket: input => {
+        calls.push(["resume", input])
+        return { ok: true, data: { resumed: true } }
+      },
+      isAggressiveMarketStopped: input => input.symbol === "BTCUSDT",
+    },
+  })
+
+  assert.deepEqual(fixture.runtime.stopAggressiveMarket({ symbol: "BTCUSDT" }), {
+    ok: true,
+    data: { stopped: true },
+  })
+  assert.deepEqual(fixture.runtime.resumeAggressiveMarket({ symbol: "BTCUSDT" }), {
+    ok: true,
+    data: { resumed: true },
+  })
+  assert.equal(fixture.runtime.isAggressiveMarketStopped({ symbol: "BTCUSDT" }), true)
+  assert.equal(fixture.runtime.stopMarketData(), "market-data-stopped")
+  assert.equal(fixture.runtime.drainUserDataEvents(), "drained")
+  assert.deepEqual(calls, [
+    ["stop", { symbol: "BTCUSDT" }],
+    ["resume", { symbol: "BTCUSDT" }],
+  ])
+})
