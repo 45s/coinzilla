@@ -2,10 +2,7 @@ import {
   assertDecimalString,
   compareDecimal,
 } from "@coinzilla/utils"
-import {
-  createGridRuntimeError,
-  GRID_RUNTIME_ERROR_CODES,
-} from "../domain/runtime-error.js"
+import { StrategyId } from "../../../shared/domain/strategy-ids.js"
 import { traceGridOrder } from "./trace-order.js"
 import {
   createGridCalculationError,
@@ -127,11 +124,35 @@ function validatePositiveOrderValue({ context,
   })
 }
 
-function validateOrderTerms({ context,
-  side,
-  price,
-  quantity,
-  level }) {
+function validateOrderReadinessAndLevel({ context, side, price, quantity, level }) {
+  const ready = context.isTradingReady({
+    symbol: context.settings.symbol,
+    strategyId: StrategyId.GRID,
+  })
+  if (!ready) {
+    return rejectOrderValidation({
+      context,
+      side,
+      price,
+      quantity,
+      reasonCode: "GRID_TRADING_NOT_READY",
+      reason: "Grid strategy-specific trading readiness is closed; the order was not dispatched.",
+    })
+  }
+  if (!level) {
+    throw createGridCalculationError({
+      code: GRID_CALCULATION_ERROR_CODES.ORDER_LEVEL_NOT_CONFIGURED,
+      message: `Price ${price} is not a configured grid level`,
+      context: {
+        price,
+        symbol: context.settings.symbol,
+      },
+    })
+  }
+  return true
+}
+
+function validateOrderTerms({ context, side, price, quantity, level }) {
   if (!validatePositiveOrderValue({
     context,
     side,
@@ -154,28 +175,14 @@ function validateOrderTerms({ context,
       },
     })
   }
-  if (!context.isTradingReady({
-    symbol: context.settings.symbol,
-    strategyId: StrategyId.GRID,
+  if (!validateOrderReadinessAndLevel({
+    context,
+    side,
+    price,
+    quantity,
+    level,
   })) {
-    return rejectOrderValidation({
-      context,
-      side,
-      price,
-      quantity,
-      reasonCode: "GRID_TRADING_NOT_READY",
-      reason: "Grid strategy-specific trading readiness is closed; the order was not dispatched.",
-    })
-  }
-  if (!level) {
-    throw createGridCalculationError({
-      code: GRID_CALCULATION_ERROR_CODES.ORDER_LEVEL_NOT_CONFIGURED,
-      message: `Price ${price} is not a configured grid level`,
-      context: {
-        price,
-        symbol: context.settings.symbol,
-      },
-    })
+    return false
   }
   return validatePositiveOrderValue({
     context,
