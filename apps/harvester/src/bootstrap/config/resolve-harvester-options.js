@@ -269,17 +269,17 @@ function createEffectiveAppConfig({
 }
 
 function resolveEnabledStrategyDiagnostics({ strategies } = {}) {
-  return Object.entries(strategies ?? {})
-    .map(([strategyId, strategyConfig]) => ({
+  return Object.keys(strategies ?? {})
+    .filter((strategyId) => strategies[strategyId]?.enabled === true)
+    .sort()
+    .map((strategyId) => ({
       strategyId,
-      markets: Object.entries(strategyConfig?.pairs ?? {})
+      markets: Object.entries(strategies[strategyId]?.pairs ?? {})
         .filter(([, pair]) => pair?.enabled === true)
         .map(([symbol]) => symbol)
         .sort(),
     }))
-    .filter(({ strategyId, markets }) =>
-      strategies[strategyId]?.enabled === true && markets.length > 0)
-    .sort((left, right) => left.strategyId.localeCompare(right.strategyId))
+    .filter(({ markets }) => markets.length > 0)
 }
 
 function createConfigurationEvidence({ appConfig,
