@@ -825,3 +825,14 @@ button:focus-visible {
 .account-publish-button.action-edit:disabled {
   opacity: .45;
 }
+
+
+/* Minimal spacing between existing account cards; preserve card appearance. */
+.account-comment-grid {
+  gap: 1px;
+}
+
+/* Remove the small amount of unused vertical space around the account list. */
+.youtube-manager-page {
+  gap: 8px;
+}
