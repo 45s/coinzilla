@@ -9,7 +9,6 @@ function countActiveOrders({ context }) {
 }
 
 function createGridOrderTraceRecord({ context, stage, details }) {
-  const { reason, REASON, ...safeDetails } = details
   const record = {
     message: `GRID_ORDER_TRACE ${stage}`,
     strategyId: StrategyId.GRID,
@@ -23,10 +22,15 @@ function createGridOrderTraceRecord({ context, stage, details }) {
     activeOrderCount: context ? countActiveOrders({ context }) : undefined,
     pendingFilledOrderCount: context?.pendingFilledOrders?.size,
     pendingFillReconciliationCount: context?.pendingFillReconciliation?.size,
-    ...safeDetails,
+    ...getSafeDetails(details),
   }
-  addHumanReadableReason({ record, stage, details, reason: REASON ?? reason })
+  addHumanReadableReason({ record, stage, details, reason: details.REASON ?? details.reason })
   return record
+}
+
+function getSafeDetails(details) {
+  const { reason, REASON, ...safeDetails } = details
+  return safeDetails
 }
 
 function addHumanReadableReason({ record, stage, details, reason }) {
