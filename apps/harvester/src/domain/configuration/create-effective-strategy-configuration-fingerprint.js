@@ -168,13 +168,14 @@ export function createEffectiveHarvesterConfigurationFingerprint({ strategies } 
   }
   const pairs = {}
   for (const strategy of Object.values(strategies)) {
-    if (!isRecord(strategy) || !isRecord(strategy.pairs) || typeof strategy.enabled !== "boolean") {
+    if (!isRecord(strategy) || !isRecord(strategy.pairs) ||
+        (strategy.enabled !== undefined && typeof strategy.enabled !== "boolean")) {
       throw new EffectiveConfigurationError({
         path: "strategies",
-        expected: "each configured strategy to contain an enabled flag and market-pair map",
+        expected: "each configured strategy to contain a market-pair map and an optional boolean enabled flag",
       })
     }
-    if (!strategy.enabled) {
+    if (strategy.enabled === false) {
       continue
     }
     for (const [symbol, pair] of Object.entries(strategy.pairs)) {
