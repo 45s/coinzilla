@@ -97,20 +97,27 @@ function getSizingInput(context: TradingConsoleSizingContext): TradingConsoleSiz
 export class BitunixFuturesTradingCapability implements TradingConsoleCapabilities {
   getDefaultSelection(): TradingConsoleSelection {
     return {
-      broker: "bitunix",
-      marketType: "futures",
+      broker: "binance",
+      marketType: "spot",
     }
   }
 
   get(selection: TradingConsoleSelection): TradingConsoleCapability | null {
-    if (selection.broker !== "bitunix" || selection.marketType !== "futures") {
-      return null
+    if (selection.broker === "binance" && selection.marketType === "spot") {
+      return {
+        tradeSide: "OPEN",
+        reduceOnly: false,
+        supportsManualOrderSubmission: false,
+      }
     }
-    return {
-      tradeSide: "OPEN",
-      reduceOnly: false,
-      getSizingInput,
-      getFuturesSettings,
+    if (selection.broker === "bitunix" && selection.marketType === "futures") {
+      return {
+        tradeSide: "OPEN",
+        reduceOnly: false,
+        getSizingInput,
+        getFuturesSettings,
+      }
     }
+    return null
   }
 }
