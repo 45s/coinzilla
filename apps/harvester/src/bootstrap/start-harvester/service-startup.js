@@ -140,41 +140,87 @@ function createGridDispatchDecision({
   }
 }
 
+function traceGridDispatch({ startup, input, resources, stage, outcome, reasonCode, explanation } = {}) {
+  startup.gridOrderTraceLogger?.debug?.({
+    message: `GRID_ORDER_TRACE ${stage}`,
+    symbol: input.symbol,
+    currentPrice: input.priceEvent?.price,
+    marketPriceTimestamp: input.priceEvent?.timestamp,
+    marketEventId: input.priceEvent?.eventId,
+    tradingEnabled: startup.tradingEnabled === true,
+    userDataReady: resources.userDataState.ready === true,
+    outcome,
+    reasonCode,
+    reason: explanation ? `REASON: ${explanation}` : undefined,
+  })
+}
+
 async function observeGridMarketPrice({ input, gridRuntime, startup, resources } = {}) {
   if (!gridRuntime) {
+    const explanation = "Grid has an enabled execution route, but its runtime was not composed for this market."
+    traceGridDispatch({ startup, input, resources, stage: "market_price.dispatch.output", outcome: "BLOCKED", reasonCode: "GRID_RUNTIME_NOT_AVAILABLE", explanation })
     return createGridDispatchDecision({
       outcome: "BLOCKED",
       reasonCode: "GRID_RUNTIME_NOT_AVAILABLE",
-      explanation: "Grid has an enabled execution route, but its runtime was not composed for this market.",
+      explanation,
     })
   }
   if (startup.tradingEnabled !== true) {
+    const explanation = "Grid did not observe the market price because trading is disabled for this process."
+    traceGridDispatch({ startup, input, resources, stage: "market_price.dispatch.output", outcome: "SKIPPED", reasonCode: "GRID_TRADING_DISABLED", explanation })
     return createGridDispatchDecision({
       outcome: "SKIPPED",
       reasonCode: "GRID_TRADING_DISABLED",
-      explanation: "Grid did not observe the market price because trading is disabled for this process.",
+      explanation,
     })
   }
   if (resources.userDataState.ready !== true) {
+    const explanation = "Grid received the market event before account user-data readiness opened; no order action was attempted."
+    traceGridDispatch({ startup, input, resources, stage: "market_price.dispatch.output", outcome: "WAIT", reasonCode: "GRID_USER_DATA_NOT_READY", explanation })
     return createGridDispatchDecision({
       outcome: "WAIT",
       reasonCode: "GRID_USER_DATA_NOT_READY",
-      explanation: "Grid received the market event before account user-data readiness opened; no order action was attempted.",
+      explanation,
     })
   }
+  traceGridDispatch({
+    startup, input, resources,
+    stage: "market_price.dispatch.input",
+    outcome: "DISPATCHING",
+    reasonCode: "GRID_MARKET_PRICE_DISPATCHED",
+    explanation: "Grid dispatches the exact accepted market price after the shared engine processes the event and account user-data readiness is open.",
+  })
   try {
     const result = await gridRuntime.observePrice({
       currentPrice: input.priceEvent?.price,
+      marketPriceTimestamp: input.priceEvent?.timestamp,
+      marketEventId: input.priceEvent?.eventId,
     })
     if (result?.decision) {
+      traceGridDispatch({
+        startup, input, resources,
+        stage: "market_price.dispatch.output",
+        outcome: result.decision.outcome,
+        reasonCode: result.decision.reasonCode,
+        explanation: result.decision.explanation,
+      })
       return result
     }
+    const explanation = "Grid runtime returned without reporting the outcome of its market-price observation."
+    traceGridDispatch({ startup, input, resources, stage: "market_price.dispatch.output", outcome: "BLOCKED", reasonCode: "GRID_RUNTIME_DECISION_NOT_REPORTED", explanation })
     return createGridDispatchDecision({
       outcome: "BLOCKED",
       reasonCode: "GRID_RUNTIME_DECISION_NOT_REPORTED",
-      explanation: "Grid runtime returned without reporting the outcome of its market-price observation.",
+      explanation,
     })
   } catch (error) {
+    traceGridDispatch({
+      startup, input, resources,
+      stage: "market_price.dispatch.failure",
+      outcome: "FAILED",
+      reasonCode: error?.code ?? "GRID_MARKET_PRICE_DISPATCH_FAILED",
+      explanation: error?.message ?? "Grid market-price dispatch failed without an error message.",
+    })
     startup.logger?.error?.({
       message: "Grid price observer failed",
       strategyId: StrategyId.GRID,

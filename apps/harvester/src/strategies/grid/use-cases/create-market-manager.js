@@ -297,7 +297,7 @@ function isPriceWithinGridRange({
     }) <= 0
 }
 
-async async function startIfWarm({
+async function startIfWarm({
       context,
       start,
     }) {
