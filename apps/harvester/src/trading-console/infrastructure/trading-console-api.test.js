@@ -32,8 +32,9 @@ function createResponse() {
     headers: undefined,
     body: undefined,
     writeHead(...args) {
-      this.status = args[0]
-      this.headers = args[1]
+      const [status, headers] = args
+      this.status = status
+      this.headers = headers
     },
     end(body) {
       this.body = typeof body === "string" ? JSON.parse(body) : body
