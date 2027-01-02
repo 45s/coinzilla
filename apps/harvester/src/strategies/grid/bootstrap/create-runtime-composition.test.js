@@ -800,7 +800,7 @@ test("does not cancel a Grid-owned order without a broker order id", async () =>
 
   await assert.rejects(
     fixture.startup.gridRuntimes.get("BTCUSDT").stop(),
-    /Grid shutdown left owned orders active/,
+    /Grid-owned order has no broker identity and cannot be safely cancelled/,
   )
 })
 
