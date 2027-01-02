@@ -7,9 +7,10 @@ test("emits sanitized Grid traces through DEBUG with a deterministic timestamp",
   const warnings = []
   const cause = Object.assign(new Error("Exchange rejected the order."), {
     code: "PERCENT_PRICE_BY_SIDE",
-    cause: Object.assign(new Error("Price filter rejected the submitted limit."), {
-      code: "PRICE_FILTER",
-    }),
+    cause: Object.assign(
+      new Error("Price filter rejected the submitted limit."),
+      { code: "PRICE_FILTER" },
+    ),
   })
   const logger = createGridOrderTraceLogger({
     logger: {
@@ -46,8 +47,16 @@ test("emits sanitized Grid traces through DEBUG with a deterministic timestamp",
   assert.equal(records[0].activeOnly, false)
   assert.equal(typeof records[0].errorStack, "string")
   assert.deepEqual(records[0].causeChain, [
-    { name: "Error", code: "PERCENT_PRICE_BY_SIDE", message: "Exchange rejected the order." },
-    { name: "Error", code: "PRICE_FILTER", message: "Price filter rejected the submitted limit." },
+    {
+      name: "Error",
+      code: "PERCENT_PRICE_BY_SIDE",
+      message: "Exchange rejected the order.",
+    },
+    {
+      name: "Error",
+      code: "PRICE_FILTER",
+      message: "Price filter rejected the submitted limit.",
+    },
   ])
   assert.equal(Object.hasOwn(records[0], "apiKey"), false)
   assert.equal(Object.hasOwn(records[0], "request"), false)
@@ -62,8 +71,10 @@ test("suppresses Grid trace records unless the exact bootstrap flag enables them
     enabled: false,
   })
 
-  logger.debug({ message: "GRID_ORDER_TRACE order.submission.input", symbol: "HYPEUSDT" })
-  logger.debug({ message: "ordinary application debug record", symbol: "HYPEUSDT" })
+  logger.debug({ message: "GRID_ORDER_TRACE order.submission.input",
+    symbol: "HYPEUSDT", })
+  logger.debug({ message: "ordinary application debug record",
+    symbol: "HYPEUSDT", })
 
   assert.deepEqual(records, [
     { message: "ordinary application debug record", symbol: "HYPEUSDT" },
@@ -81,7 +92,8 @@ test("never promotes Grid trace records to WARN when enabled", () => {
     enabled: true,
   })
 
-  logger.debug({ message: "GRID_ORDER_TRACE diagnostics.configuration", outcome: "ENABLED" })
+  logger.debug({ message: "GRID_ORDER_TRACE diagnostics.configuration",
+    outcome: "ENABLED", })
 
   assert.equal(records.length, 1)
   assert.equal(warnings.length, 0)
