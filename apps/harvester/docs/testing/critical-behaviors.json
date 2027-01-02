@@ -9152,7 +9152,8 @@
         "src/bootstrap/start-harvester-local-api.js",
         "src/bootstrap/trading-history/start-optional-trading-history-api.js",
         "src/youtube-manager/bootstrap/initialize-optional-youtube-manager.js",
-        "src/index.js"
+        "src/index.js",
+        "src/shared/infrastructure/resolve-optional-component-environment-switch.js"
       ],
       "integrationRequired": false,
       "tests": [
@@ -9265,6 +9266,11 @@
           "path": "src/bootstrap/config/resolve-execution-route-symbols.test.js",
           "name": "rejects unsupported strategy route identifiers",
           "kind": "failure"
+        },
+        {
+          "path": "src/shared/infrastructure/resolve-optional-component-environment-switch.test.js",
+          "name": "accepts only exact lowercase boolean component settings",
+          "kind": "normal"
         }
       ],
       "runtimeStatus": "active",
@@ -15717,6 +15723,15 @@
     },
     {
       "path": "src/strategies/legacy-position-reducer/use-cases/submit-authorized-transition-action.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/shared/infrastructure/resolve-optional-component-environment-switch.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,
