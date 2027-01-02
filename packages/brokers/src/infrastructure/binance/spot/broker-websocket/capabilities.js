@@ -61,14 +61,15 @@ const BINANCE_SPOT_CAPABILITIES = [
     type: "READ_OPEN_ORDERS",
     status: "SUPPORTED",
     method: "getOpenOrders",
-    guarantee: "Returns normalized current open orders account-wide or for one requested symbol.",
+    guarantee: "Returns normalized current open orders account-wide or for one requested symbol; getManualOpenOrders additionally preserves validated exact execution attributes for one symbol.",
+    limitation: "Manual-order reads reject missing or unsupported immutable execution fields; only ordinary GTC LIMIT orders are eligible for Trading Console merge.",
   },
   {
     type: "READ_ORDER",
     status: "SUPPORTED",
     method: "getOrder",
-    guarantee: "Performs a signed order.status lookup by broker order ID or client order ID.",
-    limitation: "A status observation is not canonical reconciliation.",
+    guarantee: "Performs a signed order.status lookup by broker order ID or client order ID; getManualOrder additionally returns a validated exact manual-order snapshot for the requested symbol and broker order ID.",
+    limitation: "A status observation is not canonical reconciliation. Manual-order detail rejects missing or unsupported immutable execution attributes.",
   },
   {
     type: "READ_ORDER_HISTORY",

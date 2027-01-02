@@ -2,6 +2,7 @@ import { defaultLogger, SystemCustomError } from "@coinzilla/utils"
 import { createTradingHistoryQueryRepository } from "../../persistence/infrastructure/trading-history-query-repository.js"
 import { createBitunixFuturesMarketDataClient } from "../../infrastructure/http/bitunix-futures-market-data.js"
 import { createBitunixFuturesTradingConsoleAdapter } from "../../trading-console/bootstrap/create-bitunix-futures-trading-console-adapter.js"
+import { createBinanceSpotMergeConsoleAdapter } from "../../trading-console/bootstrap/create-binance-spot-merge-console-adapter.js"
 import { createTradingHistoryQueries } from "../../use-cases/trading-history/queries.js"
 import { startTradingHistoryApiServer } from "../../infrastructure/http/trading-history-api.js"
 import { createLedgerSynchronization } from "../../ledger/use-cases/synchronize-ledger.js"
@@ -117,7 +118,9 @@ function mapLedgerAccount(accountRuntime) {
       providerInstanceId: accountRuntime.providerInstanceId,
       accountId: accountRuntime.accountId,
     },
+    symbols: accountRuntime.executionSymbols ?? [],
     broker: accountRuntime.getBrokerHistoryReader?.(),
+    getMarketMetadata: accountRuntime.getMarketMetadata,
   }
 }
 
@@ -164,7 +167,8 @@ function logLedgerAccountAvailability({ logger, accounts } = {}) {
   }
   for (const account of accounts) {
     const missingBroker = !account.broker
-    if (!missingBroker) {
+    const missingSymbols = account.symbols.length === 0
+    if (!missingBroker && !missingSymbols) {
       continue
     }
     try {
@@ -175,6 +179,7 @@ function logLedgerAccountAvailability({ logger, accounts } = {}) {
         ...account.providerIdentity,
         errorCode: "LEDGER_BROKER_HISTORY_UNAVAILABLE",
         brokerHistoryReaderAvailable: !missingBroker,
+        executionSymbolCount: account.symbols.length,
       })
     } catch {
       // Optional Ledger diagnostics must not interrupt API startup.
@@ -197,7 +202,7 @@ function createLedgerSynchronizationActions({ accounts, synchronization, storeCo
       throw new TypeError("Ledger synchronization rebuild option must be a boolean")
     }
     return accounts.map((account) => {
-      if (!account.broker) {
+      if (!account.broker || account.symbols.length === 0) {
         return {
           status: "unavailable",
           code: "LEDGER_BROKER_HISTORY_UNAVAILABLE",
@@ -345,6 +350,7 @@ async function openApiServer({
   runnerHost,
   ledger,
   tradingConsole,
+  binanceMergeConsole,
 }) {
   return startServer({
     queries,
@@ -357,7 +363,10 @@ async function openApiServer({
     exchangeAccounts,
     subscribeExchangeAccountUpdates,
     marketData,
-    tradingConsoles: { "bitunix:futures": tradingConsole },
+    tradingConsoles: {
+      "bitunix:futures": tradingConsole,
+      ...(binanceMergeConsole?.available === true ? { "binance:spot": binanceMergeConsole } : {}),
+    },
     scenarioRunner: runnerHost.runner,
     scenarioRunnerCatalog: runnerHost.catalog,
     ledger,
@@ -383,6 +392,10 @@ async function closeApiResources({ resources, message } = {}) {
   const errors = []
   await closeApiResource({
     resource: resources.tradingConsole,
+    errors,
+  })
+  await closeApiResource({
+    resource: resources.binanceMergeConsole,
     errors,
   })
   await closeApiResource({
@@ -412,12 +425,14 @@ function createStartedApiService({
   ledger,
   ledgerPersistence,
   tradingConsole,
+  binanceMergeConsole,
 } = {}) {
   return Object.freeze({
     address: server.address,
     close: () => closeApiResources({
       resources: {
         tradingConsole,
+        binanceMergeConsole,
         runner: runnerHost?.runner,
         server,
               ledger,
@@ -491,11 +506,22 @@ async function createStartedBitunixConsole({ env, logger }) {
   return tradingConsole
 }
 
+async function createStartedBinanceMergeConsole({ runtime, env, logger }) {
+  const tradingConsole = createBinanceSpotMergeConsoleAdapter({
+    runtime,
+    env,
+    logger,
+  })
+  await tradingConsole.start?.()
+  return tradingConsole
+}
 
-async function cleanupFailedApiStartup({ tradingConsole, runnerHost, ledger }) {
+
+async function cleanupFailedApiStartup({ tradingConsole, binanceMergeConsole, runnerHost, ledger }) {
   await closeApiResources({
     resources: {
       tradingConsole,
+      binanceMergeConsole,
       runner: runnerHost?.runner,
       ledger,
     },
@@ -506,12 +532,15 @@ async function cleanupFailedApiStartup({ tradingConsole, runnerHost, ledger }) {
 async function openConfiguredTradingHistoryApi(options = {}) {
   const context = createTradingHistoryApiContext(options)
   let tradingConsole
+  let binanceMergeConsole
   try {
     tradingConsole = await createStartedBitunixConsole(options)
+    binanceMergeConsole = await createStartedBinanceMergeConsole(options)
     const server = await openApiServer({
       ...options,
       ...context,
       tradingConsole,
+      binanceMergeConsole,
     })
     startStartupLedgerSynchronization({
       startSynchronization: context.startStartupSynchronization,
@@ -522,11 +551,13 @@ async function openConfiguredTradingHistoryApi(options = {}) {
       ledger: context.ledger,
       runnerHost: context.runnerHost,
       tradingConsole,
+      binanceMergeConsole,
     }
   } catch (error) {
     try {
       await cleanupFailedApiStartup({
         tradingConsole,
+        binanceMergeConsole,
         runnerHost: context.runnerHost,
         ledger: context.ledger,
       })
@@ -572,6 +603,7 @@ export async function startTradingHistoryApi({
     ledger,
     runnerHost,
     tradingConsole,
+    binanceMergeConsole,
   } = await openConfiguredTradingHistoryApi({
     configuration,
     startServer,
@@ -595,5 +627,6 @@ export async function startTradingHistoryApi({
     ledger,
     ledgerPersistence,
     tradingConsole,
+    binanceMergeConsole,
   })
 }

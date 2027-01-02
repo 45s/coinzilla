@@ -40,10 +40,23 @@ export class TradingConsoleFacade {
   })
   private readonly orderMergeController = createOrderMergeController({
     api: this.api,
-    getSelection: () => ({
-      broker: this.state().broker,
-      marketType: this.state().marketType,
-    }),
+    getSelection: () => {
+      const state = this.state()
+      return {
+        broker: state.broker,
+        marketType: state.marketType,
+        symbol: state.symbol,
+        ...(state.workspace?.providerInstanceId === undefined
+          ? {}
+          : { providerInstanceId: state.workspace.providerInstanceId }),
+        ...(state.workspace?.accountId === undefined
+          ? {}
+          : { accountId: state.workspace.accountId }),
+        ...(state.workspace?.environment === undefined
+          ? {}
+          : { environment: state.workspace.environment }),
+      }
+    },
     getWorkspace: () => this.state().workspace,
     refresh: () => this.controller.refresh(),
     onStateChange: state => this.mergeState.set(state),
@@ -94,14 +107,20 @@ export class TradingConsoleFacade {
   })
 
   selectBroker(value: TradingBroker): void {
+    if (this.mergeState().busy) return
+    this.orderMergeController.clear()
     this.controller.selectBroker(value)
   }
 
   selectMarketType(value: TradingMarketType): void {
+    if (this.mergeState().busy) return
+    this.orderMergeController.clear()
     this.controller.selectMarketType(value)
   }
 
   selectSymbol(value: string): void {
+    if (this.mergeState().busy) return
+    this.orderMergeController.clear()
     this.controller.selectSymbol(value)
   }
 
@@ -134,6 +153,8 @@ export class TradingConsoleFacade {
   }
 
   refresh(): Promise<void> {
+    if (this.mergeState().busy) return Promise.resolve()
+    this.orderMergeController.clear()
     return this.controller.refresh()
   }
 

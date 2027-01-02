@@ -25,11 +25,11 @@ function createBrokerHistoryReaderDescriptor({ resources, value } = {}) {
     getBrokerHistoryReader: value(() => Object.freeze({
       getCanonicalOrderHistory: (input) => resources.broker.getCanonicalOrderHistory(input),
       getCanonicalOrder: (input) => resources.broker.getCanonicalOrder(input),
+      getExchangeMarkets: () => resources.broker.getExchangeMarkets(),
       ...(typeof resources.broker.getOpenOrders === "function" ? {
         getOpenOrders: (input) => resources.broker.getOpenOrders(input),
       } : {}),
       getFills: (input) => resources.broker.getFills(input),
-      getExchangeMarkets: () => resources.broker.getExchangeMarkets(),
       getPrices: (input) => resources.broker.getPrices(input),
     })),
   }
@@ -47,7 +47,98 @@ function createExchangeAccountUpdateDescriptor({ resources, value } = {}) {
   }
 }
 
+function hasSafeUserDataState(state) {
+  const checks = [
+    state.ready === true,
+    state.preflightComplete === true,
+    state.tradingActivationDeferred !== true,
+    state.accountRecoverySnapshotRequired !== true || state.accountRecoverySnapshotVerified === true,
+    state.stopped !== true,
+    state.shutdownRequested !== true,
+    state.marketIntakeStopped !== true,
+    state.accountingFailed !== true,
+    state.requiresReconciliation !== true,
+    state.streamUnsafe !== true,
+    state.pendingRecovery !== true,
+    state.safetyHaltRequired !== true,
+    !state.retryableRecoveryFailure,
+  ]
+  return checks.every(Boolean)
+}
+
+function isUserDataReady({ resources }) {
+  const subscription = resources.userDataSubscription
+  const subscriptionEstablished = typeof subscription?.disconnect === "function"
+    || typeof subscription?.unsubscribe === "function"
+  return subscriptionEstablished && hasSafeUserDataState(resources.userDataState)
+}
+
+function isMutationReady({ startup, resources }) {
+  return startup.tradingEnabled === true && isUserDataReady({ resources })
+}
+
+function createTradingConsoleMergePort({ identity, startup, resources }) {
+  const requiredMethods = [
+    "getManualOpenOrders",
+    "getManualOrder",
+    "getManualMarketRules",
+    "getExchangeMarkets",
+    "getOpenOrders",
+    "getOrderPriceBounds",
+    "cancelOrder",
+    "placeOrder",
+  ]
+  if (requiredMethods.some(method => typeof resources.broker?.[method] !== "function")) {
+    return undefined
+  }
+  return Object.freeze({
+    providerType: identity.providerType,
+    providerInstanceId: identity.providerInstanceId,
+    accountId: identity.accountId,
+    environment: startup.tradingMode,
+    getManualOpenOrders: input => resources.broker.getManualOpenOrders(input),
+    getManualOrder: input => resources.broker.getManualOrder(input),
+    getManualMarketRules: input => resources.broker.getManualMarketRules(input),
+    getExchangeMarkets: () => resources.broker.getExchangeMarkets(),
+    getOpenOrders: input => resources.broker.getOpenOrders(input),
+    getOrderPriceBounds: input => resources.broker.getOrderPriceBounds(input),
+    cancelOrder: input => resources.broker.cancelOrder(input),
+    placeOrder: input => resources.broker.placeOrder(input),
+    isUserDataReady: () => isUserDataReady({ resources }),
+    isMutationReady: () => isMutationReady({
+      startup,
+      resources,
+    }),
+  })
+}
+
+function createTradingConsoleMergePortDescriptor({ identity, startup, resources, value }) {
+  return {
+    getTradingConsoleMergePort: value(() => createTradingConsoleMergePort({
+      identity,
+      startup,
+      resources,
+    })),
+  }
+}
+
+function createMarketDataLifecycleDescriptors({ marketDataLifecycle, userDataEvents, completeStartup, value }) {
+  return {
+    startMarketData: value(async () => {
+      const result = await marketDataLifecycle.start()
+      if (result?.ok === false) {
+        throw result.errors?.[0] ?? new Error("Harvester market-data startup failed")
+      }
+      completeStartup()
+      return result
+    }),
+    stopMarketData: value(marketDataLifecycle.stop),
+    drainUserDataEvents: value(userDataEvents.drainUserDataEvents),
+  }
+}
+
 function createHarvesterRuntimePropertyDescriptors({
+  identity,
   startup,
   portfolio,
   resources,
@@ -69,6 +160,12 @@ function createHarvesterRuntimePropertyDescriptors({
   })
   return {
     getOperator: value(() => startup.operatorControlLifecycle?.getOperator?.()),
+    ...createTradingConsoleMergePortDescriptor({
+      identity,
+      startup,
+      resources,
+      value,
+    }),
     ...createBrokerHistoryReaderDescriptor({
       resources,
       value,
@@ -92,16 +189,12 @@ function createHarvesterRuntimePropertyDescriptors({
       resources,
       value,
     }),
-    startMarketData: value(async () => {
-      const result = await marketDataLifecycle.start()
-      if (result?.ok === false) {
-        throw result.errors?.[0] ?? new Error("Harvester market-data startup failed")
-      }
-      completeStartup()
-      return result
+    ...createMarketDataLifecycleDescriptors({
+      marketDataLifecycle,
+      userDataEvents,
+      completeStartup,
+      value,
     }),
-    stopMarketData: value(marketDataLifecycle.stop),
-    drainUserDataEvents: value(userDataEvents.drainUserDataEvents),
   }
 }
 
@@ -145,6 +238,7 @@ export function createHarvesterRuntimeResult({
     stop,
   }
   Object.defineProperties(runtime, createHarvesterRuntimePropertyDescriptors({
+    identity,
     startup,
     portfolio,
     resources,
