@@ -4056,6 +4056,31 @@
           "path": "src/bootstrap/providers/provider-account-runtime-lifecycle.test.js",
           "name": "multi-account runtime withholds aggregate STOPPED when one provider stop is unconfirmed",
           "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/shutdown/diagnostics/shutdown-diagnostics.test.js",
+          "name": "diagnostic logger failures do not prevent shutdown phase execution",
+          "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/shutdown/diagnostics/shutdown-diagnostics.test.js",
+          "name": "records every rejected, failed, and unclassified result from a failed shutdown phase",
+          "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/shutdown/diagnostics/shutdown-diagnostics.test.js",
+          "name": "retains the original thrown phase error and emits its diagnostic event",
+          "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/shutdown/diagnostics/shutdown-diagnostics.test.js",
+          "name": "retains a failed phase result when the shutdown error logger throws",
+          "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/shutdown/diagnostics/shutdown-diagnostics.test.js",
+          "name": "keeps the final shutdown summary when safety and pending-operation snapshots throw",
+          "kind": "failure"
         }
       ],
       "runtimeStatus": "active",
@@ -7490,7 +7515,9 @@
         "src/shared/application/recovery-sell-cancellation-command.js",
         "src/shared/application/recovery-sell-cancellation-application.js",
         "src/bootstrap/shutdown/lifecycle/prove-strategy-safety-owned-order-sweep.js",
-        "src/strategies/coin-grabber/conservative/use-cases/shutdown-recovery-sell-inventory.js"
+        "src/strategies/coin-grabber/conservative/use-cases/shutdown-recovery-sell-inventory.js",
+        "src/bootstrap/shutdown/lifecycle/final-owned-order-sweep-diagnostics.js",
+        "src/bootstrap/shutdown/lifecycle/final-owned-order-sweep-operations.js"
       ],
       "integrationRequired": true,
       "tests": [
@@ -7797,6 +7824,56 @@
         {
           "path": "src/strategies/coin-grabber/conservative/use-cases/shutdown-recovery-sell-coverage.test.js",
           "name": "does not cancel a Recovery SELL when its canonical Position ownership cannot be verified",
+          "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/shutdown/lifecycle/prove-strategy-safety-owned-order-sweep-diagnostics.test.js",
+          "name": "logs owned BUY decision and authoritative terminality before and after the final sweep",
+          "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/shutdown/lifecycle/prove-strategy-safety-owned-order-sweep-diagnostics.test.js",
+          "name": "logs owner-verified Recovery SELL retention without treating it as terminal",
+          "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/shutdown/lifecycle/prove-strategy-safety-owned-order-sweep-diagnostics.test.js",
+          "name": "logs ownership-ambiguous orders as unproven and preserves the blocker",
+          "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/shutdown/lifecycle/prove-strategy-safety-owned-order-sweep-diagnostics.test.js",
+          "name": "logs failed cancellation operation codes alongside unresolved order evidence",
+          "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/shutdown/lifecycle/prove-strategy-safety-owned-order-sweep-diagnostics.test.js",
+          "name": "diagnostic sink failures do not interrupt final owned-order safety proof",
+          "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/shutdown/lifecycle/prove-strategy-safety-owned-order-sweep-diagnostics.test.js",
+          "name": "distinguishes a failed final registry read from an order missing after reconciliation",
+          "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/shutdown/lifecycle/prove-strategy-safety-owned-order-sweep-diagnostics.test.js",
+          "name": "does not label an order absent from a successful registry read as terminal",
+          "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/shutdown/lifecycle/prove-strategy-safety-owned-order-sweep-diagnostics.test.js",
+          "name": "reports identity-unavailable orders without fabricating a terminality match",
+          "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/shutdown/lifecycle/prove-strategy-safety-owned-order-sweep-diagnostics.test.js",
+          "name": "classifies a missing final order-operation result as an owned unknown outcome",
+          "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/shutdown/lifecycle/prove-strategy-safety-owned-order-sweep-diagnostics.test.js",
+          "name": "reconciles reported blockers by canonical broker order ID before client ID",
           "kind": "failure"
         }
       ],
