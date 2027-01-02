@@ -8,6 +8,7 @@ export interface OpenOrdersMergeCandidate {
   readonly status: string
   readonly account: {
     readonly providerType: string
+    readonly connected: boolean
     readonly providerInstanceId: string
     readonly accountId: string
     readonly environment: string
@@ -76,6 +77,7 @@ export class OpenOrdersMergeController {
   canSelect(order: OpenOrdersMergeCandidate): boolean {
     return !this.outcomeUnknown
       && order.account.providerType === "binance"
+      && order.account.connected === true
       && order.account.providerInstanceId.trim().length > 0
       && order.account.accountId.trim().length > 0
       && ["testnet", "live"].includes(order.account.environment)
@@ -85,6 +87,7 @@ export class OpenOrdersMergeController {
       && ["OPEN", "PARTIALLY_FILLED", "NEW"].includes(order.status)
       && ["BUY", "SELL"].includes(order.side)
       && order.symbol.trim().length > 0
+      && order.symbol !== "—"
   }
 
   isSelected(order: OpenOrdersMergeCandidate): boolean {
