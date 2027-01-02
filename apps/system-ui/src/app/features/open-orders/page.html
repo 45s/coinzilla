@@ -61,6 +61,50 @@
     </label>
   </section>
 
+  @if (selectedMergeOrders().length > 0 || mergeResult() || mergeOutcomeUnknown()) {
+    <section class="merge-panel" aria-label="Binance Spot order merge">
+      <div class="merge-panel-heading">
+        <div>
+          <div class="eyebrow">BINANCE SPOT · CANCEL AND REPLACE</div>
+          <strong>{{ selectedMergeOrders().length }} orders selected</strong>
+          <p>Only orders from one Binance account, market and side can be selected together.</p>
+        </div>
+        <div class="merge-actions">
+          <button type="button" class="quiet-button" [disabled]="mergeBusy()" (click)="clearMergeSelection()">Clear selection</button>
+          <button type="button" class="merge-primary-button" [disabled]="mergeBusy() || mergeOutcomeUnknown() || selectedMergeOrderIds().length < 2" (click)="previewMerge()">
+            {{ mergeBusy() ? 'Working…' : 'Preview merge' }}
+          </button>
+        </div>
+      </div>
+      @if (mergeError(); as message) {
+        <div class="request-error" role="alert">{{ message }}</div>
+      }
+      @if (mergeResult(); as message) {
+        <div class="merge-success" role="status">{{ message }}</div>
+      }
+      @if (mergePreview(); as preview) {
+        <div class="merge-preview">
+          <strong>Verified replacement preview</strong>
+          <div class="merge-preview-grid">
+            <span>Market <b>{{ preview.replacement.symbol }}</b></span>
+            <span>Side <b>{{ preview.replacement.side }}</b></span>
+            <span>Remaining quantity <b>{{ preview.replacement.quantity }}</b></span>
+            <span>Weighted limit price <b>{{ preview.replacement.price }}</b></span>
+            <span>Time in force <b>{{ preview.replacement.timeInForce }}</b></span>
+            <span>Source orders <b>{{ preview.sourceOrders.length }}</b></span>
+          </div>
+          <label class="merge-confirmation">
+            <span>Type MERGE SELECTED ORDERS to authorize cancel-and-replace</span>
+            <input data-testid="merge-confirmation" [value]="mergeConfirmation()" (input)="mergeConfirmation.set($any($event.target).value)" autocomplete="off" />
+          </label>
+          <button type="button" class="merge-primary-button" [disabled]="mergeBusy() || mergeOutcomeUnknown() || mergeConfirmation() !== 'MERGE SELECTED ORDERS'" (click)="executeMerge()">
+            Cancel source orders and place replacement
+          </button>
+        </div>
+      }
+    </section>
+  }
+
   @if (loading() && accounts().length === 0) {
     <div class="state-panel" role="status">
       <span class="loading-mark"></span>
@@ -96,10 +140,15 @@
         } @else {
           <div class="table-scroll">
             <table>
-              <thead><tr><th>Market</th><th>Side</th><th>Type</th><th>Limit price</th><th>Original qty</th><th>Filled</th><th>Remaining</th><th>Status</th><th></th></tr></thead>
+              <thead><tr><th>Select</th><th>Market</th><th>Side</th><th>Type</th><th>Limit price</th><th>Original qty</th><th>Filled</th><th>Remaining</th><th>Status</th><th></th></tr></thead>
               <tbody>
                 @for (order of group.orders; track order.key) {
                   <tr>
+                    <td>
+                      @if (canSelectForMerge(order)) {
+                        <input data-testid="merge-order-checkbox" class="merge-order-checkbox" type="checkbox" [attr.data-order-id]="order.brokerOrderId" [attr.data-order-key]="order.key" [checked]="isMergeSelected(order)" [disabled]="mergeBusy()" [attr.aria-label]="'Select ' + order.symbol + ' order ' + order.brokerOrderId" (change)="toggleMergeOrder(order, $any($event.target).checked)" />
+                      }
+                    </td>
                     <td><strong>{{ order.symbol }}</strong></td>
                     <td><span class="side-tag" [class.sell]="order.side === 'SELL'">{{ order.side }}</span></td>
                     <td>{{ order.type }}</td>
@@ -144,5 +193,4 @@
     </aside>
   }
 
-  <footer class="page-note">Read-only account-wide open orders from Harvester WebSocket snapshots. No exchange API calls or order mutations.</footer>
 </section>

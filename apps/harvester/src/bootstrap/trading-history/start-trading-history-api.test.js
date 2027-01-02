@@ -230,6 +230,107 @@ test("starts the API over Harvester's already-open relational database without o
   await eventBus.close()
 })
 
+function createBinanceMergeRuntimePort() {
+  return {
+    providerType: "binance",
+    providerInstanceId: "binance-testnet",
+    accountId: "primary",
+    environment: "testnet",
+    getManualOpenOrders: async () => ({
+      ok: true,
+      data: [],
+    }),
+    getManualOrder: async () => ({
+      ok: true,
+      data: null,
+    }),
+    getManualMarketRules: async () => ({
+      ok: true,
+      data: {},
+    }),
+    getOpenOrders: async () => ({
+      ok: true,
+      data: [],
+    }),
+    getOrderPriceBounds: async ({ symbol, side }) => ({
+      ok: true,
+      data: {
+        status: "NOT_APPLICABLE",
+        symbol,
+        side,
+      },
+    }),
+    cancelOrder: async () => ({
+      ok: true,
+      mutationOutcome: "CONFIRMED",
+    }),
+    placeOrder: async () => ({
+      ok: true,
+      mutationOutcome: "CONFIRMED",
+    }),
+    isMutationReady: () => true,
+  }
+}
+
+async function startApiWithBinanceMergeConsole({ eventBus, mergePort }) {
+  let serverInput
+  const service = await startTradingHistoryApi({
+    database: createDatabase(),
+    eventBus,
+    runtime: {
+      providerType: "binance",
+      getTradingConsoleMergePort: () => mergePort,
+    },
+    env: {
+      TRADING_MODE: "testnet",
+      BINANCE_TRADING_CONSOLE_ALLOW_ORDER_MUTATIONS: "true",
+    },
+    logger: {
+      debug() {},
+      info() {},
+      warn() {},
+    },
+    startServer: async input => {
+      serverInput = input
+      return {
+        address: {
+          address: "127.0.0.1",
+          port: 4201,
+        },
+        close: async () => {},
+      }
+    },
+  })
+  return {
+    service,
+    serverInput,
+  }
+}
+
+test("registers the Binance Spot merge console over the active account-scoped runtime port", async () => {
+  const eventBus = new EventBus()
+  const mergePort = createBinanceMergeRuntimePort()
+  const { service, serverInput } = await startApiWithBinanceMergeConsole({
+    eventBus,
+    mergePort,
+  })
+  const console = serverInput.tradingConsoles["binance:spot"]
+  assert.equal(console.available, true)
+  assert.deepEqual(console.getStatus(), {
+    available: true,
+    provider: "binance",
+    marketType: "spot",
+    environment: "testnet",
+    providerInstanceId: "binance-testnet",
+    accountId: "primary",
+    userDataReady: true,
+    orderMutationAuthorized: true,
+    orderMutationState: "READY",
+  })
+  await service.close()
+  await eventBus.close()
+})
+
 test("rejects API startup when the Harvester EventBus dependency is unavailable", async () => {
   await assert.rejects(
     startTradingHistoryApi({
@@ -1097,12 +1198,6 @@ asset: market.quoteAsset }),
     commissionStatus: "COMPLETE",
   }))
   return {
-    async getExchangeMarkets() {
-      return {
-        ok: true,
-        data: [market],
-      }
-    },
     async getCanonicalOrderHistory() {
       return { ok: true,
 data: [] }
@@ -1310,12 +1405,6 @@ function createStartupSyncBroker() {
     resolveRunning = resolveGate
   })
   const broker = {
-    async getExchangeMarkets() {
-      return {
-        ok: true,
-        data: [createStartupHistoryOrder().market],
-      }
-    },
     async getOpenOrders() {
       return { ok: true,
 data: [] }
@@ -1389,7 +1478,8 @@ async function createStartupLedgerSyncFixture() {
         providerType: "binance",
         providerInstanceId: "binance-testnet-primary",
         accountId: "binance-primary",
-        executionSymbols: ["LINKUSDT"],
+        executionSymbols: ["DOGEUSDT"],
+        getMarketMetadata: () => ({ market: createStartupHistoryOrder().market }),
         getBrokerHistoryReader: () => broker,
       }],
     },

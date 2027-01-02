@@ -141,6 +141,7 @@ All methods below are present on the Binance Spot, Bitunix Spot and Bitunix Futu
 | `getServerTime()` | Supported | Unsupported | Unsupported | Binance returns validated server time in Unix epoch milliseconds; no verified Bitunix Futures server-time endpoint. |
 | `getExchangeMarkets()` | Supported | Supported | Supported | Normalized `Market[]`; Futures returns OPEN/API-enabled contracts. |
 | `getOpenOrders({ symbol? })` | Supported | Supported | Unsupported | Futures pending rows remain available through `getFuturesPendingOrders()`; the common legacy projection does not preserve Futures semantics/completeness. |
+| `getManualOpenOrders({ symbol })` / `getManualOrder({ symbol, orderId })` | Supported | Unsupported | Unsupported | Binance-only optional exact manual-order contract; preserves TIF, expiry and immutable execution policy without changing the legacy `Order` API. Missing or unsupported attributes fail closed. |
 | `getCanonicalOrder()` | Supported | Unsupported | Supported | Futures verifies exchange order ID/client ID and symbol identity; missing exchange client ID fails closed. |
 | `getCanonicalOrderHistory({ symbol, orderId?, startTime?, endTime?, limit?, includeFollowingOrders? })` | Supported | Unsupported | Supported | One bounded symbol-scoped page; caller owns pagination and retention coverage. |
 | `getFills()` | Supported | Unsupported | Supported (bounded page) | Futures uses stable trade/order IDs and exact decimal quote notional; fee asset is unknown and complete account-wide history is not claimed. |
@@ -172,8 +173,8 @@ These methods remain present on all provider facades for existing consumers. The
 
 The optional `getOrderPriceBounds({ symbol, side })` operation returns the broker's current normalized permitted price interval for the requested order side:
 
-- `{ status: "NOT_APPLICABLE" }` means the broker has authoritatively confirmed that no dynamic price interval applies to this market/order.
-- `{ status: "SUPPORTED", side, minPrice?, maxPrice?, observedAt, source }` provides exact decimal-string bounds derived from current authoritative reference-price evidence. Bounds are inclusive.
+- `{ status: "NOT_APPLICABLE", symbol, side }` means the broker has authoritatively confirmed that no dynamic price interval applies to this requested market/order side.
+- `{ status: "SUPPORTED", symbol, side, minPrice, maxPrice, observedAt, source }` provides exact decimal-string bounds derived from current authoritative reference-price evidence. Bounds are inclusive and must match the requested symbol and side.
 - An unavailable, stale, malformed, unsupported or failed source must return a failed `BrokerOperationResult` with `BROKER_ERROR_CODES.ORDER_PRICE_BOUNDS_UNAVAILABLE`; it must not fabricate a bound or silently downgrade to a ticker value with different semantics.
 
 This operation is optional because providers without a documented dynamic price constraint need not implement it. Any consumer whose normalized market metadata advertises `DYNAMIC_PRICE_BAND` must fail closed before order mutation when this operation is absent or cannot provide authoritative bounds. Strategy/domain consumers use only the normalized interval and must not inspect provider filter names, wire fields, or error payloads. Provider registries and BrokerPort facades must forward this method whenever the selected adapter implements it; optional capability validation without facade forwarding is insufficient. If the adapter does not implement it, the registered facade must leave the method absent.

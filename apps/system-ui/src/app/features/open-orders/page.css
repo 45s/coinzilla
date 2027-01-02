@@ -385,10 +385,115 @@ td strong {
   font-size: 0.8rem;
 }
 
-.page-note {
+.merge-order-checkbox {
+  width: 1rem;
+  height: 1rem;
+  accent-color: var(--accent, #52d6a0);
+  cursor: pointer;
+}
+
+.merge-panel {
+  display: grid;
+  gap: 0.9rem;
+  padding: 1rem 1.1rem;
+  border: 1px solid var(--accent, #52d6a0);
+  border-radius: 0.85rem;
+  background: var(--surface, #17211d);
+}
+
+.merge-panel-heading,
+.merge-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.8rem;
+}
+
+.merge-panel-heading strong,
+.merge-preview > strong {
+  display: block;
+  margin-top: 0.25rem;
+  color: var(--text, #e8f0ec);
+  font-size: 0.9rem;
+}
+
+.merge-panel-heading p {
+  margin: 0.3rem 0 0;
   color: var(--muted, #8d9a95);
   font-size: 0.74rem;
 }
+
+.merge-primary-button {
+  min-height: 2.2rem;
+  padding: 0.45rem 0.8rem;
+  border: 1px solid var(--accent, #52d6a0);
+  border-radius: 0.55rem;
+  background: var(--accent, #52d6a0);
+  color: #102019;
+  font: inherit;
+  font-size: 0.75rem;
+  font-weight: 750;
+  cursor: pointer;
+}
+
+.merge-primary-button:disabled,
+.quiet-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+.merge-preview {
+  display: grid;
+  gap: 0.8rem;
+  padding-top: 0.9rem;
+  border-top: 1px solid var(--border, #30413b);
+}
+
+.merge-preview-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 0.6rem;
+}
+
+.merge-preview-grid span {
+  display: grid;
+  gap: 0.25rem;
+  color: var(--muted, #8d9a95);
+  font-size: 0.68rem;
+}
+
+.merge-preview-grid b {
+  color: var(--text, #e8f0ec);
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.merge-confirmation {
+  display: grid;
+  gap: 0.4rem;
+  color: var(--muted, #8d9a95);
+  font-size: 0.7rem;
+}
+
+.merge-confirmation input {
+  width: 100%;
+  min-height: 2.3rem;
+  padding: 0.55rem 0.7rem;
+  border: 1px solid var(--border, #30413b);
+  border-radius: 0.55rem;
+  background: var(--surface-raised, #202c27);
+  color: var(--text, #e8f0ec);
+  font: inherit;
+}
+
+.merge-success {
+  padding: 0.7rem 0.85rem;
+  border: 1px solid #39c98a55;
+  border-radius: 0.6rem;
+  color: #39c98a;
+  font-size: 0.76rem;
+}
+
 
 @media (max-width: 700px) {
   .page-heading,

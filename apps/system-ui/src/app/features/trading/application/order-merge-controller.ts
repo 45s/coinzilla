@@ -30,6 +30,10 @@ export interface MergeEnvelope<T> {
 export interface MergeSelection {
   readonly broker: string
   readonly marketType: string
+  readonly providerInstanceId?: string
+  readonly accountId?: string
+  readonly environment?: string
+  readonly symbol?: string
 }
 
 export interface MergeWorkspace {

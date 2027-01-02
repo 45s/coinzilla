@@ -227,6 +227,16 @@ function resolveMarketRules(marketRules) {
       marketRules,
       name: "tickSize",
     }),
+    minPrice: resolveMarketRule({
+      marketRules,
+      name: "minPrice",
+      required: false,
+    }),
+    maxPrice: resolveMarketRule({
+      marketRules,
+      name: "maxPrice",
+      required: false,
+    }),
     stepSize: resolveMarketRule({
       marketRules,
       name: "stepSize",
@@ -419,6 +429,14 @@ export function calculateMergedLimitOrder({ orders, marketRules } = {}) {
     quantity: totals.quantity,
     quoteNotional: totals.quoteNotional,
     tickSize: rules.tickSize,
+  })
+  validateRange({
+    value: price,
+    minimum: rules.minPrice,
+    maximum: rules.maxPrice,
+    minimumCode: "TRADING_CONSOLE_MERGE_MIN_PRICE_INVALID",
+    maximumCode: "TRADING_CONSOLE_MERGE_MAX_PRICE_INVALID",
+    label: "price",
   })
   return Object.freeze({
     symbol: orders[0].symbol,
