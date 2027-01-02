@@ -1,4 +1,4 @@
-import { StrategyId } from "../../shared/domain/strategy-ids.js"
+import { StrategyId, normalizeStrategyId } from "../../shared/domain/strategy-ids.js"
 import {
   OptionalComponentEnvironmentConfigurationError,
   resolveOptionalComponentEnvironmentSwitch,
@@ -56,6 +56,7 @@ function disableStrategy({ strategy, setting, mode } = {}) {
 
 function applyStrategyEnvironmentOverrides({ strategies, env } = {}) {
   const resolvedStrategies = { ...strategies }
+  const disabledStrategyIds = new Set()
   for (const { setting, strategyId, mode } of STRATEGY_SWITCHES) {
     if (resolveOptionalComponentEnvironmentSwitch({
       env,
@@ -63,13 +64,46 @@ function applyStrategyEnvironmentOverrides({ strategies, env } = {}) {
     }) !== false) {
       continue
     }
+    disabledStrategyIds.add(strategyId)
     resolvedStrategies[strategyId] = disableStrategy({
       strategy: resolvedStrategies[strategyId],
       setting,
       mode,
     })
   }
-  return resolvedStrategies
+  return {
+    strategies: resolvedStrategies,
+    disabledStrategyIds,
+  }
+}
+
+function removeEnvironmentDisabledExecutionRoutes({ executionRouting, disabledStrategyIds } = {}) {
+  if (disabledStrategyIds.size === 0 ||
+      !executionRouting ||
+      typeof executionRouting !== "object" ||
+      Array.isArray(executionRouting) ||
+      !Array.isArray(executionRouting.routes)) {
+    return executionRouting
+  }
+  const routes = executionRouting.routes.filter((route) => {
+    if (!route || typeof route !== "object" || Array.isArray(route) ||
+        typeof route.strategyId !== "string") {
+      return true
+    }
+    let strategyId
+    try {
+      strategyId = normalizeStrategyId({ strategyId: route.strategyId })
+    } catch {
+      return true
+    }
+    return !disabledStrategyIds.has(strategyId)
+  })
+  return routes.length === executionRouting.routes.length
+    ? executionRouting
+    : {
+      ...executionRouting,
+      routes,
+    }
 }
 
 function resolveComponentOverrides({ config, env } = {}) {
@@ -101,7 +135,7 @@ export function applyHarvesterComponentEnvironmentOverrides({ config, env = proc
   if (!config || typeof config !== "object" || Array.isArray(config)) {
     throw new TypeError("config must be an application configuration object")
   }
-  const strategies = applyStrategyEnvironmentOverrides({
+  const strategyOverrides = applyStrategyEnvironmentOverrides({
     strategies: config.strategies ?? {},
     env,
   })
@@ -109,9 +143,14 @@ export function applyHarvesterComponentEnvironmentOverrides({ config, env = proc
     config,
     env,
   })
+  const executionRouting = removeEnvironmentDisabledExecutionRoutes({
+    executionRouting: config.executionRouting,
+    disabledStrategyIds: strategyOverrides.disabledStrategyIds,
+  })
   return {
     ...config,
-    strategies,
+    strategies: strategyOverrides.strategies,
+    ...(executionRouting === config.executionRouting ? {} : { executionRouting }),
     ...(components === undefined ? {} : { components }),
   }
 }
