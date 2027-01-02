@@ -277,7 +277,10 @@ test("exposes the account-scoped Binance merge port only with complete capabilit
       side: "BUY",
     },
   })
-  assert.deepEqual(port.cancelOrder({ symbol: "BTCUSDT", orderId: "101" }), {
+  assert.deepEqual(port.cancelOrder({
+    symbol: "BTCUSDT",
+    orderId: "101",
+  }), {
     ok: true,
     mutationOutcome: "CONFIRMED",
   })
