@@ -72,7 +72,7 @@ function createAccountAdapter({ scope, available = true, listResult } = {}) {
   }
 }
 
-test("reuses per-runtime merge state and exposes readiness, mutation and reconciliation states", () => {
+test("reuses per-runtime merge state and exposes mutation status", () => {
   const runtime = {}
   const mergeState = getMergeState(runtime)
   assert.equal(getMergeState(runtime), mergeState)
@@ -110,7 +110,9 @@ test("reuses per-runtime merge state and exposes readiness, mutation and reconci
     allowOrderMutations: true,
     mergeState,
   }).orderMutationState, "RECONCILIATION_REQUIRED")
+})
 
+test("falls back to mutation readiness and fails closed when capability checks throw", () => {
   const fallback = createStatus({
     brokerPort: {
       isMutationReady: () => true,
