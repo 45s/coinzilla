@@ -91,7 +91,7 @@ function summarizeShutdownMarket(market) {
   if (market?.marketSafetyDiagnostics &&
       typeof market.marketSafetyDiagnostics === "object" &&
       !Array.isArray(market.marketSafetyDiagnostics)) {
-    summary.marketSafetyDiagnostics = market.marketSafetyDiagnostics
+    summary.marketSafetyDiagnostics = summarizeShutdownDiagnosticValue(market.marketSafetyDiagnostics)
   }
   for (const field of ["shutdownSafetyRevision", "marketRevision"]) {
     if (Number.isSafeInteger(market?.[field]) && market[field] >= 0) {
@@ -100,7 +100,7 @@ function summarizeShutdownMarket(market) {
   }
   if (market?.failure && typeof market.failure === "object" &&
       !Array.isArray(market.failure)) {
-    summary.failure = market.failure
+    summary.failure = summarizeShutdownDiagnosticValue(market.failure)
   }
   return summary
 }
