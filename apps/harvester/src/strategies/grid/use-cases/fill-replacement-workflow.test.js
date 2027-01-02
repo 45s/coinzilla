@@ -9,12 +9,24 @@ import {
 function createContext() {
   return {
     levelsInfo: new Map([
-      ["10", { orders: [{ id: "order-1", clientOrderId: "client-1" }] }],
-      ["11", { orders: [{ id: "order-2", clientOrderId: "client-2" }] }],
+      ["10", {
+        orders: [{
+          id: "order-1",
+          clientOrderId: "client-1",
+        }],
+      }],
+      ["11", {
+        orders: [{
+          id: "order-2",
+          clientOrderId: "client-2",
+        }],
+      }],
     ]),
     pendingFilledOrders: new Map([["order-1", {}]]),
     pendingFillReconciliation: new Set(["order-1"]),
-    pendingFillIdsByOrder: new Map([["order-1", new Set(["fill-1"])]]),
+    pendingFillIdsByOrder: new Map([
+      ["order-1", new Set(["fill-1"])],
+    ]),
     accumulatedFills: new Map([["order-1", { quantity: "1" }]]),
     seenFillIds: new Map([["order-1", new Set(["fill-1"])]]),
   }
