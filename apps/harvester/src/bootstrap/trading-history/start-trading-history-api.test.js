@@ -1211,7 +1211,10 @@ asset: market.quoteAsset }),
   }))
   return {
     async getExchangeMarkets() {
-      return { ok: true, data: [market] }
+      return {
+        ok: true,
+        data: [market],
+      }
     },
     async getCanonicalOrderHistory() {
       return { ok: true,
@@ -1421,7 +1424,10 @@ function createStartupSyncBroker() {
   })
   const broker = {
     async getExchangeMarkets() {
-      return { ok: true, data: [createStartupHistoryOrder().market] }
+      return {
+        ok: true,
+        data: [createStartupHistoryOrder().market],
+      }
     },
     async getOpenOrders() {
       return { ok: true,
