@@ -223,15 +223,158 @@ describe('TradingComponent', () => {
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('READY');
   });
 
-  it('keeps Binance and Spot selectable without sending unsupported requests', async () => {
+  it('loads Binance Spot open orders and completes the merge from the Trading page', async () => {
     const fixture = await createFixture();
-    const broker = fixture.nativeElement.querySelector('select') as HTMLSelectElement;
+    const root = fixture.nativeElement as HTMLElement;
+    const binanceBase = 'http://127.0.0.1:4201/api/v1/trading/console/binance/spot';
+    const broker = root.querySelector('.selectors select') as HTMLSelectElement;
     broker.value = 'binance';
     broker.dispatchEvent(new Event('change'));
     fixture.detectChanges();
 
-    expect((fixture.nativeElement as HTMLElement).textContent).toContain('OUT OF SCOPE');
-    http.expectNone(`${BASE}/workspace`);
+    const initialWorkspace = http.expectOne(`${binanceBase}/workspace`);
+    initialWorkspace.flush({
+      ok: true,
+      data: {
+        provider: 'binance',
+        marketType: 'spot',
+        providerInstanceId: 'binance-testnet',
+        accountId: 'primary',
+        environment: 'testnet',
+        connected: true,
+        userDataReady: true,
+        allowLiveOrderMutations: true,
+        orderMutationState: 'READY',
+        mergeAvailable: true,
+        reconciliationSupported: false,
+        observedAt: new Date().toISOString(),
+        data: {
+          markets: { ok: true, data: [{ symbol: 'BTCUSDT' }] },
+          mergeableOrders: { ok: true, data: [] },
+        },
+      },
+    });
+    await flushApplicationWorkflows();
+    fixture.detectChanges();
+
+    const market = root.querySelector('.market-selector select') as HTMLSelectElement;
+    market.value = 'BTCUSDT';
+    market.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+
+    http.expectOne(`${binanceBase}/workspace?symbol=BTCUSDT`).flush({
+      ok: true,
+      data: {
+        provider: 'binance',
+        marketType: 'spot',
+        providerInstanceId: 'binance-testnet',
+        accountId: 'primary',
+        environment: 'testnet',
+        symbol: 'BTCUSDT',
+        connected: true,
+        userDataReady: true,
+        allowLiveOrderMutations: true,
+        orderMutationState: 'READY',
+        mergeAvailable: true,
+        reconciliationSupported: false,
+        observedAt: new Date().toISOString(),
+        data: {
+          markets: { ok: true, data: [{ symbol: 'BTCUSDT' }] },
+          mergeableOrders: {
+            ok: true,
+            data: ['101', '102'].map((brokerOrderId) => ({
+              brokerOrderId,
+              providerInstanceId: 'binance-testnet',
+              accountId: 'primary',
+              environment: 'testnet',
+              symbol: 'BTCUSDT',
+              side: 'BUY',
+              type: 'LIMIT',
+              status: 'OPEN',
+              remainingQuantity: '0.001',
+              limitPrice: '65000',
+              timeInForce: 'GTC',
+            })),
+          },
+        },
+      },
+    });
+    await flushApplicationWorkflows();
+    fixture.detectChanges();
+
+    const checkboxes = Array.from(root.querySelectorAll<HTMLInputElement>('.merge-order input[type="checkbox"]'));
+    expect(checkboxes).toHaveLength(2);
+    for (const checkbox of checkboxes) {
+      checkbox.checked = true;
+      checkbox.dispatchEvent(new Event('change'));
+    }
+    fixture.detectChanges();
+    findButton(root, 'Preview merge').click();
+
+    const previewRequest = http.expectOne(`${binanceBase}/merge-preview`);
+    expect(previewRequest.request.body.sourceOrderIds).toEqual(['101', '102']);
+    expect(previewRequest.request.body.providerInstanceId).toBe('binance-testnet');
+    expect(previewRequest.request.body.accountId).toBe('primary');
+    expect(previewRequest.request.body.environment).toBe('testnet');
+    previewRequest.flush({
+      ok: true,
+      data: {
+        sourceOrders: [],
+        replacement: {
+          symbol: 'BTCUSDT',
+          side: 'BUY',
+          quantity: '0.002',
+          price: '65000',
+          timeInForce: 'GTC',
+          sourceOrderIds: ['101', '102'],
+        },
+      },
+    });
+    await flushApplicationWorkflows();
+    fixture.detectChanges();
+
+    const confirmation = root.querySelector('.merge-confirmation input') as HTMLInputElement;
+    confirmation.value = 'MERGE SELECTED ORDERS';
+    confirmation.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    findButton(root, 'Cancel sources and place replacement').click();
+
+    const mergeRequest = http.expectOne(`${binanceBase}/merge`);
+    expect(mergeRequest.request.body.sourceOrderIds).toEqual(['101', '102']);
+    expect(mergeRequest.request.body.confirmation).toBe('MERGE SELECTED ORDERS');
+    mergeRequest.flush({
+      ok: true,
+      data: { replacementOrder: { brokerOrderId: '201' } },
+      mutationOutcome: 'CONFIRMED',
+      orderOutcome: 'CONFIRMED',
+    });
+    await flushApplicationWorkflows();
+    http.expectOne(`${binanceBase}/workspace?symbol=BTCUSDT`).flush({
+      ok: true,
+      data: {
+        provider: 'binance',
+        marketType: 'spot',
+        providerInstanceId: 'binance-testnet',
+        accountId: 'primary',
+        environment: 'testnet',
+        symbol: 'BTCUSDT',
+        connected: true,
+        userDataReady: true,
+        allowLiveOrderMutations: true,
+        orderMutationState: 'READY',
+        mergeAvailable: true,
+        reconciliationSupported: false,
+        observedAt: new Date().toISOString(),
+        data: {
+          markets: { ok: true, data: [{ symbol: 'BTCUSDT' }] },
+          mergeableOrders: { ok: true, data: [] },
+        },
+      },
+    });
+    await flushApplicationWorkflows();
+    fixture.detectChanges();
+
+    expect(root.textContent).toContain('Replacement order confirmed');
   });
 
   it('selects any active Futures market and reconciles that market before order entry', async () => {
