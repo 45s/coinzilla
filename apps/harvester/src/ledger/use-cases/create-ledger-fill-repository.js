@@ -8,8 +8,10 @@ export function createFillRepository({ scope, counters, positionRepositories, or
       const [{ market }] = canonicalFills
       const writes = await Promise.allSettled(positionRepositories.map((positionRepository) =>
         positionRepository.applyFillPage({
-          scope: { providerIdentity: scope.providerIdentity,
-environment },
+          scope: {
+            providerIdentity: scope.providerIdentity,
+            environment,
+          },
           market,
           lastTradeId,
           lastExecutedAt,
@@ -18,8 +20,10 @@ environment },
         })))
       const failures = writes.filter((result) => result.status === "rejected")
       if (failures.length > 0) {
-        const error = new AggregateError(failures.map((result) => result.reason),
-          "Ledger compact position page did not persist to every available store")
+        const error = new AggregateError(
+          failures.map((result) => result.reason),
+          "Ledger compact position page did not persist to every available store",
+        )
         error.code = "LEDGER_COMPACT_DUAL_STORE_WRITE_FAILED"
         throw error
       }
