@@ -76,7 +76,10 @@ function getReportedUnresolvedOrders({ tradingEngine,
   }
   return reports.filter((report) => {
     const currentOrder = orders.find((order) =>
-      matchesReportedOrderIdentity({ report, order }))
+      matchesReportedOrderIdentity({
+        report,
+        order,
+      }))
     return !currentOrder || !terminalOrderStatuses.has(currentOrder.status)
   })
 }
