@@ -138,6 +138,7 @@ function createRuntimeFixture({
   }),
   tradingEngine,
   includeOpenOrders,
+  includeManualOrderReads,
 } = {}) {
   const accountSnapshot = { balances: [] }
   const portfolioValue = { id: "portfolio" }
@@ -145,6 +146,7 @@ function createRuntimeFixture({
     accountSnapshot,
     tradingEngine,
     includeOpenOrders,
+    includeManualOrderReads,
   })
   let startupCompletions = 0
   const runtime = createHarvesterRuntimeResult({
