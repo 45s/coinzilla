@@ -694,10 +694,10 @@ button:focus-visible {
 /* The lifetime indicator sits directly below the avatar and account identity. */
 .account-identity {
   display: grid;
-  grid-template-columns: 12px 34px minmax(0, 1fr);
+  grid-template-columns: 12px 18px 34px minmax(0, 1fr);
   grid-template-rows: auto 4px;
   align-items: center;
-  column-gap: 9px;
+  column-gap: 5px;
   row-gap: 5px;
 }
 
@@ -706,18 +706,53 @@ button:focus-visible {
   grid-row: 1;
 }
 
-.account-avatar {
+.account-reconnect-button {
+  display: grid;
   grid-column: 2;
   grid-row: 1;
+  width: 18px;
+  height: 18px;
+  padding: 1px;
+  place-items: center;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-muted, var(--muted));
+  cursor: pointer;
 }
 
-.account-main {
+.account-reconnect-button:hover:not(:disabled) {
+  background: var(--line);
+  color: var(--accent-blue, var(--accent));
+}
+
+.account-reconnect-button:disabled {
+  cursor: default;
+  opacity: .45;
+}
+
+.account-reconnect-button svg {
+  width: 13px;
+  height: 13px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.account-avatar {
   grid-column: 3;
   grid-row: 1;
 }
 
+.account-main {
+  grid-column: 4;
+  grid-row: 1;
+}
+
 .account-token-health {
-  grid-column: 2 / -1;
+  grid-column: 3 / -1;
   grid-row: 2;
   display: block;
   width: 100%;
