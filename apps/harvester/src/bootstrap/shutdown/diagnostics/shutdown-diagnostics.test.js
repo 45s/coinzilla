@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 
-import { createFailureRecorder, createShutdownDiagnostics } from "./shutdown-diagnostics.js"
+import { createFailureRecorder, createShutdownDiagnostics, reportShutdownFailure } from "./shutdown-diagnostics.js"
 
 function createUnresolvedOrder() {
   return {
@@ -426,4 +426,50 @@ test("collects fulfilled nested arrays and ignores successful nested phase resul
     context.stageFailures[0].errors.map((entry) => entry.message),
     [nestedError.message],
   )
+})
+
+
+test("preserves the original shutdown failure when final diagnostic sinks throw", () => {
+  const failure = Object.assign(new Error("strategy safety could not be proven"), {
+    code: "STRATEGY_SAFETY_UNPROVEN",
+  })
+  const state = { status: "STOPPING" }
+  const context = {
+    shutdownStartedFromStatus: "READY",
+    shutdownCorrelationId: "final-logger-failure-session",
+    auditReasons: ["STRATEGY_SAFETY_UNPROVEN"],
+    recoverySellFindings: [],
+    stageFailures: [],
+    state,
+    unresolvedOrders: [],
+    strategyShutdownCoordinator: {
+      getSafetySnapshot: () => [{ status: "UNSAFE" }],
+    },
+    phaseRunner: {
+      getPendingOperationsSnapshot: () => [],
+    },
+  }
+
+  assert.throws(() => reportShutdownFailure({
+    error: failure,
+    context,
+    state,
+    options: {
+      logger: {
+        error() {
+          throw new Error("final error transport unavailable")
+        },
+      },
+    },
+    phaseRunner: {
+      logPhase() {
+        throw new Error("phase logger unavailable")
+      },
+    },
+    shutdownRequestedAt: 100,
+    now: () => 125,
+  }), (error) => error === failure)
+
+  assert.equal(state.status, "SHUTDOWN_INCOMPLETE")
+  assert.equal(failure.shutdownDiagnostics.shutdownCorrelationId, "final-logger-failure-session")
 })
