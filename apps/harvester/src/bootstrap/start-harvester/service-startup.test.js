@@ -149,7 +149,6 @@ function createExactGridMarketPriceFixture() {
   }
   return { calls,
     price,
-    engineResult,
     portfolio,
     gridRuntime }
 }
