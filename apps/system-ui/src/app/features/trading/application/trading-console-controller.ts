@@ -15,6 +15,9 @@ export interface FuturesTradingSettingsView {
 export interface TradingConsoleWorkspace {
   readonly provider?: string
   readonly marketType?: string
+  readonly providerInstanceId?: string
+  readonly accountId?: string
+  readonly reconciliationSupported?: boolean
   readonly symbol?: string
   readonly environment: string
   readonly connected: boolean
