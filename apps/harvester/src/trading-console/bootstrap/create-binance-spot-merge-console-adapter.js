@@ -468,4 +468,27 @@ export function createBinanceSpotMergeConsoleAdapter({
   runtime,
   env = process.env,
   logger,
+} = {}) {
+  if (Array.isArray(runtime?.accountRuntimes)) {
+    return createMultiAccountAdapter({
+      runtime,
+      env,
+      logger,
+      createAdapter: createBinanceSpotMergeConsoleAdapter,
+      accountScopeFailure,
+    })
+  }
+  if (runtime?.providerType !== "binance" || typeof runtime.getTradingConsoleMergePort !== "function") {
+    return createUnavailableAdapter()
+  }
+  const brokerPort = runtime.getTradingConsoleMergePort()
+  if (!brokerPort) {
+    return createUnavailableAdapter()
+  }
+  return createConfiguredAdapter({
+    runtime,
+    brokerPort,
+    env,
+    logger,
+  })
 }
