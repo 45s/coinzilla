@@ -1,6 +1,5 @@
 import { traceGridOrder } from "./trace-order.js"
 
-const START_DELAY_MS = 10_000
 import { createStartOperation } from "./market-startup-workflow.js"
 
 import {
