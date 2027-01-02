@@ -555,6 +555,10 @@ function createMultiAccountAdapter({ runtime, env, logger }) {
     })
   }
 
+  if (availableAdapters.length === 1) {
+    return availableAdapters[0]
+  }
+
   return Object.freeze({
     available: availableAdapters.length > 0,
     provider: "binance",
