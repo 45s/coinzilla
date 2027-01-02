@@ -10,7 +10,11 @@ import {
 import { resolveGridFillCommissionAccounting } from "./commission-accounting.js"
 import { traceGridOrder } from "./trace-order.js"
 
-function addPendingCommission({ context, orderKey, fill }) {
+function addPendingCommission({
+    context,
+    orderKey,
+    fill,
+  }) {
   const pendingIds = context.pendingFillIdsByOrder.get(orderKey) ?? new Set()
   pendingIds.add(fill.id)
   context.pendingFillIdsByOrder.set(orderKey, pendingIds)
@@ -132,7 +136,11 @@ function updateAccumulatedFill({
     orderKey,
     fill,
   }) {
-  removePendingCommission({ context, orderKey, fillId: fill.id })
+  removePendingCommission({
+    context,
+    orderKey,
+    fillId: fill.id,
+  })
   const quantity = resolveCanonicalFillQuantity(fill)
   const commissionAccounting = resolveGridFillCommissionAccounting(fill)
   const accumulated = context.accumulatedFills.get(orderKey) ?? {
@@ -193,11 +201,18 @@ function traceAccumulatedFill({
 
 export function accumulateFill({ context, orderId, fill }) {
   if (!fill || typeof fill !== "object" || !fill.id) {
-    traceFillSkipped({ context, orderId })
+    traceFillSkipped({
+      context,
+      orderId,
+    })
     return
   }
   const orderKey = String(orderId)
-  traceFillInput({ context, orderKey, fill })
+  traceFillInput({
+    context,
+    orderKey,
+    fill,
+  })
   const seenFillIds = context.seenFillIds.get(orderKey)
   if (seenFillIds?.has(fill.id)) {
     traceDuplicateFill({
@@ -208,9 +223,23 @@ export function accumulateFill({ context, orderId, fill }) {
     return
   }
   if (fill.commissionStatus !== "COMPLETE") {
-    deferIncompleteCommission({ context, orderKey, fill })
+    deferIncompleteCommission({
+      context,
+      orderKey,
+      fill,
+    })
     return
   }
-  const { quantity, commissionAccounting } = updateAccumulatedFill({ context, orderKey, fill })
-  traceAccumulatedFill({ context, orderKey, fill, quantity, commissionAccounting })
+  const { quantity, commissionAccounting } = updateAccumulatedFill({
+    context,
+    orderKey,
+    fill,
+  })
+  traceAccumulatedFill({
+    context,
+    orderKey,
+    fill,
+    quantity,
+    commissionAccounting,
+  })
 }
