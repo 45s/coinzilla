@@ -8822,7 +8822,9 @@
         "src/bootstrap/notifications/subscribe-harvester-telegram-notifications.js",
         "src/strategies/grid/use-cases/commission-accounting.js",
         "src/strategies/grid/domain/market-readiness.js",
-        "src/strategies/grid/use-cases/trace-order.js"
+        "src/strategies/grid/use-cases/trace-order.js",
+        "src/strategies/grid/use-cases/fill-accumulation.js",
+        "src/strategies/grid/use-cases/fill-replacement-workflow.js"
       ],
       "integrationRequired": true,
       "tests": [
