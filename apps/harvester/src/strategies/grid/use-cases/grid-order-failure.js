@@ -54,23 +54,41 @@ function createGridSubmissionFailure({ context,
   })
 }
 
-function enrichGridSubmissionFailure({ context,
-  failure,
-  error,
-  side,
-  price,
-  definiteRejection }) {
+function getGridSubmissionFailureIdentity(error) {
+  return {
+    clientOrderId: error?.clientOrderId ?? error?.order?.clientOrderId,
+    brokerOrderId: error?.brokerOrderId ?? error?.order?.brokerOrderId,
+  }
+}
+
+function getGridSubmissionFailureBrokerDetails(error) {
+  const wrappedRuntimeError = error instanceof GridRuntimeError
+  return {
+    brokerErrorCode: error?.cause?.code ?? (wrappedRuntimeError ? undefined : error?.code),
+    brokerErrorMessage: error?.cause?.message ?? (wrappedRuntimeError ? undefined : error?.message),
+  }
+}
+
+function markGridSubmissionUnresolved({ context, failure, side, price }) {
+  context.submissionUnresolved = true
+  context.unresolvedSubmissionOrder = createUnresolvedSubmissionOrder({
+    error: failure,
+    side,
+    price,
+  })
+}
+
+function enrichGridSubmissionFailure({ context, failure, error, side, price, definiteRejection }) {
   failure.outcomeUnknown = !definiteRejection
-  failure.clientOrderId = error?.clientOrderId ?? error?.order?.clientOrderId
-  failure.brokerOrderId = error?.brokerOrderId ?? error?.order?.brokerOrderId
-  failure.brokerErrorCode = error?.cause?.code ??
-    (error instanceof GridRuntimeError ? undefined : error?.code)
-  failure.brokerErrorMessage = error?.cause?.message ??
-    (error instanceof GridRuntimeError ? undefined : error?.message)
+  Object.assign(
+    failure,
+    getGridSubmissionFailureIdentity(error),
+    getGridSubmissionFailureBrokerDetails(error),
+  )
   if (!definiteRejection) {
-    context.submissionUnresolved = true
-    context.unresolvedSubmissionOrder = createUnresolvedSubmissionOrder({
-      error: failure,
+    markGridSubmissionUnresolved({
+      context,
+      failure,
       side,
       price,
     })
