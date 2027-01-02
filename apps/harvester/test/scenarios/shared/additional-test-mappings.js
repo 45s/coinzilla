@@ -121,8 +121,8 @@ export const ADDITIONAL_TEST_MAPPINGS = Object.freeze({
       name: "rejects conflicting volatility settings for a market routed to CG and LPR",
     },
     {
-      path: "src/bootstrap/config/resolve-harvester-options.test.js",
-      name: "rejects an LPR route unless the LPR strategy is explicitly enabled",
+      path: "src/bootstrap/config/resolve-legacy-position-reducer-pairs.test.js",
+      name: "requires the LPR strategy to be explicitly enabled before resolving routes",
     },
     {
       path: "src/bootstrap/config/resolve-harvester-options.test.js",
