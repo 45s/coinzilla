@@ -169,25 +169,26 @@ function traceGridDispatch({
 }
 
 function resolveGridMarketPriceBlocker({ input, gridRuntime, startup, resources, engineResult } = {}) {
-  const blocker = !gridRuntime
-    ? {
-        outcome: "BLOCKED",
-        reasonCode: "GRID_RUNTIME_NOT_AVAILABLE",
-        explanation: "Grid has an enabled execution route, but its runtime was not composed for this market.",
-      }
-    : startup.tradingEnabled !== true
-      ? {
-          outcome: "SKIPPED",
-          reasonCode: "GRID_TRADING_DISABLED",
-          explanation: "Grid did not observe the market price because trading is disabled for this process.",
-        }
-      : resources.userDataState.ready !== true
-        ? {
-            outcome: "WAIT",
-            reasonCode: "GRID_USER_DATA_NOT_READY",
-            explanation: "Grid received the market event before account user-data readiness opened; no order action was attempted.",
-          }
-        : undefined
+  let blocker
+  if (!gridRuntime) {
+    blocker = {
+      outcome: "BLOCKED",
+      reasonCode: "GRID_RUNTIME_NOT_AVAILABLE",
+      explanation: "Grid has an enabled execution route, but its runtime was not composed for this market.",
+    }
+  } else if (startup.tradingEnabled !== true) {
+    blocker = {
+      outcome: "SKIPPED",
+      reasonCode: "GRID_TRADING_DISABLED",
+      explanation: "Grid did not observe the market price because trading is disabled for this process.",
+    }
+  } else if (resources.userDataState.ready !== true) {
+    blocker = {
+      outcome: "WAIT",
+      reasonCode: "GRID_USER_DATA_NOT_READY",
+      explanation: "Grid received the market event before account user-data readiness opened; no order action was attempted.",
+    }
+  }
   if (!blocker) {
     return undefined
   }
@@ -202,23 +203,7 @@ function resolveGridMarketPriceBlocker({ input, gridRuntime, startup, resources,
   return createGridDispatchDecision(blocker)
 }
 
-async function observeGridMarketPrice({
-  input,
-  gridRuntime,
-  startup,
-  resources,
-  engineResult,
-} = {}) {
-  const blocker = resolveGridMarketPriceBlocker({
-    input,
-    gridRuntime,
-    startup,
-    resources,
-    engineResult,
-  })
-  if (blocker) {
-    return blocker
-  }
+async function dispatchGridMarketPrice({ input, gridRuntime, startup, resources, engineResult } = {}) {
   traceGridDispatch({
     startup,
     input,
@@ -289,6 +274,32 @@ async function observeGridMarketPrice({
       explanation: "Grid could not complete its market-price observation; inspect the associated runtime error.",
     })
   }
+}
+
+async function observeGridMarketPrice({
+  input,
+  gridRuntime,
+  startup,
+  resources,
+  engineResult,
+} = {}) {
+  const blocker = resolveGridMarketPriceBlocker({
+    input,
+    gridRuntime,
+    startup,
+    resources,
+    engineResult,
+  })
+  if (blocker) {
+    return blocker
+  }
+  return dispatchGridMarketPrice({
+    input,
+    gridRuntime,
+    startup,
+    resources,
+    engineResult,
+  })
 }
 
 /**
