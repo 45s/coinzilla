@@ -92,7 +92,10 @@ test("suppresses Grid trace records unless the exact bootstrap flag enables them
   })
 
   assert.deepEqual(records, [
-    { message: "ordinary application debug record", symbol: "HYPEUSDT" },
+    {
+      message: "ordinary application debug record",
+      symbol: "HYPEUSDT",
+    },
   ])
 })
 
