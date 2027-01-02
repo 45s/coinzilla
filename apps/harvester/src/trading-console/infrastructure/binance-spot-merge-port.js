@@ -42,6 +42,7 @@ function validateBrokerPort(broker) {
     "getManualOpenOrders",
     "getManualOrder",
     "getManualMarketRules",
+    "getExchangeMarkets",
     "getOrderPriceBounds",
     "getOpenOrders",
     "cancelOrder",
