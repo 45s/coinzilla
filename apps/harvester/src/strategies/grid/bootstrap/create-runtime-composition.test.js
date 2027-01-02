@@ -942,6 +942,7 @@ test("emits opt-in Grid decision and order lifecycle diagnostics through DEBUG o
 test("keeps Grid order traces disabled unless DEBUG_GRID_ORDER is exactly enabled", async () => {
   const debugRecords = []
   const startup = createScenarioStartup()
+  startup.env = { DEBUG_GRID_ORDER: "true" }
   startup.logger = {
     debug: (record) => debugRecords.push(record),
     info: () => {},
