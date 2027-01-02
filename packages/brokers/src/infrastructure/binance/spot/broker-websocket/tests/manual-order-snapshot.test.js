@@ -30,7 +30,10 @@ function createBroker(handler) {
     "order.status": handler,
   })
   broker.tradingConnection = rpc
-  return { broker, rpc }
+  return {
+    broker,
+    rpc,
+  }
 }
 
 test("getOrderPriceBounds preserves the requested symbol and side even when no dynamic filter applies", async () => {
