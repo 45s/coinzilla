@@ -17,18 +17,15 @@ function resolveAccount({ accounts, data } = {}) {
     account.providerIdentity.providerType === data.providerType
     && account.providerIdentity.providerInstanceId === data.providerInstanceId
     && account.providerIdentity.accountId === data.accountId
-    && account.symbols.includes(data.symbol)
     && (data.environment === undefined || account.environment === data.environment))
   return matches.length === 1 ? matches[0] : null
 }
 
 function validateLiveFillTrigger({ data, account } = {}) {
-  if (!account || typeof data.symbol !== "string" || typeof data.tradeId !== "string"
-    || typeof data.brokerOrderId !== "string") {
+  if (!account || typeof data.tradeId !== "string" || typeof data.brokerOrderId !== "string") {
     return false
   }
-  return account.symbols.includes(data.symbol)
-    && Boolean(account.broker)
+  return Boolean(account.broker)
 }
 
 function logUnmappedLiveFill({ logger, data } = {}) {
@@ -38,7 +35,6 @@ function logUnmappedLiveFill({ logger, data } = {}) {
     details: {
       message: "Live fill could not be mapped to one active broker-history account; no per-fill write was attempted.",
       errorCode: "LEDGER_LIVE_FILL_ACCOUNT_UNAVAILABLE",
-      symbol: data?.symbol ?? null,
       tradeId: data?.tradeId ?? null,
       brokerOrderId: data?.brokerOrderId ?? null,
     },
@@ -49,7 +45,6 @@ function createLiveFillDetails({ account, data } = {}) {
   return {
     environment: account.environment,
     ...account.providerIdentity,
-    symbol: data.symbol,
     tradeId: data.tradeId,
     brokerOrderId: data.brokerOrderId,
   }

@@ -5,6 +5,20 @@ import { resolveBrokerHistoryCapabilities } from "../../use-cases/synchronize-ac
 import { assertLedgerExecutionRepository } from "../application/ports/ledger-execution-repository.js"
 import { assertLedgerOrderHistoryRepository } from "../application/ports/ledger-order-history-repository.js"
 import { assertLedgerHistoryCursorRepository } from "../application/ports/ledger-history-cursor-repository.js"
+import { createFillRepository } from "./create-ledger-fill-repository.js"
+import {
+  logSynchronizationEvent,
+  logSynchronizationOutcome,
+  logSynchronizationStart,
+} from "./synchronization-logger.js"
+import {
+  createCompletedStatus,
+  createFailedStatus,
+  createRunningStatus,
+  resolveDiagnostics,
+  resolveFinalStatus,
+  resolveSynchronizationResultErrorCode,
+} from "./synchronization-status.js"
 
 const VALID_ENVIRONMENTS = new Set(["testnet", "live"])
 
@@ -47,24 +61,6 @@ function validateBrokerHistoryReaders({ broker } = {}) {
   }
 }
 
-function validateMarketMetadataReader({ getMarketMetadata } = {}) {
-  if (typeof getMarketMetadata !== "function") {
-    throw new TypeError("Ledger synchronization requires canonical market metadata for configured symbols")
-  }
-}
-
-function validateConfiguredSymbols({ symbols } = {}) {
-  const validSymbols = Array.isArray(symbols)
-    && symbols.length > 0
-    && symbols.every((symbol) => typeof symbol === "string" && symbol.trim() !== "")
-  if (!validSymbols) {
-    throw new TypeError("Ledger synchronization requires configured market symbols")
-  }
-  if (new Set(symbols).size !== symbols.length) {
-    throw new TypeError("Ledger synchronization market symbols must be unique")
-  }
-}
-
 function validateRebuildOption({ forceRebuild } = {}) {
   if (forceRebuild !== undefined && typeof forceRebuild !== "boolean") {
     throw new TypeError("Ledger synchronization forceRebuild must be a boolean")
@@ -75,306 +71,8 @@ function validateSynchronizationInput({ input } = {}) {
   validateBrokerHistoryReaders({
     broker: input?.broker,
   })
-  validateMarketMetadataReader({
-    getMarketMetadata: input?.getMarketMetadata,
-  })
-  validateConfiguredSymbols({
-    symbols: input?.symbols,
-  })
   validateRebuildOption({
     forceRebuild: input?.forceRebuild,
-  })
-}
-
-function toNullableStatusValue(value) {
-  return value ?? null
-}
-
-function createLastPersistedOrderFields(status = {}) {
-  return {
-    lastPersistedOrderId: toNullableStatusValue(status.lastPersistedOrderId),
-    lastPersistedOrderMarket: toNullableStatusValue(status.lastPersistedOrderMarket),
-  }
-}
-
-function createStatusProgressFields({ diagnostics = {}, counters = {} } = {}) {
-  return {
-    marketsAttempted: Object.freeze([...(diagnostics.marketsAttempted ?? [])]),
-    marketsQueried: Object.freeze([...(diagnostics.marketsQueried ?? [])]),
-    marketsFailed: Object.freeze([...(diagnostics.marketsFailed ?? [])]),
-    ordersObserved: diagnostics.ordersObserved ?? 0,
-    fillsObserved: diagnostics.fillsObserved ?? 0,
-    fillsPersisted: diagnostics.fillsPersisted ?? 0,
-    executionsInserted: counters.executionsInserted ?? 0,
-    executionsDuplicate: counters.executionsDuplicate ?? 0,
-    currentMarket: diagnostics.currentMarket ?? null,
-    ...createLastPersistedOrderFields(diagnostics),
-    lastPersistedTradeId: diagnostics.lastPersistedTradeId ?? null,
-    lastExecutedAt: diagnostics.lastExecutedAt ?? null,
-  }
-}
-
-function createRunningStatus({
-  runId,
-  startedAt,
-  diagnostics = {},
-  counters = {},
-  lastSuccessfulSyncAt = null,
-} = {}) {
-  return Object.freeze({
-    runId,
-    status: "running",
-    startedAt: new Date(startedAt).toISOString(),
-    completedAt: null,
-    ...createStatusProgressFields({
-      diagnostics,
-      counters,
-    }),
-    lastSuccessfulSyncAt,
-    errorCode: null,
-  })
-}
-
-function resolveSynchronizationErrors({ result } = {}) {
-  return Array.isArray(result?.errors)
-    ? result.errors.filter((error) => error !== null && error !== undefined)
-    : []
-}
-
-function resolveSynchronizationError({ result } = {}) {
-  const errors = resolveSynchronizationErrors({ result })
-  if (errors.length === 1) {
-    return errors[0]
-  }
-  if (errors.length > 1) {
-    return new AggregateError(errors, "Ledger account-history synchronization failed")
-  }
-  return undefined
-}
-
-function resolveSynchronizationResultErrorCode({ result } = {}) {
-  return resolveSynchronizationErrors({ result })
-    .find((error) => typeof error?.code === "string")?.code ?? null
-}
-
-function resolveDiagnostics({ result } = {}) {
-  if (result?.ok === true) {
-    return result.data ?? {}
-  }
-  return resolveSynchronizationErrors({ result })
-    .find((error) => error?.historyDiagnostics)?.historyDiagnostics ?? {}
-}
-
-function resolveFinalStatus({ result, diagnostics } = {}) {
-  if (result?.ok === true) {
-    return "completed"
-  }
-  return Array.isArray(diagnostics.marketsQueried) && diagnostics.marketsQueried.length > 0
-    ? "partially_completed"
-    : "failed"
-}
-
-function createFillRepository({ scope, counters, positionRepositories, orderRepository } = {}) {
-  return Object.freeze({
-    upsertPage: async ({ canonicalFills, environment, lastTradeId, lastExecutedAt, updatedAt } = {}) => {
-      if (!Array.isArray(canonicalFills) || canonicalFills.length === 0
-        || environment !== scope.environment) {
-        throw new TypeError("Ledger compact fill-page persistence requires canonical fills in the active environment")
-      }
-      const [{ market }] = canonicalFills
-      const writes = await Promise.allSettled(positionRepositories.map((positionRepository) =>
-        positionRepository.applyFillPage({
-          scope: { providerIdentity: scope.providerIdentity,
-environment },
-          market,
-          lastTradeId,
-          lastExecutedAt,
-          updatedAt,
-          fills: canonicalFills,
-        })))
-      const failures = writes.filter((result) => result.status === "rejected")
-      if (failures.length > 0) {
-        const error = new AggregateError(failures.map((result) => result.reason),
-          "Ledger compact position page did not persist to every available store")
-        error.code = "LEDGER_COMPACT_DUAL_STORE_WRITE_FAILED"
-        throw error
-      }
-      await orderRepository.applyFillPage({ fills: canonicalFills })
-      const applied = writes.some((result) => result.value?.applied === true)
-      if (applied) {counters.executionsInserted += canonicalFills.length}
-      else {counters.executionsDuplicate += canonicalFills.length}
-      return Object.freeze({ applied,
-stores: Object.freeze(writes.map((result) => result.value)) })
-    },
-  })
-}
-
-function createCompletedStatusDiagnosticFields({ diagnostics = {} } = {}) {
-  const fields = {}
-  if (diagnostics.openOrdersSnapshotAvailable === false) {
-    fields.openOrdersSnapshotAvailable = false
-  }
-  if (Array.isArray(diagnostics.failures) && diagnostics.failures.length > 0) {
-    fields.historyDiagnostics = Object.freeze({ ...diagnostics })
-  }
-  return fields
-}
-
-function createCompletedStatus({
-  runId,
-  startedAt,
-  completedAt,
-  status,
-  diagnostics = {},
-  counters = {},
-  errorCode,
-  lastSuccessfulSyncAt = null,
-} = {}) {
-  const completedAtIso = new Date(completedAt).toISOString()
-  return Object.freeze({
-    runId,
-    status,
-    startedAt: new Date(startedAt).toISOString(),
-    completedAt: completedAtIso,
-    ...createStatusProgressFields({
-      diagnostics,
-      counters,
-    }),
-    lastSuccessfulSyncAt: status === "completed" ? completedAtIso : lastSuccessfulSyncAt,
-    errorCode: errorCode ?? null,
-    ...createCompletedStatusDiagnosticFields({ diagnostics }),
-  })
-}
-
-function createFailedStatus({
-  runId,
-  startedAt,
-  completedAt,
-  counters,
-  errorCode,
-  lastSuccessfulSyncAt,
-} = {}) {
-  return createCompletedStatus({
-    runId,
-    startedAt,
-    completedAt,
-    status: "failed",
-    diagnostics: {},
-    counters,
-    errorCode: errorCode ?? "LEDGER_SYNCHRONIZATION_FAILED",
-    lastSuccessfulSyncAt,
-  })
-}
-
-function describeSynchronizationErrorChain(error) {
-  const pending = [error]
-  const chain = []
-  while (pending.length > 0 && chain.length < 8) {
-    const current = pending.shift()
-    if (!current) {
-      continue
-    }
-    chain.push({
-      name: current.name ?? "Error",
-      code: current.code ?? null,
-    })
-    if (current.cause) {
-      pending.push(current.cause)
-    }
-    if (Array.isArray(current.errors)) {
-      pending.push(...current.errors)
-    }
-  }
-  return chain
-}
-
-function createSynchronizationStatusFields(status = {}) {
-  return {
-    status: status.status ?? "running",
-    marketsAttempted: status.marketsAttempted ?? [],
-    marketsQueried: status.marketsQueried ?? [],
-    marketsFailed: status.marketsFailed ?? [],
-    ordersObserved: status.ordersObserved ?? 0,
-    fillsObserved: status.fillsObserved ?? 0,
-    fillsPersisted: status.fillsPersisted ?? 0,
-    executionsInserted: status.executionsInserted ?? 0,
-    executionsDuplicate: status.executionsDuplicate ?? 0,
-    currentMarket: status.currentMarket ?? null,
-    ...createLastPersistedOrderFields(status),
-    lastPersistedTradeId: status.lastPersistedTradeId ?? null,
-    lastExecutedAt: status.lastExecutedAt ?? null,
-    lastSuccessfulSyncAt: status.lastSuccessfulSyncAt ?? null,
-  }
-}function resolveSynchronizationErrorCode({ status, error } = {}) {
-  return status?.errorCode ?? error?.code ?? null
-}
-
-function logSynchronizationStart({ logger, input, scope, runId, startedAt, now } = {}) {
-  logSynchronizationEvent({
-    logger,
-    level: "info",
-    message: "Ledger history synchronization started",
-    input,
-    scope,
-    status: createRunningStatus({
-      runId,
-      startedAt,
-    }),
-    startedAt,
-    now,
-  })
-}
-
-function createSynchronizationLogEntry({ message, input, scope, status, startedAt, now, error } = {}) {
-  const entry = {
-    message,
-    component: "ledger-history-sync",
-    runId: status?.runId,
-    environment: scope.environment,
-    ...scope.providerIdentity,
-    symbols: [...input.symbols],
-    durationMs: Math.max(0, now() - startedAt),
-    ...createSynchronizationStatusFields(status),
-    errorCode: resolveSynchronizationErrorCode({
-      status,
-      error,
-    }),
-  }
-  if (error !== undefined) {
-    entry.errorName = error?.name ?? "Error"
-    entry.causeChain = describeSynchronizationErrorChain(error)
-  }
-  return entry
-}
-
-function logSynchronizationEvent({ logger, level, ...details } = {}) {
-  try {
-    logger?.[level]?.(createSynchronizationLogEntry(details))
-  } catch {
-    // Ledger diagnostics must never interrupt broker-history synchronization.
-  }
-}
-
-function logSynchronizationOutcome({ logger, input, scope, status, startedAt, now, result } = {}) {
-  let level = "error"
-  let message = "Ledger history synchronization failed"
-  if (status.status === "completed") {
-    level = "info"
-    message = "Ledger history synchronization completed"
-  } else if (status.status === "partially_completed") {
-    level = "warn"
-    message = "Ledger history synchronization partially completed"
-  }
-  logSynchronizationEvent({
-    logger,
-    level,
-    message,
-    input,
-    scope,
-    status,
-    startedAt,
-    now,
-    error: resolveSynchronizationError({ result }),
   })
 }
 
@@ -443,8 +141,6 @@ async function runAccountHistorySynchronization({
 } = {}) {
   return synchronizeAccountHistoryUseCase({
     broker: input.broker,
-    getMarketMetadata: input.getMarketMetadata,
-    symbols: input.symbols,
     forceRebuild: input.forceRebuild === true,
     providerIdentity: scope.providerIdentity,
     environment: scope.environment,

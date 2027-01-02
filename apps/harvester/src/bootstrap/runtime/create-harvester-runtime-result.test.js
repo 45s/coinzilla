@@ -7,6 +7,7 @@ function createRuntimeResources({ accountSnapshot, tradingEngine, includeOpenOrd
     getCanonicalOrderHistory: () => ["orders"],
     getCanonicalOrder: () => ["order"],
     getFills: () => ["fills"],
+    getExchangeMarkets: () => ["markets"],
     getPrices: () => ["prices"],
     getAccountSnapshot: () => accountSnapshot,
     getOpenOrders: () => ["open-order"],
@@ -158,6 +159,7 @@ test("delegates account, broker, volatility and event-subscription APIs to compo
   assert.deepEqual(historyReader.getCanonicalOrder(), ["order"], "Canonical order lookup must be exposed to Ledger history synchronization")
   assert.deepEqual(historyReader.getOpenOrders(), ["open-order"], "Supported current open-order snapshots must be exposed to Ledger synchronization")
   assert.deepEqual(historyReader.getFills(), ["fills"], "Fill-history reads must delegate to the broker port")
+  assert.deepEqual(historyReader.getExchangeMarkets(), ["markets"], "Broker market discovery must be exposed independently of strategy execution symbols")
   assert.deepEqual(runtime.getVolatilityData({ symbol: "BTCUSDT" }), { symbol: "BTCUSDT" }, "Volatility reads must delegate to candle history")
   assert.equal(runtime.stop(), "stopped", "Runtime stop must preserve the composed shutdown function")
 

@@ -1097,6 +1097,12 @@ asset: market.quoteAsset }),
     commissionStatus: "COMPLETE",
   }))
   return {
+    async getExchangeMarkets() {
+      return {
+        ok: true,
+        data: [market],
+      }
+    },
     async getCanonicalOrderHistory() {
       return { ok: true,
 data: [] }
@@ -1304,6 +1310,12 @@ function createStartupSyncBroker() {
     resolveRunning = resolveGate
   })
   const broker = {
+    async getExchangeMarkets() {
+      return {
+        ok: true,
+        data: [createStartupHistoryOrder().market],
+      }
+    },
     async getOpenOrders() {
       return { ok: true,
 data: [] }
@@ -1377,8 +1389,7 @@ async function createStartupLedgerSyncFixture() {
         providerType: "binance",
         providerInstanceId: "binance-testnet-primary",
         accountId: "binance-primary",
-        executionSymbols: ["DOGEUSDT"],
-        getMarketMetadata: () => ({ market: createStartupHistoryOrder().market }),
+        executionSymbols: ["LINKUSDT"],
         getBrokerHistoryReader: () => broker,
       }],
     },
