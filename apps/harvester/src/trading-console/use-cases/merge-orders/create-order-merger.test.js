@@ -195,6 +195,21 @@ test("cancels and verifies every source order before submitting one exact replac
     state.calls.map(call => call[0] === "read" ? 1 : -1).lastIndexOf(1))
 })
 
+test("passes the selected order side into authoritative market-rule preflight", async () => {
+  const state = fixture()
+  let observedSide
+  const readMarketRules = state.port.readMarketRules
+  state.port.readMarketRules = async input => {
+    observedSide = input.side
+    return readMarketRules(input)
+  }
+
+  const result = await preview({ state })
+
+  assert.equal(result.ok, true)
+  assert.equal(observedSide, "SELL", "Dynamic Binance price bounds must be resolved for the selected order side.")
+})
+
 test("rejects fewer than two or duplicate source IDs before broker access", async () => {
   const state = fixture()
   const one = await preview({
