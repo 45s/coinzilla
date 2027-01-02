@@ -2,6 +2,11 @@ import assert from "node:assert/strict"
 import test from "node:test"
 
 import { createBinanceSpotMergePort } from "./binance-spot-merge-port.js"
+import {
+  isZeroDecimal,
+  logPortStage,
+  mapMarketRules,
+} from "./binance-spot-merge-port-protocol.js"
 
 const identity = Object.freeze({
   providerType: "binance",
@@ -466,4 +471,135 @@ test("emits redacted stage diagnostics without logging provider payloads", async
   assert.ok(logs.some(record => record.stage === "manual-open-orders.read" && record.status === "completed"))
   assert.ok(logs.some(record => record.stage === "source-cancellation.dispatch" && record.status === "completed"))
   assert.equal(JSON.stringify(logs).includes("test-secret"), false)
+})
+
+
+test("fails closed for malformed manual-order lists and duplicate broker identities", async () => {
+  const malformed = createFixture()
+  malformed.broker.getManualOpenOrders = async () => ({ ok: true, data: { orders: [] } })
+  const malformedResult = await malformed.port.listMergeableOrders({ symbol: "BTCUSDT" })
+  assert.equal(malformedResult.ok, false)
+  assert.equal(malformedResult.errors[0].code, "BINANCE_SPOT_MERGE_PROVIDER_READ_FAILED")
+
+  const duplicate = createFixture()
+  const repeated = manualOrder({ brokerOrderId: "101" })
+  duplicate.broker.getManualOpenOrders = async () => ({ ok: true, data: [repeated, repeated] })
+  const duplicateResult = await duplicate.port.listMergeableOrders({ symbol: "BTCUSDT" })
+  assert.equal(duplicateResult.ok, false)
+  assert.equal(duplicateResult.errors[0].code, "TRADING_CONSOLE_MERGE_PREFLIGHT_INVALID")
+})
+
+test("rejects missing symbols and invalid authoritative order-read inputs", async () => {
+  const { port } = createFixture()
+  const missingSymbol = await port.listMergeableOrders({ symbol: "  " })
+  const missingIds = await port.readOrders({ sourceOrderIds: [] })
+  assert.equal(missingSymbol.errors[0].code, "TRADING_CONSOLE_MERGE_SELECTION_INVALID")
+  assert.equal(missingIds.errors[0].code, "TRADING_CONSOLE_MERGE_SELECTION_INVALID")
+})
+
+test("fails closed when account-wide open orders are malformed or no longer contain selected IDs", async () => {
+  const malformed = createFixture()
+  malformed.broker.getOpenOrders = async () => ({ ok: true, data: null })
+  const malformedResult = await malformed.port.readOrders({ sourceOrderIds: ["unknown-1"] })
+  assert.equal(malformedResult.ok, false)
+  assert.equal(malformedResult.errors[0].code, "TRADING_CONSOLE_MERGE_PREFLIGHT_FAILED")
+
+  const missing = createFixture()
+  missing.broker.getOpenOrders = async () => ({ ok: true, data: [] })
+  const missingResult = await missing.port.readOrders({ sourceOrderIds: ["unknown-2"] })
+  assert.equal(missingResult.ok, false)
+  assert.equal(missingResult.errors[0].code, "TRADING_CONSOLE_MERGE_SOURCE_ORDERS_CHANGED")
+})
+
+test("distinguishes missing manual-order readback from provider read failure", async () => {
+  const missing = createFixture()
+  missing.port.setSelectedSymbol({ symbol: "BTCUSDT", sourceOrderIds: ["101", "102"] })
+  missing.broker.getManualOrder = async () => ({ ok: true, data: null })
+  const missingResult = await missing.port.readOrders({ sourceOrderIds: ["101"] })
+  assert.equal(missingResult.ok, false)
+  assert.equal(missingResult.errors[0].code, "TRADING_CONSOLE_MERGE_SOURCE_ORDERS_CHANGED")
+
+  const failed = createFixture()
+  failed.port.setSelectedSymbol({ symbol: "BTCUSDT", sourceOrderIds: ["101", "102"] })
+  failed.broker.getManualOrder = async () => ({
+    ok: false,
+    errors: [{ code: "BINANCE_ORDER_READ_FAILED", message: "provider read failed" }],
+  })
+  const failedResult = await failed.port.readOrders({ sourceOrderIds: ["101"] })
+  assert.equal(failedResult.ok, false)
+  assert.equal(failedResult.errors[0].code, "BINANCE_ORDER_READ_FAILED")
+})
+
+test("fails closed for unavailable or incomplete Binance market rules and dynamic bounds", async () => {
+  const validRules = {
+    ok: true,
+    data: {
+      symbol: "BTCUSDT",
+      tickSize: "0.01",
+      stepSize: "0.00001",
+      supportedOrderTypes: ["LIMIT"],
+      unvalidatedConstraints: [],
+    },
+  }
+  const validBounds = {
+    ok: true,
+    data: { status: "NOT_APPLICABLE", symbol: "BTCUSDT", side: "BUY" },
+  }
+  const unavailable = mapMarketRules({
+    result: { ok: false },
+    boundsResult: validBounds,
+    symbol: "BTCUSDT",
+    side: "BUY",
+  })
+  const unsupported = mapMarketRules({
+    result: { ok: true, data: { symbol: "BTCUSDT", tickSize: "0.01", stepSize: "0.01" } },
+    boundsResult: validBounds,
+    symbol: "BTCUSDT",
+    side: "BUY",
+  })
+  const unknownBounds = mapMarketRules({
+    result: validRules,
+    boundsResult: { ok: true, data: { status: "UNKNOWN", symbol: "BTCUSDT", side: "BUY" } },
+    symbol: "BTCUSDT",
+    side: "BUY",
+  })
+  const incompleteBounds = mapMarketRules({
+    result: validRules,
+    boundsResult: {
+      ok: true,
+      data: { status: "SUPPORTED", symbol: "BTCUSDT", side: "BUY", minPrice: "1" },
+    },
+    symbol: "BTCUSDT",
+    side: "BUY",
+  })
+  assert.equal(unavailable.errors[0].code, "TRADING_CONSOLE_MERGE_MARKET_RULES_UNAVAILABLE")
+  assert.equal(unsupported.errors[0].code, "TRADING_CONSOLE_MERGE_MARKET_RULES_INCOMPLETE")
+  assert.equal(unknownBounds.errors[0].code, "TRADING_CONSOLE_MERGE_MARKET_RULES_UNAVAILABLE")
+  assert.equal(incompleteBounds.errors[0].code, "TRADING_CONSOLE_MERGE_MARKET_RULES_INCOMPLETE")
+})
+
+test("handles disabled decimal filters and contains diagnostic logger failures", () => {
+  assert.equal(isZeroDecimal(undefined), true)
+  assert.equal(isZeroDecimal("0.0000"), true)
+  assert.equal(isZeroDecimal("not-a-decimal"), false)
+
+  const records = []
+  logPortStage({
+    logger: {
+      debug: record => records.push(record),
+      warn: record => records.push(record),
+    },
+    identity,
+    stage: "merge.test",
+    status: "blocked",
+    details: { reasonCode: "TEST_BLOCKED" },
+  })
+  assert.equal(records[0].reasonCode, "TEST_BLOCKED")
+  assert.equal(records[0].status, "blocked")
+  assert.doesNotThrow(() => logPortStage({
+    logger: { debug: () => { throw new Error("logger unavailable") } },
+    identity,
+    stage: "merge.test",
+    status: "completed",
+  }))
 })
