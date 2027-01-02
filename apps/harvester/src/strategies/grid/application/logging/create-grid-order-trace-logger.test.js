@@ -26,6 +26,10 @@ test("emits sanitized Grid traces through DEBUG with a deterministic timestamp",
     side: "BUY",
     price: "68.5",
     quantity: "0.123",
+    accumulatedQuantity: "0.123",
+    accumulatedQuoteQuantity: "8.427",
+    fillReconciliationPendingCount: 2,
+    activeOnly: false,
     error: cause,
     apiKey: "must-not-be-logged",
     request: { signature: "must-not-be-logged" },
@@ -36,6 +40,10 @@ test("emits sanitized Grid traces through DEBUG with a deterministic timestamp",
   assert.equal(records[0].observedAt, "2027-01-15T08:00:00.000Z")
   assert.equal(records[0].symbol, "HYPEUSDT")
   assert.equal(records[0].price, "68.5")
+  assert.equal(records[0].accumulatedQuantity, "0.123")
+  assert.equal(records[0].accumulatedQuoteQuantity, "8.427")
+  assert.equal(records[0].fillReconciliationPendingCount, 2)
+  assert.equal(records[0].activeOnly, false)
   assert.equal(typeof records[0].errorStack, "string")
   assert.deepEqual(records[0].causeChain, [
     { name: "Error", code: "PERCENT_PRICE_BY_SIDE", message: "Exchange rejected the order." },
