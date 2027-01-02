@@ -270,6 +270,15 @@ describe('OpenOrdersComponent', () => {
     expect(fixture.nativeElement.textContent).toContain('No open orders match these filters');
   });
 
+  it('does not render the redundant read-only footer disclaimers', () => {
+    expect(fixture.nativeElement.textContent).not.toContain(
+      'Read-only account-wide open orders from Harvester WebSocket snapshots. No exchange API calls or order mutations.',
+    );
+    expect(fixture.nativeElement.textContent).not.toContain(
+      'Live open orders · Harvester WebSocket only · No order controls.',
+    );
+  });
+
   it('does not turn a failed open-order read into an empty order list', () => {
     sendSnapshot([{
       ...createAccount('binance-testnet', 'binance', 'primary', []),
