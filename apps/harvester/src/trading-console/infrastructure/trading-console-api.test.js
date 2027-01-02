@@ -15,14 +15,25 @@ function createRequest({ method = "GET", body, origin = "http://127.0.0.1:4200",
   return request
 }
 
+
+function createRawRequest({ method = "POST", body = Buffer.alloc(0), origin = "http://127.0.0.1:4200", url } = {}) {
+  const request = Readable.from(body.length === 0 ? [] : [body])
+  request.method = method
+  request.url = url
+  request.headers = { origin }
+  return request
+}
+
 function createResponse() {
   return {
     destroyed: false,
     writableEnded: false,
     status: undefined,
+    headers: undefined,
     body: undefined,
-    writeHead(status) {
+    writeHead(status, headers) {
       this.status = status
+      this.headers = headers
     },
     end(body) {
       this.body = typeof body === "string" ? JSON.parse(body) : body
@@ -469,4 +480,111 @@ test("merge returns NOT_IMPLEMENTED without invoking cancellation when the provi
   })
   assert.equal(response.status, 501)
   assert.equal(response.body.error.code, "NOT_IMPLEMENTED")
+})
+
+
+test("returns false for paths outside the Trading Console API", async () => {
+  const response = createResponse()
+  const handled = await handleTradingConsoleRequest({
+    request: createRequest(),
+    response,
+    pathname: "/api/v1/trading/history",
+    tradingConsoles: createConsoleRegistry(),
+  })
+  assert.equal(handled, false)
+  assert.equal(response.status, undefined)
+})
+
+test("rejects empty, malformed and oversized JSON request bodies", async () => {
+  const cases = [
+    { body: Buffer.alloc(0), status: 400 },
+    { body: Buffer.from("{invalid"), status: 400 },
+    { body: Buffer.alloc(16_385, "x"), status: 413 },
+  ]
+  for (const entry of cases) {
+    const response = createResponse()
+    await handleTradingConsoleRequest({
+      request: createRawRequest({ body: entry.body }),
+      response,
+      pathname: `${route}/merge-preview`,
+      tradingConsoles: createConsoleRegistry({
+        previewMergeOrders: async () => ({ ok: true }),
+      }),
+    })
+    assert.equal(response.status, entry.status)
+    assert.equal(response.body.ok, false)
+  }
+})
+
+test("adds the exact local origin to CORS responses when the listener supplies it", async () => {
+  const response = createResponse()
+  response.tradingHistoryOrigin = "http://127.0.0.1:4200"
+  await handleTradingConsoleRequest({
+    request: createRequest(),
+    response,
+    pathname: `${route}/workspace`,
+    tradingConsoles: createConsoleRegistry(),
+  })
+  assert.equal(response.headers["access-control-allow-origin"], "http://127.0.0.1:4200")
+  assert.equal(response.headers.vary, "Origin")
+})
+
+test("does not write to an already closed HTTP response", async () => {
+  const response = createResponse()
+  response.destroyed = true
+  await handleTradingConsoleRequest({
+    request: createRequest(),
+    response,
+    pathname: `${route}/workspace`,
+    tradingConsoles: createConsoleRegistry(),
+  })
+  assert.equal(response.status, undefined)
+})
+
+test("returns an unknown mutation outcome and redacts provider secrets after a thrown merge error", async () => {
+  const response = createResponse()
+  await handleTradingConsoleRequest({
+    request: createRequest({
+      method: "POST",
+      body: {
+        sourceOrderIds: ["101", "102"],
+        confirmation: "MERGE SELECTED ORDERS",
+      },
+    }),
+    response,
+    pathname: "/api/v1/trading/console/binance/spot/merge",
+    tradingConsoles: {
+      "binance:spot": createConsole({
+        mergeOrders: async () => {
+          throw new Error("apiKey=private-value signature=private-signature")
+        },
+      }),
+    },
+  })
+  assert.equal(response.status, 502)
+  assert.equal(response.body.mutationOutcome, "UNKNOWN")
+  assert.equal(response.body.error.message.includes("private-value"), false)
+  assert.equal(response.body.error.message.includes("private-signature"), false)
+  assert.match(response.body.error.message, /REDACTED/)
+})
+
+test("maps preview exceptions to a safe server failure", async () => {
+  const response = createResponse()
+  await handleTradingConsoleRequest({
+    request: createRequest({
+      method: "POST",
+      body: { sourceOrderIds: ["101", "102"] },
+    }),
+    response,
+    pathname: "/api/v1/trading/console/binance/spot/merge-preview",
+    tradingConsoles: {
+      "binance:spot": createConsole({
+        previewMergeOrders: async () => {
+          throw new Error("preview provider failure")
+        },
+      }),
+    },
+  })
+  assert.equal(response.status, 503)
+  assert.equal(response.body.error.code, "TRADING_CONSOLE_MERGE_PREVIEW_FAILED")
 })
