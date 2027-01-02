@@ -30,3 +30,16 @@ test("effective market evidence excludes every market owned by a disabled strate
   assert.deepEqual(result.enabledMarkets, ["ADAUSDT"])
 })
 
+test("includes configured strategy pairs when the legacy strategy record omits its optional enabled flag", () => {
+  const result = createEffectiveHarvesterConfigurationFingerprint({
+    strategies: {
+      conservative: {
+        pairs: {
+          ADAUSDT: { enabled: true },
+        },
+      },
+    },
+  })
+
+  assert.deepEqual(result.enabledMarkets, ["ADAUSDT"])
+})
