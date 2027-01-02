@@ -41,6 +41,10 @@ function createRuntimeOrders() {
 
 function createRuntimeReadPort(orders) {
   return {
+    getExchangeMarkets: async () => ({
+      ok: true,
+      data: [{ symbol: "BTCUSDT" }],
+    }),
     getManualOpenOrders: async ({ symbol }) => ({
       ok: true,
       data: orders.filter(item => item.symbol === symbol && item.status !== "CANCELED"),
