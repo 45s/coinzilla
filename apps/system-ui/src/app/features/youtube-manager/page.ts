@@ -281,14 +281,17 @@ export class YouTubeManagerComponent {
     }
   }
 
-  async connectGoogle(): Promise<void> {
+  async connectGoogle(account?: YouTubeAccount): Promise<void> {
     this.saving.set(true);
     this.errorMessage.set(null);
     try {
       const authorizationUrl = await this.useCases.beginGoogleAuthorization();
-      this.platform.navigate(authorizationUrl);
+      this.platform.navigate(this.platform.addAccountLoginHint(authorizationUrl, account?.email ?? undefined));
     } catch (error) {
-      this.errorMessage.set(getErrorMessage(error, 'Google authorization could not be started.'));
+      const fallback = account
+        ? 'Google account reconnection could not be started.'
+        : 'Google authorization could not be started.';
+      this.errorMessage.set(getErrorMessage(error, fallback));
       this.saving.set(false);
     }
   }

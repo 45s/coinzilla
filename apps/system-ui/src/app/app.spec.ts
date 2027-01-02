@@ -440,7 +440,9 @@ describe('AppComponent', () => {
     await fixture.whenStable();
     await flushMergedRefresh('Entering GitHub must also refresh its merged-PR summary.');
     expect(root.querySelector('.topbar .breadcrumb'), 'The GitHub page must omit the redundant global breadcrumb.').toBeNull();
-    expect(root.textContent, 'The GitHub page must identify its public read-only data source.').toContain('PUBLIC READ ONLY');
+    const topbarText = root.querySelector('.topbar')?.textContent ?? '';
+    expect(topbarText, 'The shared header must not show page-specific API labels or the removed CZ control.').not.toMatch(/PUBLIC READ ONLY|GITHUB API|\\bCZ\\b/);
+    expect(root.querySelector('.topbar button.theme-toggle'), 'The theme control must remain in the shared header.').not.toBeNull();
     expect(root.querySelector('.page-content')?.classList.contains('page-content-wide'),
       'The GitHub PR workspace must use the available page width.').toBe(true);
     expect(root.querySelector('.page-footer')?.textContent,

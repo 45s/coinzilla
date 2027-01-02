@@ -24,6 +24,12 @@ export class YouTubeManagerBrowserPlatform {
     return crypto?.randomUUID?.() ?? null;
   }
 
+  addAccountLoginHint(authorizationUrl: string, email?: string): string {
+    const target = new URL(authorizationUrl);
+    if (email) target.searchParams.set('login_hint', email);
+    return target.toString();
+  }
+
   navigate(url: string): void {
     this.document.defaultView?.location.assign(url);
   }

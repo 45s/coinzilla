@@ -830,3 +830,23 @@
     padding: 12px;
   }
 }
+
+
+/* Slightly reduce the shared header/navigation height without changing its layout. */
+.topbar {
+  min-height: 60px;
+  padding-top: 5px;
+  padding-bottom: 5px;
+}
+
+.nav-item {
+  min-height: 35px;
+}
+
+.section-nav-item {
+  min-height: 48px;
+}
+
+.context-subnav-item {
+  min-height: 39px;
+}
