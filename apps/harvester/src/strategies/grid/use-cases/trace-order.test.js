@@ -5,7 +5,10 @@ import { traceGridOrder } from "./trace-order.js"
 test("emits a bounded DEBUG trace with a human-readable reason", () => {
   const records = []
   const context = {
-    settings: { symbol: "TESTUSDT", settingsId: "grid-test" },
+    settings: {
+      symbol: "TESTUSDT",
+      settingsId: "grid-test",
+    },
     logger: {
       debug: (record) => records.push(record),
       warn: () => assert.fail("Grid diagnostics must not use WARN."),
