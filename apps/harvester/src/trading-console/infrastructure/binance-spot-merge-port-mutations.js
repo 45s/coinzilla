@@ -182,7 +182,7 @@ function logReplacementReadbackFailure({
   startedAt,
 }) {
   const failure = createUnknownReadbackFailure({
-    cause: readback.errors?.[0],
+    cause: readback.errors?.[0]?.cause ?? readback.errors?.[0],
   })
   logPortStage({
     logger,
