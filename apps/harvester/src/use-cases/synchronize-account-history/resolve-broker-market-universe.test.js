@@ -37,9 +37,9 @@ test("rejects empty, malformed and duplicate broker market catalogs", async () =
       resolveBrokerMarketUniverse({
         broker: {
           getExchangeMarkets: async () => ({
-          ok: true,
-          data: markets,
-        }),
+            ok: true,
+            data: markets,
+          }),
         },
       }),
       (error) => error.name === "AccountHistorySynchronizationError"
@@ -64,7 +64,6 @@ test("preserves broker market catalog failures as the synchronization error caus
       && error.cause === providerError,
   )
 })
-
 
 test("rejects a broker without market catalog support", async () => {
   await assert.rejects(
