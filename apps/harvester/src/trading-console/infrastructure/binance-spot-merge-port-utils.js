@@ -117,18 +117,15 @@ function validatePriceBounds({ boundsResult, symbol, side }) {
 function buildMarketRules({ rules, bounds, symbol }) {
   const staticMinPrice = isZeroDecimal(rules.minPrice) ? undefined : rules.minPrice
   const staticMaxPrice = isZeroDecimal(rules.maxPrice) ? undefined : rules.maxPrice
-  let priceBounds = {}
-  if (bounds.status === "SUPPORTED") {
-    priceBounds = {
+  const priceBounds = bounds.status === "SUPPORTED"
+    ? {
       minPrice: bounds.minPrice,
       maxPrice: bounds.maxPrice,
     }
-  } else {
-    priceBounds = {
+    : {
       ...(staticMinPrice === undefined ? {} : { minPrice: staticMinPrice }),
       ...(staticMaxPrice === undefined ? {} : { maxPrice: staticMaxPrice }),
     }
-  }
   return {
     ok: true,
     data: {
@@ -155,6 +152,7 @@ export function mapMarketRules({ result, boundsResult, symbol, side }) {
   const validatedBounds = validatePriceBounds({
     boundsResult,
     symbol,
+    side,
   })
   if (validatedBounds.ok !== true) {
     return validatedBounds
