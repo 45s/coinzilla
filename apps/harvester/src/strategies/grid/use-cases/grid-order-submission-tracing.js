@@ -32,10 +32,32 @@ export function traceGridSubmissionInput({ context,
   })
 }
 
-export function traceGridSubmissionOutput({ context,
-  order,
-  result,
-  startedAt }) {
+function getGridSubmissionStatusDetails(result) {
+  return {
+    outcome: getGridSubmissionOutcome(result),
+    deferred: result?.deferred === true,
+    rejected: result?.rejected === true,
+    unknown: result?.unknown === true,
+  }
+}
+
+function getGridSubmissionReasonDetails(result) {
+  return {
+    reasonCode: result?.reasonCode ?? result?.error?.code,
+    reason: result?.reason ?? result?.error?.message,
+    error: result?.error,
+  }
+}
+
+function getGridSubmissionIdentityDetails(result) {
+  return {
+    clientOrderId: result?.clientOrderId,
+    brokerOrderId: result?.brokerOrderId,
+    orderId: result?.brokerOrderId ?? result?.orderId ?? result?.id,
+  }
+}
+
+export function traceGridSubmissionOutput({ context, order, result, startedAt }) {
   traceGridOrder({
     context,
     stage: "order.submission.output",
@@ -44,16 +66,9 @@ export function traceGridSubmissionOutput({ context,
       type: order.type,
       price: order.price,
       quantity: order.quantity,
-      outcome: getGridSubmissionOutcome(result),
-      deferred: result?.deferred === true,
-      rejected: result?.rejected === true,
-      unknown: result?.unknown === true,
-      reasonCode: result?.reasonCode ?? result?.error?.code,
-      reason: result?.reason ?? result?.error?.message,
-      clientOrderId: result?.clientOrderId,
-      brokerOrderId: result?.brokerOrderId,
-      orderId: result?.brokerOrderId ?? result?.orderId ?? result?.id,
-      error: result?.error,
+      ...getGridSubmissionStatusDetails(result),
+      ...getGridSubmissionReasonDetails(result),
+      ...getGridSubmissionIdentityDetails(result),
       durationMs: Math.max(0, context.now() - startedAt),
     },
   })
