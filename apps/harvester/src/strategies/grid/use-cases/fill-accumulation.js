@@ -117,7 +117,11 @@ function deferIncompleteCommission({
       orderKey,
       fill,
     }) {
-  addPendingCommission({ context, orderKey, fill })
+  addPendingCommission({
+    context,
+    orderKey,
+    fill,
+  })
   traceGridOrder({
     context,
     stage: "fill.accumulation.output",
