@@ -172,7 +172,15 @@ function logReplacementDispatchCompleted({ logger, identity, input, clientOrderI
   })
 }
 
-function logReplacementReadbackFailure({ logger, identity, input, clientOrderId, brokerOrderId, startedAt }) {
+function logReplacementReadbackFailure({
+  logger,
+  identity,
+  input,
+  clientOrderId,
+  brokerOrderId,
+  readback,
+  startedAt,
+}) {
   const failure = createUnknownReadbackFailure({
     cause: readback.errors?.[0],
   })
@@ -241,6 +249,7 @@ async function readReplacement({
       input,
       clientOrderId,
       brokerOrderId,
+      readback,
       startedAt,
     })
   }
