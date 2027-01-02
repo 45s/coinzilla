@@ -1,5 +1,5 @@
 import { createYoutubeManagerFeature } from "./create-youtube-manager-feature.js"
-import { resolveOptionalComponentEnvironmentSwitch } from "../../infrastructure/config/apply-component-environment-overrides.js"
+import { resolveOptionalComponentEnvironmentSwitch } from "../../shared/infrastructure/resolve-optional-component-environment-switch.js"
 import { handleYoutubeManagerApiRequest } from "../infrastructure/http/handle-youtube-manager-api-request.js"
 import { resolveSafeDashboardOrigins } from "../infrastructure/config/resolve-server-config.js"
 import {
