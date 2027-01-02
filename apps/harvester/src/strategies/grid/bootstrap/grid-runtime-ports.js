@@ -347,6 +347,31 @@ function getUnresolvedGridOrders(remainingOrders) {
     ["PENDING", "UNKNOWN", "CANCEL_PENDING", "CANCEL_UNKNOWN"].includes(order.status))
 }
 
+function addGridCancellationSubmissionError({ errors, symbol, unresolvedSubmissionRemaining }) {
+  if (!unresolvedSubmissionRemaining) {
+    return
+  }
+  errors.push(createGridRuntimeError({
+    code: GRID_RUNTIME_ERROR_CODES.ORDER_SUBMISSION_OUTCOME_UNKNOWN,
+    message: "Grid shutdown cannot prove the unresolved submission reached a terminal broker state.",
+    context: { symbol },
+  }))
+}
+
+function addGridCancellationFillError({ errors, symbol, remainingFillReconciliation }) {
+  if (remainingFillReconciliation.length === 0) {
+    return
+  }
+  errors.push(createGridRuntimeError({
+    code: GRID_RUNTIME_ERROR_CODES.FILL_RECONCILIATION_INCOMPLETE,
+    message: "Grid shutdown cannot complete with unresolved canonical fill evidence.",
+    context: {
+      symbol,
+      pendingFillReconciliationCount: remainingFillReconciliation.length,
+    },
+  }))
+}
+
 function collectGridCancellationErrors({
   engine,
   symbol,
@@ -480,7 +505,7 @@ function traceGridCancellationResult({ logger,
     stage: "cancellation.output",
     details: {
       symbol,
-      outcome: blocked ? "BLOCKED" : result.ok ? "CONFIRMED" : "BLOCKED",
+      outcome: getGridCancellationOutcome({ result, blocked }),
       reconciled: result.reconciled,
       remainingOrderCount: result.remainingOrders.length,
       unresolvedOrderCount: result.unresolvedOrders.length,
