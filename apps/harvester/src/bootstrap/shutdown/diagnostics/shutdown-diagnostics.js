@@ -1,7 +1,8 @@
 import { summarizeShutdownDiagnosticValue, summarizeShutdownError, summarizeUnresolvedOrder } from "./shutdown-error-summary.js"
 import { createPhaseRunner, DEFAULT_SHUTDOWN_PHASE_TIMEOUT_MS } from "../phases/create-phase-runner.js"
 
-function getResultErrors({ result, fallbackMessage }) {
+function getResultErrors({ result,
+  fallbackMessage }) {
   if (Array.isArray(result)) {
     return result
   }
@@ -11,43 +12,59 @@ function getResultErrors({ result, fallbackMessage }) {
   return []
 }
 
-async function runShutdownPhaseSafely({ context, phaseRunner, logShutdownFailure: recordShutdownFailure, options }) {
-  const {
-    phase,
-    operation,
-    stage,
-    message,
-    auditReason,
-    isFailure,
-    timeoutMs,
-  } = options
-  const startedAt = context.now?.() ?? Date.now()
-  const input = {
+function createPhaseDiagnosticInput({ phase,
+  stage,
+  timeoutMs,
+  shutdownRequestedAt }) {
+  return {
     phase,
     stage: stage ?? phase ?? "UNKNOWN",
     timeoutMs: timeoutMs ?? null,
-    deadlineAt: Number.isFinite(context.shutdownRequestedAt) && Number.isFinite(timeoutMs)
-      ? context.shutdownRequestedAt + timeoutMs
+    deadlineAt: Number.isFinite(shutdownRequestedAt) && Number.isFinite(timeoutMs)
+      ? shutdownRequestedAt + timeoutMs
       : null,
   }
-  context.logger?.debug?.({
-    message: "Harvester shutdown phase execution input",
-    diagnosticArea: "HARVESTER_SHUTDOWN",
-    diagnosticEvent: "SHUTDOWN_PHASE_INPUT",
-    shutdownCorrelationId: context.shutdownCorrelationId,
-    timestamp: new Date().toISOString(),
-    input,
-  })
+}
+
+function writeShutdownDiagnosticLog({ logger,
+  level,
+  record }) {
   try {
-    const result = await phaseRunner.runPhase({
-      phase,
-      operation,
-      isFailure,
-      timeoutMs,
-    })
-    const endedAt = context.now?.() ?? Date.now()
-    const output = summarizeShutdownDiagnosticValue(result)
-    context.logger?.debug?.({
+    logger?.[level]?.(record)
+    return true
+  } catch {
+    return false
+  }
+}
+
+function logPhaseInput({ context,
+  input }) {
+  writeShutdownDiagnosticLog({
+    logger: context.logger,
+    level: "debug",
+    record: {
+      message: "Harvester shutdown phase execution input",
+      diagnosticArea: "HARVESTER_SHUTDOWN",
+      diagnosticEvent: "SHUTDOWN_PHASE_INPUT",
+      shutdownCorrelationId: context.shutdownCorrelationId,
+      timestamp: new Date().toISOString(),
+      input,
+    },
+  })
+}
+
+function logPhaseOutput({ context,
+  phase,
+  stage,
+  startedAt,
+  endedAt,
+  input,
+  result,
+  failed }) {
+  writeShutdownDiagnosticLog({
+    logger: context.logger,
+    level: "debug",
+    record: {
       message: "Harvester shutdown phase execution output",
       diagnosticArea: "HARVESTER_SHUTDOWN",
       diagnosticEvent: "SHUTDOWN_PHASE_OUTPUT",
@@ -59,40 +76,72 @@ async function runShutdownPhaseSafely({ context, phaseRunner, logShutdownFailure
       endedAt,
       durationMs: Math.max(0, endedAt - startedAt),
       input,
-      output,
-      resultStatus: result?.ok === false ? "FAILED" : "COMPLETED",
-    })
-    const failed = isFailure
-      ? isFailure(result)
-      : phaseRunner.isPhaseFailure(result)
-    if (failed) {
-      if (auditReason && !context.auditReasons.includes(auditReason)) {
-        context.auditReasons.push(auditReason)
-      }
-      const errors = Array.isArray(result)
-        ? result.flatMap((entry) => {
-          if (entry?.status === "rejected") {
-            return [entry.reason ?? new Error(message)]
-          }
-          if (entry?.status === "fulfilled") {
-            return getResultErrors({
-              result: entry.value,
-              fallbackMessage: message,
-            })
-          }
-          return [entry]
-        })
-        : result?.errors ?? []
-      recordShutdownFailure({
-        message,
-        stage,
-        result: { errors, output, startedAt, endedAt, durationMs: Math.max(0, endedAt - startedAt) },
-      })
+      output: summarizeShutdownDiagnosticValue({ value: result }),
+      resultStatus: failed ? "FAILED" : "COMPLETED",
+    },
+  })
+}
+
+function getPhaseResultErrors({ result,
+  message }) {
+  if (!Array.isArray(result)) {
+    return result?.errors ?? []
+  }
+  return result.flatMap((entry) => {
+    if (entry?.status === "rejected") {
+      return [entry.reason ?? new Error(message)]
     }
-    return result
-  } catch (error) {
-    const endedAt = context.now?.() ?? Date.now()
-    context.logger?.error?.({
+    if (entry?.status === "fulfilled") {
+      return getResultErrors({ result: entry.value,
+        fallbackMessage: message })
+    }
+    return [entry]
+  })
+}
+
+function isShutdownPhaseFailure({ isFailure,
+  phaseRunner,
+  result }) {
+  return isFailure ? isFailure(result) : phaseRunner.isPhaseFailure(result)
+}
+
+function recordPhaseFailure({ context,
+  auditReason,
+  recordShutdownFailure,
+  message,
+  stage,
+  result,
+  startedAt,
+  endedAt }) {
+  if (auditReason && !context.auditReasons.includes(auditReason)) {
+    context.auditReasons.push(auditReason)
+  }
+  const errors = getPhaseResultErrors({ result,
+    message })
+  recordShutdownFailure({
+    message,
+    stage,
+    result: {
+      errors,
+      output: summarizeShutdownDiagnosticValue({ value: result }),
+      startedAt,
+      endedAt,
+      durationMs: Math.max(0, endedAt - startedAt),
+    },
+  })
+}
+
+function logThrownPhase({ context,
+  phase,
+  stage,
+  startedAt,
+  endedAt,
+  input,
+  error }) {
+  writeShutdownDiagnosticLog({
+    logger: context.logger,
+    level: "error",
+    record: {
       message: "Harvester shutdown phase execution threw",
       diagnosticArea: "HARVESTER_SHUTDOWN",
       diagnosticEvent: "SHUTDOWN_PHASE_THROWN",
@@ -105,31 +154,107 @@ async function runShutdownPhaseSafely({ context, phaseRunner, logShutdownFailure
       durationMs: Math.max(0, endedAt - startedAt),
       input,
       error: summarizeShutdownError({ error }),
-    })
-    if (auditReason && !context.auditReasons.includes(auditReason)) {
-      context.auditReasons.push(auditReason)
-    }
-    recordShutdownFailure({
-      message,
-      stage,
-      error,
-      result: { startedAt, endedAt, durationMs: Math.max(0, endedAt - startedAt), input },
-    })
-    return {
-      ok: false,
-      errors: [error],
-    }
-  }
+    },
+  })
 }
 
-function getShutdownFailureErrors({ message, result, error }) {
+function handleThrownShutdownPhase({
+  context,
+  phase,
+  stage,
+  auditReason,
+  message,
+  recordShutdownFailure,
+  startedAt,
+  input,
+  error,
+}) {
+  const endedAt = context.now?.() ?? Date.now()
+  logThrownPhase({
+    context,
+    phase,
+    stage,
+    startedAt,
+    endedAt,
+    input,
+    error,
+  })
+  if (auditReason && !context.auditReasons.includes(auditReason)) {
+    context.auditReasons.push(auditReason)
+  }
+  recordShutdownFailure({
+    message,
+    stage,
+    error,
+    result: {
+      startedAt,
+      endedAt,
+      durationMs: Math.max(0, endedAt - startedAt),
+      input,
+    },
+  })
+  return { ok: false, errors: [error] }
+}
+
+async function runShutdownPhaseSafely({
+  context,
+  phaseRunner,
+  logShutdownFailure: recordShutdownFailure,
+  options,
+}) {
+  const { phase, operation, stage, message, auditReason, isFailure, timeoutMs } = options
+  const startedAt = context.now?.() ?? Date.now()
+  const input = createPhaseDiagnosticInput({
+    phase,
+    stage,
+    timeoutMs,
+    shutdownRequestedAt: context.shutdownRequestedAt,
+  })
+  logPhaseInput({ context, input })
+  try {
+    const result = await phaseRunner.runPhase({ phase, operation, isFailure, timeoutMs })
+    const endedAt = context.now?.() ?? Date.now()
+    const failed = isShutdownPhaseFailure({ isFailure, phaseRunner, result })
+    logPhaseOutput({ context, phase, stage, startedAt, endedAt, input, result, failed })
+    if (failed) {
+      recordPhaseFailure({
+        context,
+        auditReason,
+        recordShutdownFailure,
+        message,
+        stage,
+        result,
+        startedAt,
+        endedAt,
+      })
+    }
+    return result
+  } catch (error) {
+    return handleThrownShutdownPhase({
+      context,
+      phase,
+      stage,
+      auditReason,
+      message,
+      recordShutdownFailure,
+      startedAt,
+      input,
+      error,
+    })
+  }
+}
+function getShutdownFailureErrors({ message,
+  result,
+  error }) {
   if (error) {
     return [error]
   }
   return result?.errors?.length ? result.errors : [new Error(message)]
 }
 
-function getShutdownFailureMetadata({ result, error, errors }) {
+function getShutdownFailureMetadata({ result,
+  error,
+  errors }) {
   const failure = result?.failure ?? error?.recoveryFailure ??
     errors.find((entry) => entry?.recoveryFailure)?.recoveryFailure
   if (!failure) {
@@ -142,7 +267,11 @@ function getShutdownFailureMetadata({ result, error, errors }) {
   }
 }
 
-function logShutdownFailure({ context, message, stage, result, error }) {
+function logShutdownFailure({ context,
+  message,
+  stage,
+  result,
+  error }) {
   const errors = getShutdownFailureErrors({ message,
     result,
     error })
@@ -154,20 +283,25 @@ function logShutdownFailure({ context, message, stage, result, error }) {
     stage: stage ?? "UNKNOWN",
     failure,
     errors: errorDetails,
-    ...(result ? { result: summarizeShutdownDiagnosticValue(result) } : {}),
+    ...(result ? { result: summarizeShutdownDiagnosticValue({ value: result }) } : {}),
   })
-  context.logger.error?.({
-    message,
-    stage,
-    failure,
-    errors: errorDetails,
-    ...(result ? { result: summarizeShutdownDiagnosticValue(result) } : {}),
-    originalErrors: errors,
-    shutdownCorrelationId: context.shutdownCorrelationId,
+  writeShutdownDiagnosticLog({
+    logger: context.logger,
+    level: "error",
+    record: {
+      message,
+      stage,
+      failure,
+      errors: errorDetails,
+      ...(result ? { result: summarizeShutdownDiagnosticValue({ value: result }) } : {}),
+      originalErrors: errors,
+      shutdownCorrelationId: context.shutdownCorrelationId,
+    },
   })
 }
 
-function createFailureRecorder({ context, phaseRunner }) {
+function createFailureRecorder({ context,
+  phaseRunner }) {
   const recordFailure = (options = {}) => logShutdownFailure({
     context,
     ...options,
@@ -206,7 +340,7 @@ function createStageFailureDiagnostics(context) {
       stage: failure.stage,
       failure: failure.failure ? Object.freeze({ ...failure.failure }) : null,
       errors: Object.freeze(failure.errors.map((error) => Object.freeze({ ...error }))),
-      ...(failure.result ? { result: summarizeShutdownDiagnosticValue(failure.result) } : {}),
+      ...(failure.result ? { result: summarizeShutdownDiagnosticValue({ value: failure.result }) } : {}),
     }))),
   }
 }
@@ -232,7 +366,50 @@ function createUserDataShutdownDiagnostics(state) {
       : null,
   })
 }
-function createShutdownDiagnostics({ context, cleanupErrors }) {
+function readShutdownDiagnosticSnapshot({ read,
+  failureCode }) {
+  try {
+    return {
+      value: read() ?? [],
+      failure: null,
+    }
+  } catch (error) {
+    return {
+      value: [],
+      failure: {
+        diagnosticStatus: "UNAVAILABLE",
+        reasonCode: failureCode,
+        error: summarizeShutdownError({ error }),
+      },
+    }
+  }
+}
+
+function createStrategyShutdownDiagnostics({ context }) {
+  const safety = readShutdownDiagnosticSnapshot({
+    read: () => context.strategyShutdownCoordinator?.getSafetySnapshot?.(),
+    failureCode: "STRATEGY_SAFETY_SNAPSHOT_UNAVAILABLE",
+  })
+  const pending = readShutdownDiagnosticSnapshot({
+    read: () => context.phaseRunner?.getPendingOperationsSnapshot?.(),
+    failureCode: "PENDING_OPERATIONS_SNAPSHOT_UNAVAILABLE",
+  })
+  const recordedBlockers = context.strategyShutdownError?.strategyBlockers ??
+    context.strategyShutdownError?.shutdownDiagnostics?.strategyBlockers
+  return {
+    strategyBlockers: summarizeShutdownDiagnosticValue({
+      value: recordedBlockers ?? safety.value,
+    }),
+    strategySafety: safety.failure
+      ? [safety.failure]
+      : summarizeShutdownDiagnosticValue({ value: safety.value }),
+    pendingOperations: pending.failure
+      ? [pending.failure]
+      : summarizeShutdownDiagnosticValue({ value: pending.value }),
+  }
+}
+function createShutdownDiagnostics({ context,
+  cleanupErrors }) {
   return Object.freeze({
     previousStatus: context.shutdownStartedFromStatus ?? null,
     shutdownCorrelationId: context.shutdownCorrelationId,
@@ -245,16 +422,17 @@ function createShutdownDiagnostics({ context, cleanupErrors }) {
     userData: createUserDataShutdownDiagnostics(context.state),
     unresolvedOrders: Object.freeze(context.unresolvedOrders.map((order) =>
       Object.freeze(summarizeUnresolvedOrder(order)))),
-    strategyBlockers: summarizeShutdownDiagnosticValue(
-      context.strategyShutdownError?.strategyBlockers ??
-      context.strategyShutdownError?.shutdownDiagnostics?.strategyBlockers ??
-      context.strategyShutdownCoordinator?.getSafetySnapshot?.() ?? []),
-    strategySafety: summarizeShutdownDiagnosticValue(context.strategyShutdownCoordinator?.getSafetySnapshot?.() ?? []),
-    pendingOperations: summarizeShutdownDiagnosticValue(context.phaseRunner?.getPendingOperationsSnapshot?.() ?? []),
+    ...createStrategyShutdownDiagnostics({ context }),
   })
 }
 
-function reportShutdownFailure({ error, context, state, options, phaseRunner, shutdownRequestedAt, now } = {}) {
+function reportShutdownFailure({ error,
+  context,
+  state,
+  options,
+  phaseRunner,
+  shutdownRequestedAt,
+  now } = {}) {
   context.strategyShutdownError = error
   state.status = "SHUTDOWN_INCOMPLETE"
   const diagnostics = createShutdownDiagnostics({

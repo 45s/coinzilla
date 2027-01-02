@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 
-import { createShutdownDiagnostics } from "./shutdown-diagnostics.js"
+import { createFailureRecorder, createShutdownDiagnostics } from "./shutdown-diagnostics.js"
 
 function createUnresolvedOrder() {
   return {
@@ -17,14 +17,8 @@ function createUnresolvedOrder() {
   }
 }
 
-function createDiagnosticsFixture() {
-  const pendingOperations = [{
-    phase: "JOURNAL_FLUSH",
-    status: "PENDING",
-    pendingOperation: true,
-    elapsedMs: 12,
-  }]
-  const context = {
+function createDiagnosticsContext({ pendingOperations }) {
+  return {
     shutdownStartedFromStatus: "READY",
     shutdownCorrelationId: "shutdown-diagnostics-session",
     auditReasons: ["JOURNAL_NOT_DURABLE"],
@@ -50,7 +44,10 @@ function createDiagnosticsFixture() {
         startedAt: 100,
         endedAt: 112,
         durationMs: 12,
-        output: { ok: false, reasonCode: "JOURNAL_NOT_DURABLE" },
+        output: {
+          ok: false,
+          reasonCode: "JOURNAL_NOT_DURABLE",
+        },
       },
     }],
     state: {
@@ -72,8 +69,17 @@ function createDiagnosticsFixture() {
       getPendingOperationsSnapshot: () => pendingOperations,
     },
   }
+}
+
+function createDiagnosticsFixture() {
+  const pendingOperations = [{
+    phase: "JOURNAL_FLUSH",
+    status: "PENDING",
+    pendingOperation: true,
+    elapsedMs: 12,
+  }]
   return {
-    context,
+    context: createDiagnosticsContext({ pendingOperations }),
     pendingOperations,
   }
 }
@@ -91,7 +97,8 @@ function assertOrderDiagnostics(diagnostics) {
   )
 }
 
-function assertSafetyDiagnostics({ diagnostics, pendingOperations }) {
+function assertSafetyDiagnostics({ diagnostics,
+  pendingOperations }) {
   assert.deepEqual(
     diagnostics.pendingOperations,
     pendingOperations,
@@ -152,10 +159,231 @@ test("builds bounded shutdown diagnostics with safe pending and order summaries"
     diagnostics,
     pendingOperations,
   })
-  assert.deepEqual(diagnostics.stageFailures[0].result, {
-    startedAt: 100,
-    endedAt: 112,
-    durationMs: 12,
-    output: { ok: false, reasonCode: "JOURNAL_NOT_DURABLE" },
-  }, "Stage failure diagnostics must preserve phase timing and structured output.")
+  assert.deepEqual(
+    diagnostics.stageFailures[0].result,
+    {
+      startedAt: 100,
+      endedAt: 112,
+      durationMs: 12,
+      output: {
+        ok: false,
+        reasonCode: "JOURNAL_NOT_DURABLE",
+      },
+    },
+    "Stage failure diagnostics must preserve phase timing and structured output.",
+  )
+})
+
+
+test("diagnostic logger failures do not prevent shutdown phase execution", async () => {
+  let executed = false
+  const context = {
+    now: () => 100,
+    shutdownRequestedAt: 50,
+    shutdownCorrelationId: "logger-failure-session",
+    auditReasons: [],
+    stageFailures: [],
+    logger: {
+      debug() {
+        throw new Error("diagnostic sink unavailable")
+      },
+      error() {
+        throw new Error("diagnostic sink unavailable")
+      },
+    },
+  }
+  const phaseRunner = {
+    async runPhase() {
+      executed = true
+      return { ok: true }
+    },
+    isPhaseFailure() {
+      return false
+    },
+  }
+  const recorder = createFailureRecorder({ context,
+    phaseRunner })
+
+  const result = await recorder.runPhaseSafely({
+    phase: "JOURNAL_FLUSH",
+    stage: "JOURNAL_FLUSH",
+    message: "Journal flush failed",
+    operation: async () => ({ ok: true }),
+  })
+
+  assert.equal(executed, true)
+  assert.deepEqual(result, { ok: true })
+  assert.deepEqual(context.stageFailures, [])
+})
+
+
+test("records every rejected, failed, and unclassified result from a failed shutdown phase", async () => {
+  const rejectedError = new Error("participant timed out")
+  const fulfilledError = new Error("journal write failed")
+  const unclassifiedError = new Error("phase result was unclassified")
+  const context = {
+    now: () => 120,
+    shutdownRequestedAt: 100,
+    shutdownCorrelationId: "failed-phase-session",
+    auditReasons: [],
+    stageFailures: [],
+    logger: { error() {} },
+  }
+  const phaseRunner = {
+    async runPhase() {
+      return [
+        { status: "rejected",
+          reason: rejectedError },
+        { status: "fulfilled",
+          value: {
+            ok: false,
+            errors: [fulfilledError],
+          },
+        },
+        unclassifiedError,
+      ]
+    },
+    isPhaseFailure() {
+      return true
+    },
+  }
+  const recorder = createFailureRecorder({ context,
+    phaseRunner })
+
+  const result = await recorder.runPhaseSafely({
+    phase: "STRATEGY_SAFETY_PROOF",
+    stage: "STRATEGY_SAFETY_PROOF",
+    message: "Strategy safety proof failed",
+    auditReason: "STRATEGY_SAFETY_UNPROVEN",
+    operation: async () => [],
+  })
+
+  assert.equal(result.length, 3)
+  assert.deepEqual(
+    context.stageFailures[0].errors.map((entry) => entry.message),
+    [rejectedError.message, fulfilledError.message, unclassifiedError.message],
+  )
+  assert.equal(
+    context.stageFailures[0].result.output.length,
+    3,
+  )
+  assert.deepEqual(context.auditReasons, ["STRATEGY_SAFETY_UNPROVEN"])
+})
+
+test("retains the original thrown phase error and emits its diagnostic event", async () => {
+  const phaseError = Object.assign(new Error("phase deadline exceeded"), {
+    code: "SHUTDOWN_PHASE_TIMEOUT",
+  })
+  const loggedErrors = []
+  const context = {
+    now: () => 150,
+    shutdownRequestedAt: 100,
+    shutdownCorrelationId: "thrown-phase-session",
+    auditReasons: [],
+    stageFailures: [],
+    logger: {
+      error(record) {
+        loggedErrors.push(record)
+      },
+    },
+  }
+  const phaseRunner = {
+    async runPhase() {
+      throw phaseError
+    },
+    isPhaseFailure() {
+      return false
+    },
+  }
+  const recorder = createFailureRecorder({ context,
+    phaseRunner })
+
+  const result = await recorder.runPhaseSafely({
+    phase: "JOURNAL_FLUSH",
+    stage: "JOURNAL_FLUSH",
+    message: "Journal flush failed",
+    auditReason: "JOURNAL_NOT_DURABLE",
+    operation: async () => {},
+  })
+
+  assert.equal(result.ok, false)
+  assert.equal(result.errors[0], phaseError)
+  assert.equal(context.stageFailures[0].errors[0].code, "SHUTDOWN_PHASE_TIMEOUT")
+  assert.deepEqual(context.auditReasons, ["JOURNAL_NOT_DURABLE"])
+  assert.equal(
+    loggedErrors.some((record) => record.diagnosticEvent === "SHUTDOWN_PHASE_THROWN"),
+    true,
+  )
+})
+
+
+test("retains a failed phase result when the shutdown error logger throws", async () => {
+  const phaseError = new Error("journal durability proof failed")
+  const context = {
+    now: () => 200,
+    shutdownRequestedAt: 150,
+    shutdownCorrelationId: "failure-logger-session",
+    auditReasons: [],
+    stageFailures: [],
+    logger: {
+      debug() {
+        throw new Error("debug transport unavailable")
+      },
+      error() {
+        throw new Error("error transport unavailable")
+      },
+    },
+  }
+  const phaseRunner = {
+    async runPhase() {
+      return { ok: false,
+        errors: [phaseError] }
+    },
+    isPhaseFailure() {
+      return true
+    },
+  }
+  const recorder = createFailureRecorder({ context,
+    phaseRunner })
+
+  const result = await recorder.runPhaseSafely({
+    phase: "JOURNAL_FLUSH",
+    stage: "JOURNAL_FLUSH",
+    message: "Journal flush failed",
+    operation: async () => {},
+  })
+
+  assert.equal(result.ok, false)
+  assert.equal(result.errors[0], phaseError)
+  assert.equal(context.stageFailures.length, 1)
+  assert.equal(context.stageFailures[0].errors[0].message, phaseError.message)
+})
+
+
+test("keeps the final shutdown summary when safety and pending-operation snapshots throw", () => {
+  const { context } = createDiagnosticsFixture()
+  context.strategyShutdownCoordinator = {
+    getSafetySnapshot() {
+      throw new Error("strategy safety snapshot unavailable")
+    },
+  }
+  context.phaseRunner = {
+    getPendingOperationsSnapshot() {
+      throw new Error("pending operation snapshot unavailable")
+    },
+  }
+
+  const diagnostics = createShutdownDiagnostics({
+    context,
+    cleanupErrors: [],
+  })
+
+  assert.equal(
+    diagnostics.strategySafety[0].reasonCode,
+    "STRATEGY_SAFETY_SNAPSHOT_UNAVAILABLE",
+  )
+  assert.equal(
+    diagnostics.pendingOperations[0].reasonCode,
+    "PENDING_OPERATIONS_SNAPSHOT_UNAVAILABLE",
+  )
 })

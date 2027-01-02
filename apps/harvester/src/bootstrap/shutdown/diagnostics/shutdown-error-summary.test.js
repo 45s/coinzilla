@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 
-import { summarizeShutdownError, summarizeUnresolvedOrder } from "./shutdown-error-summary.js"
+import { summarizeShutdownDiagnosticValue, summarizeShutdownError, summarizeUnresolvedOrder } from "./shutdown-error-summary.js"
 import { summarizeShutdownError as summarizeCompatibilityError } from "../shutdown-diagnostics.js"
 
 test("keeps the legacy shutdown summary entry point compatible", () => {
@@ -114,7 +114,8 @@ test("preserves actionable participant blockers and redacts sensitive nested val
           reason: "No authoritative recovery SELL coverage",
           expectedState: "SAFE_TO_SHUTDOWN",
           actualState: "UNSAFE",
-          diagnosticInput: { apiKey: "never-log-this", orderCount: 2 },
+          diagnosticInput: { apiKey: "never-log-this",
+            orderCount: 2 },
         }],
       }],
     }],
@@ -124,7 +125,9 @@ test("preserves actionable participant blockers and redacts sensitive nested val
       markets: [{
         symbol: "DOGEUSDT",
         blockers: ["RECOVERY_SELL_COVERAGE_UNPROVEN"],
-        failure: { failureCode: "RECOVERY_SELL_COVERAGE_UNPROVEN" },
+        failure: {
+          failureCode: "RECOVERY_SELL_COVERAGE_UNPROVEN",
+        },
       }],
     },
   })
@@ -133,9 +136,30 @@ test("preserves actionable participant blockers and redacts sensitive nested val
 
   assert.equal(summary.code, "STRATEGY_SHUTDOWN_SAFETY_UNPROVEN")
   assert.equal(summary.strategyId, "LEGACY_POSITION_REDUCER")
-  assert.equal(summary.strategyBlockers[0].markets[0].blockers[0].code,
-    "RECOVERY_SELL_COVERAGE_UNPROVEN")
-  assert.equal(summary.strategyBlockers[0].markets[0].blockers[0].diagnosticInput.apiKey,
-    "[REDACTED]")
-  assert.equal(summary.strategyBlockers[0].markets[0].blockers[0].diagnosticInput.orderCount, 2)
+  assert.equal(
+    summary.strategyBlockers[0].markets[0].blockers[0].code,
+    "RECOVERY_SELL_COVERAGE_UNPROVEN",
+  )
+  assert.equal(
+    summary.strategyBlockers[0].markets[0].blockers[0].diagnosticInput.apiKey,
+    "[REDACTED]",
+  )
+  assert.equal(
+    summary.strategyBlockers[0].markets[0].blockers[0].diagnosticInput.orderCount,
+    2,
+  )
+})
+
+
+test("bounds cyclic Error causes inside nested diagnostic snapshots", () => {
+  const error = new Error("cyclic diagnostic cause")
+  error.cause = error
+
+  const summary = summarizeShutdownDiagnosticValue({
+    value: { failure: error },
+  })
+
+  assert.equal(summary.failure.name, "Error")
+  assert.equal(JSON.stringify(summary).includes("[MAX_DEPTH]"), true)
+  assert.ok(JSON.stringify(summary).length < 10_000)
 })
