@@ -129,8 +129,16 @@ function traceGridReplacementPlanOutput({
 }
 
 function calculateFilledOrderReplacement({ context, ownedOrder, executedOrder, accumulated }) {
-  traceGridReplacementPlanInput({\n    context,\n    ownedOrder,\n    executedOrder,\n    accumulated,\n  })
-  const accounting = resolveGridFilledOrderAccounting({\n    executedOrder,\n    accumulated,\n  })
+  traceGridReplacementPlanInput({
+    context,
+    ownedOrder,
+    executedOrder,
+    accumulated,
+  })
+  const accounting = resolveGridFilledOrderAccounting({
+    executedOrder,
+    accumulated,
+  })
   const replacement = calculateGridReplacementOrder({
     executedOrder: {
       side: executedOrder.side,
@@ -144,7 +152,12 @@ function calculateFilledOrderReplacement({ context, ownedOrder, executedOrder, a
     settings: context.settings,
     logger: context.logger,
   })
-  traceGridReplacementPlanOutput({\n    context,\n    executedOrder,\n    accounting,\n    replacement,\n  })
+  traceGridReplacementPlanOutput({
+    context,
+    executedOrder,
+    accounting,
+    replacement,
+  })
   return {
     ...accounting,
     replacement,
@@ -313,7 +326,12 @@ async function submitFilledOrderReplacement({ context, placeOrder, replacement }
   })
   const submission = await placeOrder(replacement)
   const deferred = isFilledOrderReplacementDeferred(submission)
-  traceFilledOrderReplacementSubmission({\n    context,\n    replacement,\n    submission,\n    deferred,\n  })
+  traceFilledOrderReplacementSubmission({
+    context,
+    replacement,
+    submission,
+    deferred,
+  })
   if (deferred) {
     return createDeferredFilledOrderReplacement(submission)
   }
