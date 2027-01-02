@@ -874,9 +874,18 @@ test("logs the active strategy IDs and effective markets instead of a Conservati
   })
 
   assert.deepEqual(startupLog.enabledStrategies, [
-    { strategyId: StrategyId.COIN_GRABBER, markets: ["BTCUSDT"] },
-    { strategyId: StrategyId.GRID, markets: ["SOLUSDT"] },
-    { strategyId: StrategyId.LEGACY_POSITION_REDUCER, markets: ["ETHUSDT"] },
+    {
+      strategyId: StrategyId.COIN_GRABBER,
+      markets: ["BTCUSDT"],
+    },
+    {
+      strategyId: StrategyId.GRID,
+      markets: ["SOLUSDT"],
+    },
+    {
+      strategyId: StrategyId.LEGACY_POSITION_REDUCER,
+      markets: ["ETHUSDT"],
+    },
   ], "Startup diagnostics must identify every effective strategy and its markets.")
   assert.equal(Object.hasOwn(startupLog, "strategyMode"), false,
     "A Conservative-only legacy mode label must not be emitted as the active-strategy summary.")
