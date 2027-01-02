@@ -26,7 +26,9 @@ function isGridTerminalOrder(order) {
   ].includes(order?.status)
 }
 
-function createGridSettingsId({ symbol, pair, tradingMode }) {
+function createGridSettingsId({ symbol,
+  pair,
+  tradingMode }) {
   const fingerprint = [
     symbol,
     pair.broker,
@@ -48,7 +50,8 @@ function createGridSettingsId({ symbol, pair, tradingMode }) {
   return `grid:${symbol}:${digest}`
 }
 
-function getAllGridOwnedOrders({ engine, symbol }) {
+function getAllGridOwnedOrders({ engine,
+  symbol }) {
   return engine.getOrders()
     .filter((order) => order.market?.symbol === symbol)
     .filter((order) => engine.getOrderOwnership({
@@ -178,7 +181,10 @@ function createGridSubmissionPort({
   }
 }
 
-async function reconcileGridOrders({ engine, symbol, logger, phase }) {
+async function reconcileGridOrders({ engine,
+  symbol,
+  logger,
+  phase }) {
   traceGridOrder({
     logger,
     stage: "reconciliation.input",
@@ -227,9 +233,12 @@ async function reconcileGridOrders({ engine, symbol, logger, phase }) {
   }
 }
 
-async function cancelActiveGridOrders({ engine, symbol, logger }) {
+async function cancelActiveGridOrders({ engine,
+  symbol,
+  logger }) {
   const failedCancellations = []
-  for (const order of getGridOwnedOrders({ engine, symbol })) {
+  for (const order of getGridOwnedOrders({ engine,
+    symbol })) {
     const orderIdentity = {
       symbol,
       orderId: order.brokerOrderId ?? order.orderId ?? order.id,
@@ -258,7 +267,8 @@ async function cancelActiveGridOrders({ engine, symbol, logger }) {
           clientOrderId: order.clientOrderId ?? null,
         },
       })
-      failedCancellations.push({ order, error })
+      failedCancellations.push({ order,
+        error })
       traceGridOrder({
         logger,
         stage: "cancellation.order.output",
@@ -317,8 +327,11 @@ async function cancelActiveGridOrders({ engine, symbol, logger }) {
   return failedCancellations
 }
 
-function findReconciledGridSubmission({ engine, symbol, unresolvedSubmissionOrder }) {
-  const { clientOrderId, brokerOrderId } = unresolvedSubmissionOrder ?? {}
+function findReconciledGridSubmission({ engine,
+  symbol,
+  unresolvedSubmissionOrder }) {
+  const { clientOrderId,
+    brokerOrderId } = unresolvedSubmissionOrder ?? {}
   const hasClientOrderId = clientOrderId !== undefined && clientOrderId !== null
   const hasBrokerOrderId = brokerOrderId !== undefined && brokerOrderId !== null
   if (!hasClientOrderId && !hasBrokerOrderId) {
@@ -361,7 +374,8 @@ function getGridCancellationErrors({
     errors.push(createGridRuntimeError({
       code: GRID_RUNTIME_ERROR_CODES.SHUTDOWN_NOT_TERMINAL,
       message: "Grid shutdown left owned orders active.",
-      context: { symbol, remainingOrderCount: remainingOrders.length },
+      context: { symbol,
+        remainingOrderCount: remainingOrders.length },
     }))
   }
   return errors
@@ -456,7 +470,8 @@ function buildGridCancellationResult({
     errors.push(createGridRuntimeError({
       code: GRID_RUNTIME_ERROR_CODES.FILL_RECONCILIATION_INCOMPLETE,
       message: "Grid shutdown cannot complete with unresolved canonical fill evidence.",
-      context: { symbol, pendingFillReconciliationCount: remainingFillReconciliation.length },
+      context: { symbol,
+        pendingFillReconciliationCount: remainingFillReconciliation.length },
     }))
   }
   const confirmed = errors.length === 0 && !unresolvedSubmissionRemaining
@@ -471,7 +486,10 @@ function buildGridCancellationResult({
   }
 }
 
-function createGridCancellationPort({ engine, symbol, getRuntime, logger }) {
+function createGridCancellationPort({ engine,
+  symbol,
+  getRuntime,
+  logger }) {
   return async function cancelGridOwnedOrders(options = {}) {
     const {
       unresolvedSubmission = false,
@@ -569,7 +587,10 @@ function createGridCancellationPort({ engine, symbol, getRuntime, logger }) {
     return result
   }
 }
-function isGridTradingReady({ startup, resources, engine, symbol }) {
+function isGridTradingReady({ startup,
+  resources,
+  engine,
+  symbol }) {
   const userDataState = resources.userDataState
   const marketPaused = (engine.getPausedMarkets?.() ?? []).includes(symbol)
   const ready = startup.tradingEnabled === true &&
@@ -607,7 +628,12 @@ function isGridTradingReady({ startup, resources, engine, symbol }) {
   return ready
 }
 
-function createGridRuntimeForMarket({ startup, resources, engine, symbol, pair, logger }) {
+function createGridRuntimeForMarket({ startup,
+  resources,
+  engine,
+  symbol,
+  pair,
+  logger }) {
   if (!pair.fees || typeof pair.fees !== "object" || Array.isArray(pair.fees)) {
     throw createGridSettingsError({
       code: GRID_SETTINGS_ERROR_CODES.INVALID_FEES,
@@ -665,7 +691,9 @@ function createGridRuntimeForMarket({ startup, resources, engine, symbol, pair, 
   return runtime
 }
 
-function createGridRuntimes({ startup, resources, engine }) {
+function createGridRuntimes({ startup,
+  resources,
+  engine }) {
   const runtimes = startup.gridRuntimes ?? new Map()
   startup.gridSettingsIds = new Map()
   const enabled = startup.env?.DEBUG_GRID_ORDER === "enabled"
@@ -697,13 +725,16 @@ function createGridRuntimes({ startup, resources, engine }) {
   startup.gridRuntimes = runtimes
 }
 
-function restoreGridOwnedOrders({ startup, engine }) {
+function restoreGridOwnedOrders({ startup,
+  engine }) {
   for (const [symbol, runtime] of startup.gridRuntimes ?? []) {
     const settingsId = startup.gridSettingsIds.get(symbol)
     traceGridOrder({
       logger: startup.gridOrderTraceLogger,
       stage: "restore.input",
-      details: { symbol, settingsId, outcome: "STARTED" },
+      details: { symbol,
+        settingsId,
+        outcome: "STARTED" },
     })
     const ownedOrders = engine.getOrders().filter((order) => {
       if (order.market?.symbol !== symbol) {
@@ -816,7 +847,8 @@ async function reconcileRestoredGridOrders({
       traceGridOrder({
         logger: startup.gridOrderTraceLogger,
         stage: "restore_reconciliation.input",
-        details: { symbol, outcome: "STARTED" },
+        details: { symbol,
+          outcome: "STARTED" },
       })
       const result = await engine.reconcileOwnedOrders({
         symbol,
@@ -855,7 +887,8 @@ async function reconcileRestoredGridOrders({
         stage: "restore_reconciliation.evidence",
         details: {
           symbol,
-          activeOrderCount: getGridOwnedOrders({ engine, symbol }).length,
+          activeOrderCount: getGridOwnedOrders({ engine,
+            symbol }).length,
           unresolvedOrderCount: unresolvedOrders.length,
           pendingFilledOrderCount: unprocessedFilledOrders.length,
           pendingFillReconciliationCount: snapshot.fillReconciliationPendingCount,
@@ -880,7 +913,8 @@ async function reconcileRestoredGridOrders({
         details: {
           symbol,
           outcome: "RECONCILED",
-          activeOrderCount: getGridOwnedOrders({ engine, symbol }).length,
+          activeOrderCount: getGridOwnedOrders({ engine,
+            symbol }).length,
           pendingFillReconciliationCount: snapshot.fillReconciliationPendingCount,
         },
       })
@@ -905,7 +939,9 @@ async function reconcileRestoredGridOrders({
 }
 
 
-export function createGridRuntimeComposition({ startup, resources, engine } = {}) {
+export function createGridRuntimeComposition({ startup,
+  resources,
+  engine } = {}) {
   createGridRuntimes({
     startup,
     resources,

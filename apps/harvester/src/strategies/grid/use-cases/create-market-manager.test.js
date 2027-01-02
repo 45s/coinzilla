@@ -148,7 +148,9 @@ test("stops the initial BUY batch before order 100 when shutdown begins during t
   assert.equal(submitted.length, 99)
 })
 
-function createUnacknowledgedInitialBuyManager({ traceRecords, attempts, acceptedOrders }) {
+function createUnacknowledgedInitialBuyManager({ traceRecords,
+  attempts,
+  acceptedOrders }) {
   const context = createContext({
     logger: {
       debug: (record) => traceRecords.push(record),
@@ -176,17 +178,24 @@ function createUnacknowledgedInitialBuyManager({ traceRecords, attempts, accepte
     },
     processPendingFilledOrders: async () => {},
   })
-  return { context, manager }
+  return { context,
+    manager }
 }
 
-function assertInitialBuyRetryWasAcknowledged({ context, retry, attempts, acceptedOrders }) {
+function assertInitialBuyRetryWasAcknowledged({ context,
+  retry,
+  attempts,
+  acceptedOrders }) {
   assert.equal(retry.started, true)
   assert.equal(retry.initialBuyLevels, 2)
   assert.equal(context.running, true)
   assert.deepEqual(attempts, [
-    { side: "BUY", price: "11" },
-    { side: "BUY", price: "11" },
-    { side: "BUY", price: "10" },
+    { side: "BUY",
+      price: "11" },
+    { side: "BUY",
+      price: "11" },
+    { side: "BUY",
+      price: "10" },
   ])
   assert.equal(acceptedOrders.length, 2)
 }
@@ -195,7 +204,8 @@ test("does not mark Grid startup running when an initial BUY submission is unack
   const traceRecords = []
   const attempts = []
   const acceptedOrders = []
-  const { context, manager } = createUnacknowledgedInitialBuyManager({
+  const { context,
+    manager } = createUnacknowledgedInitialBuyManager({
     traceRecords,
     attempts,
     acceptedOrders,
@@ -207,7 +217,8 @@ test("does not mark Grid startup running when an initial BUY submission is unack
   assert.equal(first.reason, "initial-order-submission-not-acknowledged")
   assert.equal(first.initialBuyLevels, 0)
   assert.equal(context.running, false)
-  assert.deepEqual(attempts, [{ side: "BUY", price: "11" }])
+  assert.deepEqual(attempts, [{ side: "BUY",
+    price: "11" }])
 
   const retry = await manager.start()
   assertInitialBuyRetryWasAcknowledged({

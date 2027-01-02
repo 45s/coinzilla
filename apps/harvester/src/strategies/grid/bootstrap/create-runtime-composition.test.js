@@ -1,7 +1,12 @@
 import assert from "node:assert/strict"
 import test from "node:test"
-import { Asset, Market, Money, Quantity, TradingRules } from "@coinzilla/entities"
-import { compareDecimal, multiplyDecimal } from "@coinzilla/utils"
+import { Asset,
+  Market,
+  Money,
+  Quantity,
+  TradingRules } from "@coinzilla/entities"
+import { compareDecimal,
+  multiplyDecimal } from "@coinzilla/utils"
 import { BROKER_IDS } from "../../../shared/domain/broker-identifiers.js"
 import { TRADING_ENVIRONMENTS } from "../../../domain/trading-environment.js"
 import { StrategyId } from "../../../shared/domain/strategy-ids.js"
@@ -144,7 +149,8 @@ function createScenarioEngine({
   return {
     getOrders: () => orders,
     getOrderOwnership: ({ clientOrderId }) => ownershipByClientId.get(clientOrderId),
-    setOrderOwnership: ({ clientOrderId, ownership }) => {
+    setOrderOwnership: ({ clientOrderId,
+      ownership }) => {
       ownershipByClientId.set(clientOrderId, ownership)
     },
     reconcileOwnedOrders: async (input) => {
@@ -174,7 +180,9 @@ function createScenarioEngine({
   }
 }
 
-function createFixture({ orders = [], positionId, reconciliationResult } = {}) {
+function createFixture({ orders = [],
+  positionId,
+  reconciliationResult } = {}) {
   const reconciliations = []
   const startup = createScenarioStartup()
   const resources = {
@@ -204,7 +212,9 @@ function createFixture({ orders = [], positionId, reconciliationResult } = {}) {
   }
 }
 
-function createRuntimeGridSettingsId({ pair, tradingMode, marketMetadata }) {
+function createRuntimeGridSettingsId({ pair,
+  tradingMode,
+  marketMetadata }) {
   const startup = createScenarioStartup()
   startup.gridPairs.BTCUSDT = pair
   startup.tradingMode = tradingMode
@@ -477,7 +487,10 @@ test("reconciles Grid-owned orders and canonical fills before shutdown completes
   const fixture = createFixture({
     orders: [order],
   })
-  const { composition, startup, engine, reconciliations } = fixture
+  const { composition,
+    startup,
+    engine,
+    reconciliations } = fixture
   engine.setOrderOwnership({
     clientOrderId: order.clientOrderId,
     ownership: {
@@ -524,7 +537,8 @@ test("submits initial Grid BUYs through the neutral strategy decision engine aft
   const runtime = fixture.startup.gridRuntimes.get("BTCUSDT")
   await runtime.observePrice({ currentPrice: "12" })
 
-  assert.deepEqual(submitted.map(({ side, price }) => ({
+  assert.deepEqual(submitted.map(({ side,
+    price }) => ({
     side,
     price,
   })), [
@@ -892,7 +906,9 @@ test("emits opt-in Grid decision and order lifecycle diagnostics through DEBUG o
     orders: [],
     reconciliations: [],
   })
-  createGridRuntimeComposition({ startup, resources, engine })
+  createGridRuntimeComposition({ startup,
+    resources,
+    engine })
   startup.clock.now = 31_000
 
   const result = await startup.gridRuntimes.get("BTCUSDT").observePrice({

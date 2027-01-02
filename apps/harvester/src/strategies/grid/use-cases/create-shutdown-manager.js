@@ -51,7 +51,8 @@ function clearRuntimeOrderState(context) {
   }
 }
 
-function traceShutdownInput({ context, ownedOrders }) {
+function traceShutdownInput({ context,
+  ownedOrders }) {
   traceGridOrder({
     context,
     stage: "shutdown.input",
@@ -65,7 +66,10 @@ function traceShutdownInput({ context, ownedOrders }) {
   })
 }
 
-function traceShutdownOutput({ context, startedAt, reasonCode, reason }) {
+function traceShutdownOutput({ context,
+  startedAt,
+  reasonCode,
+  reason }) {
   traceGridOrder({
     context,
     stage: "shutdown.output",
@@ -91,7 +95,8 @@ function createShutdownCancellationInput(context, orders) {
   }
 }
 
-function traceShutdownCancellationInput({ context, cancellationInput }) {
+function traceShutdownCancellationInput({ context,
+  cancellationInput }) {
   traceGridOrder({
     context,
     stage: "shutdown.cancellation.input",
@@ -105,7 +110,8 @@ function traceShutdownCancellationInput({ context, cancellationInput }) {
   })
 }
 
-function createShutdownCancellationFailure({ context, error }) {
+function createShutdownCancellationFailure({ context,
+  error }) {
   if (error instanceof GridRuntimeError) return error
   return createGridRuntimeError({
     code: GRID_RUNTIME_ERROR_CODES.RECONCILIATION_NOT_ACKNOWLEDGED,
@@ -115,7 +121,9 @@ function createShutdownCancellationFailure({ context, error }) {
   })
 }
 
-function traceShutdownCancellationFailure({ context, failure, startedAt }) {
+function traceShutdownCancellationFailure({ context,
+  failure,
+  startedAt }) {
   traceGridOrder({
     context,
     stage: "shutdown.cancellation.failure",
@@ -132,17 +140,24 @@ function traceShutdownCancellationFailure({ context, failure, startedAt }) {
   })
 }
 
-async function cancelAndReconcileGridOrders({ context, cancellationInput, startedAt }) {
+async function cancelAndReconcileGridOrders({ context,
+  cancellationInput,
+  startedAt }) {
   try {
     return await context.cancelOwnedOrders(cancellationInput)
   } catch (error) {
-    const failure = createShutdownCancellationFailure({ context, error })
-    traceShutdownCancellationFailure({ context, failure, startedAt })
+    const failure = createShutdownCancellationFailure({ context,
+      error })
+    traceShutdownCancellationFailure({ context,
+      failure,
+      startedAt })
     throw failure
   }
 }
 
-function traceShutdownCancellationOutput({ context, result, confirmed }) {
+function traceShutdownCancellationOutput({ context,
+  result,
+  confirmed }) {
   traceGridOrder({
     context,
     stage: "shutdown.cancellation.output",
@@ -163,7 +178,9 @@ function traceShutdownCancellationOutput({ context, result, confirmed }) {
   })
 }
 
-function assertShutdownTerminalState({ context, result, confirmed }) {
+function assertShutdownTerminalState({ context,
+  result,
+  confirmed }) {
   if (confirmed) return
   throw result?.errors?.[0] ?? createGridRuntimeError({
     code: GRID_RUNTIME_ERROR_CODES.SHUTDOWN_NOT_TERMINAL,
@@ -187,20 +204,24 @@ async function waitForGridSubmissionsToSettle(context) {
 async function stopGridRuntime(context) {
   const startedAt = context.now()
   const ownedOrders = getOwnedOrders(context)
-  traceShutdownInput({ context, ownedOrders })
+  traceShutdownInput({ context,
+    ownedOrders })
   await waitForGridSubmissionsToSettle(context)
   const settledOwnedOrders = getOwnedOrders(context)
-  if (!hasPendingWork({ context, ownedOrders: settledOwnedOrders })) {
+  if (!hasPendingWork({ context,
+    ownedOrders: settledOwnedOrders })) {
     traceShutdownOutput({
       context,
       startedAt,
       reasonCode: "GRID_SHUTDOWN_NO_PENDING_WORK",
       reason: "REASON: No owned orders, unresolved submissions or pending fill reconciliation remained.",
     })
-    return { stopped: true, canceledOrders: 0 }
+    return { stopped: true,
+      canceledOrders: 0 }
   }
   const cancellationInput = createShutdownCancellationInput(context, settledOwnedOrders)
-  traceShutdownCancellationInput({ context, cancellationInput })
+  traceShutdownCancellationInput({ context,
+    cancellationInput })
   const result = await cancelAndReconcileGridOrders({
     context,
     cancellationInput,
@@ -213,8 +234,12 @@ async function stopGridRuntime(context) {
     requiresFillReconciliation,
     requiresSubmissionReconciliation: context.submissionUnresolved,
   })
-  traceShutdownCancellationOutput({ context, result, confirmed })
-  assertShutdownTerminalState({ context, result, confirmed })
+  traceShutdownCancellationOutput({ context,
+    result,
+    confirmed })
+  assertShutdownTerminalState({ context,
+    result,
+    confirmed })
   clearRuntimeOrderState(context)
   traceShutdownOutput({
     context,

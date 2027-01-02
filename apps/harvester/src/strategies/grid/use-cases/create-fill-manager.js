@@ -61,14 +61,16 @@ function traceFilledOrderDecision({
     stage: "fill.replacement.decision",
     details: {
       orderId: orderKey,
-      outcome: resolveFillProcessingOutcome({ result, completedOutcome: "COMPLETED" }),
+      outcome: resolveFillProcessingOutcome({ result,
+        completedOutcome: "COMPLETED" }),
       reasonCode: result?.reasonCode,
       reason: result?.reason ? `REASON: ${result.reason}` : undefined,
     },
   })
 }
 
-function resolveFillProcessingOutcome({ result, completedOutcome }) {
+function resolveFillProcessingOutcome({ result,
+  completedOutcome }) {
   if (result?.unknown) {
     return "UNKNOWN"
   }
@@ -128,7 +130,9 @@ async function processFilledOrder({
     placeOrder,
     ownedOrderState,
   })
-  traceFilledOrderDecision({ context, orderKey, result })
+  traceFilledOrderDecision({ context,
+    orderKey,
+    result })
   return result
 }
 
@@ -170,7 +174,8 @@ processFilledOrderOnce }) {
       details: {
         orderId: orderKey,
         status: executedOrder.status,
-        outcome: resolveFillProcessingOutcome({ result, completedOutcome: "PROCESSED" }),
+        outcome: resolveFillProcessingOutcome({ result,
+          completedOutcome: "PROCESSED" }),
         reasonCode: result?.reasonCode,
         reason: result?.reason ? `REASON: ${result.reason}` : undefined,
       },
@@ -266,7 +271,9 @@ function getGridOrderTraceFillDetails(fill) {
   }
 }
 
-function traceGridOrderEventInput({ context, executedOrder, fill }) {
+function traceGridOrderEventInput({ context,
+  executedOrder,
+  fill }) {
   traceGridOrder({
     context,
     stage: "order_event.input",
@@ -278,7 +285,10 @@ function traceGridOrderEventInput({ context, executedOrder, fill }) {
   })
 }
 
-function traceSkippedGridOrderEvent({ context, reasonCode, reason, orderId }) {
+function traceSkippedGridOrderEvent({ context,
+  reasonCode,
+  reason,
+  orderId }) {
   traceGridOrder({
     context,
     stage: "order_event.output",
@@ -339,7 +349,9 @@ function resolveGridOrderEventOwnership({
   }
 }
 
-function traceNonTerminalGridOrderEvent({ context, orderKey, executedOrder }) {
+function traceNonTerminalGridOrderEvent({ context,
+  orderKey,
+  executedOrder }) {
   traceGridOrder({
     context,
     stage: "order_event.output",
@@ -363,7 +375,10 @@ function resolveProcessedOrderEventOutcome(result) {
   return result?.matched ? "PROCESSED" : "NO_MATCH"
 }
 
-function traceProcessedGridOrderEvent({ context, orderKey, executedOrder, result }) {
+function traceProcessedGridOrderEvent({ context,
+  orderKey,
+  executedOrder,
+  result }) {
   traceGridOrder({
     context,
     stage: "order_event.output",
@@ -377,7 +392,10 @@ function traceProcessedGridOrderEvent({ context, orderKey, executedOrder, result
   })
 }
 
-function createGridFillProcessingFailure({ context, executedOrder, fill, error }) {
+function createGridFillProcessingFailure({ context,
+  executedOrder,
+  fill,
+  error }) {
   if (error instanceof GridRuntimeError || error instanceof GridCalculationError) {
     return error
   }
@@ -416,12 +434,18 @@ function traceGridFillProcessingFailure({
   })
 }
 
-async function processOwnedGridOrderEvent({ context, executedOrder, fill, placeOrder, processFilledOrderOnce }) {
-  const ownership = resolveGridOrderEventOwnership({ context, executedOrder })
+async function processOwnedGridOrderEvent({ context,
+  executedOrder,
+  fill,
+  placeOrder,
+  processFilledOrderOnce }) {
+  const ownership = resolveGridOrderEventOwnership({ context,
+    executedOrder })
   if (!ownership) {
     return undefined
   }
-  const { orderId, orderKey } = ownership
+  const { orderId,
+    orderKey } = ownership
   accumulateFill({
     context,
     orderId,
@@ -457,7 +481,11 @@ async function processOwnedGridOrderEvent({ context, executedOrder, fill, placeO
   return result
 }
 
-async function observeGridOrderEvent({ context, executedOrder, fill, placeOrder, processFilledOrderOnce }) {
+async function observeGridOrderEvent({ context,
+  executedOrder,
+  fill,
+  placeOrder,
+  processFilledOrderOnce }) {
   traceGridOrderEventInput({
     context,
     executedOrder,
@@ -478,12 +506,16 @@ async function observeGridOrderEvent({ context, executedOrder, fill, placeOrder,
       fill,
       error,
     })
-    traceGridFillProcessingFailure({ context, executedOrder, fill, failure })
+    traceGridFillProcessingFailure({ context,
+      executedOrder,
+      fill,
+      failure })
     throw failure
   }
 }
 
-export function createGridFillManager({ context, placeOrder } = {}) {
+export function createGridFillManager({ context,
+  placeOrder } = {}) {
   const processFilledOrderOnce = createFilledOrderProcessor()
   return Object.freeze({
     observeOrder: (input = {}) => observeGridOrderEvent({

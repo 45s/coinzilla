@@ -18,7 +18,9 @@ function getOrderIdentity(order) {
   return order?.brokerOrderId ?? order?.orderId ?? order?.id
 }
 
-function validateOrderFinancialValue({ context, value, field }) {
+function validateOrderFinancialValue({ context,
+  value,
+  field }) {
   try {
     assertDecimalString({
       value,
@@ -40,7 +42,12 @@ function validateOrderFinancialValue({ context, value, field }) {
   }) > 0
 }
 
-function rejectOrderValidation({ context, side, price, quantity, reasonCode, reason }) {
+function rejectOrderValidation({ context,
+  side,
+  price,
+  quantity,
+  reasonCode,
+  reason }) {
   traceGridOrder({
     context,
     stage: "order.validation.output",
@@ -57,7 +64,10 @@ function rejectOrderValidation({ context, side, price, quantity, reasonCode, rea
   return false
 }
 
-function validateOrderRuntimeState({ context, side, price, quantity }) {
+function validateOrderRuntimeState({ context,
+  side,
+  price,
+  quantity }) {
   const blocked = [
     {
       when: context.stopped,
@@ -91,8 +101,14 @@ function validateOrderRuntimeState({ context, side, price, quantity }) {
   })
 }
 
-function validateOrderTerms({ context, side, price, quantity, level }) {
-  if (!validateOrderFinancialValue({ context, value: price, field: "price" })) {
+function validateOrderTerms({ context,
+  side,
+  price,
+  quantity,
+  level }) {
+  if (!validateOrderFinancialValue({ context,
+    value: price,
+    field: "price" })) {
     return rejectOrderValidation({
       context,
       side,
@@ -135,7 +151,9 @@ function validateOrderTerms({ context, side, price, quantity, level }) {
       },
     })
   }
-  if (!validateOrderFinancialValue({ context, value: quantity, field: "quantity" })) {
+  if (!validateOrderFinancialValue({ context,
+    value: quantity,
+    field: "quantity" })) {
     return rejectOrderValidation({
       context,
       side,
@@ -148,7 +166,11 @@ function validateOrderTerms({ context, side, price, quantity, level }) {
   return true
 }
 
-function validateOrderRequest({ context, side, price, quantity, level }) {
+function validateOrderRequest({ context,
+  side,
+  price,
+  quantity,
+  level }) {
   traceGridOrder({
     context,
     stage: "order.validation.input",
@@ -160,10 +182,17 @@ function validateOrderRequest({ context, side, price, quantity, level }) {
       levelPositionSize: level?.positionSize,
     },
   })
-  if (!validateOrderRuntimeState({ context, side, price, quantity })) {
+  if (!validateOrderRuntimeState({ context,
+    side,
+    price,
+    quantity })) {
     return false
   }
-  if (!validateOrderTerms({ context, side, price, quantity, level })) {
+  if (!validateOrderTerms({ context,
+    side,
+    price,
+    quantity,
+    level })) {
     return false
   }
   traceGridOrder({
@@ -189,7 +218,9 @@ function getGridSubmissionOutcome(result) {
   return "PORT_RETURNED"
 }
 
-function traceGridSubmissionInput({ context, order, startedAt }) {
+function traceGridSubmissionInput({ context,
+  order,
+  startedAt }) {
   traceGridOrder({
     context,
     stage: "order.submission.input",
@@ -206,7 +237,10 @@ function traceGridSubmissionInput({ context, order, startedAt }) {
   })
 }
 
-function traceGridSubmissionOutput({ context, order, result, startedAt }) {
+function traceGridSubmissionOutput({ context,
+  order,
+  result,
+  startedAt }) {
   traceGridOrder({
     context,
     stage: "order.submission.output",
@@ -230,7 +264,10 @@ function traceGridSubmissionOutput({ context, order, result, startedAt }) {
   })
 }
 
-function traceGridSubmissionFailure({ context, order, error, startedAt }) {
+function traceGridSubmissionFailure({ context,
+  order,
+  error,
+  startedAt }) {
   traceGridOrder({
     context,
     stage: "order.submission.threw",
@@ -248,9 +285,12 @@ function traceGridSubmissionFailure({ context, order, error, startedAt }) {
   })
 }
 
-async function submitOrder({ context, order }) {
+async function submitOrder({ context,
+  order }) {
   const startedAt = context.now()
-  traceGridSubmissionInput({ context, order, startedAt })
+  traceGridSubmissionInput({ context,
+    order,
+    startedAt })
   const submission = Promise.resolve().then(() => context.submitLimitOrder({
     strategyId: StrategyId.GRID,
     symbol: context.settings.symbol,
@@ -259,10 +299,16 @@ async function submitOrder({ context, order }) {
   context.inFlightSubmissions.add(submission)
   try {
     const result = await submission
-    traceGridSubmissionOutput({ context, order, result, startedAt })
+    traceGridSubmissionOutput({ context,
+      order,
+      result,
+      startedAt })
     return result
   } catch (error) {
-    traceGridSubmissionFailure({ context, order, error, startedAt })
+    traceGridSubmissionFailure({ context,
+      order,
+      error,
+      startedAt })
     throw error
   } finally {
     context.inFlightSubmissions.delete(submission)
@@ -422,7 +468,8 @@ function handleGridOrderSubmissionFailure({
   side,
   price,
 }) {
-  const definiteRejection = classifySubmissionFailure({ error, order }).definiteRejection === true
+  const definiteRejection = classifySubmissionFailure({ error,
+    order }).definiteRejection === true
   const failure = error instanceof GridRuntimeError
     ? error
     : createGridRuntimeError({
@@ -597,7 +644,9 @@ async function placeGridOrder({
   traceGridOrder({
     context,
     stage: "order.decision.input",
-    details: { side, price, quantity },
+    details: { side,
+      price,
+      quantity },
   })
   const level = resolveGridOrderLevel({
     levelsInfo: context.levelsInfo,
@@ -617,7 +666,9 @@ async function placeGridOrder({
         context,
         stage: "order.decision.output",
         details: {
-          side, price, quantity: resolvedQuantity,
+          side,
+          price,
+          quantity: resolvedQuantity,
           outcome: "NO_SUBMISSION",
           reasonCode: context.submissionUnresolved
             ? "GRID_SUBMISSION_OUTCOME_UNRESOLVED"
@@ -633,7 +684,9 @@ async function placeGridOrder({
       context,
       stage: "order.validation.failure",
       details: {
-        side, price, quantity: resolvedQuantity,
+        side,
+        price,
+        quantity: resolvedQuantity,
         outcome: "FAILED",
         errorName: error?.name,
         errorCode: error?.code,
@@ -655,7 +708,9 @@ async function placeGridOrder({
       context,
       stage: "order.duplicate_check.output",
       details: {
-        side, price, quantity: resolvedQuantity,
+        side,
+        price,
+        quantity: resolvedQuantity,
         duplicate: true,
         duplicateReason: duplicate.reason ?? (duplicate.alreadyPresent
           ? "existing-order-already-present" : "same-side-order-in-flight"),
@@ -672,7 +727,9 @@ async function placeGridOrder({
     context,
     stage: "order.duplicate_check.output",
     details: {
-      side, price, quantity: resolvedQuantity,
+      side,
+      price,
+      quantity: resolvedQuantity,
       duplicate: false,
       outcome: "CLEAR",
       reasonCode: "GRID_ORDER_DUPLICATE_CHECK_PASSED",
@@ -692,7 +749,9 @@ async function placeGridOrder({
       context,
       stage: "order.decision.output",
       details: {
-        side, price, quantity: resolvedQuantity,
+        side,
+        price,
+        quantity: resolvedQuantity,
         outcome: result?.unknown ? "UNKNOWN" : result?.rejected ? "REJECTED" :
           result?.deferred ? "DEFERRED" : result ? "ACKNOWLEDGED" : "NOT_ACKNOWLEDGED",
         reasonCode: result?.reasonCode ?? result?.error?.code,

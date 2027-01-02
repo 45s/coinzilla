@@ -123,12 +123,15 @@ function createExactGridMarketPriceFixture() {
   const engineResult = { ok: true }
   const portfolio = {
     processMarketPrice: async (input) => {
-      calls.push({ stage: "portfolio", input })
+      calls.push({ stage: "portfolio",
+        input })
       return engineResult
     },
   }
   const gridRuntime = {
-    observePrice: async ({ currentPrice, marketPriceTimestamp, marketEventId }) => {
+    observePrice: async ({ currentPrice,
+      marketPriceTimestamp,
+      marketEventId }) => {
       calls.push({
         stage: "grid",
         currentPrice,
@@ -144,10 +147,15 @@ function createExactGridMarketPriceFixture() {
       }
     },
   }
-  return { calls, price, engineResult, portfolio, gridRuntime }
+  return { calls,
+    price,
+    engineResult,
+    portfolio,
+    gridRuntime }
 }
 
-function assertExactGridMarketPriceDispatch({ calls, price }) {
+function assertExactGridMarketPriceDispatch({ calls,
+  price }) {
   assert.deepEqual(calls, [
     {
       stage: "portfolio",
@@ -170,7 +178,11 @@ function assertExactGridMarketPriceDispatch({ calls, price }) {
 }
 
 nodeTest("preserves exact decimal market prices when dispatching events to Grid", async () => {
-  const { calls, price, engineResult, portfolio, gridRuntime } = createExactGridMarketPriceFixture()
+  const { calls,
+    price,
+    engineResult,
+    portfolio,
+    gridRuntime } = createExactGridMarketPriceFixture()
   const result = await processHarvesterMarketPrice({
     input: {
       symbol: "HYPEUSDT",
@@ -191,7 +203,8 @@ nodeTest("preserves exact decimal market prices when dispatching events to Grid"
   })
   assert.equal(result.ok, true)
   assert.equal(result.data.grid.decision.reasonCode, "GRID_STARTUP_DELAY")
-  assertExactGridMarketPriceDispatch({ calls, price })
+  assertExactGridMarketPriceDispatch({ calls,
+    price })
 })
 
 nodeTest("does not dispatch market prices to Grid before user-data readiness", async () => {

@@ -83,7 +83,8 @@ function resolveGridInitialSubmissionFailureDetails(submission = {}) {
   }
 }
 
-function createGridInitialOrderSubmissionFailure({ submission, submittedOrders } = {}) {
+function createGridInitialOrderSubmissionFailure({ submission,
+  submittedOrders } = {}) {
   return {
     started: false,
     ...resolveGridInitialSubmissionFailureDetails(submission ?? {}),
@@ -96,7 +97,10 @@ function isGridOrderSubmissionUnavailable(submission) {
     submission.rejected === true || submission.unknown === true
 }
 
-function traceSkippedInitialBuyCandidate({ context, candidate, index, reason }) {
+function traceSkippedInitialBuyCandidate({ context,
+  candidate,
+  index,
+  reason }) {
   traceGridOrder({
     context,
     stage: "initial_buy.candidate.skipped",
@@ -111,7 +115,10 @@ function traceSkippedInitialBuyCandidate({ context, candidate, index, reason }) 
   })
 }
 
-async function waitForInitialBuyBatchDelay({ context, candidate, index, submittedOrders }) {
+async function waitForInitialBuyBatchDelay({ context,
+  candidate,
+  index,
+  submittedOrders }) {
   if (index !== RATE_LIMIT_ORDER_INDEX) return false
   const waitStartedAt = context.now()
   traceGridOrder({
@@ -162,7 +169,11 @@ function getInitialBuySubmissionReason(submission) {
     : "REASON: The submission port returned no acknowledgement for the initial BUY candidate."
 }
 
-async function dispatchInitialBuyCandidate({ context, placeOrder, candidate, index, submittedOrders }) {
+async function dispatchInitialBuyCandidate({ context,
+  placeOrder,
+  candidate,
+  index,
+  submittedOrders }) {
   traceGridOrder({
     context,
     stage: "initial_buy.candidate.input",
@@ -215,7 +226,10 @@ async function submitGridInitialOrderCandidate({
     })
     return createGridRuntimeStoppingStartResult(submittedOrders)
   }
-  if (await waitForInitialBuyBatchDelay({ context, candidate, index, submittedOrders })) {
+  if (await waitForInitialBuyBatchDelay({ context,
+    candidate,
+    index,
+    submittedOrders })) {
     return createGridRuntimeStoppingStartResult(submittedOrders)
   }
   const submission = await dispatchInitialBuyCandidate({
@@ -274,7 +288,9 @@ async function startInitialOrders({
   }
 }
 
-async function runInitialGridStart({ context, placeOrder, startedAt }) {
+async function runInitialGridStart({ context,
+  placeOrder,
+  startedAt }) {
   context.running = true
   traceGridOrder({
     context,
@@ -284,11 +300,15 @@ async function runInitialGridStart({ context, placeOrder, startedAt }) {
       outcome: "STARTED",
     },
   })
-  const result = await startInitialOrders({ context, placeOrder })
+  const result = await startInitialOrders({ context,
+    placeOrder })
   if (result.started !== true) {
     context.running = false
   }
-  traceGridStartResult({ context, result, startedAt, completed: false })
+  traceGridStartResult({ context,
+    result,
+    startedAt,
+    completed: false })
   return result
 }
 
@@ -312,7 +332,10 @@ function getGridStartReason(result, completed) {
     : "REASON: Grid did not complete initial BUY placement; inspect the outcome and pending level evidence."
 }
 
-function traceGridStartResult({ context, result, startedAt, completed }) {
+function traceGridStartResult({ context,
+  result,
+  startedAt,
+  completed }) {
   traceGridOrder({
     context,
     stage: completed ? "startup.request.output" : "startup.initial_buy_batch.output",
@@ -327,7 +350,8 @@ function traceGridStartResult({ context, result, startedAt, completed }) {
   })
 }
 
-function createGridStartGateResult({ context, startedAt }) {
+function createGridStartGateResult({ context,
+  startedAt }) {
   if (context.submissionUnresolved) {
     const result = {
       started: false,
@@ -367,7 +391,8 @@ function createGridStartGateResult({ context, startedAt }) {
     })
   }
   if (context.running) {
-    const result = { started: true, alreadyRunning: true }
+    const result = { started: true,
+      alreadyRunning: true }
     traceGridOrder({
       context,
       stage: "startup.request.output",
@@ -383,8 +408,14 @@ function createGridStartGateResult({ context, startedAt }) {
   return undefined
 }
 
-function traceGridStartWait({ context, startedAt, reason, reasonCode, explanation }) {
-  const result = { started: false, deferred: true, reason }
+function traceGridStartWait({ context,
+  startedAt,
+  reason,
+  reasonCode,
+  explanation }) {
+  const result = { started: false,
+    deferred: true,
+    reason }
   traceGridOrder({
     context,
     stage: "startup.request.output",
@@ -398,7 +429,9 @@ function traceGridStartWait({ context, startedAt, reason, reasonCode, explanatio
   return result
 }
 
-function traceGridStartFailure({ context, error, startedAt }) {
+function traceGridStartFailure({ context,
+  error,
+  startedAt }) {
   traceGridOrder({
     context,
     stage: "startup.request.failure",
@@ -414,21 +447,28 @@ function traceGridStartFailure({ context, error, startedAt }) {
   })
 }
 
-async function awaitGridStart({ context, startedAt }) {
+async function awaitGridStart({ context,
+  startedAt }) {
   try {
     const result = await context.startPromise
-    traceGridStartResult({ context, result, startedAt, completed: true })
+    traceGridStartResult({ context,
+      result,
+      startedAt,
+      completed: true })
     return result
   } catch (error) {
     context.running = false
-    traceGridStartFailure({ context, error, startedAt })
+    traceGridStartFailure({ context,
+      error,
+      startedAt })
     throw error
   } finally {
     context.startPromise = undefined
   }
 }
 
-function createStartOperation({ context, placeOrder }) {
+function createStartOperation({ context,
+  placeOrder }) {
   return async function start() {
     const startedAt = context.now()
     traceGridOrder({
@@ -458,7 +498,8 @@ function createStartOperation({ context, placeOrder }) {
       })
       throw error
     }
-    const gateResult = createGridStartGateResult({ context, startedAt })
+    const gateResult = createGridStartGateResult({ context,
+      startedAt })
     if (gateResult) return gateResult
     if (context.startPromise) {
       traceGridOrder({
@@ -472,12 +513,16 @@ function createStartOperation({ context, placeOrder }) {
       })
       return context.startPromise
     }
-    context.startPromise = runInitialGridStart({ context, placeOrder, startedAt })
-    return awaitGridStart({ context, startedAt })
+    context.startPromise = runInitialGridStart({ context,
+      placeOrder,
+      startedAt })
+    return awaitGridStart({ context,
+      startedAt })
   }
 }
 
-function resolvePriceObservationSkip({ context, currentPrice } = {}) {
+function resolvePriceObservationSkip({ context,
+  currentPrice } = {}) {
   if (context.stopped || context.stopping) {
     return {
       reasonCode: "GRID_RUNTIME_STOPPING",
@@ -511,7 +556,11 @@ function resolvePriceObservationSkip({ context, currentPrice } = {}) {
   return null
 }
 
-function createPriceObservationResult({ outcome, action, reasonCode, explanation, ...details } = {}) {
+function createPriceObservationResult({ outcome,
+  action,
+  reasonCode,
+  explanation,
+  ...details } = {}) {
   return {
     decision: {
       outcome,
@@ -622,7 +671,8 @@ function resolveGridStartFailureReasonCode({ startResult } = {}) {
     "GRID_INITIAL_ORDER_SUBMISSION_NOT_ACKNOWLEDGED"
 }
 
-function resolveGridStartFailureOutcome({ startResult, reasonCode } = {}) {
+function resolveGridStartFailureOutcome({ startResult,
+  reasonCode } = {}) {
   if (startResult.reason === "runtime-stopping") {
     return "SKIPPED"
   }
@@ -636,7 +686,8 @@ function resolveGridStartFailureOutcome({ startResult, reasonCode } = {}) {
   return "BLOCKED"
 }
 
-function resolveGridStartFailureExplanation({ startResult, outcome } = {}) {
+function resolveGridStartFailureExplanation({ startResult,
+  outcome } = {}) {
   if (outcome === "SKIPPED") {
     return "Grid stopped the initial BUY batch because runtime shutdown was requested."
   }
@@ -721,7 +772,8 @@ function createGridStartDecision({ startResult } = {}) {
   })
 }
 
-function createGridTransitionRejectedDecision({ submission, buyPrice } = {}) {
+function createGridTransitionRejectedDecision({ submission,
+  buyPrice } = {}) {
   const brokerReasonCode = submission.error?.code
     ? ` (${submission.error.code})`
     : ""
@@ -735,7 +787,8 @@ function createGridTransitionRejectedDecision({ submission, buyPrice } = {}) {
   })
 }
 
-function createGridTransitionDeferredDecision({ submission, buyPrice } = {}) {
+function createGridTransitionDeferredDecision({ submission,
+  buyPrice } = {}) {
   let reasonCode = "GRID_TRANSITION_BUY_NOT_ACKNOWLEDGED"
   const submissionReasonCode = submission?.reasonCode
   if (typeof submissionReasonCode === "string" && submissionReasonCode.length > 0) {
@@ -755,7 +808,8 @@ function createGridTransitionDeferredDecision({ submission, buyPrice } = {}) {
   })
 }
 
-function createGridTransitionSubmissionDecision({ submission, buyPrice } = {}) {
+function createGridTransitionSubmissionDecision({ submission,
+  buyPrice } = {}) {
   if (submission?.unknown === true) {
     return createPriceObservationResult({
       outcome: "BLOCKED",
@@ -905,7 +959,8 @@ async function observeGridPrice({
         action: "NO_ACTION",
         ...skip,
       })
-    } else if (!isPriceWithinGridRange({ context, currentPrice })) {
+    } else if (!isPriceWithinGridRange({ context,
+      currentPrice })) {
       decision = createPriceObservationResult({
         outcome: "WAIT",
         action: "NO_ACTION",
@@ -914,7 +969,8 @@ async function observeGridPrice({
       })
     } else {
       context.currentPrice = currentPrice
-      const startResult = await startIfWarm({ context, start })
+      const startResult = await startIfWarm({ context,
+        start })
       const startDecision = createGridStartDecision({ startResult })
       decision = startDecision ?? await processGridLevelTransition({
         context,
@@ -964,7 +1020,9 @@ function createPriceObserver({
   processPendingFilledOrders,
   start,
 }) {
-  return ({ currentPrice, marketPriceTimestamp, marketEventId } = {}) => observeGridPrice({
+  return ({ currentPrice,
+    marketPriceTimestamp,
+    marketEventId } = {}) => observeGridPrice({
     context,
     currentPrice,
     marketPriceTimestamp,
