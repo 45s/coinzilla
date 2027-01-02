@@ -459,7 +459,9 @@ function traceGridRestorationFailure({ startup,
   })
 }
 
-function traceGridRestorationOutput({ startup, symbol, evidence }) {
+function traceGridRestorationOutput({ startup,
+  symbol,
+  evidence }) {
   traceGridOrder({
     logger: startup.gridOrderTraceLogger,
     stage: "restore_reconciliation.output",
@@ -518,7 +520,9 @@ async function reconcileGridRestorationForMarket({ startup,
       })
     }
     runtime.confirmSubmissionReconciled()
-    traceGridRestorationOutput({ startup, symbol, evidence })
+    traceGridRestorationOutput({ startup,
+      symbol,
+      evidence })
   } catch (error) {
     traceGridRestorationFailure({ startup,
       symbol,

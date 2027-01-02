@@ -260,7 +260,8 @@ function traceGridInitialCancellationReconciliation({ logger,
   })
 }
 
-function getGridCancellationOutcome({ result, blocked }) {
+function getGridCancellationOutcome({ result,
+  blocked }) {
   if (blocked || !result.ok) {
     return "BLOCKED"
   }
@@ -276,7 +277,8 @@ function traceGridCancellationResult({ logger,
     stage: "cancellation.output",
     details: {
       symbol,
-      outcome: getGridCancellationOutcome({ result, blocked }),
+      outcome: getGridCancellationOutcome({ result,
+        blocked }),
       reconciled: result.reconciled,
       remainingOrderCount: result.remainingOrders.length,
       unresolvedOrderCount: result.unresolvedOrders.length,

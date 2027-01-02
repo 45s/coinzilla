@@ -69,7 +69,10 @@ function getGridSubmissionFailureBrokerDetails(error) {
   }
 }
 
-function markGridSubmissionUnresolved({ context, failure, side, price }) {
+function markGridSubmissionUnresolved({ context,
+  failure,
+  side,
+  price }) {
   context.submissionUnresolved = true
   context.unresolvedSubmissionOrder = createUnresolvedSubmissionOrder({
     error: failure,
@@ -78,7 +81,12 @@ function markGridSubmissionUnresolved({ context, failure, side, price }) {
   })
 }
 
-function enrichGridSubmissionFailure({ context, failure, error, side, price, definiteRejection }) {
+function enrichGridSubmissionFailure({ context,
+  failure,
+  error,
+  side,
+  price,
+  definiteRejection }) {
   failure.outcomeUnknown = !definiteRejection
   Object.assign(
     failure,
@@ -188,7 +196,8 @@ function getSubmittedGridOrderFailureMessage(definiteRejection) {
     : "Grid submission port returned an unknown outcome; exact broker/client order identity reconciliation is required."
 }
 
-function attachSubmittedGridOrderFailureMetadata({ failure, submitted }) {
+function attachSubmittedGridOrderFailureMetadata({ failure,
+  submitted }) {
   failure.outcomeUnknown = submitted.rejected !== true
   failure.clientOrderId = submitted.clientOrderId ?? failure.clientOrderId
   failure.brokerOrderId = submitted.brokerOrderId ?? failure.brokerOrderId
@@ -196,7 +205,11 @@ function attachSubmittedGridOrderFailureMetadata({ failure, submitted }) {
   failure.brokerErrorMessage = submitted.error?.message ?? failure.cause?.message
 }
 
-function createSubmittedGridOrderFailure({ context, submitted, order, side, price }) {
+function createSubmittedGridOrderFailure({ context,
+  submitted,
+  order,
+  side,
+  price }) {
   const definiteRejection = submitted.rejected === true
   const failure = submitted.error instanceof GridRuntimeError
     ? submitted.error
@@ -212,7 +225,8 @@ function createSubmittedGridOrderFailure({ context, submitted, order, side, pric
           brokerErrorCode: submitted.error?.code ?? null,
         },
       })
-  attachSubmittedGridOrderFailureMetadata({ failure, submitted })
+  attachSubmittedGridOrderFailureMetadata({ failure,
+    submitted })
   if (!definiteRejection) {
     markGridSubmissionUnresolved({
       context,
@@ -236,4 +250,5 @@ function createSubmittedGridOrderFailure({ context, submitted, order, side, pric
   }
 }
 
-export { createSubmittedGridOrderFailure, handleGridOrderSubmissionFailure }
+export { createSubmittedGridOrderFailure,
+  handleGridOrderSubmissionFailure }
