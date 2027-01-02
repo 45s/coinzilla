@@ -8821,7 +8821,8 @@
         "src/bootstrap/notifications/format-telegram-notification.js",
         "src/bootstrap/notifications/subscribe-harvester-telegram-notifications.js",
         "src/strategies/grid/use-cases/commission-accounting.js",
-        "src/strategies/grid/domain/market-readiness.js"
+        "src/strategies/grid/domain/market-readiness.js",
+        "src/strategies/grid/use-cases/trace-order.js"
       ],
       "integrationRequired": true,
       "tests": [
@@ -16260,6 +16261,15 @@
     },
     {
       "path": "src/trading-console/bootstrap/create-binance-spot-merge-console-runtime.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/strategies/grid/use-cases/trace-order.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,

@@ -356,9 +356,15 @@ function logGridBuyCommissionEvidence({ side, commission, quoteCommission, execu
     right: "0",
   }) > 0
   if (hasBaseCommission || hasQuoteCommission) {
-    logger.warn({
-      why: `${executedOrder.orderId} BUY fill includes commission; applying actual base debit and quote-cost evidence`,
-      executedOrder,
+    logger?.debug?.({
+      message: "GRID_ORDER_TRACE fill.buy_commission_evidence",
+      symbol: executedOrder.symbol,
+      side,
+      orderId: executedOrder.orderId ?? executedOrder.id,
+      commission,
+      quoteCommission,
+      reasonCode: "GRID_BUY_COMMISSION_EVIDENCE_APPLIED",
+      REASON: "REASON: The canonical BUY fill includes base and/or quote commission; actual commission evidence is included in fee-aware replacement accounting.",
     })
   }
 }
@@ -493,7 +499,7 @@ function resolveGridFeeRate(settings) {
 export function calculateGridReplacementOrder({
   executedOrder,
   settings,
-  logger = { warn() {} },
+  logger = { debug() {} },
 } = {}) {
   const validated = validateReplacementInput({
     executedOrder,
