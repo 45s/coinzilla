@@ -24,17 +24,15 @@ const SAFE_FIELDS = new Set([
   "fillId", "fillQuantity", "executedQuantity", "executedQuoteQuantity",
   "quoteQuantity", "commission", "quoteCommission", "commissionAsset",
   "commissionStatus", "replacementPrice", "replacementQuantity",
-  "errorName", "errorCode", "errorMessage", "errorStack", "brokerErrorCode", "brokerErrorMessage", "reasonText", "status",
-  "orderTimestamp",
-  "reconciled", "remainingOrderCount", "unresolvedOrderCount",
+  "errorName", "errorCode", "errorMessage", "errorStack",
+  "brokerErrorCode", "brokerErrorMessage", "reasonText", "status",
+  "orderTimestamp", "reconciled", "remainingOrderCount", "unresolvedOrderCount",
   "marketMetadataAvailable", "supportedOrderTypeCount", "thresholdMs",
-  "pricePrecision", "quantityPrecision",
   "elapsedMs", "levelConfigured", "levelPositionSize", "fillTimestamp",
-  "candidateCount", "flag", "logLevel",
+  "flag", "logLevel",
   "fillReconciliationComplete", "submissionReconciliationComplete",
 ])
 const SAFE_TEXT = /^[A-Za-z0-9 _.,:;='"()\/-]{1,512}$/
-const SAFE_TOKEN = /^[A-Za-z0-9_.:-]{1,128}$/
 const SENSITIVE_VALUE = /(api.?key|secret|access.?token|password|signature|authorization|cookie|credential|bearer)\s*[:=]\s*\S+|https?:\/\/|mongodb(?:\+srv)?:\/\//i
 
 function sanitizeString(value) {
@@ -43,9 +41,7 @@ function sanitizeString(value) {
     return undefined
   }
   const sanitized = value.replace(/[^A-Za-z0-9 _.,:;='"()\/-]/g, "_")
-  return SAFE_TEXT.test(sanitized) || SAFE_TOKEN.test(sanitized)
-    ? sanitized
-    : undefined
+  return SAFE_TEXT.test(sanitized) ? sanitized : undefined
 }
 
 function sanitizeScalar(value) {
