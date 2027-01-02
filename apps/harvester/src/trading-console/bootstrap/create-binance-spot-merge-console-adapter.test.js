@@ -152,6 +152,61 @@ function createRuntime({ userDataReady = true } = {}) {
   }
 }
 
+test("routes aggregate Harvester account runtimes to the exact Binance account selected in Open Orders", async () => {
+  const first = createRuntime()
+  const second = createRuntime()
+  second.brokerPort.providerInstanceId = "binance-live-secondary"
+  second.brokerPort.accountId = "secondary"
+  second.brokerPort.environment = "live"
+  const console = createBinanceSpotMergeConsoleAdapter({
+    runtime: {
+      accountRuntimes: [first.runtime, second.runtime],
+    },
+    env: {},
+  })
+
+  const result = await console.previewMergeOrders({
+    sourceOrderIds: ["101", "102"],
+    providerInstanceId: "binance-live-secondary",
+    accountId: "secondary",
+    environment: "live",
+    symbol: "BTCUSDT",
+  })
+
+  assert.equal(console.available, true)
+  assert.equal(result.ok, true)
+  assert.equal(result.data.replacement.symbol, "BTCUSDT")
+  assert.deepEqual(first.calls, [])
+  assert.deepEqual(second.calls, [])
+})
+
+test("rejects an aggregate-runtime account scope that does not match any active Binance account", async () => {
+  const first = createRuntime()
+  const second = createRuntime()
+  second.brokerPort.providerInstanceId = "binance-live-secondary"
+  second.brokerPort.accountId = "secondary"
+  second.brokerPort.environment = "live"
+  const console = createBinanceSpotMergeConsoleAdapter({
+    runtime: {
+      accountRuntimes: [first.runtime, second.runtime],
+    },
+    env: {},
+  })
+
+  const result = await console.previewMergeOrders({
+    sourceOrderIds: ["101", "102"],
+    providerInstanceId: "unknown-account",
+    accountId: "secondary",
+    environment: "live",
+    symbol: "BTCUSDT",
+  })
+
+  assert.equal(result.ok, false)
+  assert.equal(result.error.code, "TRADING_CONSOLE_MERGE_ACCOUNT_SCOPE_MISMATCH")
+  assert.deepEqual(first.calls, [])
+  assert.deepEqual(second.calls, [])
+})
+
 test("composes Binance Spot preview over the active account-scoped runtime without mutation", async () => {
   const { runtime, calls } = createRuntime()
   const console = createBinanceSpotMergeConsoleAdapter({
