@@ -127,7 +127,10 @@ function createOrderSweepQuantityFields(order) {
 
 function createOrderSweepEvidence({ ownership, ownerRegistered, order, status, terminal, retainedRecoverySell, reason }) {
   return {
-    ...createOrderSweepIdentityFields({ ownership, order }),
+    ...createOrderSweepIdentityFields({
+      ownership,
+      order,
+    }),
     ownerRegistered,
     status,
     terminal,
