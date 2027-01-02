@@ -124,7 +124,18 @@ export function createOrderMergeController(options: {
   }
 
   function selectOrder(orderId: string, selected: boolean): void {
-    if (!availableOrders().some(order => order.brokerOrderId === orderId)) return
+    const candidate = availableOrders().find(order => order.brokerOrderId === orderId)
+    if (!candidate) return
+    if (selected) {
+      const firstSelected = availableOrders().find(order =>
+        state.selectedOrderIds.includes(order.brokerOrderId))
+      if (firstSelected && (firstSelected.symbol !== candidate.symbol || firstSelected.side !== candidate.side)) {
+        update({
+          error: "Select Binance orders from the same market and side.",
+        })
+        return
+      }
+    }
     const next = selected
       ? [...new Set([...state.selectedOrderIds, orderId])]
       : state.selectedOrderIds.filter(id => id !== orderId)
