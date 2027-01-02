@@ -16,7 +16,10 @@ function createPair(overrides = {}) {
 }
 
 function createStrategyConfig({ enabled = true, pairs = { ADAUSDT: createPair() } } = {}) {
-  return { enabled, pairs }
+  return {
+    enabled,
+    pairs,
+  }
 }
 
 test("returns no LPR pairs when execution symbols are absent or empty", () => {
@@ -54,7 +57,10 @@ test("requires the LPR strategy to be explicitly enabled before resolving routes
 test("requires an object market-pair map", () => {
   assert.throws(
     () => resolveLegacyPositionReducerPairs({
-      strategyConfig: { enabled: true, pairs: [] },
+      strategyConfig: {
+        enabled: true,
+        pairs: [],
+      },
       tradingMode: TRADING_ENVIRONMENTS.TESTNET,
       executionSymbols: ["ADAUSDT"],
     }),
