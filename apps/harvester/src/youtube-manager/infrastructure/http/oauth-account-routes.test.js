@@ -127,7 +127,7 @@ dashboardOrigin: "http://localhost:4200" }
         { redirect: "manual" },
       )
       assert.equal(response.status, 303)
-      assert.equal(response.headers.get("location"), "http://localhost:4200/?youtubeManager=connected")
+      assert.equal(response.headers.get("location"), "http://localhost:4200/youtube-manager?youtubeManager=connected")
       assert.deepEqual(received, {
         state: "state-value",
         code: "authorization-code",
@@ -155,7 +155,7 @@ test("returns OAuth failures to the exact Dashboard origin bound to the consumed
       )
       assert.equal(response.status, 303)
       assert.equal(response.headers.get("location"),
-        "http://localhost:4200/?youtubeManager=authorization_failed&youtubeManagerErrorCode=OAUTH_ACCESS_DENIED")
+        "http://localhost:4200/youtube-manager?youtubeManager=authorization_failed&youtubeManagerErrorCode=OAUTH_ACCESS_DENIED")
     },
   })
 })
@@ -173,7 +173,7 @@ test("never redirects OAuth callback to an untrusted origin", async () => {
         `http://127.0.0.1:${port}/api/v1/youtube-manager/oauth/callback?state=state-value&code=authorization-code`,
         { redirect: "manual" },
       )
-      assert.equal(response.headers.get("location"), `${origin}/?youtubeManager=connected`)
+      assert.equal(response.headers.get("location"), `${origin}/youtube-manager?youtubeManager=connected`)
     },
   })
 })

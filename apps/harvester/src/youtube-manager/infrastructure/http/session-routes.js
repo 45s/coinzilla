@@ -321,7 +321,7 @@ server })) {
   }
   if (typeof completeOAuthAuthorization !== "function") {
     sendRedirect({ response,
-location: `${allowedOrigins[0]}/?youtubeManager=unavailable` })
+location: `${allowedOrigins[0]}/youtube-manager?youtubeManager=unavailable` })
     return
   }
   const url = new URL(request.url ?? "/", "http://localhost")
@@ -335,7 +335,7 @@ location: `${allowedOrigins[0]}/?youtubeManager=unavailable` })
       ? result.dashboardOrigin
       : allowedOrigins[0]
     sendRedirect({ response,
-location: `${dashboardOrigin}/?youtubeManager=connected` })
+location: `${dashboardOrigin}/youtube-manager?youtubeManager=connected` })
   } catch (error) {
     logYoutubeManagerRouteFailure({
       request,
@@ -350,6 +350,6 @@ location: `${dashboardOrigin}/?youtubeManager=connected` })
       ? error.code
       : "YOUTUBE_MANAGER_OAUTH_CALLBACK_FAILED"
     sendRedirect({ response,
-location: `${dashboardOrigin}/?youtubeManager=authorization_failed&youtubeManagerErrorCode=${encodeURIComponent(callbackErrorCode)}` })
+location: `${dashboardOrigin}/youtube-manager?youtubeManager=authorization_failed&youtubeManagerErrorCode=${encodeURIComponent(callbackErrorCode)}` })
   }
 }

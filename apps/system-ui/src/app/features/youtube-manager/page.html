@@ -35,6 +35,8 @@
             <span class="video-title-preview" [title]="title">{{ title }}</span>
           } @else if (videoTitleError()) {
             <span class="video-title-preview video-title-unavailable">Video title unavailable</span>
+          } @else {
+            <span class="video-title-preview video-title-unavailable">Video title will appear here</span>
           }
         </div>
         <button type="button" class="google-connect-button" aria-label="Connect Google account" title="Connect Google account" [disabled]="saving()" (click)="connectGoogle()">
@@ -87,20 +89,22 @@
               (dragend)="onAccountDragEnd()"
             >
               <div class="account-identity">
-                <span class="account-drag-handle" aria-hidden="true" title="Drag to reorder">⠿</span>
-                <button
-                  type="button"
-                  class="account-reconnect-button"
-                  [attr.aria-label]="'Reconnect Google account for ' + (account.email ?? accountLabel(account))"
-                  title="Reconnect Google"
-                  [disabled]="saving()"
-                  draggable="false"
-                  (click)="connectGoogle(account)"
-                >
-                  <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">
-                    <path d="M13.5 5.5A5.5 5.5 0 0 0 3.8 3.8L2.5 5.1M2.5 5.1V2.5M2.5 5.1h2.6M2.5 10.5a5.5 5.5 0 0 0 9.7 1.7l1.3-1.3m0 0v2.6m0-2.6h-2.6" />
-                  </svg>
-                </button>
+                <div class="account-identity-actions">
+                  <span class="account-drag-handle" aria-hidden="true" title="Drag to reorder">⠿</span>
+                  <button
+                    type="button"
+                    class="account-reconnect-button"
+                    [attr.aria-label]="'Reconnect Google account for ' + (account.email ?? accountLabel(account))"
+                    title="Reconnect Google"
+                    [disabled]="saving()"
+                    draggable="false"
+                    (click)="connectGoogle(account)"
+                  >
+                    <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+                      <path d="M13.5 5.5A5.5 5.5 0 0 0 3.8 3.8L2.5 5.1M2.5 5.1V2.5M2.5 5.1h2.6M2.5 10.5a5.5 5.5 0 0 0 9.7 1.7l1.3-1.3m0 0v2.6m0-2.6h-2.6" />
+                    </svg>
+                  </button>
+                </div>
                 <span class="account-avatar"><span aria-hidden="true">{{ (account.channelTitle ?? account.displayName ?? account.email ?? 'Y').slice(0, 1).toUpperCase() }}</span>@if (account.avatarUrl) { <img [src]="account.avatarUrl" [alt]="account.channelTitle ?? account.displayName ?? account.email ?? 'YouTube channel avatar'" loading="lazy" decoding="async" referrerpolicy="no-referrer" (error)="$any($event.target).style.display = 'none'" /> }</span>
                 <div class="account-main">
                   <strong>{{ account.channelTitle ?? account.displayName ?? accountLabel(account) }}</strong>

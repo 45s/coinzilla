@@ -84,7 +84,7 @@ body: "comment" }),
 
       const callback = await fetch(`http://127.0.0.1:${port}/api/v1/youtube-manager/oauth/callback`, { redirect: "manual" })
       assert.equal(callback.status, 303)
-      assert.equal(callback.headers.get("location"), `${origin}/?youtubeManager=unavailable`)
+      assert.equal(callback.headers.get("location"), `${origin}/youtube-manager?youtubeManager=unavailable`)
     },
   })
 })
@@ -346,7 +346,7 @@ async function assertOAuthCallbackFailure({ port }) {
     { redirect: "manual" },
   )
   assert.equal(response.status, 303)
-  assert.equal(response.headers.get("location"), `${origin}/?youtubeManager=authorization_failed&youtubeManagerErrorCode=YOUTUBE_MANAGER_OAUTH_CALLBACK_FAILED`)
+  assert.equal(response.headers.get("location"), `${origin}/youtube-manager?youtubeManager=authorization_failed&youtubeManagerErrorCode=YOUTUBE_MANAGER_OAUTH_CALLBACK_FAILED`)
 }
 
 async function assertLogoutRejectsInvalidCsrf({ port }) {

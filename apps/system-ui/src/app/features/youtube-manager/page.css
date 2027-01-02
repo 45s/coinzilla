@@ -576,8 +576,9 @@ button:focus-visible {
 .account-publish-button {
   justify-self: stretch;
   min-width: 0;
-  min-height: 34px;
-  padding: 0 8px;
+  min-height: 32px;
+  padding: 0 5px;
+  font-size: 11px;
 }
 
 @media (max-width: 760px) {
@@ -672,44 +673,34 @@ button:focus-visible {
   align-self: flex-start;
 }
 
-.page-video-target {
-  position: relative;
-  display: block;
-  align-self: center;
-  padding: 0 0 14px;
-}
-
-.page-video-target input {
-  display: block;
-  height: 38px;
-}
-
-.page-video-target .video-title-preview {
-  position: absolute;
-  top: 42px;
-  right: 0;
-  left: 0;
-}
 
 /* The lifetime indicator sits directly below the avatar and account identity. */
 .account-identity {
   display: grid;
-  grid-template-columns: 12px 18px 34px minmax(0, 1fr);
-  grid-template-rows: auto 4px;
+  grid-template-columns: 18px 34px minmax(0, 1fr);
+  grid-template-rows: 18px 18px 4px;
   align-items: center;
   column-gap: 5px;
-  row-gap: 5px;
+  row-gap: 2px;
+}
+
+.account-identity-actions {
+  display: flex;
+  grid-column: 1;
+  grid-row: 1 / 3;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
 }
 
 .account-drag-handle {
-  grid-column: 1;
-  grid-row: 1;
+  flex: 0 0 18px;
+  line-height: 18px;
 }
 
 .account-reconnect-button {
   display: grid;
-  grid-column: 2;
-  grid-row: 1;
   width: 18px;
   height: 18px;
   padding: 1px;
@@ -742,18 +733,18 @@ button:focus-visible {
 }
 
 .account-avatar {
-  grid-column: 3;
-  grid-row: 1;
+  grid-column: 2;
+  grid-row: 1 / 3;
 }
 
 .account-main {
-  grid-column: 4;
-  grid-row: 1;
+  grid-column: 3;
+  grid-row: 1 / 3;
 }
 
 .account-token-health {
-  grid-column: 3 / -1;
-  grid-row: 2;
+  grid-column: 2 / -1;
+  grid-row: 3;
   display: block;
   width: 100%;
   height: 4px;
@@ -791,9 +782,6 @@ button:focus-visible {
     transform: none;
   }
 
-  .page-video-target {
-    padding-bottom: 14px;
-  }
 }
 
 
@@ -870,4 +858,37 @@ button:focus-visible {
 /* Remove the small amount of unused vertical space around the account list. */
 .youtube-manager-page {
   gap: 8px;
+}
+
+
+/* Give the selected video URL one third and its title two thirds of the header row. */
+.page-video-target {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  align-items: center;
+  gap: 8px;
+  padding: 0;
+}
+
+.page-video-target .video-url-input-wrap {
+  min-width: 0;
+}
+
+.page-video-target .video-title-preview {
+  position: static;
+  min-width: 0;
+  max-width: none;
+  align-self: center;
+}
+
+.google-connect-button {
+  align-self: center;
+}
+
+@media (max-width: 760px) {
+  .page-video-target {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+    gap: 6px;
+    padding: 0;
+  }
 }

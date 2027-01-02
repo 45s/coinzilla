@@ -159,8 +159,16 @@ describe('YouTubeManagerComponent', () => {
 
   it('places the video URL field in the page header and removes comment activity', () => {
     const root = fixture.nativeElement as HTMLElement;
+    const videoTarget = root.querySelector('.page-actions .page-video-target');
     expect(root.querySelector('.page-actions #youtube-video-url'),
       'The header input must be the primary place to select a YouTube video.').not.toBeNull();
+    expect(videoTarget?.children[0]?.classList.contains('video-url-input-wrap'),
+      'The URL input must occupy the first, one-third column.').toBe(true);
+    expect(videoTarget?.children[1]?.classList.contains('video-title-preview'),
+      'The video title must occupy the second, two-thirds column.').toBe(true);
+    expect(videoTarget?.children[1]?.textContent?.trim(),
+      'An empty selection must reserve the title column instead of collapsing the layout.')
+      .toBe('Video title will appear here');
     expect(root.querySelector('.history-panel'),
       'The separate Comment activity block must not be rendered.').toBeNull();
     expect(root.textContent, 'The removed activity heading must not remain in the page.')
@@ -172,14 +180,34 @@ describe('YouTubeManagerComponent', () => {
     ).toBe(false);
   });
 
-  it('places a compact reconnect action immediately after the drag handle and targets the matching Google account', async () => {
+  it('keeps the video URL, fetched title, and Google connect action in one compact header row', async () => {
+    const component = fixture.componentInstance;
+    component.updateVideoUrl({ target: { value: 'https://youtu.be/abcdefghijk' } } as unknown as Event);
+    await vi.waitFor(() => expect(component.videoTitle()).toBe('Video title'));
+    fixture.detectChanges();
+
+    const root = fixture.nativeElement as HTMLElement;
+    const videoTarget = root.querySelector('.page-actions .page-video-target');
+    expect(videoTarget?.querySelector('.video-url-input-wrap input'),
+      'The URL field must occupy the first column of the video selector.').not.toBeNull();
+    expect(videoTarget?.querySelector('.video-title-preview')?.textContent,
+      'The fetched title must occupy the adjacent title column.').toContain('Video title');
+    expect(videoTarget?.nextElementSibling?.classList.contains('google-connect-button'),
+      'Google connect must remain the final, separate action in the same header row.').toBe(true);
+  });
+
+  it('stacks the compact reconnect action beneath the drag handle and targets the matching Google account', async () => {
     const root = fixture.nativeElement as HTMLElement;
     const identity = root.querySelector('.account-comment-card .account-identity');
-    const dragHandle = identity?.querySelector('.account-drag-handle');
-    const reconnect = identity?.querySelector<HTMLButtonElement>('.account-reconnect-button');
+    const actionStack = identity?.querySelector('.account-identity-actions');
+    const dragHandle = actionStack?.querySelector('.account-drag-handle');
+    const reconnect = actionStack?.querySelector<HTMLButtonElement>('.account-reconnect-button');
 
+    expect(actionStack, 'The account controls must share a narrow vertical column.').not.toBeNull();
+    expect(actionStack?.children.length, 'Only the drag handle and reconnect control belong in the stack.')
+      .toBe(2);
     expect(reconnect, 'Each account must expose its own compact reconnect action.').not.toBeNull();
-    expect(reconnect?.previousElementSibling, 'Reconnect must sit directly after the six-dot drag handle.')
+    expect(reconnect?.previousElementSibling, 'Reconnect must sit directly below the six-dot drag handle.')
       .toBe(dragHandle);
     expect(reconnect?.getAttribute('aria-label'), 'The control must identify the account it reconnects.')
       .toBe('Reconnect Google account for channel@example.com');

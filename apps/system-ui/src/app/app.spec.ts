@@ -193,6 +193,14 @@ describe('AppComponent', () => {
       }
     }
 
+    await router.navigateByUrl('/github');
+    fixture.detectChanges();
+    expect(pageContent().classList.contains('page-content-wide'),
+      'The GitHub PR workspace must retain its full-width layout.').toBe(true);
+    expect(root.querySelector('.page-footer'),
+      'The GitHub PRs page must not render the explanatory public/read-only footer.').toBeNull();
+    expect(root.textContent).not.toContain('Public GitHub pull requests · Local-only labels · No GitHub mutations');
+
     fixture.destroy();
   });
 
@@ -445,10 +453,9 @@ describe('AppComponent', () => {
     expect(root.querySelector('.topbar button.theme-toggle'), 'The theme control must remain in the shared header.').not.toBeNull();
     expect(root.querySelector('.page-content')?.classList.contains('page-content-wide'),
       'The GitHub PR workspace must use the available page width.').toBe(true);
-    expect(root.querySelector('.page-footer')?.textContent,
-      'The redundant System UI brand footer must be hidden on the GitHub page.').not.toContain('Coinzilla SystemUi');
-    expect(root.querySelector('.page-footer')?.classList.contains('page-footer-github'),
-      'The remaining GitHub status note must stay aligned to the right.').toBe(true);
+    expect(root.querySelector('.page-footer'),
+      'The GitHub page must not render an explanatory footer.').toBeNull();
+    expect(root.textContent).not.toContain('Public GitHub pull requests · Local-only labels · No GitHub mutations');
 
     await router.navigateByUrl('/trading');
     await fixture.whenStable();
