@@ -33,6 +33,7 @@
     "src/bootstrap/subscriptions/subscribe-to-market-data.js",
     "src/bootstrap/user-data/",
     "src/bootstrap/user-data/subscribe-to-user-data.js",
+    "src/domain/configuration/create-effective-strategy-configuration-fingerprint.js",
     "src/domain/fills/",
     "src/domain/orders/",
     "src/domain/orders/order-ownership.js",
@@ -89,9 +90,9 @@
     "src/strategies/coin-grabber/conservative/",
     "src/strategies/coin-grabber/conservative/domain/",
     "src/strategies/coin-grabber/conservative/use-cases/create-shutdown-recovery-workflow.js",
+    "src/strategies/coin-grabber/conservative/use-cases/create-shutdown-safety.js",
     "src/strategies/coin-grabber/conservative/use-cases/shutdown-recovery-sell-coverage-audit.js",
     "src/strategies/coin-grabber/conservative/use-cases/shutdown-recovery-sell-coverage.js",
-    "src/strategies/coin-grabber/conservative/use-cases/create-shutdown-safety.js",
     "src/strategies/grid/bootstrap/",
     "src/strategies/grid/domain/",
     "src/strategies/grid/index.js",
@@ -116,7 +117,10 @@
     "src/use-cases/resolve-offline-user-data-account-blockers.js",
     "src/use-cases/resolve-user-data-account-blockers.helpers.js",
     "src/use-cases/resolve-user-data-account-blockers.js",
-    "src/use-cases/synchronize-account-history/"
+    "src/use-cases/synchronize-account-history/",
+    "src/youtube-manager/bootstrap/initialize-optional-youtube-manager.js",
+    "src/domain/configuration/",
+    "src/youtube-manager/"
   ],
   "behaviors": [
     {
@@ -9133,6 +9137,256 @@
         "Grid settings and order-calculation invariant failures use Grid-owned typed errors with stable codes and safe scalar context; native errors are limited to generic caller preconditions.",
         "A deferred or rejected paired-order submission retains the terminal fill and original level ownership until the replacement is acknowledged; the next accepted market-price event retries it."
       ]
+    },
+    {
+      "id": "OPTIONAL_COMPONENT_DEPLOYMENT_SELECTION",
+      "title": "Environment-only deployment switches independently disable strategies and optional System UI modules without bypassing durable startup safety",
+      "sourceModules": [
+        "src/bootstrap/config/apply-harvester-component-environment-overrides.js",
+        "src/infrastructure/config/load-app-config.js",
+        "src/bootstrap/config/resolve-harvester-options.js",
+        "src/bootstrap/config/resolve-execution-route-symbols.js",
+        "src/domain/configuration/create-effective-strategy-configuration-fingerprint.js",
+        "src/bootstrap/process-startup-resources.js",
+        "src/bootstrap/operational-state/prepare-process-store.js",
+        "src/bootstrap/start-harvester-local-api.js",
+        "src/bootstrap/trading-history/start-optional-trading-history-api.js",
+        "src/youtube-manager/bootstrap/initialize-optional-youtube-manager.js",
+        "src/index.js",
+        "src/shared/infrastructure/resolve-optional-component-environment-switch.js",
+        "src/bootstrap/config/resolve-legacy-position-reducer-pairs.js"
+      ],
+      "integrationRequired": false,
+      "tests": [
+        {
+          "path": "src/bootstrap/config/apply-harvester-component-environment-overrides.test.js",
+          "name": "each strategy switch disables only its own strategy",
+          "kind": "normal"
+        },
+        {
+          "path": "src/bootstrap/config/apply-harvester-component-environment-overrides.test.js",
+          "name": "true never enables a strategy disabled by its owning configuration",
+          "kind": "normal"
+        },
+        {
+          "path": "src/bootstrap/config/apply-harvester-component-environment-overrides.test.js",
+          "name": "SU API switch disables only the shared UI-facing listener",
+          "kind": "normal"
+        },
+        {
+          "path": "src/bootstrap/config/apply-harvester-component-environment-overrides.test.js",
+          "name": "invalid component switch values fail with a stable configuration error",
+          "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/config/apply-harvester-component-environment-overrides.test.js",
+          "name": "validates YouTube Manager switch before application startup",
+          "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/config/apply-harvester-component-environment-overrides.test.js",
+          "name": "true does not force-enable the shared System UI API listener",
+          "kind": "normal"
+        },
+        {
+          "path": "src/bootstrap/config/apply-harvester-component-environment-overrides.test.js",
+          "name": "validates the YouTube Manager switch before configuration loading continues",
+          "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/config/resolve-harvester-options-environment-overrides.test.js",
+          "name": "loads environment-disabled strategies before metadata resolution and composes an LPR-only provider",
+          "kind": "normal"
+        },
+        {
+          "path": "src/bootstrap/config/resolve-harvester-options-environment-overrides.test.js",
+          "name": "excludes disabled strategy markets when the provider supplies only a flat symbol list",
+          "kind": "normal"
+        },
+        {
+          "path": "src/bootstrap/config/resolve-harvester-options-environment-overrides.test.js",
+          "name": "removes an explicitly disabled Grid route while preserving an enabled CG route",
+          "kind": "normal"
+        },
+        {
+          "path": "src/domain/configuration/create-effective-strategy-configuration-fingerprint.test.js",
+          "name": "effective market evidence excludes every market owned by a disabled strategy",
+          "kind": "normal"
+        },
+        {
+          "path": "src/bootstrap/start-harvester-local-api-component-selection.test.js",
+          "name": "does not initialize YouTube persistence or register its API routes when disabled",
+          "kind": "normal"
+        },
+        {
+          "path": "src/bootstrap/start-harvester-local-api-component-selection.test.js",
+          "name": "rejects invalid YouTube Manager enablement before starting the local API",
+          "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/trading-history/start-optional-trading-history-api-environment.test.js",
+          "name": "HARVESTER_SU_API_ENABLED=false prevents the shared UI API and its persistence preparation",
+          "kind": "normal"
+        },
+        {
+          "path": "src/bootstrap/operational-state/prepare-process-store.test.js",
+          "name": "retains LPR durable state verification when the environment disables its runtime",
+          "kind": "normal"
+        },
+        {
+          "path": "src/bootstrap/config/resolve-execution-route-symbols.test.js",
+          "name": "infers flat provider symbols only for enabled strategy-market ownership",
+          "kind": "normal"
+        },
+        {
+          "path": "src/bootstrap/config/resolve-execution-route-symbols.test.js",
+          "name": "filters explicit routes for disabled strategies while retaining enabled strategy routes",
+          "kind": "normal"
+        },
+        {
+          "path": "src/bootstrap/config/resolve-execution-route-symbols.test.js",
+          "name": "preserves implicit Conservative routes when no explicit route list is supplied",
+          "kind": "normal"
+        },
+        {
+          "path": "src/bootstrap/config/resolve-execution-route-symbols.test.js",
+          "name": "rejects an explicit route list when every owning strategy is disabled",
+          "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/config/resolve-execution-route-symbols.test.js",
+          "name": "rejects execution symbol lists that do not match explicit route markets",
+          "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/config/resolve-execution-route-symbols.test.js",
+          "name": "rejects duplicate routes for one strategy and market",
+          "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/config/resolve-execution-route-symbols.test.js",
+          "name": "rejects unsupported strategy route identifiers",
+          "kind": "failure"
+        },
+        {
+          "path": "src/shared/infrastructure/resolve-optional-component-environment-switch.test.js",
+          "name": "accepts only exact lowercase boolean component settings",
+          "kind": "normal"
+        },
+        {
+          "path": "src/bootstrap/config/apply-harvester-component-environment-overrides.test.js",
+          "name": "removes explicit execution routes for environment-disabled strategies before provider routing",
+          "kind": "normal"
+        },
+        {
+          "path": "src/domain/configuration/create-effective-strategy-configuration-fingerprint.test.js",
+          "name": "rejects configured strategy records without an explicit enabled flag",
+          "kind": "normal"
+        },
+        {
+          "path": "src/bootstrap/providers/resolve-execution-symbols-by-provider.test.js",
+          "name": "removes environment-disabled explicit strategy routes before provider-account routing",
+          "kind": "normal"
+        },
+        {
+          "path": "src/bootstrap/config/resolve-legacy-position-reducer-pairs.test.js",
+          "name": "rejects unsupported LPR trading environments",
+          "kind": "normal"
+        },
+        {
+          "path": "src/bootstrap/config/apply-harvester-component-environment-overrides.test.js",
+          "name": "rejects invalid application configuration before applying environment switches",
+          "kind": "normal"
+        },
+        {
+          "path": "src/bootstrap/config/apply-harvester-component-environment-overrides.test.js",
+          "name": "fails closed when a disabled strategy has no owning configuration",
+          "kind": "normal"
+        },
+        {
+          "path": "src/bootstrap/config/apply-harvester-component-environment-overrides.test.js",
+          "name": "creates the conservative settings object when the owning config omits it",
+          "kind": "normal"
+        },
+        {
+          "path": "src/bootstrap/config/apply-harvester-component-environment-overrides.test.js",
+          "name": "leaves malformed execution-routing containers for downstream validation",
+          "kind": "normal"
+        },
+        {
+          "path": "src/bootstrap/config/apply-harvester-component-environment-overrides.test.js",
+          "name": "preserves malformed and unknown execution-route entries for downstream validation",
+          "kind": "normal"
+        },
+        {
+          "path": "src/bootstrap/trading-history/start-optional-trading-history-api.test.js",
+          "name": "contains logger failures while reporting that the optional API is disabled",
+          "kind": "normal"
+        },
+        {
+          "path": "src/bootstrap/trading-history/start-optional-trading-history-api.test.js",
+          "name": "recognizes an open SQLite store as available for the shared Ledger workflow",
+          "kind": "normal"
+        },
+        {
+          "path": "src/domain/configuration/create-effective-strategy-configuration-fingerprint.test.js",
+          "name": "creates deterministic fingerprints and sorted enabled-market evidence",
+          "kind": "normal"
+        },
+        {
+          "path": "src/domain/configuration/create-effective-strategy-configuration-fingerprint.test.js",
+          "name": "rejects missing or blank strategy names and invalid strategy objects",
+          "kind": "normal"
+        },
+        {
+          "path": "src/domain/configuration/create-effective-strategy-configuration-fingerprint.test.js",
+          "name": "rejects non-plain objects and secret-bearing strategy settings",
+          "kind": "normal"
+        },
+        {
+          "path": "src/domain/configuration/create-effective-strategy-configuration-fingerprint.test.js",
+          "name": "rejects non-finite and non-JSON-compatible strategy settings",
+          "kind": "normal"
+        },
+        {
+          "path": "src/domain/configuration/create-effective-strategy-configuration-fingerprint.test.js",
+          "name": "rejects invalid market-pair maps and invalid market entries",
+          "kind": "normal"
+        },
+        {
+          "path": "src/domain/configuration/create-effective-strategy-configuration-fingerprint.test.js",
+          "name": "rejects missing and empty effective Harvester strategy maps",
+          "kind": "normal"
+        },
+        {
+          "path": "src/domain/configuration/create-effective-strategy-configuration-fingerprint.test.js",
+          "name": "rejects malformed effective strategy records and market-pair maps",
+          "kind": "normal"
+        },
+        {
+          "path": "src/domain/configuration/create-effective-strategy-configuration-fingerprint.test.js",
+          "name": "fails closed when all configured strategies or markets are disabled",
+          "kind": "normal"
+        },
+        {
+          "path": "src/domain/configuration/create-effective-strategy-configuration-fingerprint.test.js",
+          "name": "merges duplicate markets across enabled strategies without losing an enabled owner",
+          "kind": "normal"
+        }
+      ],
+      "runtimeStatus": "active",
+      "limitation": "Environment switches are evaluated only at process startup. All strategies cannot be disabled simultaneously because provider execution routing remains fail-closed and requires at least one enabled strategy market. No LIVE or TESTNET order activity is performed by these tests.",
+      "invariants": [
+        "Unset environment variables preserve the owning app configuration; exact lowercase false disables only the named optional component; exact lowercase true never overrides an owning configuration that is disabled.",
+        "Invalid environment switch values fail during configuration loading before market metadata synchronization, provider initialization, persistence initialization, listener startup or child process spawning.",
+        "Strategy switches are applied before market metadata resolution and validation. Disabled strategy markets are excluded from explicit routes, inferred flat-symbol routes, provider market-data subscriptions and effective enabled-market evidence.",
+        "At least one enabled strategy execution route remains mandatory. Disabling every strategy does not create an API-only trading process or bypass the existing fail-closed provider-routing contract.",
+        "Disabling LPR strategy evaluation does not bypass Operational State Store initialization and verification while LPR markets remain configured as enabled; durable STOP and process-boundary facts remain authoritative.",
+        "SYSTEM_UI_ENABLED=false filters System UI development and production build commands before child process creation while preserving Harvester commands in composite app launches. A frontend-only invalid value does not block a Harvester-only command.",
+        "HARVESTER_SU_API_ENABLED=false disables only the shared UI-facing local HTTP/WebSocket listener and its API-only startup dependencies. It does not disable trading, broker sessions, strategy accounting, reconciliation, Journal, Operational State, Telegram operator control or shutdown safety.",
+        "HARVESTER_YOUTUBE_MANAGER_ENABLED=false prevents YouTube Manager feature/database initialization and omits its request handler from the shared listener without disabling other API routes.",
+        "Optional component switches are startup-only deployment selectors, not runtime toggles, hot reload controls or safety kill switches."
+      ]
     }
   ],
   "coverageBaseline": {
@@ -15425,6 +15679,51 @@
       }
     },
     {
+      "path": "src/bootstrap/config/apply-harvester-component-environment-overrides.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/bootstrap/config/resolve-execution-route-symbols.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/bootstrap/trading-history/start-optional-trading-history-api.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/domain/configuration/create-effective-strategy-configuration-fingerprint.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/youtube-manager/bootstrap/initialize-optional-youtube-manager.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
       "path": "src/ledger/infrastructure/ledger-storage-health-errors.js",
       "baselineStatus": "new",
       "minimum": {
@@ -15525,6 +15824,15 @@
     },
     {
       "path": "src/strategies/legacy-position-reducer/use-cases/submit-authorized-transition-action.js",
+      "baselineStatus": "new",
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 80
+      }
+    },
+    {
+      "path": "src/shared/infrastructure/resolve-optional-component-environment-switch.js",
       "baselineStatus": "new",
       "minimum": {
         "lines": 80,

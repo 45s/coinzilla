@@ -374,6 +374,7 @@ async function acquireProcessStartupResources({ options, resources, processStart
   resources.appConfig = await loadConfig(configSource)
   const operationalStateRequired = requiresOperationalStateStore({
     appConfig: resources.appConfig,
+    env,
   })
   resources.persistenceComposition = createHarvesterPersistenceComposition({
     env,

@@ -1,4 +1,5 @@
 import { createYoutubeManagerFeature } from "./create-youtube-manager-feature.js"
+import { resolveOptionalComponentEnvironmentSwitch } from "../../shared/infrastructure/resolve-optional-component-environment-switch.js"
 import { handleYoutubeManagerApiRequest } from "../infrastructure/http/handle-youtube-manager-api-request.js"
 import { resolveSafeDashboardOrigins } from "../infrastructure/config/resolve-server-config.js"
 import {
@@ -24,6 +25,7 @@ function createUnavailableResult({ availability, dashboardOrigins } = {}) {
   })
   return Object.freeze({
     feature: null,
+    enabled: true,
     availability: unavailable,
     requestHandler: createRequestHandler({
       feature: null,
@@ -40,6 +42,7 @@ function createAvailableResult({ feature, dashboardOrigins } = {}) {
   })
   return Object.freeze({
     feature,
+    enabled: true,
     availability,
     requestHandler: createRequestHandler({
       feature,
@@ -99,7 +102,23 @@ export async function initializeOptionalYoutubeManager({
   logger,
   createFeature = createYoutubeManagerFeature,
 } = {}) {
+  const enabled = resolveOptionalComponentEnvironmentSwitch({
+    env,
+    setting: "HARVESTER_YOUTUBE_MANAGER_ENABLED",
+  }) !== false
   const dashboardOrigins = resolveSafeDashboardOrigins({ env })
+  if (!enabled) {
+    return Object.freeze({
+      feature: null,
+      enabled: false,
+      availability: Object.freeze({
+        state: "disabled",
+        error: null,
+        dashboardOrigins,
+      }),
+      requestHandler: null,
+    })
+  }
   try {
     const feature = await createFeature({
       env,

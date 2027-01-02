@@ -1,6 +1,7 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 import { appConfig } from "../../../config/index.js"
+import { applyHarvesterComponentEnvironmentOverrides } from "../config/apply-harvester-component-environment-overrides.js"
 import { StrategyId } from "../../shared/domain/strategy-ids.js"
 import { BROKER_IDS } from "../../shared/domain/broker-identifiers.js"
 import { PROVIDER_TYPES } from "./provider-types.js"
@@ -1103,4 +1104,68 @@ test("skips disabled markets during multi-provider broker assignment", () => {
       symbol: "ETHUSDT",
     }]],
   ], "Multi-provider routing must skip disabled pairs and assign every enabled market to its matching Binance account")
+})
+
+function createEnvironmentDisabledRouteConfig() {
+  const enabledTestnetPair = {
+    enabled: true,
+    tradingEnvironment: TRADING_ENVIRONMENTS.TESTNET,
+  }
+  const createRoute = ({ strategyId, symbol }) => ({
+    strategyId,
+    symbol,
+    providerInstanceId: providers[0].providerInstanceId,
+  })
+  return applyHarvesterComponentEnvironmentOverrides({
+    config: createAppConfig({
+      strategies: {
+        [StrategyId.COIN_GRABBER]: {
+          pairs: { BTCUSDT: enabledTestnetPair },
+        },
+        [StrategyId.LEGACY_POSITION_REDUCER]: {
+          enabled: true,
+          pairs: { LINEAUSDT: enabledTestnetPair },
+        },
+        [StrategyId.GRID]: {
+          enabled: true,
+          pairs: { HYPEUSDT: enabledTestnetPair },
+        },
+      },
+      executionRouting: {
+        routes: [
+          createRoute({
+            strategyId: StrategyId.COIN_GRABBER,
+            symbol: "BTCUSDT",
+          }),
+          createRoute({
+            strategyId: StrategyId.LEGACY_POSITION_REDUCER,
+            symbol: "LINEAUSDT",
+          }),
+          createRoute({
+            strategyId: StrategyId.GRID,
+            symbol: "HYPEUSDT",
+          }),
+        ],
+      },
+    }),
+    env: {
+      HARVESTER_LPR_ENABLED: "false",
+      HARVESTER_GRID_ENABLED: "false",
+    },
+  })
+}
+
+test("removes environment-disabled explicit strategy routes before provider-account routing", () => {
+  const result = resolveExecutionRoutesByProvider({
+    appConfig: createEnvironmentDisabledRouteConfig(),
+    providers: [providers[0]],
+  })
+
+  assert.deepEqual([...result], [[
+    "binance-testnet-primary",
+    [{
+      strategyId: StrategyId.COIN_GRABBER,
+      symbol: "BTCUSDT",
+    }],
+  ]])
 })

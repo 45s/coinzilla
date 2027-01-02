@@ -16,7 +16,7 @@ This document consolidates and supersedes the former standalone application's `S
 
 The runtime remains the existing System UI + Harvester pair. System UI owns the page, framework-independent client use cases and typed HTTP adapter. Harvester owns the YouTube application, OAuth/session lifecycle, owner-scoped repositories, encryption, YouTube Data API adapter and routes. Shared Google OAuth transport remains in `@coinzilla/google-services`.
 
-The feature is mounted at `/api/v1/youtube-manager` on Harvester's existing loopback HTTP listener (default `127.0.0.1:4201`). It owns its SQLite database connection but no process or HTTP listener. There is no standalone `apps/youtube-manager` workspace. The feature must not import or alter trading strategies, brokers, exchange adapters, order lifecycle or trading decisions.
+The feature is mounted at `/api/v1/youtube-manager` on Harvester's existing loopback HTTP listener (default `127.0.0.1:4201`). It owns its SQLite database connection but no process or HTTP listener. There is no standalone `apps/youtube-manager` workspace. The feature must not import or alter trading strategies, brokers, exchange adapters, order lifecycle or trading decisions. Set `HARVESTER_YOUTUBE_MANAGER_ENABLED=false` in Harvester's process environment to skip YouTube Manager database/feature initialization and omit its routes from the shared listener. Unset preserves the current feature behavior; `true` permits the feature but does not override any owning configuration. The setting accepts exactly lowercase `true` or `false` and is validated before runtime resources are acquired. This switch does not disable the shared System UI API listener or its other routes.
 
 ### Local deployment configuration and diagnostics
 

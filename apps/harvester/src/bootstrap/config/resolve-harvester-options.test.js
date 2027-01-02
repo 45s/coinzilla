@@ -206,7 +206,7 @@ test("rejects conflicting volatility settings for a market routed to CG and LPR"
   )
 })
 
-test("rejects an LPR route unless the LPR strategy is explicitly enabled", async () => {
+test("ignores disabled LPR routes while retaining another enabled strategy", async () => {
   const fixture = createFixture({
     cfg: {
       ...config(),
@@ -222,24 +222,29 @@ test("rejects an LPR route unless the LPR strategy is explicitly enabled", async
     },
     env: { TRADING_MODE: TRADING_ENVIRONMENTS.TESTNET },
   })
+  const result = await resolveHarvesterOptions({
+    ...fixture.input,
+    executionSymbols: ["BTCUSDT", "ETHUSDT"],
+    executionRoutes: [
+      {
+        strategyId: "CG_coinGrabber",
+        symbol: "BTCUSDT",
+      },
+      {
+        strategyId: "legacy-position-reducer",
+        symbol: "ETHUSDT",
+      },
+    ],
+  })
 
-  await assert.rejects(
-    resolveHarvesterOptions({
-      ...fixture.input,
-      executionSymbols: ["BTCUSDT", "ETHUSDT"],
-      executionRoutes: [
-        {
-          strategyId: "CG_coinGrabber",
-          symbol: "BTCUSDT",
-        },
-        {
-          strategyId: "legacy-position-reducer",
-          symbol: "ETHUSDT",
-        },
-      ],
-    }),
-    /legacy-position-reducer strategy must be explicitly enabled/i,
-  )
+  assert.deepEqual(result.executionRoutes, [{
+    strategyId: "CG_coinGrabber",
+    symbol: "BTCUSDT",
+  }], "A disabled strategy route must be removed before provider runtime composition.")
+  assert.deepEqual(result.legacyPositionReducerPairs, {},
+    "A disabled LPR strategy must not receive an execution market.")
+  assert.deepEqual(result.executionSymbols, ["BTCUSDT"],
+    "The disabled LPR market must not remain in the provider's active execution-symbol set.")
 })
 
 test("resolves an LPR-only provider account without creating a Conservative execution route", async () => {
