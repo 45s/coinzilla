@@ -2,6 +2,7 @@ import { StrategyId } from "../../../shared/domain/strategy-ids.js"
 import {
   createGridRuntimeError,
   GRID_RUNTIME_ERROR_CODES,
+  GridRuntimeError,
 } from "../domain/runtime-error.js"
 import { traceGridOrder } from "./trace-grid-order.js"
 
@@ -109,7 +110,34 @@ export function createGridShutdownManager({ context } = {}) {
         pendingFilledOrderCount: cancellationInput.pendingFilledOrders.length,
       },
     })
-    const result = await context.cancelOwnedOrders(cancellationInput)
+    let result
+    try {
+      result = await context.cancelOwnedOrders(cancellationInput)
+    } catch (error) {
+      const failure = error instanceof GridRuntimeError
+        ? error
+        : createGridRuntimeError({
+            code: GRID_RUNTIME_ERROR_CODES.RECONCILIATION_NOT_ACKNOWLEDGED,
+            message: "Grid shutdown cancellation/reconciliation failed before terminal broker state could be confirmed.",
+            cause: error,
+            context: { symbol: context.settings.symbol },
+          })
+      traceGridOrder({
+        context,
+        stage: "shutdown.cancellation.failure",
+        details: {
+          outcome: "FAILED",
+          reasonCode: failure.code,
+          reason: `REASON: ${failure.message}`,
+          errorCode: failure.code,
+          errorName: failure.name,
+          errorMessage: failure.message,
+          error: failure,
+          durationMs: Math.max(0, context.now() - startedAt),
+        },
+      })
+      throw failure
+    }
     const requiresFillReconciliation = context.pendingFillReconciliation.size > 0 ||
       context.pendingFilledOrders.size > 0
     const requiresSubmissionReconciliation = context.submissionUnresolved

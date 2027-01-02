@@ -6,7 +6,13 @@ import { calculateGridReplacementOrder } from "../domain/calculations.js"
 import {
   createGridCalculationError,
   GRID_CALCULATION_ERROR_CODES,
+  GridCalculationError,
 } from "../domain/calculation-error.js"
+import {
+  createGridRuntimeError,
+  GRID_RUNTIME_ERROR_CODES,
+  GridRuntimeError,
+} from "../domain/runtime-error.js"
 import { StrategyId } from "../../../shared/domain/strategy-ids.js"
 import { resolveGridFillCommissionAccounting } from "./commission-accounting.js"
 import { traceGridOrder } from "./trace-grid-order.js"
@@ -747,6 +753,7 @@ placeOrder } = {}) {
         outcome: "RECEIVED",
       },
     })
+    try {
     if (context.stopped || !executedOrder ||
         executedOrder.symbol !== context.settings.symbol) {
       traceGridOrder({
@@ -830,6 +837,38 @@ placeOrder } = {}) {
       },
     })
     return result
+    } catch (error) {
+      const failure = error instanceof GridRuntimeError || error instanceof GridCalculationError
+        ? error
+        : createGridRuntimeError({
+            code: GRID_RUNTIME_ERROR_CODES.FILL_RECONCILIATION_INCOMPLETE,
+            message: "Grid could not complete canonical fill accounting or replacement processing.",
+            cause: error,
+            context: {
+              symbol: context.settings.symbol,
+              orderId: executedOrder?.orderId ?? executedOrder?.id ??
+                executedOrder?.brokerOrderId ?? executedOrder?.clientOrderId ?? null,
+              fillId: fill?.id ?? null,
+            },
+          })
+      traceGridOrder({
+        context,
+        stage: "order_event.failure",
+        details: {
+          orderId: executedOrder?.orderId ?? executedOrder?.id ??
+            executedOrder?.brokerOrderId ?? executedOrder?.clientOrderId,
+          fillId: fill?.id,
+          outcome: "FAILED",
+          reasonCode: failure.code,
+          reason: `REASON: ${failure.message}`,
+          errorCode: failure.code,
+          errorName: failure.name,
+          errorMessage: failure.message,
+          error: failure,
+        },
+      })
+      throw failure
+    }
   }
   return Object.freeze({
     observeOrder,

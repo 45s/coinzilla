@@ -801,33 +801,51 @@ async function observeGridPrice({
     },
   })
   let decision
-  const skip = resolvePriceObservationSkip({
-    context,
-    currentPrice,
-  })
-  if (skip) {
-    decision = createPriceObservationResult({
-      outcome: skip.reasonCode === "GRID_TRADING_NOT_READY" ? "WAIT" : "SKIPPED",
-      action: "NO_ACTION",
-      ...skip,
-    })
-  } else if (!isPriceWithinGridRange({ context, currentPrice })) {
-    decision = createPriceObservationResult({
-      outcome: "WAIT",
-      action: "NO_ACTION",
-      reasonCode: "GRID_PRICE_OUTSIDE_CONFIGURED_RANGE",
-      explanation: "Grid retained its current levels because the observed market price is outside the configured range.",
-    })
-  } else {
-    context.currentPrice = currentPrice
-    const startResult = await startIfWarm({ context, start })
-    const startDecision = createGridStartDecision({ startResult })
-    decision = startDecision ?? await processGridLevelTransition({
+  try {
+    const skip = resolvePriceObservationSkip({
       context,
       currentPrice,
-      placeOrder,
-      processPendingFilledOrders,
     })
+    if (skip) {
+      decision = createPriceObservationResult({
+        outcome: skip.reasonCode === "GRID_TRADING_NOT_READY" ? "WAIT" : "SKIPPED",
+        action: "NO_ACTION",
+        ...skip,
+      })
+    } else if (!isPriceWithinGridRange({ context, currentPrice })) {
+      decision = createPriceObservationResult({
+        outcome: "WAIT",
+        action: "NO_ACTION",
+        reasonCode: "GRID_PRICE_OUTSIDE_CONFIGURED_RANGE",
+        explanation: "Grid retained its current levels because the observed market price is outside the configured range.",
+      })
+    } else {
+      context.currentPrice = currentPrice
+      const startResult = await startIfWarm({ context, start })
+      const startDecision = createGridStartDecision({ startResult })
+      decision = startDecision ?? await processGridLevelTransition({
+        context,
+        currentPrice,
+        placeOrder,
+        processPendingFilledOrders,
+      })
+    }
+  } catch (error) {
+    traceGridOrder({
+      context,
+      stage: "market_price.decision.failure",
+      details: {
+        currentPrice,
+        marketPriceTimestamp,
+        marketEventId,
+        outcome: "FAILED",
+        errorCode: error?.code,
+        errorName: error?.name,
+        errorMessage: error?.message,
+        error,
+      },
+    })
+    throw error
   }
   traceGridOrder({
     context,
