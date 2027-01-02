@@ -333,11 +333,17 @@ test("delegates available aggressive controls and market-data lifecycle operatio
     tradingEngine: {
       stopAggressiveMarket: input => {
         calls.push(["stop", input])
-        return { ok: true, data: { stopped: true } }
+        return {
+          ok: true,
+          data: { stopped: true },
+        }
       },
       resumeAggressiveMarket: input => {
         calls.push(["resume", input])
-        return { ok: true, data: { resumed: true } }
+        return {
+          ok: true,
+          data: { resumed: true },
+        }
       },
       isAggressiveMarketStopped: input => input.symbol === "BTCUSDT",
     },
