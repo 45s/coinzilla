@@ -7,7 +7,7 @@
     </div>
     <div class="heading-actions">
       <button type="button" (click)="refresh()" [disabled]="loading() || !supportedSelection() || mergeState().busy">{{loading() ? 'Refreshing…' : 'Refresh account'}}</button>
-      <button type="button" (click)="reconcile()" [disabled]="reconciling() || !workspace()?.connected || !supportedSelection() || mergeState().busy" [hidden]="broker() === 'binance' || (workspace()?.userDataReady && workspace()?.orderMutationState === 'READY')">{{reconciling() ? 'Reconciling…' : 'Retry private-session reconciliation'}}</button>
+      <button type="button" (click)="reconcile()" [disabled]="reconciling() || !workspace()?.connected || !supportedSelection() || mergeState().busy" [hidden]="marketType() === 'spot' || (workspace()?.userDataReady && workspace()?.orderMutationState === 'READY')">{{reconciling() ? 'Reconciling…' : 'Retry private-session reconciliation'}}</button>
     </div>
   </header>
   <div class="dashboard-grid">
@@ -25,7 +25,7 @@
         </label>
         <label>Market type
           <select [disabled]="mergeState().busy" [value]="marketType()" (change)="selectMarketType($any($event.target).value)">
-            @if (broker() === 'binance') {
+            @if (marketType() === 'spot') {
               <option value="spot">Spot</option>
             } @else {
               <option value="futures">Futures</option>
@@ -60,7 +60,7 @@
         @if (!availableSymbols().length) {
           <span class="market-empty" role="status">{{loading() ? 'Loading the live Futures market catalog…' : 'No verified markets are available. Refresh the workspace to retry.'}}</span>
         }
-        @if (broker() === 'bitunix') {
+        @if (marketType() === 'futures') {
           <label>Order type
             <select [value]="orderType()" (change)="setOrderType($any($event.target).value)">
               <option value="LIMIT">Limit</option>
