@@ -53,6 +53,7 @@ export const scenario = defineScenario({
     relatedSourceFiles: [
       "config/strategies/cg-coin-grabber.js",
       "src/bootstrap/config/resolve-harvester-options.js",
+      "src/bootstrap/config/resolve-legacy-position-reducer-pairs.js",
     ],
     coverageStatus: "PARTIAL",
     coverageReason: "Existing tests cover strategy enablement, execution-route selection, and TRADING_MODE validation. Conservative pair-specific financial constraints such as minProfit, keepQuantity, and quantity configuration are not comprehensively validated at configuration load.",
