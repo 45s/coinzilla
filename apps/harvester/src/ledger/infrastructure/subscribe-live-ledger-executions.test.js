@@ -9,8 +9,12 @@ const account = {
     providerInstanceId: "binance-primary",
     accountId: "account-one",
   },
-  symbols: ["DOGEUSDT"],
-  broker: {},
+  broker: {
+    getExchangeMarkets: async () => ({
+      ok: true,
+      data: [],
+    }),
+  },
 }
 
 const event = {
@@ -97,7 +101,7 @@ test("routes live fill events through the canonical broker-history synchronizer 
   assert.equal(bus.isUnsubscribed(), true)
 })
 
-test("does not start history synchronization for an unknown account or unconfigured symbol", async () => {
+test("routes live fills by account identity without market fields and rejects unknown accounts", async () => {
   const calls = []
   const captured = createLogger()
   const bus = createEventBus()
@@ -117,12 +121,19 @@ test("does not start history synchronization for an unknown account or unconfigu
     ...event,
     data: {
       ...event.data,
-      symbol: "UNKNOWNUSDT",
+      symbol: undefined,
+    },
+  })
+  await bus.deliver({
+    ...event,
+    data: {
+      ...event.data,
+      accountId: "unknown-account",
     },
   })
 
-  assert.equal(calls.length, 0)
-  assert.equal(captured.records.warn[0].errorCode, "LEDGER_LIVE_FILL_ACCOUNT_UNAVAILABLE")
+  assert.equal(calls.length, 1)
+  assert.equal(captured.records.warn.length, 1)
   await unsubscribe()
 })
 
