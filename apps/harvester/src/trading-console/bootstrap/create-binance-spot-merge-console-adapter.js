@@ -592,7 +592,7 @@ function createMultiAccountAdapter({ runtime, env, logger }) {
       const adapter = resolveAdapter(input)
       return adapter
         ? adapter.previewMergeOrders(input)
-        : accountScopeFailure(),
+        : accountScopeFailure()
     },
     mergeOrders: async input => {
       const adapter = resolveAdapter(input)
