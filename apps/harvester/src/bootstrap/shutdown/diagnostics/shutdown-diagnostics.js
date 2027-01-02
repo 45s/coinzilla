@@ -492,15 +492,23 @@ function reportShutdownFailure({ error,
       ...(errorDiagnostics.pendingOperations ?? []),
     ],
   }
-  options.logger?.error?.({
-    message: "Shutdown incomplete; STOPPED was not recorded and remaining runtime services are retained",
-    ...error.shutdownDiagnostics,
+  writeShutdownDiagnosticLog({
+    logger: options.logger,
+    level: "error",
+    record: {
+      message: "Shutdown incomplete; STOPPED was not recorded and remaining runtime services are retained",
+      ...error.shutdownDiagnostics,
+    },
   })
-  phaseRunner.logPhase({
-    phase: "SHUTDOWN_FAILED",
-    status: "FAILED",
-    durationMs: Math.max(0, now() - shutdownRequestedAt),
-    failureReason: error.code ?? error.name ?? "SHUTDOWN_INCOMPLETE",
+  writeShutdownDiagnosticLog({
+    logger: { error: phaseRunner.logPhase },
+    level: "error",
+    record: {
+      phase: "SHUTDOWN_FAILED",
+      status: "FAILED",
+      durationMs: Math.max(0, now() - shutdownRequestedAt),
+      failureReason: error.code ?? error.name ?? "SHUTDOWN_INCOMPLETE",
+    },
   })
   throw error
 }
