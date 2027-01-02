@@ -7514,6 +7514,16 @@
           "path": "src/ledger/infrastructure/subscribe-live-ledger-executions.test.js",
           "name": "routes live fills by account identity without market fields and rejects unknown accounts",
           "kind": "normal"
+        },
+        {
+          "path": "src/ledger/use-cases/synchronize-ledger.test.js",
+          "name": "aggregates multiple synchronization errors without dropping their causes",
+          "kind": "failure"
+        },
+        {
+          "path": "src/ledger/use-cases/synchronize-ledger.test.js",
+          "name": "preserves an unavailable open-orders snapshot in synchronization status diagnostics",
+          "kind": "failure"
         }
       ]
     },
