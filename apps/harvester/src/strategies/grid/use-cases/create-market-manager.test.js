@@ -446,10 +446,12 @@ test("blocks an initial Grid retry when the broker submission outcome is unknown
 
   const result = await manager.start()
 
-  assert.equal(result.decision.outcome, "BLOCKED")
-  assert.equal(result.decision.reasonCode, "GRID_INITIAL_ORDER_SUBMISSION_OUTCOME_UNKNOWN")
-  assert.match(result.decision.explanation, /UNKNOWN/)
-  assert.match(result.decision.explanation, /exact broker\/client order identity reconciliation/i)
+  assert.equal(result.started, false)
+  assert.equal(result.deferred, true)
+  assert.equal(result.unknown, true)
+  assert.equal(result.reasonCode, "initial-order-submission-outcome-unknown")
+  assert.match(result.reason, /UNKNOWN/)
+  assert.match(result.reason, /exact broker\/client order identity reconciliation/i)
 })
 
 
