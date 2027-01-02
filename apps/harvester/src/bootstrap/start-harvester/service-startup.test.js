@@ -179,7 +179,6 @@ function assertExactGridMarketPriceDispatch({ calls,
 nodeTest("preserves exact decimal market prices when dispatching events to Grid", async () => {
   const { calls,
     price,
-    engineResult,
     portfolio,
     gridRuntime } = createExactGridMarketPriceFixture()
   const result = await processHarvesterMarketPrice({
