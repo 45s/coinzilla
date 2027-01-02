@@ -652,7 +652,8 @@
       ],
       "tests": [
         "apps/harvester/src/use-cases/execute-strategy-decision.test.js",
-        "apps/harvester/test/architecture/layer-dependency-direction.test.js"
+        "apps/harvester/test/architecture/layer-dependency-direction.test.js",
+        "src/bootstrap/config/resolve-legacy-position-reducer-pairs.test.js"
       ],
       "verification": [
         "pnpm --filter @coinzilla/harvester test"
