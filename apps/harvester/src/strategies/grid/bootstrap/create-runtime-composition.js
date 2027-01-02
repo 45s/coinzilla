@@ -97,10 +97,9 @@ function getGridReadinessReason({ ready,
 }
 
 function isGridTradingReady({ startup,
-  resources,
+  resources: { userDataState },
   engine,
   symbol }) {
-  const userDataState = resources.userDataState
   const marketPaused = (engine.getPausedMarkets?.() ?? []).includes(symbol)
   const ready = startup.tradingEnabled === true &&
     userDataState.ready === true &&
