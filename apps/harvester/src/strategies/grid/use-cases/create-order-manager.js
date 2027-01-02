@@ -478,8 +478,54 @@ async function submitAndRecordGridOrder({
       context,
       order,
     })
-    if (submitted?.deferred === true || submitted?.rejected === true ||
-        submitted?.unknown === true) {
+    if (submitted?.rejected === true || submitted?.unknown === true) {
+      const definiteRejection = submitted.rejected === true
+      const failure = submitted.error instanceof GridRuntimeError
+        ? submitted.error
+        : createGridRuntimeError({
+            code: definiteRejection
+              ? GRID_RUNTIME_ERROR_CODES.ORDER_SUBMISSION_REJECTED
+              : GRID_RUNTIME_ERROR_CODES.ORDER_SUBMISSION_OUTCOME_UNKNOWN,
+            message: definiteRejection
+              ? "Grid broker definitively rejected the submitted order."
+              : "Grid submission port returned an unknown outcome; exact broker/client order identity reconciliation is required.",
+            ...(submitted.error === undefined ? {} : { cause: submitted.error }),
+            context: {
+              symbol: context.settings.symbol,
+              side,
+              price,
+              orderType: order.type,
+              brokerErrorCode: submitted.error?.code ?? null,
+            },
+          })
+      failure.outcomeUnknown = !definiteRejection
+      failure.clientOrderId = submitted.clientOrderId ?? failure.clientOrderId
+      failure.brokerOrderId = submitted.brokerOrderId ?? failure.brokerOrderId
+      failure.brokerErrorCode = submitted.error?.code ?? failure.cause?.code
+      failure.brokerErrorMessage = submitted.error?.message ?? failure.cause?.message
+      if (!definiteRejection) {
+        context.submissionUnresolved = true
+        context.unresolvedSubmissionOrder = createUnresolvedSubmissionOrder({
+          error: failure,
+          side,
+          price,
+        })
+      }
+      context.logger.error({
+        message: "Grid order submission failed",
+        symbol: context.settings.symbol,
+        side,
+        price,
+        error: failure,
+      })
+      return {
+        ...submitted,
+        error: failure,
+        reasonCode: failure.code,
+        reason: failure.message,
+      }
+    }
+    if (submitted?.deferred === true) {
       return submitted
     }
     return recordSubmittedOrder({
