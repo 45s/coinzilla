@@ -42,7 +42,10 @@ function sanitizeString(value) {
       SENSITIVE_VALUE.test(value)) {
     return undefined
   }
-  return SAFE_TEXT.test(value) || SAFE_TOKEN.test(value) ? value : undefined
+  const sanitized = value.replace(/[^A-Za-z0-9 _.,:;='"()\/-]/g, "_")
+  return SAFE_TEXT.test(sanitized) || SAFE_TOKEN.test(sanitized)
+    ? sanitized
+    : undefined
 }
 
 function sanitizeScalar(value) {
