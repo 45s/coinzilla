@@ -47,7 +47,7 @@ async function runShutdownPhaseSafely({ context, phaseRunner, logShutdownFailure
     })
     const endedAt = context.now?.() ?? Date.now()
     const output = summarizeShutdownDiagnosticValue(result)
-    context.logger.debug?.({
+    context.logger?.debug?.({
       message: "Harvester shutdown phase execution output",
       diagnosticArea: "HARVESTER_SHUTDOWN",
       diagnosticEvent: "SHUTDOWN_PHASE_OUTPUT",
