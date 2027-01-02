@@ -23,6 +23,7 @@ function createBroker(handler) {
   const broker = new BinanceWebSocketBroker({
     apiKey: "test-key",
     apiSecret: "test-secret",
+    tradingMode: "testnet",
   })
   const rpc = createFakeRpcClient({
     "openOrders.status": handler,
@@ -36,6 +37,7 @@ test("getOrderPriceBounds preserves the requested symbol and side even when no d
   const broker = new BinanceWebSocketBroker({
     apiKey: "test-key",
     apiSecret: "test-secret",
+    tradingMode: "testnet",
   })
   const rpc = createFakeRpcClient({
     exchangeInfo: () => ({
@@ -62,6 +64,7 @@ test("getOrderPriceBounds returns current side-specific bounds with exact reques
   const broker = new BinanceWebSocketBroker({
     apiKey: "test-key",
     apiSecret: "test-secret",
+    tradingMode: "testnet",
   })
   const rpc = createFakeRpcClient({
     exchangeInfo: () => ({
