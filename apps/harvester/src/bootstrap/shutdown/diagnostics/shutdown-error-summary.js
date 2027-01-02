@@ -1,6 +1,34 @@
 const SHUTDOWN_ERROR_MESSAGE_LIMIT = 2048
 const SHUTDOWN_ERROR_STACK_LIMIT = 8192
 const SHUTDOWN_ERROR_CAUSE_DEPTH_LIMIT = 3
+const SHUTDOWN_DIAGNOSTIC_DEPTH_LIMIT = 6
+const SHUTDOWN_DIAGNOSTIC_ARRAY_LIMIT = 50
+const SHUTDOWN_DIAGNOSTIC_STRING_LIMIT = 4096
+const SENSITIVE_DIAGNOSTIC_KEY = /(api.?key|secret|password|authorization|access.?token|refresh.?token|signature|credential|private.?key)/i
+
+function summarizeShutdownDiagnosticValue(value, depth = 0) {
+  if (value === null || typeof value === "boolean" || typeof value === "number") return value
+  if (typeof value === "string") return value.slice(0, SHUTDOWN_DIAGNOSTIC_STRING_LIMIT)
+  if (typeof value === "bigint") return value.toString()
+  if (value instanceof Error) return summarizeShutdownError({ error: value, depth: 0 })
+  if (typeof value !== "object") return String(value)
+  if (depth >= SHUTDOWN_DIAGNOSTIC_DEPTH_LIMIT) return "[MAX_DEPTH]"
+  if (Array.isArray(value)) {
+    const items = value.slice(0, SHUTDOWN_DIAGNOSTIC_ARRAY_LIMIT).map((item) =>
+      summarizeShutdownDiagnosticValue(item, depth + 1))
+    if (value.length > SHUTDOWN_DIAGNOSTIC_ARRAY_LIMIT) items.push(`[TRUNCATED ${value.length - SHUTDOWN_DIAGNOSTIC_ARRAY_LIMIT} ITEMS]`)
+    return items
+  }
+  const summary = {}
+  for (const [key, entry] of Object.entries(value).slice(0, SHUTDOWN_DIAGNOSTIC_ARRAY_LIMIT)) {
+    if (SENSITIVE_DIAGNOSTIC_KEY.test(key)) {
+      summary[key] = "[REDACTED]"
+    } else if (typeof entry !== "function" && entry !== undefined) {
+      summary[key] = summarizeShutdownDiagnosticValue(entry, depth + 1)
+    }
+  }
+  return summary
+}
 
 function addStringOrderField({ summary, order, field, value = order?.[field] }) {
   if (typeof value === "string") {
@@ -87,11 +115,20 @@ function summarizeShutdownDiagnostics(diagnostics) {
     order: diagnostics,
     field: "strategyId",
   })
+  for (const field of ["participantId", "status", "reason", "reasonCode", "failureCode", "failureReason", "expectedState", "actualState", "revision", "shutdownSafetyRevision"]) {
+    if (diagnostics[field] !== undefined) summary[field] = summarizeShutdownDiagnosticValue(diagnostics[field])
+  }
+  if (Array.isArray(diagnostics.blockers)) {
+    summary.blockers = summarizeShutdownDiagnosticValue(diagnostics.blockers)
+  }
   if (Array.isArray(diagnostics.markets)) {
     summary.markets = diagnostics.markets.slice(0, 20).map(summarizeShutdownMarket)
     if (diagnostics.markets.length > 20) {
       summary.truncatedMarketCount = diagnostics.markets.length - 20
     }
+  }
+  for (const field of ["strategyBlockers", "pendingOperations", "safetySnapshot", "input", "output", "decision", "result"]) {
+    if (diagnostics[field] !== undefined) summary[field] = summarizeShutdownDiagnosticValue(diagnostics[field])
   }
   return summary
 }
@@ -116,6 +153,12 @@ function summarizeShutdownError({ error, depth = 0 } = {}) {
       ? { stack: error.stack.slice(0, SHUTDOWN_ERROR_STACK_LIMIT) }
       : {}),
   }
+  for (const field of ["reason", "reasonCode", "failureCode", "failureReason", "stage", "phase", "strategyId", "participantId", "symbol", "market", "decision", "expectedState", "actualState"]) {
+    if (error?.[field] !== undefined) summary[field] = summarizeShutdownDiagnosticValue(error[field])
+  }
+  if (Array.isArray(error?.strategyBlockers)) summary.strategyBlockers = summarizeShutdownDiagnosticValue(error.strategyBlockers)
+  if (Array.isArray(error?.blockers)) summary.blockers = summarizeShutdownDiagnosticValue(error.blockers)
+  if (Array.isArray(error?.pendingOperations)) summary.pendingOperations = summarizeShutdownDiagnosticValue(error.pendingOperations)
   addShutdownDiagnostics({
     summary,
     error,
@@ -128,4 +171,4 @@ function summarizeShutdownError({ error, depth = 0 } = {}) {
   return summary
 }
 
-export { summarizeShutdownError, summarizeUnresolvedOrder }
+export { summarizeShutdownDiagnosticValue, summarizeShutdownError, summarizeUnresolvedOrder }
