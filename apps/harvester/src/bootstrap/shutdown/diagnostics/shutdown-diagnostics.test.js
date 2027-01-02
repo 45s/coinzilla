@@ -46,6 +46,12 @@ function createDiagnosticsFixture() {
         code: "JOURNAL_NOT_DURABLE",
         message: "Journal flush was not durable",
       }],
+      result: {
+        startedAt: 100,
+        endedAt: 112,
+        durationMs: 12,
+        output: { ok: false, reasonCode: "JOURNAL_NOT_DURABLE" },
+      },
     }],
     state: {
       accountingFailed: true,
@@ -146,4 +152,10 @@ test("builds bounded shutdown diagnostics with safe pending and order summaries"
     diagnostics,
     pendingOperations,
   })
+  assert.deepEqual(diagnostics.stageFailures[0].result, {
+    startedAt: 100,
+    endedAt: 112,
+    durationMs: 12,
+    output: { ok: false, reasonCode: "JOURNAL_NOT_DURABLE" },
+  }, "Stage failure diagnostics must preserve phase timing and structured output.")
 })
