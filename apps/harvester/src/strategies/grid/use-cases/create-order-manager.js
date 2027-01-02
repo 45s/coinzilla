@@ -233,6 +233,19 @@ side,
 price,
 quantity,
 submitted }) {
+  if (!submitted || typeof submitted !== "object" || Array.isArray(submitted)) {
+    const error = createGridRuntimeError({
+      code: GRID_RUNTIME_ERROR_CODES.ORDER_ACKNOWLEDGEMENT_IDENTITY_MISSING,
+      message: "Grid submission port returned no broker acknowledgement object; exact reconciliation is required before retrying.",
+      context: {
+        symbol: context.settings.symbol,
+        side,
+        price,
+      },
+    })
+    error.outcomeUnknown = true
+    throw error
+  }
   const orderId = getOrderIdentity(submitted)
   const submittedQuantity = submitted.quantity?.amount ?? submitted.quantity ?? quantity
   const submittedPrice = submitted.price?.amount ?? submitted.price ?? price
@@ -243,8 +256,8 @@ submitted }) {
       context: {
         symbol: context.settings.symbol,
         side,
-        price: submittedPrice,
-        quantity: submittedQuantity,
+        price: typeof submittedPrice === "string" ? submittedPrice : null,
+        quantity: typeof submittedQuantity === "string" ? submittedQuantity : null,
       },
     })
     error.outcomeUnknown = true

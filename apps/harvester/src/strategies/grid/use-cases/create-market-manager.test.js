@@ -371,9 +371,11 @@ test("skips non-string, malformed, and unchanged Grid market prices with explici
 })
 
 test("waits without changing Grid levels when the market price is outside the configured range", async () => {
+  const debugRecords = []
   const warnings = []
   const context = createContext({
     logger: {
+      debug: (event) => debugRecords.push(event),
       warn: (event) => warnings.push(event),
     },
   })
@@ -389,8 +391,11 @@ test("waits without changing Grid levels when the market price is outside the co
 
   assert.equal(result.decision.outcome, "WAIT")
   assert.equal(result.decision.reasonCode, "GRID_PRICE_OUTSIDE_CONFIGURED_RANGE")
-  assert.equal(warnings.length, 1)
-  assert.equal(warnings[0].price, "15")
+  assert.equal(warnings.length, 0, "Normal out-of-range decisions must not be promoted to WARN.")
+  assert.ok(debugRecords.some((event) =>
+    event.message === "GRID_ORDER_TRACE market_price.decision.output" &&
+    event.reasonCode === "GRID_PRICE_OUTSIDE_CONFIGURED_RANGE"),
+  "The out-of-range decision must remain available as a DEBUG trace.")
 })
 
 test("rejects a start request after the Grid runtime has stopped", async () => {

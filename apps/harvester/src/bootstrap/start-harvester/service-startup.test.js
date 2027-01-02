@@ -170,7 +170,7 @@ nodeTest("preserves exact decimal market prices when dispatching events to Grid"
       stage: "portfolio",
       input: {
         symbol: "HYPEUSDT",
-        priceEvent: { price },
+        priceEvent: { price, timestamp: 1_800_000_000_000, eventId: "ticker-event-1" },
       },
     },
     {

@@ -24,6 +24,9 @@ const SAFE_FIELDS = new Set([
   "commissionStatus", "replacementPrice", "replacementQuantity",
   "errorName", "errorCode", "errorMessage", "reasonText", "status",
   "reconciled", "remainingOrderCount", "unresolvedOrderCount",
+  "marketMetadataAvailable", "supportedOrderTypeCount", "thresholdMs",
+  "elapsedMs", "levelConfigured", "levelPositionSize", "fillTimestamp",
+  "candidateCount", "flag", "logLevel",
   "fillReconciliationComplete", "submissionReconciliationComplete",
 ])
 const SAFE_TEXT = /^[A-Za-z0-9 _.,:;='"()\/-]{1,512}$/
@@ -75,6 +78,13 @@ function sanitizeGridOrderTrace(record, now) {
       continue
     }
     if (!SAFE_FIELDS.has(key)) {
+      continue
+    }
+    if (key === "candidatePrices" && Array.isArray(value)) {
+      const prices = value.slice(0, 100)
+        .map(sanitizeString)
+        .filter((item) => item !== undefined)
+      if (prices.length > 0) sanitized[key] = prices
       continue
     }
     const safe = sanitizeScalar(value)
