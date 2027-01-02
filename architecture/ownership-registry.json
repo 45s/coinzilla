@@ -337,7 +337,8 @@
         "apps/harvester/docs/shared"
       ],
       "tests": [
-        "apps/harvester/src/shared/domain/financial-configuration.test.js"
+        "apps/harvester/src/shared/domain/financial-configuration.test.js",
+        "apps/harvester/src/shared/infrastructure/resolve-optional-component-environment-switch.test.js"
       ],
       "verification": [
         "pnpm --filter @coinzilla/harvester test"
@@ -360,6 +361,7 @@
         "apps/harvester/src/shared/domain/orders/recovery-sell-cancellation-error.js",
         "apps/harvester/src/shared/domain/orders/strategy-submission-ownership.js",
         "apps/harvester/src/shared/domain/strategy-ids.js",
+        "apps/harvester/src/shared/infrastructure/resolve-optional-component-environment-switch.js",
         "apps/harvester/src/shared/infrastructure/sha256.js"
       ]
     },
