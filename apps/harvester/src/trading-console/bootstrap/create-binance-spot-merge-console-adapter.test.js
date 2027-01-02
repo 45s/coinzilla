@@ -215,9 +215,18 @@ test("executes Binance Spot cancel-and-replace and logs verified readbacks", asy
       BINANCE_TRADING_CONSOLE_ALLOW_ORDER_MUTATIONS: "true",
     },
     logger: {
-      debug: record => logs.push({ level: "debug", ...record }),
-      info: record => logs.push({ level: "info", ...record }),
-      warn: record => logs.push({ level: "warn", ...record }),
+      debug: record => logs.push({
+        level: "debug",
+        ...record,
+      }),
+      info: record => logs.push({
+        level: "info",
+        ...record,
+      }),
+      warn: record => logs.push({
+        level: "warn",
+        ...record,
+      }),
     },
   })
 
@@ -300,7 +309,7 @@ test("quarantines an unexpected execution exception as an unknown outcome", asyn
   assert.equal(result.mutationOutcome, "UNKNOWN")
   assert.equal(result.error.code, "TRADING_CONSOLE_MERGE_EXECUTION_OUTCOME_UNKNOWN")
   assert.equal(console.getStatus().orderMutationState, "RECONCILIATION_REQUIRED")
-  assert.deepEqual(calls, [])
+  assert.deepEqual(calls, [["cancel-throw"]])
 })
 
 test("blocks all later merge attempts after an unknown cancellation outcome", async () => {
