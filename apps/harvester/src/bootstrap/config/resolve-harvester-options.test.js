@@ -823,7 +823,7 @@ test("resolves explicitly enabled Grid markets through their TESTNET execution r
 })
 
 
-test("logs the active strategy IDs and effective markets instead of a Conservative-only mode label", async () => {
+function createMultiStrategyDiagnosticsFixture() {
   const baseConfig = config({ enabledSymbols: ["BTCUSDT"] })
   const cfg = {
     ...baseConfig,
@@ -831,9 +831,7 @@ test("logs the active strategy IDs and effective markets instead of a Conservati
       ...baseConfig.strategies,
       [StrategyId.LEGACY_POSITION_REDUCER]: {
         enabled: true,
-        pairs: {
-          ETHUSDT: legacyPositionReducerPair(),
-        },
+        pairs: { ETHUSDT: legacyPositionReducerPair() },
       },
       [StrategyId.GRID]: {
         enabled: true,
@@ -854,41 +852,46 @@ test("logs the active strategy IDs and effective markets instead of a Conservati
       },
     },
   }
-  let startupLog
   const fixture = createFixture({
     cfg,
     env: { TRADING_MODE: TRADING_ENVIRONMENTS.TESTNET },
   })
+  let startupLog
   fixture.input.logger = {
     system: (entry) => { startupLog = entry },
   }
+  return { fixture, getStartupLog: () => startupLog }
+}
 
+test("logs the active strategy IDs and effective markets instead of a Conservative-only mode label", async () => {
+  const { fixture, getStartupLog } = createMultiStrategyDiagnosticsFixture()
   await resolveHarvesterOptions({
     ...fixture.input,
     executionSymbols: ["BTCUSDT", "ETHUSDT", "SOLUSDT"],
     executionRoutes: [
-      { strategyId: StrategyId.COIN_GRABBER, symbol: "BTCUSDT" },
-      { strategyId: StrategyId.LEGACY_POSITION_REDUCER, symbol: "ETHUSDT" },
-      { strategyId: StrategyId.GRID, symbol: "SOLUSDT" },
+      {
+        strategyId: StrategyId.COIN_GRABBER,
+        symbol: "BTCUSDT",
+      },
+      {
+        strategyId: StrategyId.LEGACY_POSITION_REDUCER,
+        symbol: "ETHUSDT",
+      },
+      {
+        strategyId: StrategyId.GRID,
+        symbol: "SOLUSDT",
+      },
     ],
   })
-
+  const startupLog = getStartupLog()
   assert.deepEqual(startupLog.enabledStrategies, [
-    {
-      strategyId: StrategyId.COIN_GRABBER,
-      markets: ["BTCUSDT"],
-    },
-    {
-      strategyId: StrategyId.GRID,
-      markets: ["SOLUSDT"],
-    },
+    { strategyId: StrategyId.COIN_GRABBER, markets: ["BTCUSDT"] },
+    { strategyId: StrategyId.GRID, markets: ["SOLUSDT"] },
     {
       strategyId: StrategyId.LEGACY_POSITION_REDUCER,
       markets: ["ETHUSDT"],
     },
-  ], "Startup diagnostics must identify every effective strategy and its markets.")
-  assert.equal(Object.hasOwn(startupLog, "strategyMode"), false,
-    "A Conservative-only legacy mode label must not be emitted as the active-strategy summary.")
-  assert.equal(fixture.events[0].data.strategyMode, "conservative",
-    "The existing lifecycle event compatibility field must remain unchanged.")
+  ])
+  assert.equal(Object.hasOwn(startupLog, "strategyMode"), false)
+  assert.equal(fixture.events[0].data.strategyMode, "conservative")
 })
