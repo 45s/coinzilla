@@ -365,7 +365,12 @@ function createReadMarketRules({ broker, identity, logger }) {
   }
 }
 
-export function createBinanceSpotMergeReadMethods({ broker, identity, symbolsByOrderId, logger }) {
+export function createBinanceSpotMergeReadMethods({
+  broker,
+  identity,
+  symbolsByOrderId,
+  logger,
+}) {
   const readState = { count: 0 }
   const resolveSymbols = createResolveSymbols({
     broker,
