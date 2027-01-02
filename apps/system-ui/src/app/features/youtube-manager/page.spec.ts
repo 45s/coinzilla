@@ -172,14 +172,18 @@ describe('YouTubeManagerComponent', () => {
     ).toBe(false);
   });
 
-  it('places a compact reconnect action immediately after the drag handle and targets the matching Google account', async () => {
+  it('stacks the compact reconnect action beneath the drag handle and targets the matching Google account', async () => {
     const root = fixture.nativeElement as HTMLElement;
     const identity = root.querySelector('.account-comment-card .account-identity');
-    const dragHandle = identity?.querySelector('.account-drag-handle');
-    const reconnect = identity?.querySelector<HTMLButtonElement>('.account-reconnect-button');
+    const actionStack = identity?.querySelector('.account-identity-actions');
+    const dragHandle = actionStack?.querySelector('.account-drag-handle');
+    const reconnect = actionStack?.querySelector<HTMLButtonElement>('.account-reconnect-button');
 
+    expect(actionStack, 'The account controls must share a narrow vertical column.').not.toBeNull();
+    expect(actionStack?.children.length, 'Only the drag handle and reconnect control belong in the stack.')
+      .toBe(2);
     expect(reconnect, 'Each account must expose its own compact reconnect action.').not.toBeNull();
-    expect(reconnect?.previousElementSibling, 'Reconnect must sit directly after the six-dot drag handle.')
+    expect(reconnect?.previousElementSibling, 'Reconnect must sit directly below the six-dot drag handle.')
       .toBe(dragHandle);
     expect(reconnect?.getAttribute('aria-label'), 'The control must identify the account it reconnects.')
       .toBe('Reconnect Google account for channel@example.com');
