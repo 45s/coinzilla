@@ -77,7 +77,11 @@ export function traceGridOrder({
     return
   }
   try {
-    target.debug?.(createGridOrderTraceRecord({ context, stage, details }))
+    target.debug?.(createGridOrderTraceRecord({
+      context,
+      stage,
+      details,
+    }))
   } catch {
     // Trace emission must never change an order decision or runtime transition.
   }
