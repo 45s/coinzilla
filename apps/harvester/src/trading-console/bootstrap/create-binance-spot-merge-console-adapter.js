@@ -736,10 +736,10 @@ export function createBinanceSpotMergeConsoleAdapter({
       ok: false,
       mutationOutcome: "NOT_SENT",
       orderOutcome: "NOT_SENT",
-      error: {
+      errors: [{
         code: "BINANCE_SPOT_MANUAL_ORDER_ENTRY_NOT_ENABLED",
         message: "Manual Binance order entry is not enabled in this delivery. Use the verified merge workflow.",
-      },
+      }],
     }),
     listMergeableOrders: workspaceMerger.listMergeableOrders,
     ...methods,
