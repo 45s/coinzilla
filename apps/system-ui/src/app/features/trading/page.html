@@ -6,8 +6,8 @@
       <p>Broker diagnostics, open-order management and supported manual execution.</p>
     </div>
     <div class="heading-actions">
-      <button type="button" (click)="refresh()" [disabled]="loading() || !supportedSelection()">{{loading() ? 'Refreshing…' : 'Refresh account'}}</button>
-      <button type="button" (click)="reconcile()" [disabled]="reconciling() || !workspace()?.connected || !supportedSelection()" [hidden]="broker() === 'binance' || (workspace()?.userDataReady && workspace()?.orderMutationState === 'READY')">{{reconciling() ? 'Reconciling…' : 'Retry private-session reconciliation'}}</button>
+      <button type="button" (click)="refresh()" [disabled]="loading() || !supportedSelection() || mergeState().busy">{{loading() ? 'Refreshing…' : 'Refresh account'}}</button>
+      <button type="button" (click)="reconcile()" [disabled]="reconciling() || !workspace()?.connected || !supportedSelection() || mergeState().busy" [hidden]="broker() === 'binance' || (workspace()?.userDataReady && workspace()?.orderMutationState === 'READY')">{{reconciling() ? 'Reconciling…' : 'Retry private-session reconciliation'}}</button>
     </div>
   </header>
   <div class="dashboard-grid">
@@ -18,13 +18,13 @@
       </div>
       <div class="selectors">
         <label>Broker
-          <select [value]="broker()" (change)="selectBroker($any($event.target).value)">
+          <select [disabled]="mergeState().busy" [value]="broker()" (change)="selectBroker($any($event.target).value)">
             <option value="binance">Binance Spot</option>
             <option value="bitunix">Bitunix</option>
           </select>
         </label>
         <label>Market type
-          <select [value]="marketType()" (change)="selectMarketType($any($event.target).value)">
+          <select [disabled]="mergeState().busy" [value]="marketType()" (change)="selectMarketType($any($event.target).value)">
             @if (broker() === 'binance') {
               <option value="spot">Spot</option>
             } @else {
@@ -34,14 +34,14 @@
         </label>
         <div class="market-selector">
           <label for="market-search">Market / Symbol</label>
-          <input id="market-search" type="search" [value]="marketQuery()" (input)="setMarketQuery($any($event.target).value)"
+          <input id="market-search" type="search" [disabled]="mergeState().busy" [value]="marketQuery()" (input)="setMarketQuery($any($event.target).value)"
             placeholder="Search live markets…" autocomplete="off" aria-label="Search markets">
           <div class="market-filter-row">
             <span class="market-count">{{filteredSymbols().length}} / {{availableSymbols().length}} markets</span>
             <button type="button" class="favorite-filter" [class.active]="favoritesOnly()" (click)="toggleFavoritesOnly()">★ Favorites</button>
           </div>
           <select [value]="availableSymbols().includes(symbol()) ? symbol() : ''"
-            (change)="selectSymbol($any($event.target).value)" [disabled]="!filteredSymbols().length"
+            (change)="selectSymbol($any($event.target).value)" [disabled]="!filteredSymbols().length || mergeState().busy"
             aria-label="Select trading market">
             @if (!filteredSymbols().length) {
               <option value="" disabled>{{loading() ? 'Loading markets…' : (!availableSymbols().length ? 'No markets available' : (favoritesOnly() ? 'No favorites in the verified catalog' : 'No matching markets'))}}</option>
