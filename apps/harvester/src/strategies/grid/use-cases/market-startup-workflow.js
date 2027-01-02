@@ -10,7 +10,6 @@ import {
 import { StrategyId } from "../../../shared/domain/strategy-ids.js"
 import { traceGridOrder } from "./trace-order.js"
 
-const START_DELAY_MS = 10_000
 const RATE_LIMIT_ORDER_INDEX = 99
 const BATCH_DELAY_MS = 10_000
 
