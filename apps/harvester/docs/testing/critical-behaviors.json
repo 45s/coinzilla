@@ -9292,6 +9292,31 @@
           "path": "src/bootstrap/config/resolve-legacy-position-reducer-pairs.test.js",
           "name": "rejects unsupported LPR trading environments",
           "kind": "normal"
+        },
+        {
+          "path": "src/bootstrap/config/apply-harvester-component-environment-overrides.test.js",
+          "name": "rejects invalid application configuration before applying environment switches",
+          "kind": "normal"
+        },
+        {
+          "path": "src/bootstrap/config/apply-harvester-component-environment-overrides.test.js",
+          "name": "fails closed when a disabled strategy has no owning configuration",
+          "kind": "normal"
+        },
+        {
+          "path": "src/bootstrap/config/apply-harvester-component-environment-overrides.test.js",
+          "name": "creates the conservative settings object when the owning config omits it",
+          "kind": "normal"
+        },
+        {
+          "path": "src/bootstrap/config/apply-harvester-component-environment-overrides.test.js",
+          "name": "leaves malformed execution-routing containers for downstream validation",
+          "kind": "normal"
+        },
+        {
+          "path": "src/bootstrap/config/apply-harvester-component-environment-overrides.test.js",
+          "name": "preserves malformed and unknown execution-route entries for downstream validation",
+          "kind": "normal"
         }
       ],
       "runtimeStatus": "active",
