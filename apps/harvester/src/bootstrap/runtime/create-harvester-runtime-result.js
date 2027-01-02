@@ -29,6 +29,7 @@ function createBrokerHistoryReaderDescriptor({ resources, value } = {}) {
         getOpenOrders: (input) => resources.broker.getOpenOrders(input),
       } : {}),
       getFills: (input) => resources.broker.getFills(input),
+      getExchangeMarkets: () => resources.broker.getExchangeMarkets(),
       getPrices: (input) => resources.broker.getPrices(input),
     })),
   }

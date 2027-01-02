@@ -7,6 +7,7 @@ import {
   Money,
   Quantity,
 } from "@coinzilla/entities"
+import { createCompletedStatus, resolveSynchronizationError } from "./synchronization-status.js"
 import { createLedgerSynchronization } from "./synchronize-ledger.js"
 
 const scope = Object.freeze({
@@ -212,21 +213,6 @@ function createSyncInput(overrides = {}) {
         data: [],
       }),
     },
-    symbols: ["DOGEUSDT"],
-    getMarketMetadata: ({ symbol }) => ({
-      market: new Market({
-        venue: "binance",
-        symbol,
-        baseAsset: new Asset({
-          id: symbol.replace(/USDT$/, "").toLowerCase(),
-          code: symbol.replace(/USDT$/, ""),
-        }),
-        quoteAsset: new Asset({
-          id: "usdt",
-          code: "USDT",
-        }),
-      }),
-    }),
     ...overrides,
   }
   const methodByCapability = {
@@ -304,9 +290,7 @@ it("reports partial completion when some markets succeed and others fail", async
       }],
     }),
   })
-  const result = await dependencies.service.synchronize(createSyncInput({
-    symbols: ["DOGEUSDT", "BTCUSDT"],
-  }))
+  const result = await dependencies.service.synchronize(createSyncInput())
 
   assert.equal(result.status, "partially_completed", "Successful markets must remain usable when another market fails.")
   assert.deepEqual(result.marketsFailed, ["BTCUSDT"], "The synchronization result must identify failed markets.")
@@ -482,8 +466,9 @@ it("rejects invalid scope identity and invalid broker-history inputs", async () 
     },
   })), /stable accountId/)
   assert.throws(() => dependencies.service.start(createSyncInput({ broker: {} })), /canonical broker order and fill readers/)
-  assert.throws(() => dependencies.service.start(createSyncInput({ symbols: [] })), /configured market symbols/)
-  assert.throws(() => dependencies.service.start(createSyncInput({ symbols: ["DOGEUSDT", "DOGEUSDT"] })), /must be unique/)
+  const accountOnlyStart = dependencies.service.start(createSyncInput())
+  assert.equal(accountOnlyStart.status, "running",
+    "Ledger must accept account-scoped history without receiving a configured market list or metadata resolver.")
 })
 
 it("allows brokers without the optional current open-order reader", async () => {
@@ -744,8 +729,11 @@ it("continues scanning later markets after a progress-status write fails in the 
     failStatusWriteAt: 2,
   })
   const result = await dependencies.service.synchronize(createSyncInput({
-    symbols: ["DOGEUSDT", "LINKUSDT"],
     broker: {
+      getExchangeMarkets: async () => ({
+        ok: true,
+        data: [createHistoryOrder("DOGEUSDT").market, createHistoryOrder("LINKUSDT").market],
+      }),
       getCanonicalOrderHistory: async ({ symbol }) => {
         orderMarkets.push(symbol)
         return {
@@ -779,8 +767,8 @@ it("continues scanning later markets after a progress-status write fails in the 
   assert.deepEqual(dependencies.savedRebuilds.map(([operation, input]) => [operation, input.symbol]), [
     ["begin", "DOGEUSDT"], ["complete", "DOGEUSDT"],
     ["begin", "LINKUSDT"], ["complete", "LINKUSDT"],
-  ], "A first synchronization must stage and promote each market through the compact projection rebuild path.")
-  assert.deepEqual(orderMarkets, ["DOGEUSDT", "LINKUSDT"], "The real synchronizer must query order history for every configured market.")
+  ], "A first synchronization must stage and promote each broker-listed market through the compact projection rebuild path.")
+  assert.deepEqual(orderMarkets, ["DOGEUSDT", "LINKUSDT"], "The real synchronizer must query order history for every broker-listed market.")
   assert.deepEqual(tradeMarkets, ["DOGEUSDT", "LINKUSDT"], "The real synchronizer must query trade history for every configured market.")
   assert.equal(dependencies.savedStatuses.at(-1).status.status, "completed", "Final synchronization status must remain durably persisted.")
   assert.ok(dependencies.logEntries.some(({ message, level }) =>
@@ -799,4 +787,67 @@ it("reports partial completion when a required store is unavailable but the avai
   assert.equal(result.errorCode, "LEDGER_REQUIRED_STORE_UNAVAILABLE")
   assert.deepEqual(result.missingRequiredStores, ["sqlite"])
   assert.equal(dependencies.savedPages.length, 1, "The available store must still receive the broker-derived position projection.")
+})
+
+
+it("delegates account history without passing strategy market configuration into Ledger synchronization", async () => {
+  let forwardedInput
+  const dependencies = createDependencies({
+    synchronizeAccountHistoryUseCase: async (input) => {
+      forwardedInput = input
+      return {
+        ok: true,
+        data: {
+          marketsAttempted: [],
+          marketsQueried: [],
+          marketsFailed: [],
+        },
+      }
+    },
+  })
+
+  await dependencies.service.synchronize(createSyncInput({
+    symbols: ["DOGEUSDT"],
+  }))
+
+  assert.equal(Object.hasOwn(forwardedInput, "symbols"), false,
+    "Ledger must not receive or filter a strategy-derived market list.")
+  assert.equal(Object.hasOwn(forwardedInput, "getMarketMetadata"), false,
+    "Ledger must delegate broker market discovery and metadata resolution to the account-history use case.")
+})
+
+
+it("aggregates multiple synchronization errors without dropping their causes", () => {
+  const errors = [
+    new Error("first broker failure"),
+    new Error("second broker failure"),
+  ]
+  const resolved = resolveSynchronizationError({
+    result: {
+      errors,
+    },
+  })
+
+  assert.ok(resolved instanceof AggregateError)
+  assert.deepEqual(resolved.errors, errors)
+})
+
+it("preserves an unavailable open-orders snapshot in synchronization status diagnostics", () => {
+  const diagnostics = {
+    openOrdersSnapshotAvailable: false,
+    failures: [{
+      symbol: "BTCUSDT",
+      errorCode: "BROKER_HISTORY_UNAVAILABLE",
+    }],
+  }
+  const status = createCompletedStatus({
+    runId: "run-status-diagnostics",
+    startedAt: 1,
+    completedAt: 2,
+    status: "partially_completed",
+    diagnostics,
+  })
+
+  assert.equal(status.openOrdersSnapshotAvailable, false)
+  assert.deepEqual(status.historyDiagnostics, diagnostics)
 })

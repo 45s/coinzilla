@@ -1814,3 +1814,116 @@ test("rejects a persisted trade cursor that cannot advance", async () => {
     "RangeError",
   )
 })
+
+
+function createMultiMarketHistoryFixture() {
+  const repositories = createRepositories()
+  const calls = {
+    orders: [],
+    fills: [],
+  }
+  const ethAsset = new Asset({
+    id: "eth",
+    code: "ETH",
+  })
+  const ethMarket = new Market({
+    venue: "binance",
+    symbol: "ETHUSDT",
+    baseAsset: ethAsset,
+    quoteAsset,
+  })
+  const orders = [
+    createOrder({
+      orderId: "10",
+      orderMarket: market,
+    }),
+    createOrder({
+      orderId: "20",
+      orderMarket: ethMarket,
+    }),
+  ]
+  const fills = [
+    createFill({
+      tradeId: "1",
+      orderId: "10",
+      fillMarket: market,
+    }),
+    createFill({
+      tradeId: "2",
+      orderId: "20",
+      fillMarket: ethMarket,
+    }),
+  ]
+  const broker = createPagedBroker({
+    orders,
+    fills,
+    calls,
+  })
+  broker.getExchangeMarkets = async () => ({
+    ok: true,
+    data: [ethMarket, market],
+  })
+  return {
+    repositories,
+    calls,
+    broker,
+  }
+}
+
+test("discovers every broker-listed market when account history is requested without a strategy symbol list", async () => {
+  const { repositories, calls, broker } = createMultiMarketHistoryFixture()
+  const result = await synchronizeAccountHistory({
+    broker,
+    providerIdentity: identity,
+    environment: "testnet",
+    orderRepository: repositories.orderRepository,
+    fillRepository: repositories.fillRepository,
+    cursorRepository: repositories.cursorRepository,
+    limit: 10,
+    requestDelayMs: 0,
+    now: () => 300,
+  })
+
+  assert.equal(result.ok, true, result.errors?.map((error) => error.message).join("; "))
+  assert.deepEqual(result.data.marketsAttempted, ["BTCUSDT", "ETHUSDT"])
+  assert.deepEqual(calls.orders.map(({ symbol }) => symbol), ["BTCUSDT", "ETHUSDT"])
+  assert.deepEqual(calls.fills.map(({ symbol }) => symbol), ["BTCUSDT", "ETHUSDT"])
+  assert.equal(result.data.marketUniverseComplete, false)
+})
+
+
+test("fails safely when the broker cannot provide an account-wide market catalog", async () => {
+  const repositories = createRepositories()
+  const calls = {
+    orders: [],
+    fills: [],
+  }
+  const providerError = new Error("market catalog unavailable")
+  const broker = createPagedBroker({
+    orders: [],
+    fills: [],
+    calls,
+  })
+  broker.getExchangeMarkets = async () => ({
+    ok: false,
+    errors: [providerError],
+  })
+
+  const result = await synchronizeAccountHistory({
+    broker,
+    providerIdentity: identity,
+    environment: "testnet",
+    orderRepository: repositories.orderRepository,
+    fillRepository: repositories.fillRepository,
+    cursorRepository: repositories.cursorRepository,
+    requestDelayMs: 0,
+  })
+
+  assert.equal(result.ok, false)
+  assert.equal(result.errors[0].code, "HARVESTER_ACCOUNT_HISTORY_MARKET_CATALOG_UNAVAILABLE")
+  assert.equal(result.errors[0].cause, providerError)
+  assert.equal(result.data.marketUniverseComplete, false)
+  assert.deepEqual(result.data.marketsAttempted, [])
+  assert.deepEqual(calls.orders, [])
+  assert.deepEqual(calls.fills, [])
+})

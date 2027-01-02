@@ -7,6 +7,7 @@ import { resolveBrokerHistoryCapabilities } from "./helpers/resolve-broker-histo
 import { requireNumericCursor, validateOptions } from "./helpers/validate-input.js"
 import { persistMarketFillPage } from "./sync-fills.js"
 import { fetchOrderHistoryForMarket } from "./sync-orders.js"
+import { resolveBrokerMarketUniverse } from "./resolve-broker-market-universe.js"
 
 const PENDING_ORDER_STATUSES = new Set([
   "NEW",
@@ -478,16 +479,32 @@ async function synchronizeConfiguredMarkets({ input, state } = {}) {
   return marketErrors
 }
 
+async function resolveInputMarketUniverse({ input, state } = {}) {
+  if (Array.isArray(input.symbols) && input.symbols.length > 0) {
+    return
+  }
+  const universe = await resolveBrokerMarketUniverse({
+    broker: input.broker,
+  })
+  input.symbols = universe.symbols
+  input.getMarketMetadata = universe.getMarketMetadata
+  state.symbols = input.symbols
+}
+
 export async function synchronizeAccountHistory(options = {}) {
   const input = createInput(options)
   const startedAt = input.now()
   const state = createInitialState({
-    symbols: input.symbols,
+    symbols: input.symbols ?? [],
     onProgress: input.onProgress,
     startedAt,
     now: input.now,
   })
   try {
+    await resolveInputMarketUniverse({
+      input,
+      state,
+    })
     validateOptions(input)
     const marketErrors = await synchronizeConfiguredMarkets({
       input,

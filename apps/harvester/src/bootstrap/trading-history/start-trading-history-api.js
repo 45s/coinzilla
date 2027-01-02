@@ -117,9 +117,7 @@ function mapLedgerAccount(accountRuntime) {
       providerInstanceId: accountRuntime.providerInstanceId,
       accountId: accountRuntime.accountId,
     },
-    symbols: accountRuntime.executionSymbols ?? [],
     broker: accountRuntime.getBrokerHistoryReader?.(),
-    getMarketMetadata: accountRuntime.getMarketMetadata,
   }
 }
 
@@ -166,8 +164,7 @@ function logLedgerAccountAvailability({ logger, accounts } = {}) {
   }
   for (const account of accounts) {
     const missingBroker = !account.broker
-    const missingSymbols = account.symbols.length === 0
-    if (!missingBroker && !missingSymbols) {
+    if (!missingBroker) {
       continue
     }
     try {
@@ -178,7 +175,6 @@ function logLedgerAccountAvailability({ logger, accounts } = {}) {
         ...account.providerIdentity,
         errorCode: "LEDGER_BROKER_HISTORY_UNAVAILABLE",
         brokerHistoryReaderAvailable: !missingBroker,
-        executionSymbolCount: account.symbols.length,
       })
     } catch {
       // Optional Ledger diagnostics must not interrupt API startup.
@@ -201,7 +197,7 @@ function createLedgerSynchronizationActions({ accounts, synchronization, storeCo
       throw new TypeError("Ledger synchronization rebuild option must be a boolean")
     }
     return accounts.map((account) => {
-      if (!account.broker || account.symbols.length === 0) {
+      if (!account.broker) {
         return {
           status: "unavailable",
           code: "LEDGER_BROKER_HISTORY_UNAVAILABLE",
