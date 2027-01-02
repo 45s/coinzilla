@@ -208,6 +208,8 @@ test("does not mark a definite submission rejection as unresolved", async () => 
     })
 
   assert.equal(result.rejected, true)
+  assert.ok(result.error instanceof GridRuntimeError)
+  assert.equal(result.error.code, GRID_RUNTIME_ERROR_CODES.ORDER_SUBMISSION_REJECTED)
   assert.equal(context.submissionUnresolved, false)
 })
 
@@ -298,4 +300,36 @@ test("wraps definite broker rejection in a Grid-specific error and preserves its
   assert.equal(result.error.code, GRID_RUNTIME_ERROR_CODES.ORDER_SUBMISSION_REJECTED)
   assert.equal(result.error.cause, brokerError)
   assert.equal(context.submissionUnresolved, false)
+})
+
+
+test("types a port-returned unknown Grid submission and retains its client identity", async () => {
+  const brokerError = Object.assign(new Error("Broker acknowledgement was not received."), {
+    code: "ACK_TIMEOUT",
+  })
+  const context = createContext({
+    submitLimitOrder: async () => ({
+      unknown: true,
+      deferred: true,
+      clientOrderId: "grid-client-unknown",
+      error: brokerError,
+    }),
+  })
+  const manager = createGridOrderManager({ context })
+
+  const result = await manager.placeOrder({
+    side: "BUY",
+    price: "11",
+  })
+
+  assert.equal(result.unknown, true)
+  assert.ok(result.error instanceof GridRuntimeError)
+  assert.equal(result.error.code, GRID_RUNTIME_ERROR_CODES.ORDER_SUBMISSION_OUTCOME_UNKNOWN)
+  assert.equal(result.error.cause, brokerError)
+  assert.equal(context.submissionUnresolved, true)
+  assert.deepEqual(context.unresolvedSubmissionOrder, {
+    side: "BUY",
+    price: "11",
+    clientOrderId: "grid-client-unknown",
+  })
 })
