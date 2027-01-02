@@ -4,7 +4,7 @@ import {
   GRID_RUNTIME_ERROR_CODES,
   GridRuntimeError,
 } from "../domain/runtime-error.js"
-import { traceGridOrder } from "./trace-grid-order.js"
+import { traceGridOrder } from "./trace-order.js"
 
 function getOwnedOrders(context) {
   return [...context.levelsInfo.values()]
