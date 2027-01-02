@@ -6,7 +6,7 @@ import {
   logPortStage,
   resultData,
   withAccountScope,
-} from "./binance-spot-merge-port-utils.js"
+} from "./binance-spot-merge-port-protocol.js"
 
 function createReplacementOrder({ input, clientOrderId }) {
   return {
