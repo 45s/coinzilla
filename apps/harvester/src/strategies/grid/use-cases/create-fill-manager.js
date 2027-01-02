@@ -149,7 +149,9 @@ processFilledOrderOnce }) {
         : "REASON: Grid readiness is closed; pending canonical fills remain deferred.",
     },
   })
-  if (!ready) {\n    return\n  }
+  if (!ready) {
+    return
+  }
   for (const [orderKey, executedOrder] of context.pendingFilledOrders) {
     const result = await processFilledOrderOnce({
       context,
@@ -312,7 +314,10 @@ function resolveGridOrderEventOwnership({ context, executedOrder }) {
     })
     return undefined
   }
-  return {\n    orderId,\n    orderKey,\n  }
+  return {
+    orderId,
+    orderKey,
+  }
 }
 
 function traceNonTerminalGridOrderEvent({ context, orderKey, executedOrder }) {
@@ -389,12 +394,18 @@ function traceGridFillProcessingFailure({ context, executedOrder, fill, failure 
 
 async function processOwnedGridOrderEvent({ context, executedOrder, fill, placeOrder, processFilledOrderOnce }) {
   const ownership = resolveGridOrderEventOwnership({ context, executedOrder })
-  if (!ownership) {\n    return undefined\n  }
+  if (!ownership) {
+    return undefined
+  }
   const { orderId, orderKey } = ownership
   accumulateFill({ context, orderId, fill })
   markFillReconciliationState({ context, orderKey, executedOrder })
   if (executedOrder.status !== "FILLED") {
-    traceNonTerminalGridOrderEvent({\n      context,\n      orderKey,\n      executedOrder,\n    })
+    traceNonTerminalGridOrderEvent({
+      context,
+      orderKey,
+      executedOrder,
+    })
     return undefined
   }
   context.pendingFilledOrders.set(orderKey, executedOrder)
@@ -405,12 +416,21 @@ async function processOwnedGridOrderEvent({ context, executedOrder, fill, placeO
     clientOrderId: executedOrder.clientOrderId,
     placeOrder,
   })
-  traceProcessedGridOrderEvent({\n    context,\n    orderKey,\n    executedOrder,\n    result,\n  })
+  traceProcessedGridOrderEvent({
+    context,
+    orderKey,
+    executedOrder,
+    result,
+  })
   return result
 }
 
 async function observeGridOrderEvent({ context, executedOrder, fill, placeOrder, processFilledOrderOnce }) {
-  traceGridOrderEventInput({\n    context,\n    executedOrder,\n    fill,\n  })
+  traceGridOrderEventInput({
+    context,
+    executedOrder,
+    fill,
+  })
   try {
     return await processOwnedGridOrderEvent({
       context,
