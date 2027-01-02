@@ -236,6 +236,10 @@ function createBinanceMergeRuntimePort() {
     providerInstanceId: "binance-testnet",
     accountId: "primary",
     environment: "testnet",
+    getExchangeMarkets: async () => ({
+      ok: true,
+      data: [{ symbol: "BTCUSDT" }],
+    }),
     getManualOpenOrders: async () => ({
       ok: true,
       data: [],
