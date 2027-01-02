@@ -297,7 +297,8 @@
       ],
       "publicEntrypoints": [
         "apps/harvester/src/trading-console/bootstrap/create-bitunix-futures-trading-console-adapter.js",
-        "apps/harvester/src/trading-console/infrastructure/trading-console-api.js"
+        "apps/harvester/src/trading-console/infrastructure/trading-console-api.js",
+        "apps/harvester/src/trading-console/bootstrap/create-binance-spot-merge-console-adapter.js"
       ]
     },
     {
