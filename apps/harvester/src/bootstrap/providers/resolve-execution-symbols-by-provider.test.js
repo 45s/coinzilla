@@ -1,6 +1,7 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 import { appConfig } from "../../../config/index.js"
+import { applyHarvesterComponentEnvironmentOverrides } from "../config/apply-harvester-component-environment-overrides.js"
 import { StrategyId } from "../../shared/domain/strategy-ids.js"
 import { BROKER_IDS } from "../../shared/domain/broker-identifiers.js"
 import { PROVIDER_TYPES } from "./provider-types.js"
@@ -1103,4 +1104,75 @@ test("skips disabled markets during multi-provider broker assignment", () => {
       symbol: "ETHUSDT",
     }]],
   ], "Multi-provider routing must skip disabled pairs and assign every enabled market to its matching Binance account")
+})
+
+test("removes environment-disabled explicit strategy routes before provider-account routing", () => {
+  const configured = applyHarvesterComponentEnvironmentOverrides({
+    config: createAppConfig({
+      strategies: {
+        [StrategyId.COIN_GRABBER]: {
+          pairs: {
+            BTCUSDT: {
+              enabled: true,
+              tradingEnvironment: TRADING_ENVIRONMENTS.TESTNET,
+            },
+          },
+        },
+        [StrategyId.LEGACY_POSITION_REDUCER]: {
+          enabled: true,
+          pairs: {
+            LINEAUSDT: {
+              enabled: true,
+              tradingEnvironment: TRADING_ENVIRONMENTS.TESTNET,
+            },
+          },
+        },
+        [StrategyId.GRID]: {
+          enabled: true,
+          pairs: {
+            HYPEUSDT: {
+              enabled: true,
+              tradingEnvironment: TRADING_ENVIRONMENTS.TESTNET,
+            },
+          },
+        },
+      },
+      executionRouting: {
+        routes: [
+          {
+            strategyId: StrategyId.COIN_GRABBER,
+            symbol: "BTCUSDT",
+            providerInstanceId: "binance-testnet-primary",
+          },
+          {
+            strategyId: StrategyId.LEGACY_POSITION_REDUCER,
+            symbol: "LINEAUSDT",
+            providerInstanceId: "binance-testnet-primary",
+          },
+          {
+            strategyId: StrategyId.GRID,
+            symbol: "HYPEUSDT",
+            providerInstanceId: "binance-testnet-primary",
+          },
+        ],
+      },
+    }),
+    env: {
+      HARVESTER_LPR_ENABLED: "false",
+      HARVESTER_GRID_ENABLED: "false",
+    },
+  })
+
+  const result = resolveExecutionRoutesByProvider({
+    appConfig: configured,
+    providers: [providers[0]],
+  })
+
+  assert.deepEqual([...result], [[
+    "binance-testnet-primary",
+    [{
+      strategyId: StrategyId.COIN_GRABBER,
+      symbol: "BTCUSDT",
+    }],
+  ]])
 })
