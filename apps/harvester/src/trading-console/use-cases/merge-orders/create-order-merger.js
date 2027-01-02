@@ -96,7 +96,10 @@ async function readSelectedOrders({ port, sourceOrderIds } = {}) {
 async function readMarketRules({ port, symbol, side } = {}) {
   let result
   try {
-    result = await port.readMarketRules({ symbol, side })
+    result = await port.readMarketRules({
+      symbol,
+      side,
+    })
   } catch {
     return failure({
       code: "TRADING_CONSOLE_MERGE_MARKET_RULES_UNAVAILABLE",
